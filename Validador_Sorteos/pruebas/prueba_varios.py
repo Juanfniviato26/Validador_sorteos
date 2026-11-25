@@ -1,0 +1,23 @@
+from playwright.sync_api import sync_playwright
+with sync_playwright() as p:
+    b=p.chromium.launch(); pg=b.new_page(viewport={'width':1500,'height':950})
+    err=[]; pg.on('pageerror', lambda e: err.append(str(e)))
+    pg.goto('file:///home/claude/sorteo_app/Validador_Sorteos.html'); pg.wait_for_timeout(500)
+    pg.evaluate("()=>indexedDB.deleteDatabase('validador-sorteos')"); pg.reload(); pg.wait_for_timeout(500)
+    pg.set_input_files('#fManning',['/home/claude/sorteo_app/pruebas/datos/manning_clo.xlsx','/home/claude/sorteo_app/pruebas/datos/manning_bog.xlsx']); pg.wait_for_timeout(5000)
+    pg.screenshot(path='/home/claude/sorteo_app/pruebas/salidas/v1_dialogo.png')
+    pg.check('#opTodas'); pg.click('#dlgPie button.prim'); pg.wait_for_timeout(4000)
+    print('claves', pg.evaluate("()=>__APP.claves"), 'mis bases', pg.evaluate("()=>__APP.reglas.misBases"))
+    pg.click('[data-dia="05"]'); pg.wait_for_timeout(400)
+    pg.click('.pest-bases button:not(.act)'); pg.wait_for_timeout(2000)
+    print('ahora', pg.evaluate("()=>__APP.rec.clave"), 'día', pg.evaluate("()=>__APP.dia"))
+    # turno partido
+    el=pg.locator('.fila[data-r="0"] input[data-campo="horario"]'); el.fill('14:00 EK 17:00 // 17:00 UX 02:00'); el.press('Enter'); pg.wait_for_timeout(300)
+    el=pg.locator('.fila[data-r="1"] input[data-campo="horario"]'); el.fill('05:30 A 07:00      15:00a22:00'); el.press('Enter'); pg.wait_for_timeout(300)
+    v=pg.evaluate("()=>{const v=__acciones.val('05');const t=f=>v.filas[f].celdas.map((c,s)=>c.turno?s:-1).filter(s=>s>=0);return {f0:[t(0)[0],t(0).at(-1),t(0).length],f1:[t(1)[0],t(1).at(-1),t(1).length],al:v.alertasFila}}")
+    print('partidos', v)
+    print('ANTERIOR 06', pg.evaluate("()=>{const d=__APP.rec.dias['06'];const i=d.filas.findIndex(f=>f.marca==='ANTERIOR');const v=__acciones.val('06');return [d.filas[i].horario, v.filas[i].celdas.filter(c=>c.turno).length]}"))
+    pg.evaluate("()=>{const t=document.getElementById('tablero');t.scrollLeft=0}")
+    pg.locator('#tablero').screenshot(path='/home/claude/sorteo_app/pruebas/salidas/v2_partido.png')
+    pg.screenshot(path='/home/claude/sorteo_app/pruebas/salidas/v3_pestanas.png', clip={'x':0,'y':0,'width':1500,'height':60})
+    print('errores', err); b.close()

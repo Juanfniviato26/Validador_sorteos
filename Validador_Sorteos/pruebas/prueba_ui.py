@@ -1,0 +1,66 @@
+from playwright.sync_api import sync_playwright
+import json
+URL='file:///home/claude/sorteo_app/Validador_Sorteos.html'
+def ver_slot(pg, s):
+    pg.evaluate(f"()=>{{const t=document.getElementById('tablero');t.scrollLeft=Math.max(0,{s}*22-300);}}"); pg.wait_for_timeout(150)
+def arrastrar(pg, sel_pieza, r, s):
+    ver_slot(pg, s)
+    pz=pg.locator(sel_pieza).first; pz.scroll_into_view_if_needed(); bb=pz.bounding_box()
+    pg.mouse.move(bb['x']+4,bb['y']+4); pg.mouse.down(); pg.mouse.move(bb['x']+20,bb['y']+30,steps=4)
+    tgt=pg.locator(f'.fila[data-r="{r}"] .c[data-s="{s}"]'); tgt.scroll_into_view_if_needed(); t=tgt.bounding_box()
+    pg.mouse.move(t['x']+4,t['y']+4,steps=10); pg.mouse.up(); pg.wait_for_timeout(300)
+with sync_playwright() as p:
+    b=p.chromium.launch(); pg=b.new_page(viewport={'width':1500,'height':950}, accept_downloads=True)
+    errores=[]; pg.on('pageerror', lambda e: errores.append(str(e)))
+    pg.goto(URL); pg.wait_for_timeout(400); pg.screenshot(path='/home/claude/sorteo_app/pruebas/salidas/0_inicio.png')
+    pg.set_input_files('#fManning','/home/claude/sorteo_app/pruebas/datos/manning_clo.xlsx'); pg.wait_for_timeout(3000)
+    pg.screenshot(path='/home/claude/sorteo_app/pruebas/salidas/1_resumen.png')
+    pg.click('[data-dia="01"]'); pg.wait_for_timeout(400)
+    for i,h in enumerate(['02:00 A 13:00','11:30 A 20:30','22:00 A 10:00']):
+        el=pg.locator(f'.fila[data-r="{i}"] input[data-campo="horario"]'); el.fill(h); el.press('Enter'); pg.wait_for_timeout(150)
+    arrastrar(pg,'.pieza[data-fid*="|247|"]',1,55)
+    arrastrar(pg,'.pieza[data-fid*="|5301|"]',0,26)
+    arrastrar(pg,'.pieza[data-fid*="|322|"]',0,10)
+    print('filas', json.dumps(pg.evaluate("()=>__APP.rec.dias['01'].filas.slice(0,3).map(f=>({h:f.horario,a:f.asig.map(x=>x.fid+'#'+x.k)}))")))
+    print('ANTERIOR día 02:', pg.evaluate("()=>__APP.rec.dias['02'].filas.filter(f=>f.marca==='ANTERIOR').map(f=>f.horario)"))
+    # mover una pieza de fila 0 a fila 3 (r=3) y devolver otra al pool
+    ver_slot(pg, 10); c=pg.locator('.fila[data-r="0"] .c.b[data-fid*="|322|"]').first.bounding_box()
+    pg.mouse.move(c['x']+4,c['y']+4); pg.mouse.down(); t=pg.locator('.fila[data-r="3"] .c[data-s="10"]').bounding_box()
+    pg.mouse.move(t['x']+4,t['y']+4,steps=8); pg.mouse.up(); pg.wait_for_timeout(300)
+    print('fila 4 asig', pg.evaluate("()=>__APP.rec.dias['01'].filas[3].asig"))
+    # texto libre en fila 3 (r=2) 23:00-23:30
+    ver_slot(pg, 92)
+    a=pg.locator('.fila[data-r="2"] .c[data-s="92"]').bounding_box(); z=pg.locator('.fila[data-r="2"] .c[data-s="94"]').bounding_box()
+    pg.mouse.move(a['x']+4,a['y']+4); pg.mouse.down(); pg.mouse.move(z['x']+4,z['y']+4,steps=4); pg.mouse.up(); pg.wait_for_timeout(200)
+    pg.keyboard.type('PER CM'); pg.keyboard.press('Enter'); pg.wait_for_timeout(300)
+    print('texto', pg.evaluate("()=>__APP.rec.dias['01'].filas[2].texto"))
+    pg.click('#bDeshacer'); pg.wait_for_timeout(200)
+    print('tras deshacer', pg.evaluate("()=>__APP.rec.dias['01'].filas[2].texto"))
+    pg.evaluate("()=>{const t=document.getElementById('tablero');t.scrollLeft=0;t.scrollTop=0}")
+    pg.screenshot(path='/home/claude/sorteo_app/pruebas/salidas/2_dia01.png', full_page=False)
+    pg.locator('#tablero').screenshot(path='/home/claude/sorteo_app/pruebas/salidas/3_tablero.png')
+    print('alertas', pg.evaluate("()=>__acciones.val('01').alertas.slice(0,6)"))
+    # historial por menú
+    pg.click('#bHist'); pg.click('[data-acc="congelar"]'); pg.wait_for_timeout(300); pg.fill('#notaH','versión Drive'); pg.click('#dlgPie button.prim'); pg.wait_for_timeout(500)
+    print('copias historial', pg.evaluate("()=>__APP.rec.hist.length"))
+    pg.click('#bExportar')
+    with pg.expect_download() as dl: pg.click('[data-acc="expDia"]')
+    dl.value.save_as('/home/claude/sorteo_app/pruebas/salidas/exp_dia.xlsx')
+    pg.click('#bExportar')
+    with pg.expect_download(timeout=180000) as dl: pg.click('[data-acc="expMes"]')
+    dl.value.save_as('/home/claude/sorteo_app/pruebas/salidas/exp_mes.xlsx'); print('exportados')
+    pg.wait_for_timeout(1200); pg.reload(); pg.wait_for_timeout(800); pg.screenshot(path='/home/claude/sorteo_app/pruebas/salidas/4_inicio_guardado.png')
+    pg.wait_for_timeout(1500); print('reabierto solo:', pg.evaluate("()=>__APP.rec&&__APP.rec.clave"))
+    print('reabierto: piezas fila 2 =', pg.evaluate("()=>__APP.rec.dias['01'].filas[1].asig.length"))
+    # cambio después del historial y comparación
+    pg.click('[data-dia="01"]'); pg.wait_for_timeout(300)
+    el=pg.locator('.fila[data-r="4"] input[data-campo="horario"]'); el.fill('05:30 A 07:00   15:00a22:00'); el.press('Enter'); pg.wait_for_timeout(300)
+    pg.click('#bHist'); pg.click('[data-acc="verHist"]'); pg.wait_for_timeout(300); pg.click('[data-cmp]'); pg.wait_for_timeout(800)
+    print('comparación día 01:', pg.locator('tbody tr[data-dia="01"] td').last.inner_text())
+    pg.screenshot(path='/home/claude/sorteo_app/pruebas/salidas/5_resumen_cmp.png')
+    # importar el mes exportado
+    pg.set_input_files('#fImportar','/home/claude/sorteo_app/pruebas/salidas/exp_mes.xlsx'); pg.wait_for_timeout(5000)
+    pg.click('#dlgPie button.prim'); pg.wait_for_timeout(3000)
+    print('tras importar', pg.evaluate("()=>__APP.rec.dias['01'].filas.slice(0,5).map(x=>({m:x.marca,h:x.horario,a:x.asig.length,t:Object.keys(x.texto).length}))"))
+    print('errores JS:', errores[:5])
+    b.close()

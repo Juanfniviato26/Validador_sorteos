@@ -1,0 +1,6 @@
+{
+  "dependencies": {
+    "exceljs": "^4.4.0",
+    "highs": "^1.16.0"
+  }
+}

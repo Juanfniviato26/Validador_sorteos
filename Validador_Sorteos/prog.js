@@ -1,0 +1,813 @@
+/* ======================= PROGRAMACIÓN DE PERSONAS ======================= */
+// Personas por base (APP.reglas.personas[BASE]) y, por mes, la celda de cada persona y día (APP.rec.prog).
+// Una celda puede estar ligada a una fila del sorteo ({fila}) o tener texto libre ({t}): horario, D o novedad.
+const TIPOS_P = ["AGENTE DE VUELO", "CARGA", "PERCNOTA", "SUPERVISOR"];
+const TIPOS_TODOS = ["TODO", ...TIPOS_P, "NO OPERATIVO", "PART TIME"];
+const ESPECIALES = ["TODO", "PART TIME", "NO OPERATIVO"];
+const PROG_DEF = { ptMax: 6, descansoMin: 12, ausencias: ["N/A", "INC", "VACACIONES", "VAC", "SANCION", "SANCIÓN", "LICENCIA", "CALAMIDAD", "PERMISO", "SUSPENSION", "SUSPENSIÓN"] };
+const progCfg = () => Object.assign({}, PROG_DEF, APP.reglas.progCfg || {});
+// Personas guardadas de una base (APP.reglas.personas[BASE]); migra las etiquetas del formato viejo a tipos y cursos.
+function personas(base = APP.rec.base) {
+  APP.reglas.personas ||= {};
+  const l = (APP.reglas.personas[SC.up(base)] ||= []);
+  for (const p of l) if (p.tags) {                 // versión anterior: una sola lista de etiquetas
+    const t = p.tags.map(SC.up);
+    p.tipos = t.filter(x => TIPOS_TODOS.includes(x)); p.cursos = t.filter(x => !TIPOS_TODOS.includes(x));
+    if (!p.tipos.length) p.tipos = ["TODO"];
+    delete p.tags;
+  }
+  return l;
+}
+const tiposDe = p => (p.tipos || []).map(SC.up), cursosDe = p => (p.cursos || []).map(SC.up);
+// ¿el validador puede ponerle turnos solo? Los supervisores y los no operativos se programan a mano.
+function ubicableAuto(p) {
+  const t = tiposDe(p), reales = t.filter(x => TIPOS_P.includes(x));
+  if (t.includes("NO OPERATIVO")) return false;
+  if (!t.includes("TODO") && reales.length && reales.every(x => x === "SUPERVISOR")) return false;
+  return true;
+}
+const activas = () => personas().filter(p => !p.baja);
+// Régimen de descansos: quien es solo del grupo PERCNOTA trabaja en tripleta 2 días, 2 noches, 2 libres (4x2);
+// todos los demás van con 6x1 (el descanso se puede correr hasta el día 8) y 24 h libres después del último turno.
+const esPercP = p => { const r = tiposDe(p).filter(x => TIPOS_P.includes(x)); return !tiposDe(p).includes("TODO") && r.length === 1 && r[0] === "PERCNOTA"; };
+const esNoche = t => t && (t.ini % 1440) >= 12 * 60;        // turno que entra desde el mediodía: noche
+const progRec = () => (APP.rec.prog ||= { celdas: {} });
+const celda = (pid, iso) => (progRec().celdas[pid] || {})[iso] || null;
+// Escribe (o borra si va vacía) la celda de una persona un día: { fila } turno del sorteo, { t } texto, nota, auto.
+function ponerCelda(pid, iso, v) {
+  const c = progRec().celdas;
+  c[pid] ||= {};
+  if (!v || (!v.t && !v.fila && !v.nota)) delete c[pid][iso]; else c[pid][iso] = v;
+}
+// columnas: desde el domingo de la semana del día 1 hasta el último día del mes
+function columnasProg() {
+  // siempre trae la semana anterior completa (domingo a sábado) aunque el mes empiece en domingo
+  const ini = fechaISO(APP.rec.mes, "01"), ayer = sumarDias(ini, -1);
+  const desde = sumarDias(ayer, -new Date(ayer + "T00:00:00Z").getUTCDay());
+  const out = [];
+  for (let i = 0; ; i++) { const iso = sumarDias(desde, i); if (iso.slice(0, 7) > APP.rec.mes) break; out.push(iso); }
+  return out;
+}
+const enMes = iso => iso.slice(0, 7) === APP.rec.mes;
+const DSEM_L = ["DOMINGO", "LUNES", "MARTES", "MIÉRCOLES", "JUEVES", "VIERNES", "SÁBADO"];
+const dowISO = iso => new Date(iso + "T00:00:00Z").getUTCDay();
+
+// inicio y fin absolutos (minutos desde las 00:00 del día) de un horario; los turnos partidos cuentan de la primera entrada a la última salida
+function tiempos(texto) {
+  const h = SC.leerHorario(texto, false, cfg());
+  if (!h.valido || !h.horas || h.horas.length < 2) return null;
+  const abs = []; let off = 0;
+  h.horas.forEach((x, i) => { if (i && x + off < abs[i - 1]) off += 1440; abs.push(x + off); });
+  return { ini: abs[0], fin: abs[abs.length - 1], dur: h.dur, partido: h.horas.length === 4 };
+}
+// filas del sorteo de un día que necesitan persona: con horario y que no son ANTERIOR
+function filasSorteo(d) {
+  const dia = APP.rec.dias[d];
+  if (!dia) return [];
+  return dia.filas.filter(f => SC.up(f.marca) !== "ANTERIOR" && f.horario && tiempos(f.horario));
+}
+// Qué pide una fila del sorteo a quien la tome: tipo (vuelo, carga, percnota), cursos (prefijos de sus vuelos y de
+// la aerolínea de la percnota) y horario absoluto.
+function requisitos(d, f) {
+  const tipo = f.fijo ? (f.fijo.tipo === "CARGA" ? "CARGA" : "PERCNOTA") : "AGENTE DE VUELO";
+  const vs = APP.rec.vuelos[d] || [];
+  const cursos = new Set();
+  for (const a of f.asig || []) { const v = vs.find(x => x.id === a.fid); if (v) cursos.add(SC.up(prefijoDe(v.proyecto))); }
+  if (f.fijo && f.fijo.tipo === "PERC" && f.fijo.cubre && f.fijo.cubre !== "*") cursos.add(SC.up(prefijoDe(f.fijo.cubre)));
+  const t = tiempos(f.horario);
+  return { tipo, cursos: [...cursos], t, codigos: (f.asig || []).map(a => (vs.find(x => x.id === a.fid) || {}).codigo).filter(Boolean) };
+}
+const cursosConocidos = () => new Set(Object.values(cfg().prefijos || {}).map(SC.up));
+// alertas de poner a esta persona en este turno: [["rojo"|"amarillo", texto], ...]
+function evaluar(p, req) {
+  const t = tiposDe(p), cursos = cursosDe(p), out = [], pc = progCfg();
+  if (t.includes("PART TIME") && req.t && req.t.dur > pc.ptMax * 60) out.push(["rojo", `Es part time y el turno dura ${(req.t.dur / 60).toFixed(1)} h (máx. ${pc.ptMax} h).`]);
+  if (t.includes("NO OPERATIVO")) out.push(["amarillo", "Persona NO OPERATIVA: revisa si puede hacer este turno."]);
+  const reales = t.filter(x => TIPOS_P.includes(x));
+  if (req.tipo && !t.includes("TODO") && reales.length && !reales.includes(req.tipo) && !reales.includes("SUPERVISOR"))
+    out.push(["rojo", `No es del grupo ${req.tipo} (es ${reales.join(", ")}).`]);
+  if (req.cursos && req.cursos.length) {
+    if (!cursos.length) out.push(["amarillo", "No tiene cursos registrados: revisar cursos con el equipo de entrenamientos."]);
+    else { const falta = req.cursos.filter(c => !cursos.includes(c)); if (falta.length) out.push(["rojo", `No tiene el curso ${falta.join(", ")}.`]); }
+  }
+  return out;
+}
+const noCumple = (p, req) => { const r = evaluar(p, req).find(a => a[0] === "rojo"); return r ? r[1] : null; };
+// qué hay en la celda de una persona un día
+function infoCelda(pid, iso) {
+  const c = celda(pid, iso) || {};
+  if (c.fila) {
+    const d = iso.slice(8);
+    const f = enMes(iso) && APP.rec.dias[d] ? APP.rec.dias[d].filas.find(x => x.id === c.fila) : null;
+    if (!f || !tiempos(f.horario)) return { tipo: "roto", texto: "turno borrado del sorteo", c };
+    return { tipo: "turno", texto: f.horario, t: tiempos(f.horario), fila: f, req: requisitos(d, f), c, trabaja: true };
+  }
+  const t = SC.norm(c.t || "");
+  if (!t) return { tipo: "vacio", texto: "", c };
+  if (SC.up(t) === "D") return { tipo: "D", texto: "D", c };
+  const ti = tiempos(t);
+  if (ti) return { tipo: "manual", texto: t, t: ti, c, trabaja: true };
+  const aus = progCfg().ausencias.some(a => SC.up(t).startsWith(SC.up(a)));
+  return { tipo: aus ? "ausencia" : "novedad", texto: t, c, trabaja: !aus };
+}
+// validación de toda la programación: alertas por celda y contadores por día
+function validarProg() {
+  const cols = columnasProg(), ps = activas();
+  const celdas = {}, porDia = {};
+  const usadas = {};                                       // fila del sorteo -> personas
+  for (const iso of cols) porDia[iso] = { total: ps.length, turno: 0, disp: 0, desc: 0, nov: 0, sinPersona: 0 };
+  for (const p of ps) {
+    let racha = 0, prev = null, ult = null, huboD = false, libres = 0, bloque = [];
+    const perc = esPercP(p);
+    cols.forEach((iso, ci) => {
+      const inf = infoCelda(p.id, iso), al = [];
+      const k = porDia[iso];
+      if (inf.tipo === "turno" || inf.tipo === "manual") k.turno++;
+      else if (inf.tipo === "vacio") k.disp++;
+      else if (inf.tipo === "D") k.desc++;
+      else k.nov++;
+      if (inf.tipo === "roto") al.push(["rojo", "El turno que tenía ya no está en el sorteo de ese día."]);
+      if (inf.tipo === "turno") {
+        (usadas[`${iso}|${inf.fila.id}`] ||= []).push(p);
+        al.push(...evaluar(p, inf.req));
+      } else if (inf.tipo === "manual") al.push(...evaluar(p, { t: inf.t }));
+      // 12 horas entre la salida del turno anterior y la entrada de este
+      if (inf.t && prev && prev.t) {
+        const libre = 1440 + inf.t.ini - prev.t.fin;
+        const minimo = progCfg().descansoMin;
+        if (libre < minimo * 60) al.push(["rojo", `Solo ${Math.max(0, libre / 60).toFixed(1)} h entre la salida del turno anterior (${prev.texto}) y la entrada de este; deben ser ${minimo} h.`]);
+      }
+      // 6x1: después del descanso, 24 h libres entre la salida del último turno y la entrada del siguiente
+      if (!perc && inf.t && ult && huboD) {
+        const libre = (ci - ult.ci) * 1440 + inf.t.ini - ult.t.fin;
+        if (libre < 24 * 60) al.push(["rojo", `Solo ${Math.max(0, libre / 60).toFixed(1)} h libres desde la salida del último turno antes del descanso (${ult.texto}); deben ser 24 h.`]);
+      }
+      // percnota 4x2: 2 días, 2 noches y 2 libres
+      if (perc && inf.trabaja) {
+        if (bloque.length === 0 && ult && libres < 2) al.push(["amarillo", `Percnota: solo ${libres} día libre antes de este bloque; el ciclo es 2 días, 2 noches y 2 libres.`]);
+        if (inf.t && bloque.length && esNoche(bloque[bloque.length - 1]) && !esNoche(inf.t)) al.push(["amarillo", "Percnota: turno de día después de una noche; el ciclo es 2 días y luego 2 noches."]);
+      }
+      if (inf.trabaja) { bloque.push(inf.t); libres = 0; } else { if (bloque.length) bloque = []; if (inf.tipo === "D" || inf.tipo === "vacio") libres++; }
+      if (inf.tipo === "D") huboD = true;
+      if (inf.t) { ult = { ci, t: inf.t, texto: inf.texto }; huboD = false; }
+      racha = inf.trabaja ? racha + 1 : 0;
+      if (perc && inf.trabaja && racha > 4) al.push(["amarillo", `Percnota: día ${racha} seguido; el ciclo es 4 de trabajo y 2 libres.`]);
+      else if (!perc && inf.trabaja && racha > 6) {
+        if (racha <= 8) al.push(["amarillo", `Día ${racha} seguido sin descanso: descanso corrido.`]);
+        else if (!SC.norm(inf.c.nota || "")) al.push(["rojo", `Día ${racha} seguido sin descanso: pasa de 8, escribe en la nota por qué.`]);
+        else al.push(["amarillo", `Día ${racha} seguido sin descanso (con nota).`]);
+      }
+      celdas[`${p.id}|${iso}`] = { inf, al, racha };
+      prev = inf;
+    });
+  }
+  for (const [k, l] of Object.entries(usadas)) if (l.length > 1)
+    l.forEach(p => celdas[`${p.id}|${k.split("|")[0]}`].al.push(["rojo", `Este turno también lo tiene ${l.filter(x => x !== p).map(x => x.nombre).join(", ")}.`]));
+  const pendientes = {};
+  for (const iso of cols) if (enMes(iso)) {
+    const d = iso.slice(8);
+    pendientes[iso] = filasSorteo(d).filter(f => !usadas[`${iso}|${f.id}`]);
+    porDia[iso].sinPersona = pendientes[iso].length;
+  }
+  return { cols, ps, celdas, porDia, pendientes };
+}
+// quién tiene cada fila del sorteo (para mostrarlo en el sorteo)
+function personaDeFila(d, filaId) {
+  if (!APP.rec.prog) return null;
+  const iso = fechaISO(APP.rec.mes, d);
+  return personas().find(p => !p.baja && (celda(p.id, iso) || {}).fila === filaId) || null;
+}
+
+/* ---------- ubicación automática ---------- */
+function ubicarPersonas() {
+  const cols = columnasProg(), ps = activas(), auto = ps.filter(ubicableAuto), minimo = progCfg().descansoMin * 60;
+  // se rehace solo lo que puso el validador
+  for (const p of ps) for (const iso of cols) if (enMes(iso)) { const c = celda(p.id, iso); if (c && c.auto) ponerCelda(p.id, iso, c.nota ? { nota: c.nota } : null); }
+  const racha = pid => { let n = 0; return (idx) => { n = 0; for (let i = idx - 1; i >= 0; i--) { if (infoCelda(pid, cols[i]).trabaja) n++; else break; } return n; }; };
+  const libre = (p, iso) => { const c = celda(p.id, iso); return !c || (!c.fila && !SC.norm(c.t || "")); };
+  let puestos = 0, corridos = 0, sinPersona = 0;
+  cols.forEach((iso, idx) => {
+    if (!enMes(iso)) return;
+    const d = iso.slice(8);
+    const ya = new Set(ps.map(p => (celda(p.id, iso) || {}).fila).filter(Boolean));
+    const filas = filasSorteo(d).filter(f => !ya.has(f.id)).map(f => ({ f, req: requisitos(d, f) }));
+    const orden = x => (x.req.tipo === "PERCNOTA" ? 0 : x.req.tipo === "CARGA" ? 1 : 2);
+    filas.sort((a, b) => orden(a) - orden(b) || a.req.t.ini - b.req.t.ini);
+    const rachas = Object.fromEntries(ps.map(p => [p.id, racha(p.id)(idx)]));
+    // quien ya completó 6 días descansa (D puesta por el validador)
+    for (const p of auto) if (libre(p, iso) && rachas[p.id] >= 6) ponerCelda(p.id, iso, Object.assign({ t: "D", auto: true }, celda(p.id, iso) && celda(p.id, iso).nota ? { nota: celda(p.id, iso).nota } : {}));
+    const ant = idx > 0 ? cols[idx - 1] : null, sig = cols[idx + 1];
+    const doce = (p, t) => {
+      const a = ant ? infoCelda(p.id, ant) : null;
+      if (a && a.t && 1440 + t.ini - a.t.fin < minimo) return false;
+      const s = sig ? infoCelda(p.id, sig) : null;
+      if (s && s.t && 1440 + s.t.ini - t.fin < minimo) return false;
+      return true;
+    };
+    const puntaje = (p, x) => {
+      let s = 0;
+      const a = ant ? infoCelda(p.id, ant) : null;
+      if (a && a.t) {
+        if (SC.up(a.texto).replace(/\s+/g, "") === SC.up(x.f.horario).replace(/\s+/g, "")) s += 100;
+        if (a.req && a.req.tipo === x.req.tipo) s += 30;
+        const dif = Math.abs(a.t.ini - x.req.t.ini);
+        if (dif <= 60) s += 20; else if (dif <= 180) s += 10;
+      }
+      const t = tiposDe(p);
+      if (t.includes(x.req.tipo)) s += 15;                    // primero los de ese grupo
+      if (t.includes("TODO")) s -= 2;
+      if (evaluar(p, x.req).length) s -= 8;                   // con avisos (sin cursos registrados) solo si hace falta
+      s -= rachas[p.id];
+      return s;
+    };
+    for (const x of filas) {
+      let cand = auto.filter(p => libre(p, iso) && !noCumple(p, x.req) && doce(p, x.req.t));
+      let corrido = false;
+      if (!cand.length) {                                      // corre un descanso: hasta 8 días seguidos
+        cand = auto.filter(p => { const c = celda(p.id, iso); return c && c.auto && c.t === "D" && rachas[p.id] < 8 && !noCumple(p, x.req) && doce(p, x.req.t); });
+        corrido = true;
+      }
+      if (!cand.length) { sinPersona++; continue; }
+      cand.sort((a, b) => puntaje(b, x) - puntaje(a, x));
+      const p = cand[0], nota = (celda(p.id, iso) || {}).nota;
+      ponerCelda(p.id, iso, Object.assign({ fila: x.f.id, auto: true }, nota ? { nota } : {}));
+      puestos++; if (corrido) corridos++;
+    }
+  });
+  return { puestos, corridos, sinPersona };
+}
+
+/* ---------- pantalla ---------- */
+function seleccionadas() {
+  const sl = APP.progSel; if (!sl) return [];
+  if (!sl.hasta) return [sl.iso];
+  const cols = columnasProg(), a = cols.indexOf(sl.iso), b = cols.indexOf(sl.hasta);
+  return cols.slice(Math.min(a, b), Math.max(a, b) + 1);
+}
+function aplicarSel(fn) {                        // aplica una acción a todas las celdas seleccionadas
+  const pid = APP.progSel.pid, isos = seleccionadas();
+  cambioProg(() => isos.forEach(iso => fn(pid, iso, celda(pid, iso) || {})));
+}
+// Menú al hacer clic en una celda: descanso, vaciar, escribir y nota.
+function menuCelda() {
+  document.querySelectorAll(".menu-p").forEach(x => x.remove());
+  if (!APP.progMenu || !APP.progSel) return;
+  APP.progMenu = false;
+  const td = document.querySelector(`td.pc[data-p="${APP.progSel.pid}"][data-iso="${APP.progSel.hasta || APP.progSel.iso}"]`);
+  if (!td) return;
+  const n = seleccionadas().length;
+  const m = document.createElement("div");
+  m.className = "menu-p";
+  m.innerHTML = `${n > 1 ? `<div class="menu-t">${n} días seleccionados</div>` : ""}
+    <button data-m="D"><b>D</b> Descanso${n > 1 ? ` (${n} días)` : ""}</button>
+    <button data-m="vaciar">Vaciar</button>
+    <button data-m="escribir">Escribir…</button>
+    <button data-m="nota">Nota…</button>
+    <div class="menu-t">Mayús + clic en otra celda de la persona para elegir varios días</div>`;
+  document.body.appendChild(m);
+  const r = td.getBoundingClientRect();
+  m.style.left = Math.min(r.right + 4, innerWidth - m.offsetWidth - 8) + "px";
+  m.style.top = Math.min(r.top, innerHeight - m.offsetHeight - 8) + "px";
+  m.onclick = e => {
+    const b = e.target.closest("[data-m]"); if (!b) return;
+    m.remove();
+    if (b.dataset.m === "D") aplicarSel((pid, iso, c) => ponerCelda(pid, iso, { t: "D", nota: c.nota }));
+    else if (b.dataset.m === "vaciar") aplicarSel((pid, iso, c) => ponerCelda(pid, iso, { nota: c.nota }));
+    else if (b.dataset.m === "escribir") escribirCelda(APP.progSel.pid, APP.progSel.iso, seleccionadas());
+    else { const t = $("#notaP"); if (t) { t.focus(); t.scrollIntoView({ block: "center" }); } }
+  };
+  setTimeout(() => document.addEventListener("pointerdown", function fuera(ev) {
+    if (!m.contains(ev.target)) { m.remove(); document.removeEventListener("pointerdown", fuera); }
+  }), 0);
+}
+document.addEventListener("keydown", e => { if (e.key === "Escape") document.querySelectorAll(".menu-p").forEach(x => x.remove()); });
+// "05:30 A 07:00 15:00 A 22:00" -> "05:30–07:00 / 15:00–22:00"
+function corto(texto) {
+  const h = SC.leerHorario(texto, false, cfg());
+  if (!h.valido || !h.horas) return texto;
+  const hh = h.horas.map(m => SC.hhmm(m));
+  const base = hh.length === 4 ? `${hh[0]}–${hh[1]} / ${hh[2]}–${hh[3]}` : `${hh[0]}–${hh[1]}`;
+  const resto = SC.norm(SC.up(texto).replace(/\d{1,2}[:.]\d{2}/g, "").replace(/\b(A|Y|-|\/)+\b/g, " ").replace(/[\/\-]+/g, " "));
+  return resto ? `${base} ${resto}` : base;
+}
+// Envuelve un cambio de la programación: guarda la copia para Deshacer, guarda y redibuja.
+function cambioProg(fn) {
+  APP.undo.push({ prog: clon(progRec()) });
+  if (APP.undo.length > 60) APP.undo.shift();
+  fn(); guardar(); render();
+}
+// Etiquetas (grupo o cursos) de una persona, con clic para quitar y [+] para agregar.
+function htmlTags(p, campo) {
+  const l = campo === "tipos" ? (p.tipos || []) : (p.cursos || []);
+  return l.map(t => `<span class="tag-p ${campo === "cursos" ? "curso" : ESPECIALES.includes(SC.up(t)) ? "esp" : "tipo"}" title="Clic para quitar" data-quitartag="${esc(t)}" data-campo="${campo}">${esc(t)}</span>`).join("") +
+    (campo === "cursos" && !l.length ? `<span class="sin-cursos" title="Puede hacer vuelos, con aviso: revisar cursos con el equipo de entrenamientos">sin cursos</span>` : "") +
+    `<button class="tag-mas" data-mastag="${campo}" title="${campo === "tipos" ? "Agregar grupo de personal" : "Agregar curso"}">+</button>`;
+}
+// Pantalla Programación: encabezado, ajustes, detalle de la celda, plantilla con paneles fijos, contadores y bandeja.
+function renderProg(main) {
+  if (!APP.rec.prog) APP.rec.prog = { celdas: {} };
+  const V = validarProg();
+  const { cols, ps, celdas, porDia, pendientes } = V;
+  const fmt = iso => `${+iso.slice(8)}/${+iso.slice(5, 7)}`;
+  const totPend = Object.values(pendientes).reduce((s, l) => s + l.length, 0);
+  const cab = cols.map(iso => `<th class="pd ${enMes(iso) ? "" : "previa"}" data-iso="${iso}" title="${enMes(iso) ? "" : "Semana anterior al mes: se escribe a mano"}">
+      <span class="dd">${DSEM_L[dowISO(iso)].slice(0, 3)}</span><b>${fmt(iso)}</b>${enMes(iso) && pendientes[iso].length ? `<i class="pend" title="${pendientes[iso].length} turno(s) sin persona">${pendientes[iso].length}</i>` : ""}</th>`).join("");
+  let rojos = 0, amarillos = 0;
+  const selIsos = seleccionadas();
+  const filas = ps.map((p, i) => {
+    const tds = cols.map(iso => {
+      const x = celdas[`${p.id}|${iso}`], inf = x.inf, c = inf.c || {};
+      const r = x.al.some(a => a[0] === "rojo"), am = !r && x.al.length;
+      if (r) rojos++; else if (am) amarillos++;
+      const tipoT = inf.tipo === "turno" ? (inf.req.tipo === "CARGA" ? "tc" : inf.req.tipo === "PERCNOTA" ? "tp" : "tv") : "";
+      const cls = ["pc", inf.tipo, tipoT, c.auto ? "auto" : "", r ? "err" : am ? "warn" : "", enMes(iso) ? "" : "previa",
+        APP.progSel && APP.progSel.pid === p.id && selIsos.includes(iso) ? "sel" : ""].join(" ");
+      const tit = [inf.tipo === "turno" ? `${inf.req.tipo.toLowerCase()} · ${inf.texto}${inf.req.codigos.length ? "\nVuelos: " + inf.req.codigos.join(", ") : ""}${c.auto ? "\nLo puso el validador" : ""}` : inf.texto,
+        ...x.al.map(a => (a[0] === "rojo" ? "✖ " : "⚠ ") + a[1]), c.nota ? "Nota: " + c.nota : ""].filter(Boolean).join("\n");
+      const txt = inf.tipo === "turno" || inf.tipo === "manual" ? corto(inf.texto) : inf.texto;
+      return `<td class="${cls}" data-p="${p.id}" data-iso="${iso}" title="${esc(tit)}">${esc(txt)}${c.nota ? `<i class="nota-i"></i>` : ""}</td>`;
+    }).join("");
+    return `<tr><td class="pn num">${i + 1}</td><td class="pnom" data-editp="${p.id}" title="Clic para editar los datos de la persona">${esc(p.nombre || "(sin nombre)")}<small>${esc([p.posicion, p.grupo].filter(Boolean).join(" · "))}</small></td>
+      <td class="ptipo" data-tagsp="${p.id}">${htmlTags(p, "tipos")}</td><td class="pcur" data-tagsp="${p.id}">${htmlTags(p, "cursos")}</td>${tds}</tr>`;
+  }).join("");
+  const fila = (t, k, malo) => `<tr class="cont-p"><td class="pn"></td><td class="pnom" colspan="3">${t}</td>${cols.map(iso => `<td class="num ${malo && porDia[iso][k] ? "malo" : ""}">${k === "sinPersona" && !enMes(iso) ? "" : porDia[iso][k]}</td>`).join("")}</tr>`;
+  // bandeja: los turnos del sorteo de cada día que aún no tienen persona, debajo de su día
+  const bandeja = cols.map(iso => {
+    if (!enMes(iso)) return `<td class="bj previa"></td>`;
+    const ord = rq => (rq.tipo === "PERCNOTA" ? 0 : rq.tipo === "CARGA" ? 1 : 2);
+    const chips = pendientes[iso].map(f => ({ f, rq: requisitos(iso.slice(8), f) }))
+      .sort((a, b) => ord(a.rq) - ord(b.rq) || a.rq.t.ini - b.rq.t.ini).map(({ f, rq }) => {
+      const k = rq.tipo === "CARGA" ? "tc" : rq.tipo === "PERCNOTA" ? "tp" : "tv";
+      return `<span class="chip-t ${k}" data-fila="${f.id}" data-iso="${iso}" title="${esc(`${rq.tipo.toLowerCase()} · ${f.horario}${rq.codigos.length ? "\nVuelos: " + rq.codigos.join(", ") : ""}\nArrástralo a una persona de esta columna`)}">${esc(corto(f.horario))}</span>`;
+    }).join("");
+    return `<td class="bj" data-iso="${iso}"><div class="bj-l">${chips || `<span class="bj-ok" title="Todos los turnos de este día tienen persona">✓</span>`}</div>${pendientes[iso].length > 5 ? `<small class="bj-n">${pendientes[iso].length} turnos</small>` : ""}</td>`;
+  }).join("");
+  const sel = APP.progSel && celdas[`${APP.progSel.pid}|${APP.progSel.iso}`];
+  const pSel = sel && ps.find(p => p.id === APP.progSel.pid);
+  main.innerHTML = `${avisoHist()}
+  <div class="cab-dia"><h2>Programación de ${esc(nombreMes(APP.rec.mes))}</h2>
+    <span class="sub">${esc(APP.rec.base)} · ${ps.length} personas · ${totPend ? `<b class="malo">${totPend} turnos sin persona</b>` : "todos los turnos tienen persona"}${rojos ? ` · <b class="malo">${rojos} celdas con error</b>` : ""}${amarillos ? ` · ${amarillos} avisos` : ""}</span>
+    <span class="acciones"><button class="btn claro" id="bAddPersona">Agregar persona</button><button class="btn claro" id="bPersonal" title="Un solo Excel con el personal de todas las bases (columna BASE)">Personal de todas las bases</button><button class="btn claro" id="bImpProg">Importar programación (Excel)</button><button class="btn claro" id="bExpProg">Exportar programación</button></span></div>
+  <div class="cfg-p">Descanso mínimo entre turnos <input type="number" id="cfgDesc" min="0" max="24" step="0.5" value="${progCfg().descansoMin}"> h
+    <span title="Horas máximas de un turno para las personas PART TIME">· Part time: máximo <input type="number" id="cfgPT" min="1" max="12" step="0.5" value="${progCfg().ptMax}"> h por turno</span>
+    <label class="foco-sw" title="Resalta la fila y la columna de la celda seleccionada, para no perderse"><input type="checkbox" id="cfgFoco" ${APP.focoP === false ? "" : "checked"}> Celda de foco</label>
+    <a href="#" id="bPasos">${APP.verPasos ? "Ocultar ayuda" : "¿Cómo funciona?"}</a></div>
+  <ol class="pasos-p" ${APP.verPasos ? "" : "hidden"}>
+    <li><b>Arma los turnos</b> en el sorteo de cada día.</li>
+    <li>Aparecen abajo, en <b>Turnos por asignar</b>, debajo de su día.</li>
+    <li><b>Ubícalos automáticamente</b> o arrástralos a la persona, en la misma columna.</li>
+    <li>Ajusta: arrastra una celda a otra persona, devuélvela a la bandeja, o haz doble clic para escribir (D, INC, curso…).</li>
+  </ol>
+  <div class="leyenda-p"><span class="pc tv">Vuelo</span><span class="pc tc">Carga</span><span class="pc tp">Percnota</span><span class="pc tv auto">Puesto por el validador</span><span class="pc D">D Descanso</span><span class="pc novedad">Novedad</span><span class="pc warn">Aviso</span><span class="pc err">Error</span><span class="pc previa">Semana anterior (a mano)</span></div>
+  ${ps.length ? "" : `<div class="panel" style="padding:16px;margin-bottom:12px">Primero agrega las personas de ${esc(APP.rec.base)} con <b>Agregar persona</b>. Quedan guardadas para todos los meses.</div>`}
+${sel ? `<div class="det-p panel"><h3>${esc(pSel.nombre)} · ${selIsos.length > 1 ? `${fmt(selIsos[0])} a ${fmt(selIsos[selIsos.length - 1])} (${selIsos.length} días)` : `${DSEM_L[dowISO(APP.progSel.iso)].toLowerCase()} ${fmt(APP.progSel.iso)}`} <span>${sel.racha ? `${sel.racha} día(s) seguidos trabajando` : ""}</span></h3>
+     <div class="det-cuerpo">
+       <div class="det-info"><p>${sel.inf.tipo === "turno" ? `Turno del sorteo <b>${esc(sel.inf.texto)}</b> (${esc(sel.inf.req.tipo.toLowerCase())}${sel.inf.req.codigos.length ? ": " + esc(sel.inf.req.codigos.join(", ")) : ""})${sel.inf.c.auto ? " · lo puso el validador" : ""}` : sel.inf.texto ? `<b>${esc(sel.inf.texto)}</b>` : "Sin asignar"}</p>
+       ${sel.al.map(a => `<p class="${a[0] === "rojo" ? "malo" : "aviso-am"}">${esc(a[1])}</p>`).join("")}</div>
+       <textarea id="notaP" rows="2" placeholder="Nota del día: novedades, por qué se corrió el descanso…">${esc(sel.inf.c.nota || "")}</textarea>
+       <div class="det-bot"><button class="btn claro" id="bPD">Descanso (D)</button><button class="btn claro" id="bPVaciar">Vaciar</button><button class="btn claro" id="bPEditar">Escribir…</button><button class="btn claro" id="bPCerrar">Cerrar</button></div>
+     </div></div>` : `<div class="det-p panel det-vacio">Haz clic en una celda de la plantilla para ver su detalle, escribir una nota o ponerle descanso.</div>`}
+  <div class="grid-p" id="gridP"><table class="prog"><thead><tr><th class="pn">#</th><th class="pnom">Persona</th><th class="ptipo">Grupo de personal</th><th class="pcur">Cursos</th>${cab}</tr></thead>
+    <tbody>${filas}</tbody>
+    <tbody class="conts">${fila("Personas con turno", "turno")}${fila("Disponibles (sin asignar)", "disp")}${fila("Descansando (D)", "desc")}${fila("Con novedad", "nov")}${fila("Total de personas", "total")}</tbody>
+    <tfoot><tr class="bandeja" id="bandeja"><td class="pn"></td><td class="pnom" colspan="3"><b>Turnos por asignar</b><small>${totPend} sin persona · arrástralos hacia arriba</small>
+      <button class="btn prim" id="bUbicar" ${ps.length && totPend ? "" : "disabled"}>Ubicar turnos automáticamente</button></td>${bandeja}</tr></tfoot></table></div>
+`;
+  bindProg(V);
+  const g = $("#gridP");
+  ajustarAltoGrid();
+  if (APP.progScroll) { g.scrollLeft = APP.progScroll.x; g.scrollTop = APP.progScroll.y; }
+  marcarFoco();
+  menuCelda();
+}
+/* la plantilla ocupa hasta el borde inferior de la ventana: así solo se desplaza la matriz
+   y quedan quietos el encabezado de fechas, las columnas de nombre, grupo y cursos, y la bandeja */
+function ajustarAltoGrid() {
+  const g = $("#gridP"); if (!g) return;
+  const arriba = g.getBoundingClientRect().top + window.scrollY;
+  g.style.height = Math.max(360, window.innerHeight - arriba - 14) + "px";
+  window.scrollTo(0, 0);
+}
+window.addEventListener("resize", () => { if (APP.dia === "PROG") ajustarAltoGrid(); });
+/* celda de foco: fila y columna de la celda seleccionada resaltadas */
+function marcarFoco() {
+  const g = $("#gridP"); if (!g) return;
+  g.querySelectorAll(".foco-f,.foco-c,.foco-x").forEach(x => x.classList.remove("foco-f", "foco-c", "foco-x"));
+  if (APP.focoP === false || !APP.progSel) return;
+  const { pid, iso } = APP.progSel, hasta = APP.progSel.hasta || iso;
+  const td = g.querySelector(`td.pc[data-p="${pid}"][data-iso="${iso}"]`); if (!td) return;
+  td.parentElement.classList.add("foco-f");
+  const [a, b] = [iso, hasta].sort();
+  g.querySelectorAll("[data-iso]").forEach(x => { if (x.dataset.iso >= a && x.dataset.iso <= b && !x.classList.contains("chip-t")) x.classList.add("foco-c"); });
+  g.querySelectorAll(`td.pc[data-p="${pid}"]`).forEach(x => { if (x.dataset.iso >= a && x.dataset.iso <= b) x.classList.add("foco-x"); });
+}
+// Conecta los eventos de la Programación: ubicar, importar, exportar, clics en celdas y etiquetas, arrastre desde la bandeja.
+function bindProg(V) {
+  const g = $("#gridP");
+  $("#cfgFoco").onchange = e => { APP.focoP = e.target.checked; marcarFoco(); };
+  $("#bPasos").onclick = ev => { ev.preventDefault(); APP.verPasos = !APP.verPasos; render(); };
+  const guardaScroll = () => { APP.progScroll = { x: g.scrollLeft, y: g.scrollTop }; };
+  g.addEventListener("scroll", guardaScroll);
+  $("#bAddPersona").onclick = () => editarPersona(null);
+  $("#bUbicar").onclick = async () => {
+    const html = `<p>El validador reparte los turnos por asignar de todo el mes. Respeta grupo, cursos y part time; 12 h entre turnos de días seguidos; en 6x1, 24 h libres después del último turno antes del descanso y el descanso corrido solo hasta el día 8; en percnota, el ciclo 2 días, 2 noches y 2 libres.</p>
+      <label class="fila-f"><input type="radio" name="metodo" value="opt" checked> <b>Óptimo (HiGHS)</b>: busca la mejor combinación de todo el mes. Tarda hasta
+        <select id="optSeg"><option value="30">30 s</option><option value="60" selected>1 min</option><option value="180">3 min</option></select></label>
+      <label class="fila-f"><input type="radio" name="metodo" value="rapido"> <b>Rápido</b>: decide día por día; no garantiza la mejor combinación.</label>
+      <p class="nota">Lo que pusiste o moviste a mano no se toca. Lo que había puesto el validador antes se vuelve a calcular. Después puedes mover o escribir lo que necesites.</p>`;
+    let metodo = "opt", seg = 60;
+    const pr = dialogo("Ubicar turnos automáticamente", html, [{ t: "Cancelar" }, { t: "Ubicar", prim: true }]);
+    document.querySelectorAll('input[name="metodo"]').forEach(x => x.onchange = () => { metodo = x.value; });
+    $("#optSeg").onchange = e => { seg = +e.target.value; };
+    if (await pr !== 1) return;
+    let r;
+    if (metodo === "rapido") { cambioProg(() => { r = ubicarPersonas(); }); }
+    else {
+      const b = $("#bUbicar"); b.disabled = true; b.textContent = `Calculando… (hasta ${seg} s)`;
+      const antes = clon(progRec());
+      try { r = await ubicarOptimo(seg, (i, n) => { b.textContent = `Calculando semana ${i} de ${n}…`; }); }
+      catch (e) { console.error(e); b.disabled = false; toast(`No se pudo ubicar con HiGHS (${e.message}). Prueba el método rápido.`); render(); return; }
+      APP.undo.push({ prog: antes }); if (APP.undo.length > 60) APP.undo.shift();
+      guardar(); render();
+    }
+    toast(`${r.puestos} turnos ubicados${r.corridos ? `, ${r.corridos} con descanso corrido` : ""}${r.sinPersona ? `; ${r.sinPersona} siguen sin persona disponible` : ""}${r.metodo ? ` · ${r.metodo === "HiGHS" ? `HiGHS: ${/Optimal/i.test(r.estado) ? "óptimo en cada semana" : "mejor solución en el tiempo"}` : "se usó el método rápido, que dio mejor resultado"} (${r.segundos} s)` : ""}.`);
+  };
+  $("#bExpProg").onclick = exportarProg;
+  $("#bImpProg").onclick = () => $("#fProg").click();
+  $("#bPersonal").onclick = menuPersonal;
+  const cfgN = (k, el) => el.onchange = () => { const v = +el.value; if (!(v >= 0)) return; APP.reglas.progCfg = Object.assign({}, APP.reglas.progCfg || {}, { [k]: v }); guardarReglas(); render(); };
+  cfgN("descansoMin", $("#cfgDesc")); cfgN("ptMax", $("#cfgPT"));
+  g.addEventListener("click", e => {
+    const ed = e.target.closest("[data-editp]"); if (ed) { editarPersona(ed.dataset.editp); return; }
+    const qt = e.target.closest("[data-quitartag]");
+    if (qt) { const p = personas().find(x => x.id === qt.closest("[data-tagsp]").dataset.tagsp); const k = qt.dataset.campo; p[k] = (p[k] || []).filter(t => t !== qt.dataset.quitartag); if (k === "tipos" && !p.tipos.length) p.tipos = ["TODO"]; guardarReglas(); render(); return; }
+    const mt = e.target.closest("[data-mastag]"); if (mt) { agregarTag(mt.closest("[data-tagsp]").dataset.tagsp, mt.dataset.mastag); return; }
+  });
+  g.addEventListener("dblclick", e => { const td = e.target.closest("td.pc"); if (td) escribirCelda(td.dataset.p, td.dataset.iso); });
+  const nota = $("#notaP");
+  if (nota) nota.onchange = () => { const { pid, iso } = APP.progSel; cambioProg(() => { ponerCelda(pid, iso, Object.assign({}, celda(pid, iso) || {}, { nota: SC.norm(nota.value) || undefined })); }); };
+  if ($("#bPD")) $("#bPD").onclick = () => aplicarSel((pid, iso, c) => ponerCelda(pid, iso, { t: "D", nota: c.nota }));
+  if ($("#bPVaciar")) $("#bPVaciar").onclick = () => aplicarSel((pid, iso, c) => ponerCelda(pid, iso, { nota: c.nota }));
+  if ($("#bPEditar")) $("#bPEditar").onclick = () => escribirCelda(APP.progSel.pid, APP.progSel.iso, seleccionadas());
+  if ($("#bPCerrar")) $("#bPCerrar").onclick = () => { APP.progSel = null; render(); };
+  // arrastrar: turnos de la bandeja y celdas
+  g.addEventListener("pointerdown", e => {
+    const chip = e.target.closest(".chip-t"), td = e.target.closest("td.pc");
+    if ((!chip && !td) || e.button !== 0) return;
+    const origen = chip ? { fila: chip.dataset.fila, iso: chip.dataset.iso } : { pid: td.dataset.p, iso: td.dataset.iso };
+    const x0 = e.clientX, y0 = e.clientY;
+    let fant = null;
+    const limpiar = () => document.querySelectorAll(".pc.sobre,.bj.sobre,.pd.sobre").forEach(x => x.classList.remove("sobre"));
+    const mover = ev => {
+      if (!fant && Math.hypot(ev.clientX - x0, ev.clientY - y0) < 6) return;
+      if (!fant) {
+        if (td && !celda(origen.pid, origen.iso)) { quitar(); return; }
+        fant = document.createElement("div"); fant.className = "fant-p"; fant.textContent = (chip || td).textContent.trim().slice(0, 40); document.body.appendChild(fant);
+        const th = g.querySelector(`th.pd[data-iso="${origen.iso}"]`); if (th) th.classList.add("sobre");
+      }
+      fant.style.left = ev.clientX + 12 + "px"; fant.style.top = ev.clientY - 10 + "px";
+      document.querySelectorAll(".pc.sobre,.bj.sobre").forEach(x => x.classList.remove("sobre"));
+      const bajo = document.elementFromPoint(ev.clientX, ev.clientY);
+      const dst = bajo && (bajo.closest("td.pc") || bajo.closest("td.bj"));
+      if (dst && dst.dataset.iso === origen.iso) dst.classList.add("sobre");
+      // desplaza la tabla si el puntero está en el borde
+      const r = g.getBoundingClientRect();
+      if (ev.clientY < r.top + 40) g.scrollTop -= 18; else if (ev.clientY > r.bottom - 40) g.scrollTop += 18;
+    };
+    const quitar = () => { removeEventListener("pointermove", mover); removeEventListener("pointerup", soltar); if (fant) fant.remove(); limpiar(); };
+    const soltar = ev => {
+      const movio = !!fant;
+      quitar();
+      if (!movio) {
+        if (td) {
+          if (ev.shiftKey && APP.progSel && APP.progSel.pid === td.dataset.p) APP.progSel = { pid: APP.progSel.pid, iso: APP.progSel.iso, hasta: td.dataset.iso };
+          else APP.progSel = { pid: td.dataset.p, iso: td.dataset.iso };
+          APP.progMenu = true; guardaScroll(); render();
+        }
+        return;
+      }
+      const bajo = document.elementFromPoint(ev.clientX, ev.clientY);
+      const dst = bajo && bajo.closest("td.pc"), aBandeja = bajo && bajo.closest("#bandeja");
+      if (aBandeja && td) { cambioProg(() => ponerCelda(origen.pid, origen.iso, { nota: (celda(origen.pid, origen.iso) || {}).nota })); return; }
+      if (!dst) return;
+      if (dst.dataset.iso !== origen.iso) { toast("Ese turno es de otro día: suéltalo en la columna de su mismo día."); return; }
+      if (td && dst.dataset.p === origen.pid) return;
+      const dc = celda(dst.dataset.p, dst.dataset.iso);
+      if (!td && dc && (dc.fila || (SC.norm(dc.t || "") && !dc.auto))) { toast("Esa persona ya tiene algo ese día. Vacía la celda o suelta el turno en otra persona."); return; }
+      cambioProg(() => {
+        const notaDst = (dc || {}).nota;
+        if (td) {                                            // mover / intercambiar entre personas
+          const oc = celda(origen.pid, origen.iso);
+          ponerCelda(origen.pid, origen.iso, dc && (dc.fila || dc.t) ? Object.assign({}, dc, { auto: false, nota: oc.nota }) : { nota: oc.nota });
+          ponerCelda(dst.dataset.p, dst.dataset.iso, Object.assign({}, oc, { auto: false, nota: notaDst }));
+        } else ponerCelda(dst.dataset.p, dst.dataset.iso, { fila: origen.fila, auto: false, nota: notaDst });
+      });
+      const x = validarProg().celdas[`${dst.dataset.p}|${dst.dataset.iso}`];
+      const r = x && x.al.find(a => a[0] === "rojo"); if (r) toast("Quedó con error: " + r[1]);
+    };
+    addEventListener("pointermove", mover); addEventListener("pointerup", soltar);
+  });
+}
+// Pide un texto y lo escribe en la celda o celdas seleccionadas (D, VAC, un horario o una novedad).
+async function escribirCelda(pid, iso, varios) {
+  const c = celda(pid, iso) || {};
+  const inf = infoCelda(pid, iso);
+  const html = `<p>Escribe un horario (05:30 A 15:30, partido o con notas como PAX), <b>D</b> para descanso, o una novedad (INC, VACACIONES, CURSO…). Vacío = sin asignar.</p>
+    <input id="txtP" style="width:100%;padding:6px" value="${esc(inf.tipo === "turno" ? "" : c.t || "")}" placeholder="${esc(inf.tipo === "turno" ? "Hoy tiene el turno " + inf.texto + " del sorteo" : "")}">`;
+  if (await dialogo("Escribir en la celda", html, [{ t: "Cancelar" }, { t: "Guardar", prim: true }]) !== 1) return;
+  const t = SC.norm($("#txtP").value);
+  const isos = varios && varios.length > 1 ? varios : [iso];
+  cambioProg(() => isos.forEach(x => { const cx = celda(pid, x) || {}; const ix = infoCelda(pid, x);
+    ponerCelda(pid, x, t ? { t: SC.up(t) === "D" ? "D" : t, nota: cx.nota } : (ix.tipo === "turno" ? cx : { nota: cx.nota })); }));
+}
+// Agrega una etiqueta de grupo o de curso a una persona (menú con las conocidas o texto libre).
+async function agregarTag(pid, campo) {
+  const p = personas().find(x => x.id === pid);
+  const actuales = (campo === "tipos" ? tiposDe(p) : cursosDe(p));
+  const chk = t => `<label class="fila-f" style="display:inline-flex;margin:2px 10px 2px 0"><input type="checkbox" value="${esc(t)}" ${actuales.includes(t) ? "checked" : ""}> ${esc(t)}</label>`;
+  let html;
+  if (campo === "tipos") html = `<p>${TIPOS_TODOS.map(chk).join("")}</p>
+    <p class="nota">TODO = puede hacer cualquier grupo. SUPERVISOR y NO OPERATIVO no reciben turnos automáticos: se les ponen a mano (al NO OPERATIVO, con aviso). PART TIME = turnos de máximo ${progCfg().ptMax} h.</p>`;
+  else {
+    const lista = [...new Set([...cursosConocidos(), ...personas().flatMap(cursosDe)])].sort();
+    html = `<p>${lista.map(chk).join("")}</p><label>Otro curso</label><input id="tagNueva" style="width:100%;padding:6px" placeholder="Ej. AEROMEXICO">
+      <p class="nota">Sin cursos, la persona puede hacer vuelos, pero sale el aviso "revisar cursos con el equipo de entrenamientos".</p>`;
+  }
+  if (await dialogo(`${campo === "tipos" ? "Grupo de personal" : "Cursos"} de ${p.nombre || "la persona"}`, html, [{ t: "Cancelar" }, { t: "Guardar", prim: true }]) !== 1) return;
+  const marcadas = [...$("#dlgCuerpo").querySelectorAll("input[type=checkbox]:checked")].map(c => c.value);
+  const nueva = $("#tagNueva") ? SC.up(SC.norm($("#tagNueva").value)) : "";
+  p[campo] = [...new Set([...marcadas, ...(nueva ? nueva.split(/[,;\-]+/).map(x => x.trim()).filter(Boolean) : [])])];
+  if (campo === "tipos" && !p.tipos.length) p.tipos = ["TODO"];
+  guardarReglas(); render();
+}
+// Formulario para crear o editar una persona (datos, grupo, cursos, part time, baja).
+async function editarPersona(pid) {
+  const p = pid ? personas().find(x => x.id === pid) : { id: uid(), tipos: ["TODO"], cursos: [] };
+  const campos = [["codigo", "Código empresarial"], ["cedula", "Cédula"], ["nombre", "Apellidos y nombre"], ["ceco", "CECO"], ["obs", "Observaciones"], ["contrato", "Tipo de contrato"], ["grupo", "Grupo"], ["posicion", "Posición"]];
+  const html = campos.map(([k, l]) => `<label>${l}</label><input data-k="${k}" value="${esc(p[k] || "")}" style="width:100%;padding:5px;margin-bottom:6px">`).join("") +
+    `<p class="nota">El grupo de personal y los cursos se cambian en sus columnas (clic en uno para quitarlo, + para agregar).</p>`;
+  const bot = pid ? [{ t: "Cancelar" }, { t: "Dar de baja" }, { t: "Guardar", prim: true }] : [{ t: "Cancelar" }, { t: "Agregar", prim: true }];
+  const r = await dialogo(pid ? "Editar persona" : "Agregar persona", html, bot);
+  if (r <= 0) return;
+  if (pid && r === 1) {
+    if (await dialogo("Dar de baja", `<p>${esc(p.nombre)} deja de aparecer en la programación de este y los próximos meses. Sus datos no se borran.</p>`, [{ t: "Cancelar" }, { t: "Dar de baja", prim: true }]) !== 1) return;
+    p.baja = new Date().toISOString(); guardarReglas(); render(); return;
+  }
+  $("#dlgCuerpo").querySelectorAll("input[data-k]").forEach(i => { p[i.dataset.k] = SC.norm(i.value); });
+  if (!p.nombre) { toast("Falta el nombre."); return; }
+  if (!pid) personas().push(p);
+  guardarReglas(); render();
+}
+// Exporta la programación del mes a Excel.
+async function exportarProg() {
+  const buf = await libroProg();
+  return entregar(buf, `PROG_${APP.rec.base}_${APP.rec.mes}.xlsx`, APP.rec.base, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+}
+// Libro ExcelJS de la programación: una fila por persona y una columna por día, con contadores y notas.
+async function libroProg() {
+  const V = validarProg();
+  const wb = new ExcelJS.Workbook();
+  const ws = wb.addWorksheet(`PROG_${APP.rec.base}`, { views: [{ state: "frozen", xSplit: 9, ySplit: 2 }] });
+  const enc = ["CODIGO EMPRESARIAL", "CEDULA", "APELLIDOS Y NOMBRE ", "CECO", "OBSERVACIONES", "TIPO DE CONTRATO", "GRUPO", "POSICIÓN", "HABILITACIONES/CURSOS"];
+  const anchos = [16, 13, 34, 16, 30, 14, 16, 18, 22];
+  anchos.forEach((w, i) => { ws.getColumn(i + 1).width = w; });
+  V.cols.forEach((iso, j) => {
+    ws.getColumn(10 + j).width = 15;
+    const c1 = ws.getRow(1).getCell(10 + j); c1.value = new Date(iso + "T00:00:00Z"); c1.numFmt = "dd/mm/yyyy";
+    ws.getRow(2).getCell(10 + j).value = DSEM_L[dowISO(iso)];
+  });
+  enc.forEach((t, i) => { ws.getRow(2).getCell(i + 1).value = t; });
+  for (const r of [1, 2]) ws.getRow(r).eachCell(c => { c.font = { bold: true, color: { argb: "FFFFFFFF" } }; c.fill = relleno(C.marino); c.alignment = { horizontal: "center", vertical: "middle", wrapText: true }; });
+  V.ps.forEach((p, i) => {
+    const row = ws.getRow(3 + i);
+    [p.codigo, p.cedula, p.nombre, p.ceco, p.obs, p.contrato, p.grupo || (p.tipos || []).join("/"), p.posicion, (p.cursos || []).join("-")].forEach((v, k) => { row.getCell(k + 1).value = v || null; });
+    V.cols.forEach((iso, j) => {
+      const x = V.celdas[`${p.id}|${iso}`], cel = row.getCell(10 + j);
+      cel.value = x.inf.texto || null;
+      cel.alignment = { horizontal: "center" };
+      const notas = [x.inf.c && x.inf.c.nota, ...x.al.filter(a => a[0] === "rojo").map(a => a[1])].filter(Boolean);
+      if (notas.length) cel.note = notas.join("\n");
+    });
+  });
+  const base = 3 + V.ps.length + 2;
+  [["TURNOS DISPONIBLES", "disp"], ["DESCANSOS DEL DÍA", "desc"], ["PERSONAS CON TURNO", "turno"], ["CON NOVEDAD", "nov"], ["TURNOS DEL SORTEO SIN PERSONA", "sinPersona"]].forEach(([t, k], i) => {
+    const row = ws.getRow(base + i);
+    row.getCell(3).value = t; row.getCell(3).font = { bold: true };
+    V.cols.forEach((iso, j) => { row.getCell(10 + j).value = k === "sinPersona" && !enMes(iso) ? null : V.porDia[iso][k]; row.getCell(10 + j).alignment = { horizontal: "center" }; });
+  });
+  return wb.xlsx.writeBuffer();
+}
+
+/* ---------- importar la programación actual (Excel) ---------- */
+function grupoATipos(g) {
+  const u = SC.up(g || "");
+  if (!u) return ["TODO"];
+  const t = [];
+  if (/PERNOCTA|PERCNOTA/.test(u)) t.push("PERCNOTA");
+  if (/SUPERVISOR/.test(u)) t.push("SUPERVISOR");
+  if (/CARGA/.test(u)) t.push("CARGA");
+  if (/NO OPERATIVO/.test(u)) t.push("NO OPERATIVO");
+  if (/VUELO/.test(u) && !t.some(x => TIPOS_P.includes(x))) t.push("AGENTE DE VUELO");
+  if (/\bTODO\b/.test(u) && !t.some(x => TIPOS_P.includes(x))) t.push("TODO");
+  if (/PART ?TIME|MEDIO TIEMPO/.test(u)) t.push("PART TIME");
+  return t.some(x => x !== "PART TIME") ? t : ["TODO", ...t];
+}
+// Convierte el texto de HABILITACIONES/CURSOS ("JA-CM, W2F") en la lista de prefijos de curso.
+function habilitacionesACursos(h) {
+  const toks = SC.up(h || "").split(/[\s,;\/\-]+/).filter(Boolean);
+  const out = [];
+  toks.forEach((x, i) => {
+    if (/^(PDTE|PENDIENTE|CEA|Y)$/.test(x)) return;
+    if (/^(PDTE|PENDIENTE)$/.test(toks[i + 1] || "")) return;   // "JA PDTE CEA": el curso aún no está
+    if (/^[A-Z0-9]{2,12}$/.test(x)) out.push(x);
+  });
+  return [...new Set(out)];
+}
+// Importa la programación actual desde Excel (filas 3 hasta el primer nombre vacío): personas, etiquetas y celdas;
+// liga los horarios a filas del sorteo cuando coinciden.
+async function importarProgExcel(file) {
+  let wb;
+  try { wb = await leerLibro(file); } catch (e) { toast("No pude abrir ese archivo. ¿Es un .xlsx?"); return; }
+  let ws = null, enc = {};
+  for (const w of wb.worksheets) {
+    const m = {};
+    w.getRow(2).eachCell((c, i) => { const t = SC.up(SC.norm(SC.valorCelda(c.value))); if (t && !m[t]) m[t] = i; });
+    if (Object.keys(m).some(t => t.startsWith("APELLIDOS"))) { ws = w; enc = m; break; }
+  }
+  if (!ws) { toast("No encontré una hoja con APELLIDOS Y NOMBRE en la fila 2."); return; }
+  const col = pre => { const k = Object.keys(enc).find(t => t.startsWith(pre)); return k ? enc[k] : null; };
+  const K = { codigo: col("CODIGO"), cedula: col("CEDULA"), nombre: col("APELLIDOS"), ceco: col("CECO"), obs: col("OBSERVACION"),
+    contrato: col("TIPO DE CONTRATO"), grupo: col("GRUPO"), posicion: col("POSICI"), hab: col("HABILITACION") };
+  const fechas = {};
+  ws.getRow(1).eachCell((c, i) => { const f = SC.aFecha(c.value); if (f && !fechas[f]) fechas[f] = i; });
+  const usar = columnasProg().filter(iso => fechas[iso]);
+  const filas = [];
+  for (let r = 3; r <= ws.rowCount; r++) { if (!SC.norm(SC.valorCelda(ws.getRow(r).getCell(K.nombre).value))) break; filas.push(r); }
+  if (!filas.length) { toast("No encontré personas desde la fila 3."); return; }
+  const html = `<p>En <b>${esc(ws.name)}</b> encontré <b>${filas.length} personas</b> (filas ${filas[0]} a ${filas[filas.length - 1]}; se detiene en la primera fila sin nombre) y <b>${usar.length} días</b> de esta programación${usar.length ? ` (${usar[0].slice(8)}/${usar[0].slice(5, 7)} al ${usar[usar.length - 1].slice(8)}/${usar[usar.length - 1].slice(5, 7)})` : ""}.</p>
+    <label class="fila-f"><input type="checkbox" id="impEtq" checked> Tomar el grupo de personal (columna GRUPO) y los cursos (HABILITACIONES/CURSOS) del archivo</label>
+    <p class="nota">Las personas que ya existen (misma cédula, código o nombre) se actualizan; no se duplican. Lo que tengan esas personas en esos días se reemplaza por lo del archivo. Los horarios que coinciden con un turno del sorteo de ese día quedan ligados a ese turno.</p>`;
+  if (await dialogo("Importar programación", html, [{ t: "Cancelar" }, { t: "Importar", prim: true }]) !== 1) return;
+  const conEtq = $("#impEtq").checked;
+  const txt = v => {
+    if (v instanceof Date) return SC.hhmm(SC.aMinutos(v));
+    return SC.norm(SC.valorCelda(v));
+  };
+  const norm = x => SC.up(x || "").replace(/[^A-Z0-9Ñ]/g, "");
+  let nuevas = 0, actualizadas = 0, celdasN = 0, ligadas = 0;
+  APP.undo.push({ prog: clon(progRec()) });
+  const lista = personas();
+  const importadas = [], repetidas = [];
+  for (const r of filas) {
+    const row = ws.getRow(r), v = k => (K[k] ? txt(row.getCell(K[k]).value) : "");
+    const datos = { codigo: v("codigo"), cedula: v("cedula"), nombre: v("nombre"), ceco: v("ceco"), obs: v("obs"), contrato: v("contrato"), grupo: v("grupo"), posicion: v("posicion") };
+    const libre = x => !importadas.includes(x);
+    let p = lista.find(x => libre(x) && norm(x.nombre) === norm(datos.nombre))
+      || lista.find(x => libre(x) && ((datos.cedula && norm(x.cedula) === norm(datos.cedula)) || (datos.codigo && norm(x.codigo) === norm(datos.codigo))));
+    const rep = importadas.find(x => (datos.cedula && norm(x.cedula) === norm(datos.cedula)) || (datos.codigo && norm(x.codigo) === norm(datos.codigo)));
+    if (rep) repetidas.push(`${datos.nombre} y ${rep.nombre}`);
+    if (!p) { p = { id: uid(), tipos: ["TODO"], cursos: [] }; lista.push(p); nuevas++; } else actualizadas++;
+    Object.assign(p, datos); delete p.baja;
+    if (conEtq) { p.tipos = grupoATipos(datos.grupo); p.cursos = habilitacionesACursos(v("hab")); }
+    importadas.push(p);
+    for (const iso of usar) {
+      const t = txt(row.getCell(fechas[iso]).value);
+      ponerCelda(p.id, iso, t ? { t: SC.up(t) === "D" ? "D" : t } : null);
+      if (t) celdasN++;
+    }
+  }
+  // ligar al sorteo los horarios que coinciden con un turno de ese día
+  for (const iso of usar) if (enMes(iso)) {
+    const libres = filasSorteo(iso.slice(8)).map(f => ({ f, t: tiempos(f.horario) }));
+    const usados = new Set(personas().map(p => (celda(p.id, iso) || {}).fila).filter(Boolean));
+    for (const p of importadas) {
+      const c = celda(p.id, iso); if (!c || !c.t) continue;
+      const t = tiempos(c.t); if (!t) continue;
+      const m = libres.find(x => !usados.has(x.f.id) && x.t.ini === t.ini && x.t.fin === t.fin && x.t.partido === t.partido);
+      if (!m) continue;
+      usados.add(m.f.id); ligadas++;
+      const extra = SC.up(c.t).replace(/\s+/g, "") !== SC.up(m.f.horario).replace(/\s+/g, "");
+      ponerCelda(p.id, iso, Object.assign({ fila: m.f.id }, extra ? { nota: `En el archivo: ${c.t}` } : {}));
+    }
+  }
+  guardarReglas(); guardar(); render();
+  toast(`${nuevas} personas nuevas y ${actualizadas} actualizadas; ${celdasN} celdas cargadas, ${ligadas} ligadas a turnos del sorteo.`);
+  if (repetidas.length) dialogo("Cédula o código repetido en el archivo", `<p>Estas personas tienen la misma cédula o el mismo código en tu archivo. Se cargaron por separado, por su nombre; corrige el dato en la persona:</p><ul>${repetidas.map(x => `<li>${esc(x)}</li>`).join("")}</ul>`, [{ t: "Entendido", prim: true }]);
+}
+
+/* ---------- listado maestro: el personal de todas las bases en un Excel (columna BASE) ---------- */
+const COLS_PERSONAL = [["BASE", 8], ["CODIGO", 10], ["CEDULA", 14], ["APELLIDOS Y NOMBRE", 38], ["GRUPO", 26], ["CURSOS", 26], ["TIPO DE CONTRATO", 16], ["CECO", 12], ["OBSERVACION", 30]];
+// Código de base desde lo escrito en la columna BASE: "CLO", "clo", "CLO - CALI" -> "CLO".
+function codigoBase(v) {                    // "CLO", "clo", "CLO - CALI" -> "CLO"
+  const u = SC.up(SC.norm(v || "")).trim();
+  const m = u.match(/^([A-Z]{3})\b/);
+  return m ? m[1] : u;
+}
+// Bases que tienen al menos una persona activa guardada.
+function basesConPersonal() {
+  const b = new Set(Object.keys(APP.reglas.personas || {}).filter(k => (APP.reglas.personas[k] || []).some(p => !p.baja)));
+  return [...b].sort();
+}
+// Diálogo "Personal de todas las bases": cargar el listado maestro o descargarlo.
+async function menuPersonal() {
+  const bs = basesConPersonal();
+  const resumen = bs.length ? bs.map(b => `<b>${esc(b)}</b> ${personas(b).filter(p => !p.baja).length}`).join(" · ") : "todavía no hay personal guardado";
+  const html = `<p>Carga un solo Excel con todo el personal y una columna <b>BASE</b>. Cada persona queda en su base y, al abrir el manning de una base, la programación muestra solo a su gente.</p>
+    <p>Hoy: ${resumen}.</p>
+    <p class="nota">Columnas que reconoce (fila de títulos en cualquiera de las primeras 10 filas): BASE y APELLIDOS Y NOMBRE (o NOMBRE) son obligatorias; CODIGO, CEDULA, GRUPO, CURSOS o HABILITACIONES, TIPO DE CONTRATO, CECO y OBSERVACION son opcionales. "Descargar listado" te da el archivo con ese formato y el personal actual, para editarlo en Excel y volverlo a cargar.</p>`;
+  const r = await dialogo("Personal de todas las bases", html, [{ t: "Cancelar" }, { t: "Descargar listado" }, { t: "Cargar archivo", prim: true }]);
+  if (r === 1) exportarPersonal();
+  if (r === 2) $("#fPersonal").click();
+}
+// Descarga el listado maestro con el personal de todas las bases (mismo formato que se carga).
+async function exportarPersonal() {
+  const wb = new ExcelJS.Workbook(), ws = wb.addWorksheet("PERSONAL");
+  ws.columns = COLS_PERSONAL.map(([h, w]) => ({ header: h, width: w }));
+  ws.getRow(1).font = { bold: true }; ws.views = [{ state: "frozen", ySplit: 1 }];
+  for (const b of basesConPersonal()) for (const p of personas(b).filter(x => !x.baja).sort((a, c) => (a.nombre || "").localeCompare(c.nombre || ""))) {
+    ws.addRow([b, p.codigo || "", p.cedula || "", p.nombre || "", (p.tipos || []).join(", "), (p.cursos || []).join(", "), p.contrato || "", p.ceco || "", p.obs || ""]);
+  }
+  ws.autoFilter = { from: "A1", to: { row: 1, column: COLS_PERSONAL.length } };
+  await entregar(await wb.xlsx.writeBuffer(), "PERSONAL_TODAS_LAS_BASES.xlsx", "PERSONAL", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+}
+// Carga el listado maestro: reparte a cada persona en su base, actualiza a las que ya están, traslada a quien
+// cambió de base y, si se pide, da de baja a quien no aparece. Muestra antes un resumen por base.
+async function importarPersonal(file) {
+  let wb;
+  try { wb = await leerLibro(file); } catch (e) { toast("No pude abrir ese archivo. ¿Es un .xlsx?"); return; }
+  // 1. buscar la hoja y la fila de títulos
+  let ws = null, filaT = 0, enc = {};
+  for (const w of wb.worksheets) {
+    for (let r = 1; r <= Math.min(10, w.rowCount) && !ws; r++) {
+      const m = {};
+      w.getRow(r).eachCell((c, i) => { const t = SC.up(SC.norm(SC.valorCelda(c.value))); if (t && !m[t]) m[t] = i; });
+      const ks = Object.keys(m);
+      if (ks.some(t => t === "BASE" || t.startsWith("BASE ")) && ks.some(t => t.startsWith("APELLIDOS") || t.startsWith("NOMBRE"))) { ws = w; filaT = r; enc = m; }
+    }
+    if (ws) break;
+  }
+  if (!ws) { toast("No encontré una fila de títulos con BASE y APELLIDOS Y NOMBRE (o NOMBRE)."); return; }
+  const col = (...pres) => { for (const pre of pres) { const k = Object.keys(enc).find(t => t.startsWith(pre)); if (k) return enc[k]; } return null; };
+  const K = { base: col("BASE"), nombre: col("APELLIDOS", "NOMBRE"), codigo: col("CODIGO", "CÓDIGO"), cedula: col("CEDULA", "CÉDULA", "DOCUMENTO"),
+    grupo: col("GRUPO", "TIPO DE PERSONAL", "CARGO"), cursos: col("CURSOS", "HABILITACION"), contrato: col("TIPO DE CONTRATO", "CONTRATO"), ceco: col("CECO"), obs: col("OBSERVACION") };
+  const txt = v => SC.norm(SC.valorCelda(v));
+  const norm = x => SC.up(x || "").replace(/[^A-Z0-9Ñ]/g, "");
+  // 2. leer filas
+  const filas = [], sinBase = [];
+  for (let r = filaT + 1; r <= ws.rowCount; r++) {
+    const row = ws.getRow(r), v = k => (K[k] ? txt(row.getCell(K[k]).value) : "");
+    const nombre = v("nombre"); if (!nombre) continue;
+    const base = codigoBase(v("base"));
+    if (!base) { sinBase.push(nombre); continue; }
+    filas.push({ base, nombre, codigo: v("codigo"), cedula: v("cedula"), grupo: v("grupo"), cursos: v("cursos"), contrato: v("contrato"), ceco: v("ceco"), obs: v("obs") });
+  }
+  if (!filas.length) { toast("El archivo no tiene personas con base."); return; }
+  // 3. emparejar: primero en su base (nombre, luego cédula/código); si no, en otra base (traslado)
+  const mismo = (x, d) => norm(x.nombre) === norm(d.nombre) || (d.cedula && norm(x.cedula) === norm(d.cedula)) || (d.codigo && norm(x.codigo) === norm(d.codigo));
+  const plan = [], usados = new Set();
+  for (const d of filas) {
+    const enBase = personas(d.base).filter(x => !usados.has(x));
+    let p = enBase.find(x => norm(x.nombre) === norm(d.nombre)) || enBase.find(x => mismo(x, d)), de = null;
+    if (!p) for (const b of Object.keys(APP.reglas.personas || {})) {
+      if (b === d.base) continue;
+      const q = personas(b).find(x => !x.baja && !usados.has(x) && mismo(x, d) && !filas.some(f => f !== d && f.base === b && mismo(x, f)));
+      if (q) { p = q; de = b; break; }
+    }
+    if (p) usados.add(p);
+    plan.push({ d, p, de });
+  }
+  const bases = [...new Set(filas.map(f => f.base))].sort();
+  const cuenta = b => { const l = plan.filter(x => x.d.base === b); return { total: l.length, nuevas: l.filter(x => !x.p).length, act: l.filter(x => x.p && !x.de).length, tras: l.filter(x => x.de).length,
+    fuera: personas(b).filter(p => !p.baja && !usados.has(p)).length }; };
+  const conocidas = new Set([...(APP.claves || []).map(k => k.split("|")[0]), ...(APP.reglas.misBases || []), ...Object.keys(APP.reglas.personas || {})]);
+  const tabla = bases.map(b => { const c = cuenta(b); return `<tr><td><b>${esc(b)}</b>${conocidas.has(b) ? "" : ` <span class="nota">(base nueva)</span>`}</td><td>${c.total}</td><td>${c.nuevas}</td><td>${c.act}</td><td>${c.tras}</td><td>${c.fuera}</td></tr>`; }).join("");
+  const otrasFuera = Object.keys(APP.reglas.personas || {}).filter(b => !bases.includes(b) && personas(b).some(p => !p.baja));
+  const html = `<p>En <b>${esc(ws.name)}</b> encontré <b>${filas.length} personas</b> en <b>${bases.length} bases</b>.</p>
+    <table class="tabla-mini"><tr><th>Base</th><th>En el archivo</th><th>Nuevas</th><th>Se actualizan</th><th>Llegan de otra base</th><th>Guardadas que no están en el archivo</th></tr>${tabla}</table>
+    ${sinBase.length ? `<p class="malo">${sinBase.length} filas sin base no se cargan: ${esc(sinBase.slice(0, 6).join(", "))}${sinBase.length > 6 ? "…" : ""}</p>` : ""}
+    <label class="fila-f"><input type="checkbox" id="perEtq" checked> Tomar el grupo de personal y los cursos del archivo (si la celda está vacía, se deja lo que ya tenía)</label>
+    <label class="fila-f"><input type="checkbox" id="perBaja"> Dar de baja en esas bases a quien no está en el archivo (no se borra; deja de aparecer en la programación)</label>
+    ${otrasFuera.length ? `<p class="nota">Las bases que no vienen en el archivo (${esc(otrasFuera.join(", "))}) no se tocan.</p>` : ""}
+    <p class="nota">Quien cambia de base sale de la anterior (queda de baja allá, con nota del traslado) y conserva su historial de programación en los meses ya hechos.</p>`;
+  if (await dialogo("Cargar personal de todas las bases", html, [{ t: "Cancelar" }, { t: "Cargar", prim: true }]) !== 1) return;
+  const conEtq = $("#perEtq").checked, conBaja = $("#perBaja").checked;
+  APP.undo.push({ reglas: clon(APP.reglas) });
+  let nuevas = 0, act = 0, tras = 0, bajas = 0;
+  const quedan = new Set();
+  for (const { d, p: p0, de } of plan) {
+    let p = p0;
+    if (de) {                                            // traslado: queda una copia de baja en la base anterior
+      const vieja = p; p = clon(vieja); vieja.baja = new Date().toISOString(); vieja.trasladado = d.base;
+      personas(d.base).push(p); tras++;
+    } else if (!p) { p = { id: uid(), tipos: ["TODO"], cursos: [] }; personas(d.base).push(p); nuevas++; }
+    else act++;
+    for (const k of ["nombre", "codigo", "cedula", "contrato", "ceco", "obs"]) if (d[k]) p[k] = d[k];
+    if (d.grupo) p.grupo = d.grupo;
+    if (conEtq) { if (d.grupo) p.tipos = grupoATipos(d.grupo); if (d.cursos) p.cursos = habilitacionesACursos(d.cursos); }
+    delete p.baja; delete p.trasladado;
+    quedan.add(p);
+  }
+  if (conBaja) for (const b of bases) for (const p of personas(b)) if (!p.baja && !quedan.has(p)) { p.baja = new Date().toISOString(); bajas++; }
+  guardarReglas(); render();
+  toast(`Personal cargado: ${nuevas} nuevas, ${act} actualizadas${tras ? `, ${tras} trasladadas` : ""}${bajas ? `, ${bajas} de baja` : ""}.`);
+}
