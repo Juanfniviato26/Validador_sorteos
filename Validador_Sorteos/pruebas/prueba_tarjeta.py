@@ -1,0 +1,20 @@
+from playwright.sync_api import sync_playwright
+with sync_playwright() as p:
+    b=p.chromium.launch(); pg=b.new_page(viewport={'width':1500,'height':950})
+    err=[]; pg.on('pageerror', lambda e: err.append(str(e)))
+    pg.goto('file:///home/claude/sorteo_app/Validador_Sorteos.html'); pg.wait_for_timeout(500)
+    pg.evaluate("()=>indexedDB.deleteDatabase('validador-sorteos')"); pg.reload(); pg.wait_for_timeout(500)
+    pg.set_input_files('#fManning','/home/claude/sorteo_app/pruebas/datos/manning_clo.xlsx'); pg.wait_for_timeout(3000)
+    pg.click('[data-dia="01"]'); pg.wait_for_timeout(400)
+    el=pg.locator('.fila[data-r="0"] input[data-campo="horario"]'); el.fill('02:00 A 13:00'); el.press('Enter'); pg.wait_for_timeout(300)
+    ed=None
+    pg.evaluate("()=>{document.getElementById('tablero').scrollLeft=0}")
+    c=pg.locator('.fila[data-r="0"] .c[data-s="12"]').bounding_box(); pg.mouse.click(c['x']+4,c['y']+4); pg.wait_for_timeout(200)
+    pg.keyboard.type('322'); pg.keyboard.press('Enter'); pg.wait_for_timeout(500)
+    c=pg.locator('.fila[data-r="0"] .c.b').first.bounding_box(); pg.mouse.click(c['x']+20,c['y']+8); pg.wait_for_timeout(400)
+    print(pg.locator('.tarjeta-v').inner_text())
+    pg.screenshot(path='/home/claude/sorteo_app/pruebas/salidas/t1_tarjeta.png')
+    pg.keyboard.press('Escape'); pg.wait_for_timeout(100)
+    pz=pg.locator('.pieza[data-fid*="|247|"]').first; pz.scroll_into_view_if_needed(); pz.click(); pg.wait_for_timeout(300)
+    print('---'); print(pg.locator('.tarjeta-v').inner_text())
+    print('errores', err); b.close()

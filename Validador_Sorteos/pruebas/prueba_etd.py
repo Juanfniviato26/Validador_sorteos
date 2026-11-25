@@ -1,0 +1,30 @@
+from playwright.sync_api import sync_playwright
+with sync_playwright() as p:
+    b=p.chromium.launch(); pg=b.new_page(viewport={'width':1500,'height':950})
+    err=[]; pg.on('pageerror', lambda e: err.append(str(e)))
+    pg.goto('file:///home/claude/sorteo_app/Validador_Sorteos.html'); pg.wait_for_timeout(500)
+    pg.evaluate("()=>indexedDB.deleteDatabase('validador-sorteos')"); pg.reload(); pg.wait_for_timeout(500)
+    pg.set_input_files('#fManning','/home/claude/sorteo_app/pruebas/datos/manning_clo.xlsx'); pg.wait_for_timeout(3000)
+    pg.click('[data-dia="01"]'); pg.wait_for_timeout(400)
+    for i,h in enumerate(['02:00 A 13:00','14:00 A 22:00']):
+        el=pg.locator(f'.fila[data-r="{i}"] input[data-campo="horario"]'); el.fill(h); el.press('Enter'); pg.wait_for_timeout(200)
+    pz=pg.locator('.pieza[data-fid*="|322|"]').first; info=pz.get_attribute('title'); print('pieza', info)
+    pg.evaluate("()=>{document.getElementById('tablero').scrollLeft=0}"); pg.wait_for_timeout(100)
+    bb=pz.bounding_box(); pg.mouse.move(bb['x']+4,bb['y']+4); pg.mouse.down(); pg.mouse.move(bb['x']+30,bb['y']+40,steps=4)
+    # soltar a propósito en una hora equivocada: fila 0, franja 40 (10:00)
+    t=pg.locator('.fila[data-r="0"] .c[data-s="40"]').bounding_box(); pg.mouse.move(t['x']+4,t['y']+4,steps=10); pg.wait_for_timeout(300)
+    pg.screenshot(path='/home/claude/sorteo_app/pruebas/salidas/e1_arrastre.png')
+    t=pg.locator('.fila[data-r="0"] .c[data-s="40"]').bounding_box(); pg.mouse.move(t['x']+5,t['y']+4,steps=2)
+    pg.mouse.up(); pg.wait_for_timeout(400)
+    print('fila 1', pg.evaluate("()=>{const v=__acciones.val('01');return v.filas[0].celdas.map((c,s)=>c.codigos.length?s:-1).filter(s=>s>=0)}"))
+    # escribir 322 en la fila 2 a las 20:00
+    pg.evaluate("()=>{document.getElementById('tablero').scrollLeft=80*22-400}"); pg.wait_for_timeout(150)
+    c=pg.locator('.fila[data-r="1"] .c[data-s="80"]').bounding_box(); pg.mouse.move(c['x']+4,c['y']+4); pg.mouse.down(); pg.mouse.up(); pg.wait_for_timeout(100)
+    pg.mouse.dblclick(c['x']+4,c['y']+4) if not pg.locator('.editor').count() else None; pg.wait_for_timeout(200)
+    print('editor abierto', pg.locator('.editor').count())
+    if pg.locator('.editor').count():
+        pg.keyboard.type('CM322'); pg.keyboard.press('Enter'); pg.wait_for_timeout(400)
+        print(pg.locator('.toast').last.inner_text())
+        print('fila 2', pg.evaluate("()=>({asig:__APP.rec.dias['01'].filas[1].asig, texto:__APP.rec.dias['01'].filas[1].texto})"))
+        print('alertas fila 2', [a for a in pg.evaluate("()=>__acciones.val('01').alertas") if a.startswith('Fila 2')])
+    print('errores', err); b.close()
