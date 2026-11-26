@@ -129,7 +129,7 @@ td.est-ok{color:var(--ok)}
 .fila.anterior .izq{background:#fbf6dc}
 .fila.fijo .izq{background:#eef1e6}
 .fila.fijo .hor{color:#4d5a2c;font-weight:600}
-.fila .tag-fijo{flex:0 0 auto;font-size:10px;font-weight:700;color:#4d5a2c;border:1px solid #b9c39a;border-radius:3px;padding:0 3px;margin:5px 2px 0 0;height:15px;line-height:13px}
+.fila .tag-fijo{flex:0 0 auto;max-width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:10px;font-weight:700;color:#4d5a2c;border:1px solid #b9c39a;border-radius:3px;padding:0 3px;margin:5px 2px 0 0;height:15px;line-height:13px}
 .c.fj{background:repeating-linear-gradient(135deg,#dfe6cc 0 6px,#e9eedc 6px 12px);color:#4d5a2c}
 .c.fj span{position:relative;z-index:2;padding-left:2px;pointer-events:none;font-weight:600}
 .pest-bases{display:inline-flex;gap:2px;margin-right:8px;vertical-align:middle}
@@ -294,6 +294,29 @@ table.prog td.foco-x{outline:2px solid #e0a800;outline-offset:-2px}
 .gen-bot{display:flex;gap:10px;align-items:center;margin-top:10px}.gen-cfg summary{cursor:pointer;font-weight:600}.gen-cfg label{margin:6px 0}
 .gen-t td:nth-child(5){text-align:left;white-space:normal;max-width:360px}.bien{color:#2f7d4f;font-weight:600}
 .charters-dia{margin:-4px 0 10px;font-size:13px}.charters-dia a{margin-right:4px}
+.guardar-reglas{margin-left:auto;display:flex;gap:10px;align-items:center}
+.est-reglas{font-size:12px;color:var(--suave)}.est-reglas.ok{color:#2e7d4f;font-weight:600}.est-reglas.malo{color:var(--rojo);font-weight:600}
+.dias-exp{display:grid;grid-template-columns:repeat(7,auto);gap:4px 12px;max-height:320px;overflow:auto}
+.dia-exp{font-size:13px;white-space:nowrap}
+.tag-nov{display:inline-block;font-size:10px;font-weight:700;border-radius:3px;padding:0 4px;margin-left:3px;vertical-align:1px;color:#fff}
+.tag-nov.nuevo{background:#2e7d4f}.tag-nov.cancelado{background:#c00000}.tag-nov.atraso{background:#b26a00}.tag-nov.adelanto{background:#2b6cb0}.tag-nov.reaparece{background:#5b6573}
+.tag-nov.dorado{background:#c9a227;color:#3b2f00}.tag-nov.tr{background:#e9e3cf;color:#5a4a10}
+tr.v-nuevo td{background:#e3f4e8}tr.v-cancelado td{background:#fbe3e3;color:#8a1f1f}tr.v-cancelado td.marca{text-decoration:line-through}
+tr.v-dorado td{background:#f7e7a6}
+.pieza.nv-dorado,.c.nv-dorado{box-shadow:inset 0 0 0 2px #d4af37,0 0 0 1px #b8901f;background-image:linear-gradient(135deg,rgba(255,215,0,.45),rgba(212,175,55,.2))}
+.pieza.nv-nuevo,.c.nv-nuevo{box-shadow:inset 0 0 0 2px #39b36a}
+.pieza.nv-cancelado,.c.nv-cancelado{box-shadow:inset 0 0 0 2px #e03b3b;background-image:repeating-linear-gradient(45deg,rgba(255,255,255,.25) 0 4px,transparent 4px 8px)}
+.dia-t.dorado{box-shadow:inset 0 -3px 0 #d4af37}
+.nov-fuentes{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:14px}
+.nov-fuente p{padding:0 12px;margin:6px 0}.nov-fuente button{margin:0 12px 12px}
+.t-tra tr.tr-largo td{background:#fff6d6;font-weight:600}
+.tv-cuad{display:inline-flex;gap:6px;align-items:center;margin-top:4px}.tv-cuad .btn{padding:1px 8px}
+.t-auto{display:grid;grid-template-columns:repeat(3,1fr);gap:10px 18px;padding:10px 12px;font-size:13px;line-height:2}
+.colores-cf{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:4px 0 8px;font-size:13px}.colores-cf input[type=color]{width:30px;height:24px;padding:0;border:1px solid var(--linea)}
+.buscador{font:inherit;font-size:13px;font-weight:400;padding:3px 8px;border:1px solid var(--linea);border-radius:4px;margin-left:10px;width:200px}.buscador.ancho{width:min(520px,70vw);margin-left:0}
+.tag-nov.ferry{background:#0e7490}
+.t-tra tr.tr-revisar td{background:#fff1c2}.t-tra tr.tr-noconecta td{background:#f3f4f6;color:#6b7280}.t-tra td.tr-nota{white-space:normal;min-width:220px;font-size:12px}
+.t-iti tr{cursor:pointer}.t-iti tr:hover td{background:#f1f5fa}.t-iti tr.v-excl td{color:var(--suave)}
 .tag-ch{display:inline-block;background:#6b3fa0;color:#fff;border-radius:3px;font-size:10px;padding:0 4px;font-weight:600;vertical-align:1px}
 .form-ch{display:grid;grid-template-columns:repeat(3,auto);gap:8px 14px;align-items:end}.form-ch label{display:flex;flex-direction:column;gap:3px;font-size:13px}
 .form-ch .ancho{grid-column:1/-1}.form-ch label.ancho:has(input[type=checkbox]){flex-direction:row;align-items:center;gap:6px}
@@ -334,6 +357,7 @@ table.prog td.foco-x{outline:2px solid #e0a800;outline-offset:-2px}
     <div class="menu-pop" id="mExportar">
       <button data-acc="expDia">Exportar este día</button>
       <button data-acc="expMes">Exportar el mes completo</button>
+      <button data-acc="expDias">Exportar días elegidos…</button>
       <hr>
       <button data-acc="expBases">Exportar el mes de varias bases…</button>
     </div>

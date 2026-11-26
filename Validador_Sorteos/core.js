@@ -54,6 +54,7 @@ const SC = (() => {
     pintarSalida: true,          // "01:00 A 12:00" pinta también la franja de las 12:00
     tolerancia: true,            // 1 persona menos y ±1 franja en los extremos de cada vuelo
     horasAlerta: 12,             // turnos de estas horas o más: alerta de horas extras
+    minHorasTurno: 7,            // turnos armados por la ubicación automática: duran al menos esto (se alarga la salida)
     estados: ["D", "F", "CAP"],  // textos que van en lugar de un horario
     filasPorDia: 30,
     prefijos: { COPA: "CM", WINGO: "P5", JETSMART: "JA", LATAM: "LA", AVIANCA: "AV", ARAJET: "DM",
@@ -434,7 +435,13 @@ const SC = (() => {
         }
         if (segmentosRaros(t).length) celdas[s].raro = true;   // ej. CM322A
       }
-      if (fj) for (let s = 0; s < NF; s++) if (celdas[s].turno && !celdas[s].texto && !celdas[s].codigos.length) { celdas[s].texto = up(fj.etiqueta) || fj.tipo; celdas[s].fijo = true; }
+      // percnota con posiciones de vuelo encima: se llama PERC- y los vuelos (ej. PERC-P5-7002/P5-7004)
+      let etiquetaFijo = fj ? (up(fj.etiqueta) || fj.tipo) : "";
+      if (fj && fj.tipo === "PERC") {
+        const cods = [...new Set(celdas.flatMap(c => c.codigos))];
+        if (cods.length) etiquetaFijo = "PERC-" + cods.join("/");
+      }
+      if (fj) for (let s = 0; s < NF; s++) if (celdas[s].turno && !celdas[s].texto && !celdas[s].codigos.length) { celdas[s].texto = etiquetaFijo; celdas[s].fijo = true; }
       let nFuera = 0, primFuera = null, nCont = 0;
       celdas.forEach((c, s) => {
         if (fj) {
@@ -467,7 +474,7 @@ const SC = (() => {
         if (enFijo) al.push(`Fila ${n} es un puesto fijo (${fj.etiqueta}): tiene ${enFijo} posición(es) de vuelos que ese puesto no puede llevar${fj.cubre ? ` (solo ${fj.cubre})` : ""}; no cuentan. Muévelas a otra fila.`);
         if (nFuera) al.push(`Fila ${n} (${fj.etiqueta} ${h.texto}): hay una posición de vuelo a las ${hhmm(primFuera * 15)}, fuera del turno.`);
         alertasFila.push(...al);
-        filas.push({ horario: h, celdas, kError, ant, nFuera: 0, fijo: fj });
+        filas.push({ horario: h, celdas, kError, ant, nFuera: 0, fijo: fj, etiquetaFijo });
         return;
       }
       if (ant && !h.valido) { al.push(`Fila ${n} (ANTERIOR): no tiene un horario válido.`); kError = true; }

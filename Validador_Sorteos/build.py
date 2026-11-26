@@ -5,7 +5,7 @@ def seguro(js):  # evita cerrar la etiqueta <script> antes de tiempo
     return js.replace('</script','<\\/script')
 ex=open('vendor/exceljs.min.js',encoding='utf-8').read()
 core=open('core.js',encoding='utf-8').read()
-ui=open('ui.js',encoding='utf-8').read().replace('/*__PROG__*/', open('prog.js',encoding='utf-8').read()).replace('/*__GEN__*/', open('gen.js',encoding='utf-8').read()).replace('/*__CHARTER__*/', open('charter.js',encoding='utf-8').read()).replace('/*__OPT__*/', open('opt.js',encoding='utf-8').read())
+ui=open('ui.js',encoding='utf-8').read().replace('/*__PROG__*/', open('prog.js',encoding='utf-8').read()).replace('/*__GEN__*/', open('gen.js',encoding='utf-8').read()).replace('/*__CHARTER__*/', open('charter.js',encoding='utf-8').read()).replace('/*__OPT__*/', open('opt.js',encoding='utf-8').read()).replace('/*__COMP__*/', open('comp.js',encoding='utf-8').read()).replace('/*__AUTO__*/', open('auto.js',encoding='utf-8').read())
 import base64
 hs=open('vendor/highs.js',encoding='utf-8').read()
 hw=base64.b64encode(open('vendor/highs.wasm','rb').read()).decode()

@@ -1,0 +1,113 @@
+# Novedades (Wingo, JetSMART diario y EFFECTIVE) y tránsitos largos con dorado, cuadritos y Guardar cambios.
+import os, subprocess, sys
+from playwright.sync_api import sync_playwright
+AQUI = os.path.dirname(os.path.abspath(__file__)); DAT = os.path.join(AQUI, 'datos'); SAL = os.path.join(AQUI, 'salidas')
+os.makedirs(SAL, exist_ok=True)
+subprocess.run([sys.executable, os.path.join(AQUI, 'prep_nov.py')], check=True, capture_output=True)
+with sync_playwright() as p:
+    b = p.chromium.launch(); pg = b.new_context(accept_downloads=True, viewport={'width': 1500, 'height': 950}).new_page()
+    err = []; pg.on('pageerror', lambda e: err.append(str(e)))
+    pg.goto('file://' + os.path.join(os.path.dirname(AQUI), 'Validador_Sorteos.html')); pg.wait_for_timeout(400)
+    pg.evaluate("()=>indexedDB.deleteDatabase('validador-sorteos')"); pg.reload(); pg.wait_for_timeout(600)
+    pg.set_input_files('#fManning', os.path.join(DAT, 'manning_clo.xlsx')); pg.wait_for_timeout(3000)
+    V = lambda js: pg.evaluate(js)
+    # una pieza del primer Wingo en una fila con horario a mano que no alcanza a cubrir el atraso
+    w0 = V("()=>__APP.rec.vuelos['05'].filter(v=>v.proyecto==='WINGO').sort((a,b)=>a.etd-b.etd)[0]")
+    V("""()=>{const v=__acciones.val('05');const w=__APP.rec.vuelos['05'].filter(v=>v.proyecto==='WINGO').sort((a,b)=>a.etd-b.etd)[0];const p=v.pendientes.find(p=>p.fid===w.id);
+      __acciones.cambio('05',dd=>{const f=dd.filas.find(f=>!f.fijo&&!f.marca);f.horario=`${String(Math.floor(p.ini*15/60)).padStart(2,'0')}:${String(p.ini*15%60).padStart(2,'0')} A ${String(Math.floor((p.fin+1)*15/60)).padStart(2,'0')}:${String((p.fin+1)*15%60).padStart(2,'0')}`;f.asig.push({fid:p.fid,k:p.k})})}""")
+    pg.click('[data-dia="NOV"]'); pg.wait_for_timeout(300)
+    # Wingo
+    pg.click('[data-nov="WINGO"]'); pg.set_input_files('#fNov', os.path.join(DAT, 'nov_wingo.xlsx')); pg.wait_for_timeout(1200)
+    tipos = V("()=>__APP.novPrev[0].res.cambios.map(c=>c.tipo+' '+(c.codigo||c.vuelo)+(c.min?' '+c.min:''))"); print('1 wingo:', tipos)
+    assert sorted(t.split()[0] for t in tipos) == ['ATRASO', 'CANCELADO', 'NUEVO'], tipos
+    assert any(t.startswith('ATRASO') and t.endswith(' 30') for t in tipos)
+    pg.click('[data-aplnov="0"]'); pg.wait_for_timeout(800)
+    with pg.expect_download() as dl: pg.click('#dlgPie button.prim')
+    from openpyxl import load_workbook
+    ruta = os.path.join(SAL, dl.value.suggested_filename); dl.value.save_as(ruta); wbx = load_workbook(ruta)
+    filasX = [[c.value for c in r] for r in wbx['CAMBIOS'].iter_rows(min_row=2)]
+    print('  resumen Excel:', dl.value.suggested_filename, wbx.sheetnames, [(r[4], r[5], r[7], r[8], r[9]) for r in filasX])
+    assert wbx.sheetnames == ['CAMBIOS', 'RESUMEN'] and len(filasX) == 3
+    st = V("""()=>{const vs=__APP.rec.vuelos['05'];return {nuevo:vs.filter(v=>v.novedad==='NUEVO').map(v=>v.codigo),canc:vs.filter(v=>v.cancelado).map(v=>v.codigo),
+      atraso:vs.filter(v=>v.cambio).map(v=>v.codigo+' '+v.etdTxt),asig:__APP.rec.dias['05'].filas.flatMap(f=>f.asig).filter(a=>a.fid.includes(String(__APP.rec.vuelos['05'].filter(v=>v.cambio)[0].vuelo))).length}}""")
+    print('  aplicado:', st)
+    assert st['nuevo'] and st['canc'] and st['atraso'] and st['asig'] == 0
+    nuevoPend = V("()=>{const n=__APP.rec.vuelos['05'].find(v=>v.novedad==='NUEVO');return __acciones.val('05').pendientes.filter(p=>p.fid===n.id).length}")
+    print('  nuevo queda por asignar:', nuevoPend); assert nuevoPend > 0
+    pg.click('[data-dia="05"]'); pg.wait_for_timeout(300)
+    print('  marcas en el día:', pg.locator('#tVuelos .tag-nov').all_inner_texts()); pg.screenshot(path=os.path.join(SAL, 'nov_dia05.png'))
+    assert pg.locator('tr.v-nuevo').count() == 1 and pg.locator('tr.v-cancelado').count() == 1
+    # sobrevive a recargar
+    pg.reload(); pg.wait_for_timeout(2500)
+    print('  tras recargar:', V("()=>__APP.rec.vuelos['05'].filter(v=>v.novedad||v.cancelado||v.cambio).length")); assert V("()=>__APP.rec.vuelos['05'].filter(v=>v.novedad||v.cancelado||v.cambio).length") == 3
+    # desaplicar
+    pg.click('[data-dia="NOV"]'); pg.wait_for_timeout(300)
+    pg.click('[data-desnov]'); pg.wait_for_timeout(200); pg.click('#dlgPie button.prim'); pg.wait_for_timeout(600)
+    back = V("()=>{const vs=__APP.rec.vuelos['05'];return [vs.filter(v=>v.novedad||v.cancelado||v.cambio).length, vs.filter(v=>v.proyecto==='WINGO').sort((a,b)=>a.etd-b.etd)[0].etdTxt]}")
+    print('2 desaplicado:', back, 'original', w0['etdTxt']); assert back == [0, w0['etdTxt']]
+    # JetSMART diario + tránsitos
+    pg.click('[data-nov="WINGO"]'); pg.set_input_files('#fNov', os.path.join(DAT, 'nov_wingo.xlsx')); pg.wait_for_timeout(1200)
+    pg.click('[data-nov="JS_DIA"]'); pg.set_input_files('#fNov', os.path.join(DAT, 'nov_js_dia.xlsx')); pg.wait_for_timeout(1200)
+    tipos = V("()=>__APP.novPrev.find(x=>x.fuente==='JS_DIA').res.cambios.map(c=>c.tipo)"); print('3 jetsmart diario:', tipos); assert sorted(tipos) == ['ADELANTO', 'CANCELADO', 'NUEVO'], tipos
+    print('  nuevo con letra:', V("()=>__APP.novPrev.find(x=>x.fuente==='JS_DIA').res.cambios.filter(c=>c.tipo==='NUEVO').map(c=>c.vuelo)"))
+    pg.click('#bAplTodo'); pg.wait_for_timeout(600); pg.click('#dlgPie button:has-text("Ahora no")'); pg.wait_for_timeout(300)
+    print('  aplicados juntos:', V("()=>__APP.rec.novedades.map(n=>n.fuente+':'+n.cambios.length)")); assert len(V("()=>__APP.rec.novedades")) == 2
+    pg.click('[data-dia="TRA"]'); pg.wait_for_timeout(500)
+    filas = pg.locator('.t-tra tbody tr').count(); largos = pg.locator('.t-tra tr.tr-largo').count()
+    print('4 tránsitos:', filas, 'largos:', largos); assert filas >= 8 and largos >= 4
+    pg.click('.t-tra th[data-ord="vuelo"]'); pg.wait_for_timeout(300)
+    print('  ordenado por vuelo:', pg.locator('.t-tra tbody tr td:nth-child(6)').all_inner_texts()[:4])
+    pg.click('.t-tra tr.tr-largo [data-tra]'); pg.wait_for_timeout(500)
+    tr = V("()=>Object.entries(__APP.rec.transitos)"); print('  aplicado:', tr); assert len(tr) == 1 and tr[0][1]['dorado']
+    d, num = tr[0][0].split('|')
+    fid = V(f"()=>__APP.rec.vuelos['{d}'].find(v=>v.num==={num}).id")
+    ini0 = V(f"()=>__APP.rec.vuelos['{d}'].find(v=>v.num==={num}).need.findIndex(x=>x>0)")
+    pg.click(f'[data-dia="{d}"]'); pg.wait_for_timeout(300)
+    print('  dorado en el día:', pg.locator('tr.v-dorado').count(), pg.locator('.pieza.nv-dorado').count()); assert pg.locator('tr.v-dorado').count() == 1
+    pg.click(f'.pieza.nv-dorado'); pg.wait_for_timeout(300)
+    pg.click('.tarjeta-v [data-cuad="1"]'); pg.wait_for_timeout(300); pg.click('.tarjeta-v [data-cuad="1"]'); pg.wait_for_timeout(300)
+    ini1 = V(f"()=>__APP.rec.vuelos['{d}'].find(v=>v.num==={num}).need.findIndex(x=>x>0)")
+    pz = V(f"()=>__acciones.val('{d}').piezas['{fid}'].map(p=>p.ini)")
+    print('5 cuadritos: inicio', ini0, '->', ini1, '| piezas', pz); assert ini1 == ini0 - 2 and len(set(pz)) >= 1
+    pg.screenshot(path=os.path.join(SAL, 'nov_dorado.png'))
+    pg.click('#bGuardarTrD'); pg.wait_for_timeout(400)
+    print('6 guardar cambios: dorados', pg.locator('tr.v-dorado').count(), '| sigue alargado', V(f"()=>__APP.rec.vuelos['{d}'].find(v=>v.num==={num}).need.findIndex(x=>x>0)"))
+    assert pg.locator('tr.v-dorado').count() == 0 and V(f"()=>__APP.rec.vuelos['{d}'].find(v=>v.num==={num}).need.findIndex(x=>x>0)") == ini1
+    # deshacer devuelve el dorado
+    pg.click('#bDeshacer'); pg.wait_for_timeout(400); print('  deshacer:', V("()=>Object.values(__APP.rec.transitos).map(t=>t.dorado)"))
+    # JetSMART EFFECTIVE: expande por DOW (solo el lunes 5)
+    pg.click('[data-dia="NOV"]'); pg.wait_for_timeout(300)
+    pg.click('[data-nov="JS_EFF"]'); pg.set_input_files('#fNov', os.path.join(DAT, 'nov_js_eff.xlsx')); pg.wait_for_timeout(1200)
+    r = V("()=>{const x=__APP.novPrev.find(x=>x.fuente==='JS_EFF');return {fechas:x.res.fechas,leidas:x.leidas}}"); print('7 effective:', r); assert r['fechas'] == ['2026-10-05'] and r['leidas'] == 2
+    pg.click('[data-dia="TRA"]'); pg.wait_for_timeout(400)
+    n0 = pg.locator('.t-tra tbody tr').count(); pg.click('.t-tra [data-trx="0"]'); pg.wait_for_timeout(400)
+    n1 = pg.locator('.t-tra tbody tr').count(); print('8 quitar fila:', n0, '->', n1); assert n1 == n0 - 1
+    pg.click('#bBorrarTr'); pg.wait_for_timeout(200); pg.click('#dlgPie button.prim'); pg.wait_for_timeout(400)
+    print('  borrar tabla:', pg.locator('.t-tra').count()); assert pg.locator('.t-tra').count() == 0
+    # buscador de la tabla de tránsitos, observaciones (no conecta / día anterior) y ferry
+    from openpyxl import Workbook
+    import datetime as dt
+    wbt = Workbook(); w = wbt.active; w.append(['DATE', 'Route', 'FLT', 'REG', 'DEP', 'ARR', 'STD', 'STA', 'PAX'])
+    d5, d6 = dt.datetime(2026, 10, 5), dt.datetime(2026, 10, 6)
+    w.append([d5, 1, 4001, 'CC-ZZ1', 'BOG', 'MDE', dt.time(8, 0), dt.time(9, 0), 1]); w.append([d5, 1, 4002, 'CC-ZZ1', 'CLO', 'BOG', dt.time(12, 0), dt.time(13, 0), 1])   # no conecta
+    w.append([d5, 1, 4003, 'CC-ZZ2', 'BOG', 'CLO', dt.time(20, 0), dt.time(21, 0), 1]); w.append([d6, 1, 4004, 'CC-ZZ2', 'CLO', 'BOG', dt.time(6, 0), dt.time(7, 0), 1])     # del día anterior
+    w.append([d5, 1, '4005E', 'CC-ZZ3', 'BOG', 'CLO', dt.time(5, 0), dt.time(6, 0), 1]); w.append([d5, 1, 4006, 'CC-ZZ3', 'CLO', 'BOG', dt.time(14, 0), dt.time(15, 0), 1])  # más de 6 h
+    rt = os.path.join(SAL, 'tr_obs.xlsx'); wbt.save(rt)
+    pg.click('[data-dia="NOV"]'); pg.wait_for_timeout(300)
+    pg.click('[data-nov="JS_DIA"]'); pg.set_input_files('#fNov', rt); pg.wait_for_timeout(1000)
+    pg.click('[data-dia="TRA"]'); pg.wait_for_timeout(500); pg.select_option('#selTrBase', 'TODAS'); pg.wait_for_timeout(400)
+    notas = pg.locator('.t-tra td.tr-nota').all_inner_texts(); notas = [n for n in notas if n]
+    print('9 observaciones:', notas); assert any('No se procesa' in n for n in notas) and any('día anterior' in n for n in notas) and any('6 h' in n for n in notas)
+    print('  ferry:', pg.locator('.t-tra .tag-nov.ferry').count()); assert pg.locator('.t-tra .tag-nov.ferry').count() >= 1
+    pg.fill('#busqTr', '4004'); pg.wait_for_timeout(700); print('  buscar 4004:', pg.locator('.t-tra tbody tr').count()); assert pg.locator('.t-tra tbody tr').count() == 1
+    # itinerario con buscador
+    pg.click('[data-dia="ITI"]'); pg.wait_for_timeout(500)
+    tot = pg.locator('#tIti tr').count(); pg.fill('#busqI', 'wingo 5/10'); pg.wait_for_timeout(200)
+    vis = pg.locator('#tIti tr:visible').count(); print('10 itinerario:', tot, 'vuelos | wingo del 5/10:', vis, pg.locator('#cuentaI').inner_text()); assert 0 < vis < tot
+    pg.locator('#tIti tr:visible').first.click(); pg.wait_for_timeout(400); print('  abre el día:', pg.evaluate("()=>[__APP.dia,!!__APP.marcado]")); assert pg.evaluate("()=>__APP.dia") == '05'
+    # buscador del día
+    pg.fill('#busqV', 'COPA'); pg.wait_for_timeout(200)
+    vv = pg.locator('#tVuelos tr.vuelo:visible').all_inner_texts(); print('  buscar COPA en el día:', len(vv)); assert vv and all('COPA' in x for x in vv)
+    print('errores', err); assert not err
+    b.close()
+print('ok')

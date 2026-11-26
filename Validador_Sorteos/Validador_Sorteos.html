@@ -129,7 +129,7 @@ td.est-ok{color:var(--ok)}
 .fila.anterior .izq{background:#fbf6dc}
 .fila.fijo .izq{background:#eef1e6}
 .fila.fijo .hor{color:#4d5a2c;font-weight:600}
-.fila .tag-fijo{flex:0 0 auto;font-size:10px;font-weight:700;color:#4d5a2c;border:1px solid #b9c39a;border-radius:3px;padding:0 3px;margin:5px 2px 0 0;height:15px;line-height:13px}
+.fila .tag-fijo{flex:0 0 auto;max-width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:10px;font-weight:700;color:#4d5a2c;border:1px solid #b9c39a;border-radius:3px;padding:0 3px;margin:5px 2px 0 0;height:15px;line-height:13px}
 .c.fj{background:repeating-linear-gradient(135deg,#dfe6cc 0 6px,#e9eedc 6px 12px);color:#4d5a2c}
 .c.fj span{position:relative;z-index:2;padding-left:2px;pointer-events:none;font-weight:600}
 .pest-bases{display:inline-flex;gap:2px;margin-right:8px;vertical-align:middle}
@@ -294,6 +294,29 @@ table.prog td.foco-x{outline:2px solid #e0a800;outline-offset:-2px}
 .gen-bot{display:flex;gap:10px;align-items:center;margin-top:10px}.gen-cfg summary{cursor:pointer;font-weight:600}.gen-cfg label{margin:6px 0}
 .gen-t td:nth-child(5){text-align:left;white-space:normal;max-width:360px}.bien{color:#2f7d4f;font-weight:600}
 .charters-dia{margin:-4px 0 10px;font-size:13px}.charters-dia a{margin-right:4px}
+.guardar-reglas{margin-left:auto;display:flex;gap:10px;align-items:center}
+.est-reglas{font-size:12px;color:var(--suave)}.est-reglas.ok{color:#2e7d4f;font-weight:600}.est-reglas.malo{color:var(--rojo);font-weight:600}
+.dias-exp{display:grid;grid-template-columns:repeat(7,auto);gap:4px 12px;max-height:320px;overflow:auto}
+.dia-exp{font-size:13px;white-space:nowrap}
+.tag-nov{display:inline-block;font-size:10px;font-weight:700;border-radius:3px;padding:0 4px;margin-left:3px;vertical-align:1px;color:#fff}
+.tag-nov.nuevo{background:#2e7d4f}.tag-nov.cancelado{background:#c00000}.tag-nov.atraso{background:#b26a00}.tag-nov.adelanto{background:#2b6cb0}.tag-nov.reaparece{background:#5b6573}
+.tag-nov.dorado{background:#c9a227;color:#3b2f00}.tag-nov.tr{background:#e9e3cf;color:#5a4a10}
+tr.v-nuevo td{background:#e3f4e8}tr.v-cancelado td{background:#fbe3e3;color:#8a1f1f}tr.v-cancelado td.marca{text-decoration:line-through}
+tr.v-dorado td{background:#f7e7a6}
+.pieza.nv-dorado,.c.nv-dorado{box-shadow:inset 0 0 0 2px #d4af37,0 0 0 1px #b8901f;background-image:linear-gradient(135deg,rgba(255,215,0,.45),rgba(212,175,55,.2))}
+.pieza.nv-nuevo,.c.nv-nuevo{box-shadow:inset 0 0 0 2px #39b36a}
+.pieza.nv-cancelado,.c.nv-cancelado{box-shadow:inset 0 0 0 2px #e03b3b;background-image:repeating-linear-gradient(45deg,rgba(255,255,255,.25) 0 4px,transparent 4px 8px)}
+.dia-t.dorado{box-shadow:inset 0 -3px 0 #d4af37}
+.nov-fuentes{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:14px}
+.nov-fuente p{padding:0 12px;margin:6px 0}.nov-fuente button{margin:0 12px 12px}
+.t-tra tr.tr-largo td{background:#fff6d6;font-weight:600}
+.tv-cuad{display:inline-flex;gap:6px;align-items:center;margin-top:4px}.tv-cuad .btn{padding:1px 8px}
+.t-auto{display:grid;grid-template-columns:repeat(3,1fr);gap:10px 18px;padding:10px 12px;font-size:13px;line-height:2}
+.colores-cf{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:4px 0 8px;font-size:13px}.colores-cf input[type=color]{width:30px;height:24px;padding:0;border:1px solid var(--linea)}
+.buscador{font:inherit;font-size:13px;font-weight:400;padding:3px 8px;border:1px solid var(--linea);border-radius:4px;margin-left:10px;width:200px}.buscador.ancho{width:min(520px,70vw);margin-left:0}
+.tag-nov.ferry{background:#0e7490}
+.t-tra tr.tr-revisar td{background:#fff1c2}.t-tra tr.tr-noconecta td{background:#f3f4f6;color:#6b7280}.t-tra td.tr-nota{white-space:normal;min-width:220px;font-size:12px}
+.t-iti tr{cursor:pointer}.t-iti tr:hover td{background:#f1f5fa}.t-iti tr.v-excl td{color:var(--suave)}
 .tag-ch{display:inline-block;background:#6b3fa0;color:#fff;border-radius:3px;font-size:10px;padding:0 4px;font-weight:600;vertical-align:1px}
 .form-ch{display:grid;grid-template-columns:repeat(3,auto);gap:8px 14px;align-items:end}.form-ch label{display:flex;flex-direction:column;gap:3px;font-size:13px}
 .form-ch .ancho{grid-column:1/-1}.form-ch label.ancho:has(input[type=checkbox]){flex-direction:row;align-items:center;gap:6px}
@@ -334,6 +357,7 @@ table.prog td.foco-x{outline:2px solid #e0a800;outline-offset:-2px}
     <div class="menu-pop" id="mExportar">
       <button data-acc="expDia">Exportar este día</button>
       <button data-acc="expMes">Exportar el mes completo</button>
+      <button data-acc="expDias">Exportar días elegidos…</button>
       <hr>
       <button data-acc="expBases">Exportar el mes de varias bases…</button>
     </div>
@@ -457,6 +481,7 @@ const SC = (() => {
     pintarSalida: true,          // "01:00 A 12:00" pinta también la franja de las 12:00
     tolerancia: true,            // 1 persona menos y ±1 franja en los extremos de cada vuelo
     horasAlerta: 12,             // turnos de estas horas o más: alerta de horas extras
+    minHorasTurno: 7,            // turnos armados por la ubicación automática: duran al menos esto (se alarga la salida)
     estados: ["D", "F", "CAP"],  // textos que van en lugar de un horario
     filasPorDia: 30,
     prefijos: { COPA: "CM", WINGO: "P5", JETSMART: "JA", LATAM: "LA", AVIANCA: "AV", ARAJET: "DM",
@@ -837,7 +862,13 @@ const SC = (() => {
         }
         if (segmentosRaros(t).length) celdas[s].raro = true;   // ej. CM322A
       }
-      if (fj) for (let s = 0; s < NF; s++) if (celdas[s].turno && !celdas[s].texto && !celdas[s].codigos.length) { celdas[s].texto = up(fj.etiqueta) || fj.tipo; celdas[s].fijo = true; }
+      // percnota con posiciones de vuelo encima: se llama PERC- y los vuelos (ej. PERC-P5-7002/P5-7004)
+      let etiquetaFijo = fj ? (up(fj.etiqueta) || fj.tipo) : "";
+      if (fj && fj.tipo === "PERC") {
+        const cods = [...new Set(celdas.flatMap(c => c.codigos))];
+        if (cods.length) etiquetaFijo = "PERC-" + cods.join("/");
+      }
+      if (fj) for (let s = 0; s < NF; s++) if (celdas[s].turno && !celdas[s].texto && !celdas[s].codigos.length) { celdas[s].texto = etiquetaFijo; celdas[s].fijo = true; }
       let nFuera = 0, primFuera = null, nCont = 0;
       celdas.forEach((c, s) => {
         if (fj) {
@@ -870,7 +901,7 @@ const SC = (() => {
         if (enFijo) al.push(`Fila ${n} es un puesto fijo (${fj.etiqueta}): tiene ${enFijo} posición(es) de vuelos que ese puesto no puede llevar${fj.cubre ? ` (solo ${fj.cubre})` : ""}; no cuentan. Muévelas a otra fila.`);
         if (nFuera) al.push(`Fila ${n} (${fj.etiqueta} ${h.texto}): hay una posición de vuelo a las ${hhmm(primFuera * 15)}, fuera del turno.`);
         alertasFila.push(...al);
-        filas.push({ horario: h, celdas, kError, ant, nFuera: 0, fijo: fj });
+        filas.push({ horario: h, celdas, kError, ant, nFuera: 0, fijo: fj, etiquetaFijo });
         return;
       }
       if (ant && !h.valido) { al.push(`Fila ${n} (ANTERIOR): no tiene un horario válido.`); kError = true; }
@@ -1050,15 +1081,22 @@ async function cargarReglas() {
 let tCfgCarpeta = null;
 // Guarda APP.reglas en IndexedDB y, 3 s después, una copia en la carpeta de trabajo (CONFIGURACION_VALIDADOR.json).
 function guardarReglas() {
-  DB.put({ clave: "__config__", reglas: APP.reglas }).catch(() => {});
+  const p = DB.put({ clave: "__config__", reglas: APP.reglas }).then(() => {
+    APP.reglasGuardadas = new Date();
+    const el = $("#estReglas"); if (el) { el.textContent = "Guardado ✓ " + horaCorta(APP.reglasGuardadas); el.className = "est-reglas ok"; }
+    return true;
+  }).catch(() => { const el = $("#estReglas"); if (el) { el.textContent = "No se pudo guardar"; el.className = "est-reglas malo"; } return false; });
   // copia de reglas, puestos fijos y personas en la carpeta de trabajo
   clearTimeout(tCfgCarpeta);
   tCfgCarpeta = setTimeout(() => { if (CARPETA.ok) escribirEnCarpeta("", "CONFIGURACION_VALIDADOR.json", JSON.stringify(APP.reglas)); }, 3000);
+  return p;
 }
+const horaCorta = t => t.toLocaleTimeString("es-CO", { hour: "2-digit", minute: "2-digit" });
 // Aplica esquemas y exclusiones a los vuelos de la proyección abierta (envoltorio de SC.aplicarReglas).
 function aplicarReglas() {
   if (!APP.rec) return;
   APP.estReglas = SC.aplicarReglas(APP.rec.vuelos, APP.rec.base, APP.reglas);
+  extenderTransitos(APP.rec);                                  // cuadritos de 15 min sumados a vuelos con tránsito largo
 }
 const fuenteDias = () => (APP.ver ? APP.ver.dias : APP.rec.dias);
 const soloLectura = () => !!APP.ver;
@@ -1258,8 +1296,46 @@ function cambio(d, fn) {
   APP.undo.push({ d, dia: clon(diaDe(d, APP.rec.dias)), sig: siguiente(d) ? clon(diaDe(siguiente(d), APP.rec.dias)) : null });
   if (APP.undo.length > 60) APP.undo.shift();
   fn(diaDe(d, APP.rec.dias));
+  autoHorarios(d, diaDe(d, APP.rec.dias));
   if (siguiente(d)) sincronizarAnterior(siguiente(d));
   guardar(); render();
+}
+// Entrada del turno: la media hora o la hora en punto ANTERIOR al inicio del vuelo, nunca justa
+// (vuelo desde las 06:00 → 05:30; 01:30 → 01:00; 00:40 o 00:45 → 00:30). No baja de las 00:00 del día.
+const entradaTurno = m => Math.max(0, Math.floor((m - 1) / 30) * 30);
+// Horario automático: una fila de turno sin horario escrito a mano toma su horario de las piezas que tiene.
+// Entra en la hora en punto o la media hora anterior al primer vuelo (con margen: entradaTurno) y sale en la siguiente después del último
+// (si el último termina a las 12:45, sale a las 13:00). Los turnos que armó la máquina no bajan de cfg().minHorasTurno. Si escribes el horario a mano, esa fila ya no cambia
+// sola (f.horAuto = false); si lo borras, vuelve a calcularse. Percnotas, carga y filas ANTERIOR no se tocan.
+function autoHorarios(d, dia) {
+  const pz = {};
+  for (const v of vuelosDia(d)) pz[v.id] = SC.piezas(v);
+  const redondo = (a, b, minimo) => {                       // franjas a..b -> [entrada, salida] en minutos, a :00/:30
+    let ini = entradaTurno(a * 15), fin = Math.ceil((b + 1) * 15 / 30) * 30;
+    if (minimo && fin - ini < minimo) { if (ini + minimo <= 1440) fin = ini + minimo; else { fin = Math.max(fin, 1440); ini = Math.max(0, fin - minimo); } }
+    return [ini, fin];
+  };
+  const txt = ([a, b]) => `${SC.hhmm(a)} A ${SC.hhmm(b % 1440)}`;
+  for (const f of dia.filas) {
+    if (f.fijo || SC.up(f.marca) === "ANTERIOR") continue;
+    if (SC.norm(f.horario || "") && !f.horAuto) continue;            // escrito a mano
+    const ps = (f.asig || []).map(x => (pz[x.fid] || []).find(y => y.k === x.k)).filter(Boolean).sort((a, b) => a.ini - b.ini);
+    if (!ps.length) { if (f.horAuto) { f.horario = ""; delete f.horAuto; delete f.horMin; delete f.horPartido; } continue; }
+    // mínimo de horas solo en filas que armó la ubicación automática (f.horMin, en minutos); a mano no hay mínimo
+    const minimo = f.horMin === true ? (cfg().minHorasTurno ?? 7) * 60 : (f.horMin || 0);
+    let partido = null;
+    if (f.horPartido) {                                             // turno partido: se corta en la pausa más larga
+      let k = -1, g = -1;
+      for (let i = 1; i < ps.length; i++) { const gap = ps[i].ini - (Math.max(...ps.slice(0, i).map(p => p.fin)) + 1); if (gap > g) { g = gap; k = i; } }
+      if (k > 0 && g * 15 >= (f.horPartido.pausaMin || 0)) partido = [ps.slice(0, k), ps.slice(k)];
+    }
+    if (partido) {
+      const [t1, t2] = partido.map(l => redondo(l[0].ini, Math.max(...l.map(p => p.fin)), f.horPartido.minTramo));
+      if (t2[0] < t1[1]) t2[0] = t1[1];                              // que el segundo tramo no empiece antes de que termine el primero
+      f.horario = `${txt(t1)} ${txt(t2)}`;
+    } else f.horario = txt(redondo(ps[0].ini, Math.max(...ps.map(p => p.fin)), minimo));
+    f.horAuto = true;
+  }
 }
 // Deshace el último cambio guardado en APP.undo (un día del sorteo, la programación, las reglas o los charter).
 function deshacer() {
@@ -1267,7 +1343,7 @@ function deshacer() {
   if (!u) return;
   if (u.prog) { APP.rec.prog = u.prog; APP.dia = "PROG"; guardar(); render(); return; }
   if (u.reglas) { APP.reglas = u.reglas; APP.dia = "PROG"; guardarReglas(); render(); return; }
-  if (u.todo) { APP.rec.charters = u.todo.charters; APP.rec.dias = u.todo.dias; prepararRegistro(APP.rec); APP.dia = u.todo.dia; cacheVal = {}; guardar(); render(); return; }
+  if (u.todo) { APP.rec.charters = u.todo.charters; APP.rec.dias = u.todo.dias; if (u.novedades) APP.rec.novedades = u.novedades; if (u.transitos) APP.rec.transitos = u.transitos; prepararRegistro(APP.rec); APP.dia = u.todo.dia; cacheVal = {}; guardar(); render(); return; }
   APP.rec.dias[u.d] = u.dia;
   if (u.sig && siguiente(u.d)) APP.rec.dias[siguiente(u.d)] = u.sig;
   APP.dia = u.d; guardar(); render();
@@ -1387,6 +1463,7 @@ function prepararRegistro(rec) {
   rec.hist ||= []; rec.dias ||= {};
   APP.rec = rec; APP.ver = null; APP.comparar = null;
   aplicarCharters(rec);
+  aplicarNovedades(rec);
   aplicarReglas();
   for (const d of diasDelMes()) { diaDe(d, rec.dias); }
   aplicarFijos(rec);
@@ -1481,7 +1558,7 @@ function render() {
   if (!APP.rec) { $("#dias").classList.add("oculto"); pintarCtx(); renderInicio(); return; }
   pintarCtx();
   renderDias();
-  if (APP.dia === "RES") renderResumen(main); else if (APP.dia === "REG") renderReglas(main); else if (APP.dia === "PROG") renderProg(main); else renderDia(main);
+  if (APP.dia === "RES") renderResumen(main); else if (APP.dia === "REG") renderReglas(main); else if (APP.dia === "PROG") renderProg(main); else if (APP.dia === "NOV") renderNov(main); else if (APP.dia === "ITI") renderItinerario(main); else if (APP.dia === "TRA") renderTra(main); else renderDia(main);
 }
 
 // Pantalla de inicio: cargar manning, generar manning y lista de proyecciones guardadas en el navegador.
@@ -1528,7 +1605,10 @@ function renderDias() {
   const html = [`<button class="dia-t res ${APP.dia === "RES" ? "act" : ""}" data-dia="RES">Resumen del mes</button>`,
                 `<button class="dia-t res ${APP.dia === "REG" ? "act" : ""}" data-dia="REG">Reglas de ${esc(APP.rec.base)}</button>`,
                 `<button class="dia-t res ${APP.dia === "PROG" ? "act" : ""}" data-dia="PROG">Programación</button>`,
-                `<button class="dia-t res ${APP.dia === "GEN" ? "act" : ""}" data-dia="GEN" title="Crear el manning desde el consolidado de vuelos">Generar manning</button>`];
+                `<button class="dia-t res ${APP.dia === "GEN" ? "act" : ""}" data-dia="GEN" title="Crear el manning desde el consolidado de vuelos">Generar manning</button>`,
+                `<button class="dia-t res ${APP.dia === "ITI" ? "act" : ""}" data-dia="ITI" title="Todos los vuelos del mes, con buscador">Itinerario</button>`,
+                `<button class="dia-t res ${APP.dia === "NOV" ? "act" : ""}" data-dia="NOV" title="Comparar con la actualización de Wingo o JetSMART">Novedades${(APP.rec.novedades || []).length ? ` (${APP.rec.novedades.length})` : ""}</button>`,
+                `<button class="dia-t res ${APP.dia === "TRA" ? "act" : ""} ${Object.values(APP.rec.transitos || {}).some(t => t.dorado) ? "dorado" : ""}" data-dia="TRA" title="Tránsitos largos de JetSMART">Tránsitos</button>`];
   for (const d of diasDelMes()) {
     const v = val(d);
     const n = v.alertas.length;
@@ -1538,6 +1618,40 @@ function renderDias() {
   nav.innerHTML = html.join("");
 }
 
+// Pantalla Itinerario: todos los vuelos del mes en una tabla, con buscador por número de vuelo, proyecto o fecha.
+// Clic en un vuelo: abre su día con el vuelo resaltado.
+function renderItinerario(main) {
+  const [y, m] = APP.rec.mes.split("-").map(Number);
+  const filas = [];
+  for (const d of diasDelMes()) {
+    const v = val(d), fecha = new Date(Date.UTC(y, m - 1, +d));
+    for (const x of [...(APP.rec.vuelos[d] || [])].sort((a, b) => (a.etd ?? 0) - (b.etd ?? 0))) {
+      const i = v.infoV[x.id];
+      const nov = x.novedad === "NUEVO" ? `<span class="tag-nov nuevo">NUEVO</span>` : x.cancelado ? `<span class="tag-nov cancelado">CANCELADO</span>`
+        : x.cambio ? `<span class="tag-nov ${x.cambio.tipo === "ATRASO" ? "atraso" : "adelanto"}">${x.cambio.tipo} ${x.cambio.min}′</span>` : "";
+      const tr = transitoDe(d, x);
+      const buscar = [x.codigo, x.vuelo, x.proyecto, `${+d}/${m}`, `${d}/${String(m).padStart(2, "0")}`, `${d}/${String(m).padStart(2, "0")}/${y}`, `${y}-${String(m).padStart(2, "0")}-${d}`, DSEM[fecha.getUTCDay()]].join("|");
+      filas.push(`<tr class="vuelo ${x.excluido ? "v-excl" : ""}" data-dia="${d}" data-fid="${esc(x.id)}" data-b="${esc("|" + SC.up(buscar).replace(/[\s-]+/g, "") + "|")}">
+        <td class="num">${DSEM[fecha.getUTCDay()]} ${d}/${String(m).padStart(2, "0")}</td><td class="num">${esc(x.codigo)}${tagFerry(x)}</td><td>${esc(x.proyecto)}</td><td class="num">${esc(x.etdTxt)}</td>
+        <td>${esc(x.origen)}</td><td>${esc(x.destino)}</td><td class="num">${x.excluido ? "—" : i ? (i.reqMax ? `${i.cob}/${i.reqMax}` : "—") : ""}</td>
+        <td>${x.excluido ? `<span class="sub">excluido</span>` : i ? esc(i.estado) : ""}</td><td>${x.charter ? `<span class="tag-ch">CHARTER</span>` : ""}${nov}${tr ? ` <span class="tag-nov ${tr.dorado ? "dorado" : "tr"}">TR ${durTxt(tr.min)}</span>` : ""}</td></tr>`);
+    }
+  }
+  main.innerHTML = `${avisoHist()}<div class="cab-dia"><h2>Itinerario de ${esc(APP.rec.base)} · ${esc(nombreMes(APP.rec.mes))}</h2><span class="sub">Todos los vuelos del mes, con sus novedades. Clic en un vuelo para abrir su día.</span></div>
+    <div class="panel"><h3><input type="search" id="busqI" class="buscador ancho" placeholder="Buscar por número de vuelo, proyecto o fecha (ej. 5301, JETSMART, 26/11, Lun)" value="${esc(APP.busqI || "")}"> <span id="cuentaI"></span></h3>
+      <div class="desliza" style="max-height:none"><table class="t-iti"><thead><tr><th>Fecha</th><th>Vuelo</th><th>Proyecto</th><th>ETD</th><th>Origen</th><th>Destino</th><th>Posiciones</th><th>Validación</th><th>Novedad</th></tr></thead>
+      <tbody id="tIti">${filas.join("")}</tbody></table></div></div>`;
+  bindAvisoHist();
+  const filtrar = () => {
+    const ts = SC.up(APP.busqI || "").split(/\s+/).map(t => t.replace(/-/g, "")).filter(Boolean); let n = 0;
+    // una fecha (con /) tiene que coincidir completa: 5/10 no trae el 15/10 ni el 25/10
+    document.querySelectorAll("#tIti tr").forEach(tr => { const ok = ts.every(t => (t.includes("/") ? tr.dataset.b.includes("|" + t + "|") : tr.dataset.b.includes(t))); tr.style.display = ok ? "" : "none"; if (ok) n++; });
+    $("#cuentaI").textContent = `${n} de ${filas.length} vuelos`;
+  };
+  filtrar();
+  $("#busqI").oninput = e => { APP.busqI = e.target.value; filtrar(); };
+  $("#tIti").onclick = e => { const tr = e.target.closest("tr[data-dia]"); if (!tr) return; APP.dia = tr.dataset.dia; APP.marcado = tr.dataset.fid; render(); window.scrollTo(0, 0); };
+}
 // Pantalla Resumen del mes: estado y contadores de cada día, y comparación contra el historial si está activa.
 function renderResumen(main) {
   const cmp = APP.comparar;
@@ -1596,7 +1710,11 @@ function renderDia(main) {
     const h = arm.hora.find(y => y[0] === x.codigo); return h ? ` <span class="tag-arm" title="Hora en el día del que se armó: ${h[1]}">antes ${h[1]}</span>` : ""; };
   const filasV = vOrden.map(x => {
     const i = v.infoV[x.id];
-    return `<tr class="vuelo ${i.ok ? "" : "mal"}" data-fid="${esc(x.id)}"><td class="marca num">${esc(x.codigo)}${marcaArm(x)}${x.charter ? ` <span class="tag-ch" title="Vuelo charter: no viene en el manning">CHARTER</span>` : ""}</td><td>${esc(x.proyecto)}</td>
+    const tr = transitoDe(d, x), nov = x.novedad === "NUEVO" ? `<span class="tag-nov nuevo" title="Nuevo: vino en la actualización y no estaba en el manning">NUEVO</span>`
+      : x.cancelado ? `<span class="tag-nov cancelado" title="No vino en la última actualización: se dejó en el sorteo">CANCELADO</span>`
+      : x.cambio ? `<span class="tag-nov ${x.cambio.tipo === "ATRASO" ? "atraso" : "adelanto"}" title="Antes ${esc(x.cambio.antes)}">${x.cambio.tipo} ${x.cambio.tipo === "ATRASO" ? "+" : "−"}${x.cambio.min}′</span>` : "";
+    const tTr = tr ? ` <span class="tag-nov ${tr.dorado ? "dorado" : "tr"}" title="Tránsito ${SC.hhmm(tr.min)} desde ${esc(tr.llega)} (${esc(tr.reg)}), llega ${SC.hhmm(tr.desde)}">TR ${SC.hhmm(tr.min)}${tr.extra ? ` +${tr.extra * 15}′` : ""}</span>` : "";
+    return `<tr class="vuelo ${i.ok ? "" : "mal"} ${x.novedad === "NUEVO" ? "v-nuevo" : ""} ${x.cancelado ? "v-cancelado" : ""} ${tr && tr.dorado ? "v-dorado" : ""}" data-fid="${esc(x.id)}"><td class="marca num">${esc(x.codigo)}${tagFerry(x)}${marcaArm(x)}${x.charter ? ` <span class="tag-ch" title="Vuelo charter: no viene en el manning">CHARTER</span>` : ""} ${nov}${tTr}</td><td>${esc(x.proyecto)}</td>
       <td class="num">${esc(x.etdTxt)}</td><td>${esc(x.destino)}</td><td class="marca num" title="${esc(x.regla ? "Regla: " + x.regla : "Sin regla: franjas del archivo")}">${i.reqMax ? `${i.cob}/${i.reqMax}` : "—"}${x.origenNeed !== "regla" ? " *" : ""}</td>
       <td class="marca ${i.ok ? "est-ok" : ""}">${esc(i.estado)}</td><td class="num" style="color:var(--suave)">${pendPorV[x.id] ? pendPorV[x.id] + " sin asignar" : ""}</td></tr>`;
   }).join("");
@@ -1607,7 +1725,7 @@ function renderDia(main) {
     <span class="sub">${(dia.fijosQuitados || []).length ? `<a href="#" id="bRestCarga" title="Volver a poner las percnotas y cargas quitadas en este día">${dia.fijosQuitados.length} puesto(s) fijo(s) quitado(s) este día · restaurar</a> · ` : ""}${dia.filasDia ? `<a href="#" id="bRestFilas" title="Volver al número de filas de la configuración (${cfg().filasPorDia}); solo se quitan filas vacías">${dia.filas.length} filas en este día · volver a ${cfg().filasPorDia}</a> · ` : ""}${vuelos.length} vuelos · ${c.piezasPendientes} posiciones sin asignar${excluidosDia(d).length ? ` · ${excluidosDia(d).length} vuelos excluidos por las reglas de ${esc(APP.rec.base)}` : ""}${cmpTxt}</span></div>
   ${htmlChartersDia(d)}
   <div class="arriba">
-    <div class="panel"><h3>Vuelos del manning <span>clic para ubicar sus piezas</span></h3>
+    <div class="panel"><h3>Vuelos del manning <input type="search" id="busqV" class="buscador" placeholder="Buscar vuelo o proyecto" value="${esc(APP.busqV || "")}"> <span>clic para ubicar sus piezas</span></h3>
       <div class="desliza"><table><thead><tr><th>Vuelo</th><th>Proyecto</th><th>ETD</th><th>Destino</th><th>Posiciones</th><th>Validación del vuelo</th><th></th></tr></thead>
       <tbody id="tVuelos">${filasV}</tbody></table></div></div>
     <div class="panel">
@@ -1629,6 +1747,8 @@ function renderDia(main) {
   </div>
   <div class="tablero-cab"><h3>Sorteo</h3>
     <span class="ayuda">Escribe el horario de cada fila. Arrastra las piezas a la fila de la persona: cada pieza cae sola en las franjas que le tocan por su ETD, no importa en qué hora la sueltes. Si escribes el número de un vuelo en una celda, también se ubica en su ventana.</span>
+    ${Object.values(APP.rec.transitos || {}).some(t => t.dorado) ? `<button class="btn prim" id="bGuardarTrD" title="Quita el dorado de los vuelos con tránsito largo y deja los cuadritos agregados">Guardar cambios de tránsitos</button>` : ""}
+    <button class="btn prim" id="bAutoV" ${soloLectura() || !v.pendientes.length ? "disabled" : ""} title="Arma turnos con las posiciones por asignar (8 a 10 h, máximo 12)">Ubicar vuelos automáticamente</button>
     <button class="btn claro" id="bCharter" ${soloLectura() ? "disabled" : ""} title="Un vuelo que no está en el manning, con su propio esquema y, si aplica, su percnota">+ Vuelo charter</button>
     <button class="btn claro" id="bMasFilas" ${soloLectura() ? "disabled" : ""}>Agregar 5 filas</button>
     <button class="btn claro" id="bLimpiar" ${soloLectura() ? "disabled" : ""}>Vaciar el día</button></div>
@@ -1636,6 +1756,17 @@ function renderDia(main) {
   ${soloLectura() ? "" : `<div class="pie-tablero"><button class="btn claro" id="bAddFila" title="Agrega una fila de turno solo en este día">+ Agregar fila</button><span class="sub">Para quitar una fila usa la × de la izquierda. ${dia.filasDia ? "Este día tiene su propio número de filas." : `Todos los días empiezan con ${cfg().filasPorDia} filas (Archivo → Configuración).`}</span></div>`}`;
   bindAvisoHist();
   bindDia(d);
+  // buscador del día: filtra la lista de vuelos por número o proyecto (y resalta sus piezas si queda uno solo)
+  const filtrarV = () => {
+    const q = SC.up(APP.busqV || "").replace(/[\s-]+/g, ""); let vis = [];
+    document.querySelectorAll("#tVuelos tr.vuelo").forEach(tr => {
+      const ok = !q || SC.up(tr.textContent).replace(/[\s-]+/g, "").includes(q); tr.style.display = ok ? "" : "none"; if (ok) vis.push(tr.dataset.fid); });
+    return vis;
+  };
+  filtrarV();
+  $("#busqV").oninput = e => { APP.busqV = e.target.value; const vis = filtrarV(); if (vis.length === 1 && APP.marcado !== vis[0]) { APP.marcado = vis[0]; guardarScroll(); APP.foco = null; render(); setTimeout(() => { const x = $("#busqV"); if (x) { x.focus(); x.setSelectionRange(x.value.length, x.value.length); } }, 0); } };
+  const bgt = $("#bGuardarTrD"); if (bgt) bgt.onclick = guardarCambiosTransitos;
+  $("#bAutoV").onclick = () => ubicarVuelosAuto(d);
   const brc = $("#bRestCarga");
   if (brc) brc.onclick = ev => { ev.preventDefault(); cambio(d, dd => { delete dd.fijosQuitados; aplicarFijos(); sincronizarAnterior(d); }); };
   const brf = $("#bRestFilas");
@@ -1650,6 +1781,8 @@ function renderDia(main) {
   if (APP.scroll) { const t = $("#tablero"); t.scrollLeft = APP.scroll.x; t.scrollTop = APP.scroll.y; APP.scroll = null; }
 }
 
+// Marca visual de un vuelo por novedad: dorado (tránsito largo sin guardar), nuevo (verde) o cancelado (rojo).
+const claseNov = (d, fl) => !fl ? "" : doradoDe(d, fl) ? "nv-dorado" : fl.novedad === "NUEVO" ? "nv-nuevo" : fl.cancelado ? "nv-cancelado" : "";
 // HTML del sorteo de un día: barra de horas, bandeja de piezas por asignar (fijas arriba) y las filas con sus celdas.
 function htmlTablero(d, v, dia) {
   const cw = 22;
@@ -1672,7 +1805,7 @@ function htmlTablero(d, v, dia) {
     pool += `<div class="carril"><div class="izq">${i === 0 ? `Por asignar (${pend.length})` : ""}</div><div class="pista">`;
     for (const p of cr.piezas) {
       const fl = porId[p.fid];
-      pool += `<div class="pieza ${APP.marcado === p.fid ? "marcada" : ""}" data-fid="${esc(p.fid)}" data-k="${p.k}"
+      pool += `<div class="pieza ${APP.marcado === p.fid ? "marcada" : ""} ${claseNov(d, fl)}" data-fid="${esc(p.fid)}" data-k="${p.k}"
         style="left:${p.ini * cw + 1}px;width:${(p.fin - p.ini + 1) * cw - 2}px;background:${colorProyecto(fl.proyecto)}"
         title="${esc(fl.codigo)} · ${esc(fl.proyecto)} · ETD ${esc(fl.etdTxt)} · posición ${p.k} · ${SC.hhmm(p.ini * 15)}–${SC.hhmm(p.fin * 15 + 15)}">${esc(fl.codigo)} · ${p.k}</div>`;
     }
@@ -1703,6 +1836,7 @@ function htmlTablero(d, v, dia) {
         cls.push("b");
         const fl = porId[pzSlot[s][0].fid];
         estilo = `background:${colorProyecto(fl.proyecto)}`;
+        const cn = claseNov(d, fl); if (cn) cls.push(cn);
         if (APP.marcado && pzSlot[s].some(a => a.fid === APP.marcado)) cls.push("marcada");
         if (APP.sel && APP.sel.r === r && pzSlot[s].some(a => a.fid === APP.sel.fid && a.k === APP.sel.k)) cls.push("sel");
       } else if (c.fijo) cls.push("fj");
@@ -1723,7 +1857,7 @@ function htmlTablero(d, v, dia) {
     filas += `<div class="fila ${ant ? "anterior" : ""} ${fj ? "fijo" : ""}" data-r="${r}"><div class="izq">
       <span class="n num">${r + 1}</span>
       <select data-campo="marca" ${fj ? "disabled" : roF} title="${fj ? esc(tFijo) : "Consecutivo"}"><option value="">${ant ? "" : nConsec}</option><option value="ANTERIOR" ${ant ? "selected" : ""}>ANTERIOR</option></select>
-      ${fj ? `<span class="tag-fijo" title="${esc(tFijo)}">${fj.tipo === "CARGA" ? "CARGA" : "PERC"}</span>` : `<input class="est" data-campo="estado" value="${esc(f.estado)}" ${ro} title="Estado" maxlength="6">`}
+      ${fj ? `<span class="tag-fijo" title="${esc((vf.etiquetaFijo && vf.etiquetaFijo.startsWith("PERC-") ? vf.etiquetaFijo + "\n" : "") + tFijo)}">${fj.tipo === "CARGA" ? "CARGA" : esc(vf.etiquetaFijo && vf.etiquetaFijo.startsWith("PERC-") ? vf.etiquetaFijo : "PERC")}</span>` : `<input class="est" data-campo="estado" value="${esc(f.estado)}" ${ro} title="Estado" maxlength="6">`}
       <input class="hor ${vf.kError ? "kerr" : ""}" data-campo="horario" value="${esc(f.horario)}" ${roF} placeholder="${ant ? "ANTERIOR sin horario" : "HH:MM A HH:MM"}" title="${esc((fj ? tFijo : f.horario) + (quien ? "\nPersona: " + quien.nombre : ""))}">
       ${quien ? `<span class="quien" title="${esc(quien.nombre)}">${esc(quien.nombre.split(/\s+/).slice(0, 2).join(" "))}</span>` : ""}
       <button class="quitar" data-quitar="${r}" title="${cargaHoy ? `Quitar esta ${fj.tipo === "CARGA" ? "carga" : "percnota"} solo en este día` : fj ? "Los puestos fijos se quitan en Reglas" : "Quitar fila"}" ${roF}>×</button></div>
@@ -2006,6 +2140,7 @@ function tarjetaVuelo(d, fid, k, fila, x, y) {
   const esquema = fl.origenNeed === "regla" && fl.regla
     ? `<b>${esc(fl.regla.split("·").pop().trim())}</b><br><span>${esc(ex && ex.ok ? ex.texto : "")}</span><br><small>Regla ${esc(APP.rec.base)} · ${esc(fl.regla.split("·")[0].trim())}</small>`
     : `<b>Franjas del manning</b><br><small>${fl.regla ? "Hay regla pero está en uso la fuente del archivo" : `Sin regla para ${esc(fl.proyecto)} en ${esc(APP.rec.base)}`}</small>`;
+  const tr = transitoDe(d, fl);
   const t = document.createElement("div");
   t.className = "tarjeta-v";
   t.innerHTML = `<div class="tv-cab" style="background:${colorProyecto(fl.proyecto)}"><b>${esc(fl.codigo)}</b><span>${esc(fl.proyecto)}</span><button title="Cerrar">×</button></div>
@@ -2015,12 +2150,17 @@ function tarjetaVuelo(d, fid, k, fila, x, y) {
       <dt>Esquema</dt><dd>${esquema}</dd>
       ${p ? `<dt>Esta posición</dt><dd class="num">${k} de ${info.reqMax ?? "—"} · ${SC.hhmm(p.ini * 15)}–${SC.hhmm(p.fin * 15 + 15)}${fila !== null && fila !== undefined ? ` · fila ${fila + 1}` : " · sin asignar"}</dd>` : ""}
       <dt>Validación</dt><dd class="${info.ok ? "tv-ok" : "tv-mal"}">${esc(info.estado || "")}${info.reqMax ? ` <small class="num">(${info.cob}/${info.reqMax})</small>` : ""}</dd>
+      ${fl.cambio ? `<dt>Novedad</dt><dd>${esc(fl.cambio.tipo)} ${fl.cambio.min} min (antes ${esc(fl.cambio.antes)})</dd>` : fl.novedad === "NUEVO" ? `<dt>Novedad</dt><dd>Vuelo nuevo de la actualización</dd>` : fl.cancelado ? `<dt>Novedad</dt><dd class="tv-mal">Cancelado en la actualización</dd>` : ""}
+      ${tr ? `<dt>Tránsito</dt><dd>${SC.hhmm(tr.min)} desde ${esc(tr.llega)} · llega ${SC.hhmm(tr.desde)}<br>
+        <span class="tv-cuad">${tr.extra ? `+${tr.extra * 15} min antes` : "sin cuadritos agregados"}
+        ${soloLectura() ? "" : `<button class="btn claro" data-cuad="-1" ${tr.extra ? "" : "disabled"} title="Quitar un cuadrito de 15 min">−</button><button class="btn prim" data-cuad="1" title="Agregar un cuadrito de 15 min antes, en todas las posiciones">+ cuadrito</button>`}</span></dd>` : ""}
     </dl>`;
   document.body.appendChild(t);
   const w = t.offsetWidth, h = t.offsetHeight;
   t.style.left = Math.max(8, Math.min(x + 12, innerWidth - w - 8)) + "px";
   t.style.top = Math.max(8, y + 14 + h > innerHeight ? y - h - 10 : y + 14) + "px";
   t.querySelector("button").onclick = cerrarTarjeta;
+  t.querySelectorAll("[data-cuad]").forEach(b => b.onclick = () => { cerrarTarjeta(); cuadritoTransito(d, fid, +b.dataset.cuad); tarjetaVuelo(d, fid, k, fila, x, y); });
   setTimeout(() => document.addEventListener("pointerdown", function fuera(ev) {
     if (!t.contains(ev.target)) { t.remove(); document.removeEventListener("pointerdown", fuera); }
   }), 0);
@@ -2057,6 +2197,7 @@ function bindDia(d) {
         return;
       }
       f[campo] = e.target.value; if (campo === "marca" && !e.target.value) delete f.enlace;
+      if (campo === "horario") { delete f.horAuto; delete f.horMin; delete f.horPartido; }                             // escrito a mano: ya no se recalcula (si queda vacío, sí)
     });
   });
   tab.addEventListener("keydown", e => {
@@ -2334,7 +2475,9 @@ function renderReglas(main) {
       <td><button class="quitar-r" data-quitarf="${i}" title="Quitar">×</button></td></tr>`;
   }).join("");
   main.innerHTML = `
-  <div class="cab-dia"><h2>Reglas de ${esc(base)}</h2><span class="sub">Definen qué aerolíneas cuentan en la base y cuántas personas necesita cada vuelo. Se guardan en este equipo y aplican a todos los meses.</span></div>
+  <div class="cab-dia"><h2>Reglas de ${esc(base)}</h2><span class="sub">Definen qué aerolíneas cuentan en la base y cuántas personas necesita cada vuelo. Se guardan en este equipo y aplican a todos los meses.</span>
+    <span class="guardar-reglas"><span id="estReglas" class="est-reglas ${APP.reglasGuardadas ? "ok" : ""}">${APP.reglasGuardadas ? "Guardado ✓ " + horaCorta(APP.reglasGuardadas) : "Cada cambio se guarda al salir del campo"}</span>
+    <button class="btn prim" id="bGuardarR" title="Guarda ahora todas las reglas, puestos fijos y exclusiones">Guardar reglas</button></span></div>
   <div class="arriba">
     <div class="panel"><h3>Aerolíneas de ${esc(base)} en este manning <span>${esc(nombreMes(APP.rec.mes))}</span></h3>
       <table><thead><tr><th>Proyecto</th><th>Vuelos</th><th>Excluidos</th><th>Con regla</th><th>Sin regla (usa el archivo)</th></tr></thead>
@@ -2362,6 +2505,7 @@ function renderReglas(main) {
       <tbody id="tFijos">${filasF || `<tr><td colspan="9" style="color:var(--suave);padding:10px">Sin puestos fijos. Agrega las percnotas y la carga de ${esc(base)}; quedan para todos los meses.</td></tr>`}</tbody></table></div>
     <div style="padding:8px 12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button class="btn claro" id="bAddPerc">Agregar percnota</button><button class="btn claro" id="bAddCarga">Agregar carga</button>
       <span class="sub" style="color:var(--suave)">${lf.length ? `Este mes: ${totPers} turnos fijos, ${totHoras.toFixed(1)} h. ` : ""}Cada día lleva las percnotas que vienen del día anterior (ANTERIOR) y las que empiezan ese día. Percnotas y cargas llevan la entrada y la salida que pongas (la percnota nueva sugiere 12 horas; al mover la entrada se conserva la duración). Sobre cada percnota solo se pueden poner vuelos de su aerolínea; la carga lleva vuelos de cualquier aerolínea. A las dos, en cada día del sorteo, les puedes cambiar el horario o quitarlas solo ese día. Esas posiciones sí cuentan para el vuelo.</span></div></div>
+  ${htmlTurnosAuto(base)}
   <div class="panel" style="margin-bottom:14px"><h3>Esquemas <span>
       Ver: <select id="selBase">${["TODAS", ...bases].map(b => `<option ${b === fb ? "selected" : ""}>${b}</option>`).join("")}</select></span></h3>
     <div class="desliza" style="max-height:none"><table class="t-reglas"><thead><tr><th>Base</th><th>Proyecto</th><th>Destino</th><th>ETD desde</th><th>ETD hasta</th>
@@ -2381,6 +2525,15 @@ function renderReglas(main) {
     guardarReglas(); aplicarFijos(); for (const d of diasDelMes()) sincronizarAnterior(d);
     APP.undo = []; guardar(); render();
   };
+  bindTurnosAuto(base);
+  // Guardar: primero cierra el campo que se está editando (eso dispara su guardado) y luego guarda todo y lo confirma.
+  // Se usa pointerdown porque al salir del campo la pantalla se redibuja y el clic ya no llegaría al botón.
+  $("#bGuardarR").addEventListener("pointerdown", async ev => {
+    ev.preventDefault();
+    const act = document.activeElement; if (act && act !== document.body && act.blur) act.blur();
+    const ok = await guardarReglas();
+    toast(ok ? "Reglas guardadas en este equipo." : "No se pudieron guardar las reglas.");
+  });
   const tf = $("#tFijos");
   tf.addEventListener("change", e => {
     const tr = e.target.closest("tr[data-f]"); if (!tr) return;
@@ -2465,9 +2618,35 @@ async function importarReglas(file) {
 const C = { fijo: "FFE2EAD0", marino: "FF1B365D", azul: "FF366092", turno: "FFBDD7EE", negro: "FF000000", blanco: "FFFFFFFF", rojo: "FFC00000" };
 const relleno = c => ({ type: "pattern", pattern: "solid", fgColor: { argb: c } });
 const borde = { top: { style: "thin" }, left: { style: "thin" }, bottom: { style: "thin" }, right: { style: "thin" } };
+// Colores de turno al exportar: pasteles de intensidad media. El mismo horario lleva el mismo color en todo el libro.
+const COLORES_DEF = { perc: "#D9C2F0", carga: "#C6EFCE" };     // percnota morado claro, carga verde claro
+const PALETA_DEF = ["FFF4A6A6", "FFF7C59F", "FFF3E08A", "FFB5DE8C", "FF8FD3C1", "FF8EC5E8", "FFA9B8F0", "FFC9A7EB", "FFEDA5D3",
+  "FFF2B880", "FFD4C88B", "FF9ED6A0", "FF7FC8D6", "FFB3A2D9", "FFE8A0A0", "FFC5D98A", "FF9FB7D9", "FFE6B3CC"];
+const claveHorario = t => SC.up(t || "").replace(/\s+/g, " ").trim();
+// Colores elegidos en Configuración (o los de fábrica); en ExcelJS van como ARGB "FFRRGGBB"
+const aArgb = h => "FF" + String(h || "").replace("#", "").toUpperCase().padStart(6, "0").slice(-6);
+const coloresConf = () => { let c = APP.reglas.colores || {};
+  if (SC.up(c.perc) === "#C6EFCE" && SC.up(c.carga) === "#4B2A7B") c = Object.assign({}, c, { perc: null, carga: null });   // los de fábrica anteriores
+  return { perc: c.perc || COLORES_DEF.perc, carga: c.carga || COLORES_DEF.carga,
+  turnos: (c.turnos && c.turnos.length ? c.turnos : PALETA_DEF.map(x => "#" + x.slice(2))) }; };
+const PALETA_TURNOS = () => coloresConf().turnos.map(aArgb);
+// ¿texto blanco sobre este color? (fondos oscuros como el morado de la carga)
+const oscuro = argb => { const n = parseInt(argb.slice(2), 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255; return 0.299 * r + 0.587 * g + 0.114 * b < 140; };
+// Mapa horario -> color para los días que se exportan: horarios ordenados por hora de entrada, un color cada uno.
+function coloresTurnos(dias) {
+  const hs = new Map();
+  for (const d of dias) for (const f of diaDe(d).filas) {
+    const k = claveHorario(f.horario); if (!k || hs.has(k)) continue;
+    const h = SC.leerHorario(f.horario, false, cfg());
+    if (h.valido) hs.set(k, h.horas[0]);
+  }
+  const orden = [...hs.entries()].sort((a, b) => a[1] - b[1] || a[0].localeCompare(b[0]));
+  const pal = PALETA_TURNOS();
+  return Object.fromEntries(orden.map(([k], i) => [k, pal[i % pal.length]]));
+}
 
 // Hoja de Excel de un día con el formato del sorteo actual (manning A:F, CONCECUTIVO, HORARIOS, 96 franjas) y su resumen.
-function hojaDia(wb, d) {
+function hojaDia(wb, d, colores = coloresTurnos([d])) {
   // Formato del archivo de sorteo: A:F manning · I CONCECUTIVO · J (sin título) · K HORARIOS · L:DC franjas.
   // Con "incluir la validación": I POSICIONES · J VALIDACIÓN · L CONCECUTIVO · M · N HORARIOS · O:DF franjas, más contadores y alertas.
   const conVal = !!cfg().exportarValidacion;
@@ -2516,12 +2695,17 @@ function hojaDia(wb, d) {
     row.getCell(K.est).value = f.estado || null;
     row.getCell(K.hor).value = f.horario || null;
     for (const c of [K.con, K.est, K.hor]) { const cel = row.getCell(c); cel.border = borde; cel.alignment = { horizontal: "center", vertical: "middle" }; }
+    // la franja del turno se pinta: percnota y carga con su color fijo; los demás turnos, con el color de su horario
+    const cc = coloresConf();
+    const colorFila = f.fijo ? aArgb(f.fijo.tipo === "CARGA" ? cc.carga : cc.perc) : (colores[claveHorario(f.horario)] || null);
+    if (colorFila) { row.getCell(K.hor).fill = relleno(colorFila); if (oscuro(colorFila)) row.getCell(K.hor).font = { color: { argb: C.blanco } }; }
     if (conVal && vf.kError) { row.getCell(K.hor).fill = relleno(C.negro); row.getCell(K.hor).font = { bold: true, color: { argb: C.blanco } }; }
     for (let s = 0; s < NF; s++) {
       const c = vf.celdas[s], cel = row.getCell(K.s0 + s);
       if (c.contenido) cel.value = c.contenido;
       cel.border = borde; cel.alignment = { horizontal: "center", vertical: "middle" };
       if (conVal && (c.fuera || c.raro)) { cel.fill = relleno(C.negro); cel.font = { bold: true, color: { argb: C.blanco } }; }
+      else if (c.turno && colorFila) { cel.fill = relleno(colorFila); if (oscuro(colorFila)) cel.font = { color: { argb: C.blanco } }; }
       else if (c.fijo) cel.fill = relleno(C.fijo);
       else if (c.turno) cel.fill = relleno(C.turno);
     }
@@ -2633,21 +2817,50 @@ function hojaResumen(wb, dias) {
 // Exporta el día abierto o el mes completo de la proyección a Excel (carpeta de trabajo o descarga).
 async function exportar(todos) {
   if (!APP.rec) return;
-  const dias = todos ? diasDelMes() : (/^\d+$/.test(APP.dia) ? [APP.dia] : null);
+  const lista = Array.isArray(todos) ? todos : null;                 // exportarDias pasa la lista de días elegidos
+  if (lista && lista.length === diasDelMes().length) todos = true;
+  const dias = lista && todos !== true ? lista : todos ? diasDelMes() : (/^\d+$/.test(APP.dia) ? [APP.dia] : null);
   if (!dias) { toast("Abre un día para exportarlo, o exporta el mes completo."); return; }
   toast("Generando el Excel…");
   await new Promise(r => setTimeout(r, 30));
-  const buf = await libroSorteo(dias, todos);
+  const buf = await libroSorteo(dias, todos === true || dias.length > 1);
   const tipo = APP.ver ? "HISTORIAL" : "PROYECCION";
-  const nombre = `SORTEO_${APP.rec.base}_${APP.rec.mes}${todos ? "" : "_dia" + dias[0]}_${tipo}.xlsx`;
+  const sufijo = todos === true ? "" : dias.length === 1 ? "_dia" + dias[0] : `_dias${dias[0]}-${dias[dias.length - 1]}_${dias.length}d`;
+  const nombre = `SORTEO_${APP.rec.base}_${APP.rec.mes}${sufijo}_${tipo}.xlsx`;
   return entregar(buf, nombre, APP.rec.base, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+}
+// Exporta solo los días que elijas (casillas, todos/ninguno o un rango). El RESUMEN incluye solo esos días.
+async function exportarDias() {
+  if (!APP.rec) return;
+  const ds = diasDelMes(), [y, m] = APP.rec.mes.split("-").map(Number);
+  const marcados = new Set(APP.diasExp && APP.diasExp.mes === APP.rec.clave ? APP.diasExp.dias : ds);
+  const casillas = ds.map(d => { const w = new Date(Date.UTC(y, m - 1, +d)).getUTCDay();
+    return `<label class="dia-exp"><input type="checkbox" data-dexp="${d}" ${marcados.has(d) ? "checked" : ""}> ${DSEM[w]} ${+d}</label>`; }).join("");
+  const r = dialogo("Exportar días", `<p class="sub">Marca los días que quieres en el Excel. El resumen solo incluye esos días.</p>
+    <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:8px 0">
+      <button type="button" class="btn claro" id="dxTodos">Todos</button><button type="button" class="btn claro" id="dxNinguno">Ninguno</button>
+      <span style="margin-left:8px">Del <input id="dxDesde" type="number" min="1" max="${ds.length}" style="width:52px"> al <input id="dxHasta" type="number" min="1" max="${ds.length}" style="width:52px"></span>
+      <button type="button" class="btn claro" id="dxRango">Marcar solo ese rango</button></div>
+    <div class="dias-exp">${casillas}</div>`, [{ t: "Cancelar" }, { t: "Exportar", prim: true }]);
+  const cb = () => [...document.querySelectorAll("[data-dexp]")];
+  $("#dxTodos").onclick = () => cb().forEach(x => { x.checked = true; });
+  $("#dxNinguno").onclick = () => cb().forEach(x => { x.checked = false; });
+  $("#dxRango").onclick = () => { const a = +$("#dxDesde").value, b = +$("#dxHasta").value || a; if (!a) return;
+    cb().forEach(x => { const n = +x.dataset.dexp; x.checked = n >= Math.min(a, b) && n <= Math.max(a, b); }); };
+  const res = await r;
+  const elegidos = cb().filter(x => x.checked).map(x => x.dataset.dexp);
+  if (res !== 1) return;
+  if (!elegidos.length) { toast("No marcaste ningún día."); return; }
+  APP.diasExp = { mes: APP.rec.clave, dias: elegidos };
+  return exportar(elegidos);
 }
 // Libro ExcelJS con la hoja RESUMEN y una hoja por cada día pedido.
 async function libroSorteo(dias, conResumen) {
   const wb = new ExcelJS.Workbook();
   wb.creator = "Validador de sorteos";
   if (conResumen) hojaResumen(wb, dias);
-  for (const d of dias) hojaDia(wb, d);
+  const colores = coloresTurnos(dias);
+  for (const d of dias) hojaDia(wb, d, colores);
   return wb.xlsx.writeBuffer();
 }
 // guarda en la carpeta de trabajo (BASE/archivo) o, si no hay carpeta, descarga
@@ -2924,9 +3137,18 @@ async function configurar() {
     <p class="nota">Apagado (recomendado): el Excel sale con el formato del archivo de sorteo (I CONCECUTIVO, K HORARIOS, franjas de L a DC), sin columnas de posiciones ni validación. Encendido: agrega posiciones, validación, contadores y alertas, y corre el sorteo 3 columnas.</p>
     <label for="cfFilas" title="Cada día puede tener más o menos con + Agregar fila y × en cada fila">Filas de turno por día</label><input type="number" id="cfFilas" min="5" max="200" value="${c.filasPorDia}">
     <label for="cfPref">Prefijo del código de vuelo por proyecto (uno por línea, PROYECTO=PREFIJO)</label><textarea id="cfPref">${esc(pref)}</textarea>
-    <p class="nota">Se usa cuando el manning trae solo el número (247 → CM-247). Si el manning trae el código con letras (LA4460), se usa ese.</p>`;
-  const r = await dialogo("Configuración de " + APP.rec.base, html, [{ t: "Cancelar" }, { t: "Guardar", prim: true }]);
+    <p class="nota">Se usa cuando el manning trae solo el número (247 → CM-247). Si el manning trae el código con letras (LA4460), se usa ese.</p>
+    <label>Colores del Excel exportado <small>(para todas las bases)</small></label>
+    <div class="colores-cf">Percnota <input type="color" id="cfColPerc" value="${coloresConf().perc}"> Carga <input type="color" id="cfColCarga" value="${coloresConf().carga}">
+      <button type="button" class="btn claro" id="cfColReset">Colores de fábrica</button></div>
+    <div class="colores-cf">Turnos (un color por horario, en orden de entrada): ${coloresConf().turnos.map((x, i) => `<input type="color" data-colt="${i}" value="${x}">`).join("")}</div>`;
+  const pr = dialogo("Configuración de " + APP.rec.base, html, [{ t: "Cancelar" }, { t: "Guardar", prim: true }]);
+  $("#cfColReset").onclick = () => { $("#cfColPerc").value = COLORES_DEF.perc; $("#cfColCarga").value = COLORES_DEF.carga;
+    document.querySelectorAll("[data-colt]").forEach(x => { x.value = "#" + PALETA_DEF[+x.dataset.colt].slice(2); }); };
+  const r = await pr;
   if (r !== 1) return;
+  APP.reglas.colores = { perc: $("#cfColPerc").value, carga: $("#cfColCarga").value, turnos: [...document.querySelectorAll("[data-colt]")].map(x => x.value) };
+  guardarReglas();
   c.pintarSalida = $("#cfSalida").checked;
   c.tolerancia = $("#cfTol").checked;
   c.exportarValidacion = $("#cfVal").checked;
@@ -2989,6 +3211,7 @@ function menus() {
       verHist: () => !sinRec() && verHistorial(),
       expDia: () => !sinRec() && exportar(false),
       expMes: () => !sinRec() && exportar(true),
+      expDias: () => !sinRec() && exportarDias(),
       expBases: () => !sinRec() && exportarBases(),
       armar: () => !sinRec() && armarMes(),
       carpeta: () => elegirCarpeta(),
@@ -4459,6 +4682,724 @@ function marcarDescansos(ps, cols) {
   }
 }
 
+/* ===================== NOVEDADES Y TRÁNSITOS =====================
+   Compara una actualización de la aerolínea contra los vuelos del sorteo y aplica los cambios a la
+   proyección abierta. Tres lectores independientes, uno por archivo:
+     WINGO   encabezado DÍA · VUELO · ORIGEN · DESTINO · HOS (hora de salida)
+     JS_EFF  JetSMART "tránsito largo": EFFECTIVE FROM · EFFECTIVE TO · ETD · ETA · FLIGHT · DOW · DEPARTURE · ARRIVAL · AC
+     JS_DIA  JetSMART diario: DATE · Route · FLT · REG · DEP · ARR · STD · STA · PAX
+   Comparación (igual que las macros Comparar_Wingo y Comparar_JetSmart): se empareja por fecha + número de vuelo,
+   solo vuelos que salen de la base de la proyección y solo en las fechas que trae el archivo.
+     hora distinta  -> ATRASO / ADELANTO (diferencia más corta, cruzando medianoche bien)
+     solo en archivo -> NUEVO (verde; se agrega al sorteo con el esquema de Reglas y queda por asignar)
+     solo en sorteo  -> CANCELADO (rojo; no se borra)
+   Lo aplicado se guarda en rec.novedades y se vuelve a poner solo al abrir la proyección (aplicarNovedades), así
+   sobrevive a recargar el manning y se puede desaplicar.
+   Tránsitos (solo JetSMART, que trae matrícula y STA): filas del mismo avión ordenadas por matrícula, fecha y STD;
+   tránsito = STD de un vuelo − STA del vuelo anterior del mismo avión. Se guardan para todas las bases en
+   IndexedDB (__transitos__). "Aplicar" marca el vuelo en dorado (rec.transitos) y permite alargar su cobertura
+   de a 15 min hacia atrás en todas sus posiciones; "Guardar cambios" quita el dorado y deja lo alargado. */
+
+const TRANSITO_LARGO = 75;                               // minutos: más de 1:15 es tránsito largo
+const TRANSITO_MAX = 360;                                // más de 6 h en tierra: se marca "revisar manualmente, posible percnota"
+const FUENTES = {
+  WINGO: { nombre: "Wingo", aerolinea: "WINGO", ayuda: "Encabezado DÍA, VUELO, ORIGEN, DESTINO, HOS." },
+  JS_EFF: { nombre: "JetSMART · tránsito largo", aerolinea: "JETSMART", ayuda: "Encabezado EFFECTIVE FROM, EFFECTIVE TO, ROUTE, ETD, ETA, FLIGHT, DOW, DEPARTURE, ARRIVAL, CARRIER, AC." },
+  JS_DIA: { nombre: "JetSMART · programación diaria", aerolinea: "JETSMART", ayuda: "Encabezado DATE, Route, FLT, REG, DEP, ARR, STD, STA, PAX." },
+};
+const sinEspC = t => SC.up(t).normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Z0-9]/g, "");   // "DÍA" -> "DIA"
+const MESES_TXT = { JAN: 1, ENE: 1, FEB: 2, MAR: 3, APR: 4, ABR: 4, MAY: 5, JUN: 6, JUL: 7, AUG: 8, AGO: 8, SEP: 9, SET: 9, OCT: 10, NOV: 11, DEC: 12, DIC: 12 };
+// Fecha AAAA-MM-DD desde lo que traen estos archivos: fecha de Excel, dd/mm/aaaa, aaaa/mm/dd o 1-Nov-26.
+function fechaNov(v) {
+  const f = SC.aFecha(v); if (f) return f;
+  const s = String(SC.valorCelda(v) ?? "").trim();
+  let m = s.match(/^(\d{4})[\/\-.](\d{1,2})[\/\-.](\d{1,2})/);
+  if (m) return `${m[1]}-${m[2].padStart(2, "0")}-${m[3].padStart(2, "0")}`;
+  m = s.match(/^(\d{1,2})[\s\-\/]([A-Za-zÁÉÍÓÚáéíóú]{3})[A-Za-z]*[\s\-\/](\d{2,4})/);
+  if (m && MESES_TXT[SC.up(m[2]).slice(0, 3)]) { const y = m[3].length === 2 ? "20" + m[3] : m[3]; return `${y}-${String(MESES_TXT[SC.up(m[2]).slice(0, 3)]).padStart(2, "0")}-${m[1].padStart(2, "0")}`; }
+  return null;
+}
+// Identidad de un vuelo: número sin ceros a la izquierda + letra final si la tiene. "5991E" es otro vuelo distinto
+// de "5991"; "JA5991E", "J6 5991E" y "5991E" son el mismo. El prefijo de la aerolínea no cuenta.
+function claveVuelo(v) {
+  const s = SC.up(String(SC.valorCelda(v) ?? "")).replace(/\s+/g, "");
+  const m = s.match(/(\d{1,5})([A-Z]?)$/) || s.match(/(\d{2,5})([A-Z]?)/);
+  return m ? String(+m[1]) + m[2] : s;
+}
+const claveV = v => claveVuelo(v.vuelo ?? v.num);           // clave de un vuelo del sorteo
+// Vuelo con E al final (5991E): posible vuelo ferry (traslado), distinto del vuelo normal 5991
+const esFerry = v => /\d+E$/.test(claveVuelo(typeof v === "object" && v ? (v.vuelo ?? v.num) : v));
+const tagFerry = v => (esFerry(v) ? ` <span class="tag-nov ferry" title="Vuelo con E al final: posible vuelo ferry (traslado), distinto del vuelo normal">POSIBLE FERRY</span>` : "");
+const durTxt = m => `${m < 0 ? "−" : ""}${Math.floor(Math.abs(m) / 60)}:${String(Math.abs(m) % 60).padStart(2, "0")}`;   // 26:15, no se da la vuelta a las 24 h
+const numVuelo = v => { const s = SC.norm(String(SC.valorCelda(v) ?? "")); const n = SC.numeroDe(s); if (n !== null) return n; const m = s.match(/(\d{2,5})/); return m ? +m[1] : null; };    // "5991E" -> 5991
+// Diferencia más corta entre dos horas (min), con signo: positiva = más tarde (atraso)
+const difHora = (antes, nueva) => { let d = (nueva - antes) % 1440; if (d > 720) d -= 1440; if (d <= -720) d += 1440; return d; };
+
+/* ---------------- lectores ---------------- */
+// Busca en las primeras filas de las hojas la que tiene el encabezado pedido; devuelve { filas, h, col } con col: nombre -> índice.
+function encontrarEncabezado(wb, buscar) {
+  for (const ws of wb.worksheets) {
+    const filas = filasDeHoja(ws);
+    for (let r = 0; r < Math.min(filas.length, 25); r++) {
+      const cab = (filas[r] || []).map(x => sinEspC(SC.valorCelda(x) ?? ""));
+      const col = buscar(cab);
+      if (col) return { filas, h: r, col };
+    }
+  }
+  return null;
+}
+const idx = (cab, ...pruebas) => { for (const p of pruebas) { const i = cab.findIndex(c => (p instanceof RegExp ? p.test(c) : c === p)); if (i >= 0) return i; } return -1; };
+// Cada lector devuelve [{ fecha, num, vuelo, origen, destino, std, sta, reg }] (std/sta en minutos del día)
+const LECTORES = {
+  WINGO(wb) {
+    const e = encontrarEncabezado(wb, cab => {
+      const c = { fecha: idx(cab, "DIA", "FECHA", /^DIA/, /^FECHA/), vuelo: idx(cab, "VUELO", /^VUELO/), origen: idx(cab, "ORIGEN"), destino: idx(cab, "DESTINO"), std: idx(cab, "HOS", /^HOS/, /^ETD/) };
+      return c.vuelo >= 0 && c.origen >= 0 && c.destino >= 0 ? c : null;
+    });
+    if (!e) throw new Error("No encontré el encabezado de Wingo (DÍA, VUELO, ORIGEN, DESTINO, HOS).");
+    const c = Object.assign({ fecha: 0, std: 4 }, Object.fromEntries(Object.entries(e.col).filter(([, v]) => v >= 0)));
+    return e.filas.slice(e.h + 1).map(f => f || []).map(f => ({ fecha: fechaNov(f[c.fecha]), num: numVuelo(f[c.vuelo]), clave: claveVuelo(f[c.vuelo]), vuelo: SC.norm(String(SC.valorCelda(f[c.vuelo]) ?? "")),
+      origen: SC.up(SC.valorCelda(f[c.origen]) ?? ""), destino: SC.up(SC.valorCelda(f[c.destino]) ?? ""), std: SC.aMinutos(SC.valorCelda(f[c.std])), sta: null, reg: "" }))
+      .filter(x => x.fecha && x.num !== null);
+  },
+  JS_EFF(wb) {
+    const e = encontrarEncabezado(wb, cab => {
+      const ef = cab.map((x, i) => (x.startsWith("EFFECT") ? i : -1)).filter(i => i >= 0);
+      const c = { desde: ef[0] ?? -1, hasta: ef[1] ?? -1, std: idx(cab, "ETD", "STD"), sta: idx(cab, "ETA", "STA"), vuelo: idx(cab, "FLIGHT", /^FLIGHT/, "FLT"),
+        dow: idx(cab, "DOW", /^DOW/), origen: idx(cab, /^DEPART/, "DEP"), destino: idx(cab, /^ARRIV/, "ARR"), reg: idx(cab, "AC", "REG", /^AIRCRAFT/, /^MATRIC/) };
+      return c.desde >= 0 && c.vuelo >= 0 && c.std >= 0 ? c : null;
+    });
+    if (!e) throw new Error("No encontré el encabezado de JetSMART (EFFECTIVE FROM, ETD, ETA, FLIGHT, DEPARTURE, ARRIVAL, AC).");
+    const c = e.col, out = [];
+    for (const f of e.filas.slice(e.h + 1).map(f => f || [])) {
+      const desde = fechaNov(f[c.desde]); if (!desde) continue;
+      const hasta = c.hasta >= 0 ? fechaNov(f[c.hasta]) || desde : desde;
+      const dow = c.dow >= 0 ? String(SC.valorCelda(f[c.dow]) ?? "").replace(/[^1-7]/g, "") : "";
+      const base = { num: numVuelo(f[c.vuelo]), clave: claveVuelo(f[c.vuelo]), vuelo: SC.norm(String(SC.valorCelda(f[c.vuelo]) ?? "")), origen: SC.up(SC.valorCelda(f[c.origen]) ?? ""),
+        destino: SC.up(SC.valorCelda(f[c.destino]) ?? ""), std: SC.aMinutos(SC.valorCelda(f[c.std])), sta: c.sta >= 0 ? SC.aMinutos(SC.valorCelda(f[c.sta])) : null,
+        reg: c.reg >= 0 ? SC.up(SC.valorCelda(f[c.reg]) ?? "") : "" };
+      if (base.num === null) continue;
+      // una fila puede valer para varios días: se expande a cada fecha del rango cuyo día de la semana está en DOW (1 = lunes … 7 = domingo)
+      for (let iso = desde, n = 0; iso <= hasta && n < 400; iso = sumarDias(iso, 1), n++) {
+        const w = ((new Date(iso + "T00:00:00Z").getUTCDay() + 6) % 7) + 1;
+        if (!dow || dow.includes(String(w))) out.push(Object.assign({ fecha: iso }, base));
+      }
+    }
+    return out;
+  },
+  JS_DIA(wb) {
+    const e = encontrarEncabezado(wb, cab => {
+      const c = { fecha: idx(cab, "DATE", "FECHA"), vuelo: idx(cab, "FLT", "FLIGHT"), reg: idx(cab, "REG", "AC"), origen: idx(cab, "DEP", /^DEPART/), destino: idx(cab, "ARR", /^ARRIV/),
+        std: idx(cab, "STD", "ETD"), sta: idx(cab, "STA", "ETA") };
+      return c.fecha >= 0 && c.vuelo >= 0 && c.std >= 0 && c.origen >= 0 ? c : null;
+    });
+    if (!e) throw new Error("No encontré el encabezado de JetSMART diario (DATE, FLT, REG, DEP, ARR, STD, STA).");
+    const c = e.col;
+    return e.filas.slice(e.h + 1).map(f => f || []).map(f => ({ fecha: fechaNov(f[c.fecha]), num: numVuelo(f[c.vuelo]), clave: claveVuelo(f[c.vuelo]), vuelo: SC.norm(String(SC.valorCelda(f[c.vuelo]) ?? "")),
+      origen: SC.up(SC.valorCelda(f[c.origen]) ?? ""), destino: SC.up(SC.valorCelda(f[c.destino]) ?? ""), std: SC.aMinutos(SC.valorCelda(f[c.std])),
+      sta: c.sta >= 0 ? SC.aMinutos(SC.valorCelda(f[c.sta])) : null, reg: c.reg >= 0 ? SC.up(SC.valorCelda(f[c.reg]) ?? "") : "" }))
+      .filter(x => x.fecha && x.num !== null);
+  },
+};
+
+/* ---------------- comparación ---------------- */
+const esDeAerolinea = (v, aero) => sinEspC(v.proyecto).startsWith(sinEspC(aero));
+// Lista de cambios del archivo frente a la proyección abierta (base y mes de APP.rec)
+function compararNovedad(fuente, filas) {
+  const rec = APP.rec, aero = FUENTES[fuente].aerolinea, base = SC.up(rec.base);
+  const delMes = filas.filter(x => x.fecha.slice(0, 7) === rec.mes && x.origen === base && x.std !== null);
+  const fechas = [...new Set(filas.filter(x => x.fecha.slice(0, 7) === rec.mes).map(x => x.fecha))].sort();
+  const cambios = [];
+  for (const iso of fechas) {
+    const d = iso.slice(8), vs = (rec.vuelos[d] || []).filter(v => !v.charter && esDeAerolinea(v, aero));
+    const nuevos = delMes.filter(x => x.fecha === iso);
+    const usados = new Set();
+    for (const x of nuevos) {
+      const v = vs.find(y => claveV(y) === x.clave && !usados.has(y.id));        // 5991E no se confunde con 5991
+      if (!v) { cambios.push({ tipo: "NUEVO", dia: d, vuelo: x.vuelo, num: x.num, destino: x.destino, etd: x.std, proyecto: aero }); continue; }
+      usados.add(v.id);
+      if (v.cancelado) cambios.push({ tipo: "REAPARECE", dia: d, id: v.id, codigo: v.codigo, etd: x.std, antes: v.etd });
+      const dm = difHora(v.etd, x.std);
+      if (dm) cambios.push({ tipo: dm > 0 ? "ATRASO" : "ADELANTO", dia: d, id: v.id, codigo: v.codigo, antes: v.etd, etd: x.std, min: Math.abs(dm) });
+    }
+    for (const v of vs) if (!usados.has(v.id) && !v.cancelado && !v.excluido) cambios.push({ tipo: "CANCELADO", dia: d, id: v.id, codigo: v.codigo, antes: v.etd });
+  }
+  return { cambios, fechas, filasBase: delMes.length };
+}
+
+/* ---------------- aplicar a la proyección ---------------- */
+// Vuelve a poner sobre rec.vuelos todas las novedades guardadas, en orden. Es idempotente: primero deja cada
+// vuelo como venía en el manning (etdManning) y quita los vuelos nuevos, y luego aplica rec.novedades.
+function aplicarNovedades(rec) {
+  rec.novedades ||= []; rec.transitos ||= {};
+  for (const d of Object.keys(rec.vuelos)) {
+    rec.vuelos[d] = rec.vuelos[d].filter(v => v.novedad !== "NUEVO");
+    for (const v of rec.vuelos[d]) {
+      if (v.etdManning !== undefined) { v.etd = v.etdManning; v.etdTxt = SC.hhmm(v.etd); v.needArchivo = v.needArchivoManning.slice(); }
+      delete v.cambio; delete v.cancelado;
+    }
+  }
+  for (const nv of rec.novedades) for (const c of nv.cambios) {
+    const lista = rec.vuelos[c.dia]; if (!lista) continue;
+    if (c.tipo === "NUEVO") {
+      const { num, codigo: cod0 } = SC.codigoVuelo(String(c.num ?? c.vuelo), c.proyecto, rec.cfg || SC.CONFIG_DEFECTO);
+      const letra = (claveVuelo(c.vuelo).match(/[A-Z]$/) || [""])[0], codigo = cod0 + letra;   // JA-5991E
+      let id = `${c.dia}|NV|${SC.up(c.vuelo)}|${SC.hhmm(c.etd)}`;
+      if (lista.some(v => v.id === id)) continue;
+      lista.push({ id, fecha: `${rec.mes}-${c.dia}`, vuelo: c.vuelo, num, codigo, proyecto: c.proyecto, etd: c.etd, etdTxt: SC.hhmm(c.etd),
+        origen: rec.base, destino: c.destino, need: new Array(SC.NF).fill(0), needArchivo: new Array(SC.NF).fill(0), novedad: "NUEVO", fuente: nv.fuente });
+      continue;
+    }
+    const v = lista.find(y => y.id === c.id); if (!v) continue;
+    if (c.tipo === "CANCELADO") { v.cancelado = { fuente: nv.fuente }; continue; }
+    if (c.tipo === "REAPARECE") delete v.cancelado;
+    if (c.tipo === "ATRASO" || c.tipo === "ADELANTO" || c.tipo === "REAPARECE") {
+      if (v.etdManning === undefined) { v.etdManning = v.etd; v.needArchivoManning = (v.needArchivo || v.need).slice(); }
+      const dm = difHora(v.etdManning, c.etd);
+      v.etd = c.etd; v.etdTxt = SC.hhmm(c.etd);
+      const corr = Math.round(dm / 15), na = new Array(SC.NF).fill(0);       // las franjas del archivo se corren con la hora
+      v.needArchivoManning.forEach((x, s) => { const t = s + corr; if (t >= 0 && t < SC.NF) na[t] = x; });
+      v.needArchivo = na;
+      if (dm) v.cambio = { tipo: dm > 0 ? "ATRASO" : "ADELANTO", min: Math.abs(dm), antes: SC.hhmm(v.etdManning), fuente: nv.fuente };
+    }
+  }
+}
+// Alarga la cobertura de los vuelos con tránsito aplicado: cada cuadrito suma 15 min antes del inicio de cada posición.
+function extenderTransitos(rec) {
+  for (const [d, lista] of Object.entries(rec.vuelos)) for (const v of lista) {
+    const t = (rec.transitos || {})[`${d}|${claveV(v)}`];
+    if (!t || !t.extra) continue;
+    const need = v.need.slice();
+    for (const p of SC.piezas(v)) for (let j = 1; j <= t.extra; j++) { const s = p.ini - j; if (s >= 0) need[s] = Math.max(need[s], p.k); }
+    v.need = need;
+  }
+}
+// Saca de su fila las piezas de los vuelos tocados que ya no caben en el turno escrito a mano (vuelven a la bandeja).
+// Las filas con horario automático se acomodan solas. Devuelve cuántas piezas volvieron a la bandeja.
+function devolverPiezas(dias, ids) {
+  let n = 0;
+  for (const d of dias) {
+    const dia = diaDe(d, APP.rec.dias), pz = {};
+    for (const v of vuelosDia(d)) pz[v.id] = SC.piezas(v);
+    for (const f of dia.filas) {
+      const h = SC.leerHorario(f.horario, SC.up(f.marca) === "ANTERIOR", cfg());
+      f.asig = (f.asig || []).filter(a => {
+        if (!ids.has(a.fid)) return true;
+        const p = (pz[a.fid] || []).find(x => x.k === a.k);
+        if (!p) { n++; return false; }                                          // la posición ya no existe
+        if (f.horAuto || !h.valido) return true;
+        const cabe = p.slots.every(s => SC.enTurno(h, s));
+        if (!cabe) n++;
+        return cabe;
+      });
+    }
+    autoHorarios(d, dia);
+  }
+  return n;
+}
+// Recalcula todo lo que depende de los vuelos después de aplicar o quitar novedades y tránsitos.
+function rehacerVuelos() {
+  aplicarNovedades(APP.rec); aplicarReglas(); aplicarFijos();
+  for (const d of diasDelMes()) sincronizarAnterior(d);
+  cacheVal = {};
+}
+// Aplica una o varias comparaciones cargadas (por ejemplo Wingo y JetSMART a la vez); cada una queda como una
+// novedad aparte en rec.novedades, para poder desaplicarla sola. Al terminar ofrece descargar el resumen en Excel.
+async function aplicarNovedadArchivo(lista) {
+  const rec = APP.rec;
+  APP.undo.push({ todo: { charters: clon(rec.charters || []), dias: clon(rec.dias), dia: APP.dia }, novedades: clon(rec.novedades || []), transitos: clon(rec.transitos || {}) });
+  const nuevas = lista.map(p => ({ id: uid(), fuente: p.fuente, archivo: p.archivo, aplicado: new Date().toISOString(), cambios: p.res.cambios }));
+  rec.novedades.push(...nuevas);
+  rehacerVuelos();
+  const todos = nuevas.flatMap(n => n.cambios);
+  const ids = new Set(todos.filter(c => c.id).map(c => c.id));
+  const n = devolverPiezas([...new Set(todos.map(c => c.dia))], ids);
+  cacheVal = {}; guardar(); render();
+  const r = await dialogo("Cambios aplicados", `<p>${todos.length} cambio(s) aplicados al sorteo de ${esc(rec.base)}${n ? `; ${n} posición(es) volvieron a la bandeja para reasignarlas` : ""}.</p>
+    <p>¿Quieres descargar el resumen de los cambios en Excel?</p>`, [{ t: "Ahora no" }, { t: "Descargar resumen", prim: true }]);
+  if (r === 1) excelNovedades(nuevas.map(x => ({ fuente: x.fuente, archivo: x.archivo, aplicado: x.aplicado, res: { cambios: x.cambios } })), nombreResumen(nuevas.length > 1 ? "APLICADAS" : nuevas[0].fuente));
+}
+function desaplicarNovedad(id) {
+  const rec = APP.rec, nv = rec.novedades.find(x => x.id === id); if (!nv) return;
+  APP.undo.push({ todo: { charters: clon(rec.charters || []), dias: clon(rec.dias), dia: APP.dia }, novedades: clon(rec.novedades), transitos: clon(rec.transitos || {}) });
+  const ids = new Set(nv.cambios.filter(c => c.id).map(c => c.id));
+  // piezas de vuelos nuevos que se quitan: salen de sus filas
+  const nuevos = new Set((Object.values(rec.vuelos).flat()).filter(v => v.novedad === "NUEVO").map(v => v.id));
+  rec.novedades = rec.novedades.filter(x => x.id !== id);
+  rehacerVuelos();
+  const vivos = new Set(Object.values(rec.vuelos).flat().map(v => v.id));
+  for (const d of diasDelMes()) for (const f of diaDe(d, rec.dias).filas) f.asig = (f.asig || []).filter(a => !nuevos.has(a.fid) || vivos.has(a.fid));
+  const n = devolverPiezas([...new Set(nv.cambios.map(c => c.dia))], ids);
+  cacheVal = {}; guardar(); render();
+  toast(`Novedad desaplicada: los vuelos volvieron a como estaban${n ? `; ${n} posición(es) volvieron a la bandeja` : ""}.`);
+}
+
+/* ---------------- tránsitos ---------------- */
+// Pares de vuelos seguidos del mismo avión: ordenados por matrícula, fecha y STD (como la macro). Ninguno se descarta:
+// si no conecta (el destino del anterior no es el origen del siguiente), si viene del día anterior o si pasa de 6 h,
+// queda con su observación (obs, nota) para revisarlo a mano.
+function calcularTransitos(filas) {
+  const xs = filas.filter(x => x.reg && x.std !== null).slice().sort((a, b) => a.reg.localeCompare(b.reg) || a.fecha.localeCompare(b.fecha) || a.std - b.std);
+  const abs = x => Date.UTC(+x.fecha.slice(0, 4), +x.fecha.slice(5, 7) - 1, +x.fecha.slice(8)) / 60000;
+  const out = [];
+  for (let i = 1; i < xs.length; i++) {
+    const a = xs[i - 1], b = xs[i];
+    if (a.reg !== b.reg || a.sta === null) continue;
+    let llega = abs(a) + a.sta; if (a.sta < a.std) llega += 1440;              // el anterior aterriza después de medianoche
+    const min = abs(b) + b.std - llega;
+    const fila = { fecha: b.fecha, reg: b.reg, base: b.origen, llega: a.vuelo, llegaDe: a.origen, llegaA: a.destino, num: b.num, clave: b.clave || claveVuelo(b.vuelo),
+      vuelo: b.vuelo, sta: a.sta, std: b.std, min, desde: a.sta, destino: b.destino, obs: "", nota: "" };
+    // nada se descarta: lo que no es un tránsito normal queda marcado para revisarlo a mano
+    const diasAntes = Math.floor(abs(b) / 1440) - Math.floor(llega / 1440);
+    if (a.destino && b.origen && a.destino !== b.origen) {
+      fila.obs = "noConecta"; fila.base = b.origen;
+      fila.nota = `No se procesa: ${a.vuelo} llega a ${a.destino} y el siguiente vuelo del avión, ${b.vuelo}, sale de ${b.origen}. La llegada no concuerda con la siguiente salida.`;
+    } else if (min < 0) { fila.obs = "revisar"; fila.nota = "Las horas se cruzan (sale antes de llegar): revisar manualmente."; }
+    else if (diasAntes > 0) { fila.obs = "diaAnterior"; fila.nota = `Viene del día anterior${diasAntes > 1 ? ` (hace ${diasAntes} días)` : ""}: posible percnota.`; }
+    else if (min > TRANSITO_MAX) { fila.obs = "mas6"; fila.nota = "Más de 6 h en tierra: revisar manualmente, posible percnota."; }
+    out.push(fila);
+  }
+  return out;
+}
+let TRANSITOS = null;                                   // { filas, archivo, cargado } guardado en IndexedDB (__transitos__)
+async function cargarTransitos() { if (TRANSITOS) return TRANSITOS; try { const r = await DB.get("__transitos__"); TRANSITOS = r || { filas: [] }; } catch (e) { TRANSITOS = { filas: [] }; } return TRANSITOS; }
+async function guardarTransitos(filas, archivo) {
+  TRANSITOS = { clave: "__transitos__", filas, archivo, cargado: new Date().toISOString() };
+  try { await DB.put(TRANSITOS); } catch (e) {}
+}
+const claveTr = t => `${t.fecha.slice(8)}|${t.clave || claveVuelo(t.vuelo)}`;
+// ¿el tránsito es de la proyección abierta y su vuelo está en el sorteo?
+function vueloDeTransito(t) {
+  const rec = APP.rec;
+  if (!rec || t.fecha.slice(0, 7) !== rec.mes || t.base !== SC.up(rec.base)) return null;
+  return (rec.vuelos[t.fecha.slice(8)] || []).find(v => claveV(v) === (t.clave || claveVuelo(t.vuelo)) && esDeAerolinea(v, "JETSMART")) || null;
+}
+function aplicarTransito(t, si) {
+  const rec = APP.rec, k = claveTr(t);
+  APP.undo.push({ todo: { charters: clon(rec.charters || []), dias: clon(rec.dias), dia: APP.dia }, novedades: clon(rec.novedades || []), transitos: clon(rec.transitos || {}) });
+  if (si) rec.transitos[k] = { min: t.min, desde: t.desde, llega: t.llega, reg: t.reg, extra: 0, dorado: true };
+  else delete rec.transitos[k];
+  rehacerVuelos(); autoHorarios(t.fecha.slice(8), diaDe(t.fecha.slice(8), rec.dias));
+  guardar(); render();
+}
+// + / − un cuadrito de 15 min antes del inicio de todas las posiciones del vuelo
+function cuadritoTransito(d, fid, delta) {
+  const rec = APP.rec, v = (rec.vuelos[d] || []).find(x => x.id === fid); if (!v) return;
+  const t = rec.transitos[`${d}|${claveV(v)}`]; if (!t) return;
+  APP.undo.push({ todo: { charters: clon(rec.charters || []), dias: clon(rec.dias), dia: APP.dia }, novedades: clon(rec.novedades || []), transitos: clon(rec.transitos) });
+  t.extra = Math.max(0, (t.extra || 0) + delta);
+  rehacerVuelos(); autoHorarios(d, diaDe(d, rec.dias));
+  guardar(); render();
+}
+function guardarCambiosTransitos() {
+  const ts = Object.values(APP.rec.transitos || {}).filter(t => t.dorado);
+  if (!ts.length) { toast("No hay vuelos en dorado pendientes."); return; }
+  ts.forEach(t => { t.dorado = false; });
+  guardar(); render();
+  toast(`Cambios guardados: ${ts.length} vuelo(s) con tránsito largo quedaron normales.`);
+}
+const doradoDe = (d, v) => { const t = APP.rec && (APP.rec.transitos || {})[`${d}|${claveV(v)}`]; return t && t.dorado ? t : null; };
+const transitoDe = (d, v) => (APP.rec && (APP.rec.transitos || {})[`${d}|${claveV(v)}`]) || null;
+
+/* ---------------- pantallas ---------------- */
+APP.novPrev = [];                                       // [{ fuente, archivo, res, leidas }] comparaciones cargadas, sin aplicar (una por archivo)
+async function cargarNovedad(fuente, file) {
+  try {
+    const filas = LECTORES[fuente](await leerLibro(file));
+    if (!filas.length) { toast("El archivo no tiene vuelos que se puedan leer."); return; }
+    if (fuente !== "WINGO") {                // los tránsitos se suman a la tabla (sin repetir fecha + matrícula + vuelo)
+      const tr = calcularTransitos(filas), T = await cargarTransitos();
+      if (tr.length) {
+        const k = t => `${t.fecha}|${t.reg}|${t.clave || claveVuelo(t.vuelo)}`, nuevos = new Set(tr.map(k));
+        await guardarTransitos([...T.filas.filter(t => !nuevos.has(k(t))), ...tr], [...new Set([...(T.archivo ? T.archivo.split(" + ") : []), file.name])].join(" + "));
+      }
+    }
+    // se puede cargar un archivo solo o uno de Wingo y uno de JetSMART a la vez: cada uno queda en su propia comparación
+    APP.novPrev = (APP.novPrev || []).filter(x => x.fuente !== fuente);
+    APP.novPrev.push({ fuente, archivo: file.name, res: compararNovedad(fuente, filas), leidas: filas.length });
+    render();
+  } catch (e) { console.error(e); toast("No se pudo leer: " + e.message); }
+}
+const ETQ = { NUEVO: "nuevo", CANCELADO: "cancelado", ATRASO: "atraso", ADELANTO: "adelanto", REAPARECE: "reaparece" };
+function filaCambio(c) {
+  const fl = c.id ? (APP.rec.vuelos[c.dia] || []).find(v => v.id === c.id) : null;
+  const cod = c.codigo || (fl && fl.codigo) || c.vuelo;
+  const det = c.tipo === "NUEVO" ? `ETD ${SC.hhmm(c.etd)} → ${esc(c.destino || "")}` : c.tipo === "CANCELADO" ? `ETD ${SC.hhmm(c.antes)}` : `${SC.hhmm(c.antes)} → ${SC.hhmm(c.etd)}${c.min ? ` (${c.tipo === "ATRASO" ? "+" : "−"}${c.min} min)` : ""}`;
+  return `<tr><td class="num">${+c.dia}</td><td><span class="tag-nov ${ETQ[c.tipo]}">${c.tipo}</span></td><td class="num">${esc(cod)}${tagFerry(c.vuelo || cod)}</td><td class="num">${det}</td></tr>`;
+}
+// Excel con el detalle de los cambios: una fila por cambio (fuente, archivo, fecha, tipo, vuelo, horas, diferencia)
+// y una hoja RESUMEN con el conteo por archivo y tipo. Sirve para lo cargado sin aplicar y para lo ya aplicado.
+async function excelNovedades(lista, nombre) {
+  const wb = new ExcelJS.Workbook(), rec = APP.rec;
+  const ws = wb.addWorksheet("CAMBIOS", { views: [{ state: "frozen", ySplit: 1 }] });
+  const enc = ["FUENTE", "ARCHIVO", "ESTADO", "FECHA", "TIPO", "VUELO", "DESTINO", "HORA ANTES", "HORA NUEVA", "DIFERENCIA (MIN)"];
+  const color = { NUEVO: "FFC6EFCE", CANCELADO: "FFFFC7CE", ATRASO: "FFFFEB9C", ADELANTO: "FFDDEBF7", REAPARECE: "FFEDEDED" };
+  enc.forEach((t, i) => { const c = ws.getRow(1).getCell(i + 1); c.value = t; c.fill = relleno(C.marino); c.font = { bold: true, color: { argb: C.blanco } }; c.border = borde; ws.getColumn(i + 1).width = [22, 34, 22, 12, 12, 12, 10, 12, 12, 16][i]; });
+  let r = 2;
+  const cuenta = {};
+  for (const n of lista) for (const c of n.res.cambios) {
+    const fl = c.id ? (rec.vuelos[c.dia] || []).find(v => v.id === c.id) : null;
+    const [y, m] = rec.mes.split("-").map(Number);
+    const fila = [FUENTES[n.fuente] ? FUENTES[n.fuente].nombre : n.fuente, n.archivo, n.aplicado ? "Aplicado " + fechaHora(n.aplicado) : "Sin aplicar",
+      new Date(Date.UTC(y, m - 1, +c.dia)), c.tipo, c.codigo || (fl && fl.codigo) || c.vuelo, c.destino || (fl && fl.destino) || "",
+      c.antes !== undefined && c.antes !== null ? SC.hhmm(c.antes) : "", c.tipo !== "CANCELADO" && c.etd !== undefined ? SC.hhmm(c.etd) : "", c.min ?? ""];
+    fila.forEach((v, i) => { const cel = ws.getRow(r).getCell(i + 1); cel.value = v; cel.border = borde; if (i === 3) cel.numFmt = "dd/mm/yyyy"; if (i === 4) { cel.fill = relleno(color[c.tipo] || "FFFFFFFF"); cel.font = { bold: true }; } });
+    const k = `${fila[0]}|${n.archivo}|${c.tipo}`; cuenta[k] = (cuenta[k] || 0) + 1; r++;
+  }
+  ws.autoFilter = { from: { row: 1, column: 1 }, to: { row: Math.max(1, r - 1), column: enc.length } };
+  const wr = wb.addWorksheet("RESUMEN");
+  ["FUENTE", "ARCHIVO", "TIPO", "CANTIDAD"].forEach((t, i) => { const c = wr.getRow(1).getCell(i + 1); c.value = t; c.fill = relleno(C.marino); c.font = { bold: true, color: { argb: C.blanco } }; wr.getColumn(i + 1).width = [24, 40, 14, 12][i]; });
+  Object.entries(cuenta).forEach(([k, n], i) => { const [f, a, t] = k.split("|"); [f, a, t, n].forEach((v, j) => { wr.getRow(2 + i).getCell(j + 1).value = v; }); });
+  wr.getRow(Object.keys(cuenta).length + 3).getCell(1).value = `${rec.base} · ${nombreMes(rec.mes)} · generado ${fechaHora(new Date().toISOString())}`;
+  const buf = await wb.xlsx.writeBuffer();
+  return entregar(buf, nombre, rec.base, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+}
+const nombreResumen = sufijo => `CAMBIOS_${APP.rec.base}_${APP.rec.mes}_${sufijo}_${new Date().toISOString().slice(0, 16).replace(/[-:T]/g, "")}.xlsx`;
+function renderNov(main) {
+  const rec = APP.rec, pvs = APP.novPrev || [];
+  const tarjetas = Object.entries(FUENTES).map(([k, f]) => `<div class="panel nov-fuente"><h3>${esc(f.nombre)}${pvs.some(x => x.fuente === k) ? ' <span class="tag-nov nuevo">cargado</span>' : ""}</h3>
+    <p class="sub">${esc(f.ayuda)} Compara contra ${esc(rec.base)}, solo las fechas que trae el archivo.</p>
+    <button class="btn claro" data-nov="${k}">Cargar archivo</button></div>`).join("");
+  const prev = pvs.map((pv, ix) => {
+    const r = pv.res, cuenta = t => r.cambios.filter(c => c.tipo === t).length;
+    return `<div class="panel" style="margin-bottom:14px"><h3>${esc(FUENTES[pv.fuente].nombre)} · ${esc(pv.archivo)} <span>${pv.leidas} vuelos leídos · ${r.filasBase} de ${esc(rec.base)} en ${esc(nombreMes(rec.mes))} · fechas ${r.fechas.length ? `${+r.fechas[0].slice(8)} a ${+r.fechas[r.fechas.length - 1].slice(8)}` : "—"}</span></h3>
+      <div style="padding:8px 12px">${r.cambios.length
+        ? `<b>${cuenta("NUEVO")}</b> nuevos · <b>${cuenta("CANCELADO")}</b> cancelados · <b>${cuenta("ATRASO")}</b> atrasos · <b>${cuenta("ADELANTO")}</b> adelantos${cuenta("REAPARECE") ? ` · <b>${cuenta("REAPARECE")}</b> vuelven a aparecer` : ""}`
+        : "Sin cambios: el sorteo ya coincide con este archivo."}</div>
+      ${r.cambios.length ? `<div class="desliza"><table><thead><tr><th>Día</th><th>Cambio</th><th>Vuelo</th><th>Detalle</th></tr></thead><tbody>${r.cambios.map(filaCambio).join("")}</tbody></table></div>` : ""}
+      <div style="padding:8px 12px;display:flex;gap:8px;flex-wrap:wrap">${r.cambios.length ? `<button class="btn prim" data-aplnov="${ix}" ${soloLectura() ? "disabled" : ""}>Aplicar ${r.cambios.length} cambio(s) al sorteo</button>
+        <button class="btn claro" data-xlsnov="${ix}">Descargar resumen (Excel)</button>` : ""}<button class="btn claro" data-descnov="${ix}">${r.cambios.length ? "Descartar" : "Cerrar"}</button></div></div>`;
+  }).join("");
+  const conCambios = pvs.filter(p => p.res.cambios.length);
+  const todos = conCambios.length > 1 ? `<div class="panel" style="margin-bottom:14px;padding:10px 12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+      <b>${conCambios.length} archivos cargados</b> <button class="btn prim" id="bAplTodo" ${soloLectura() ? "disabled" : ""}>Aplicar todo (${conCambios.reduce((n, p) => n + p.res.cambios.length, 0)} cambios)</button>
+      <button class="btn claro" id="bXlsTodo">Descargar resumen de todo (Excel)</button></div>` : "";
+  const ayudaPrev = pvs.length ? `<p class="sub" style="margin:0 0 10px">Al aplicar, los nuevos entran en verde y quedan por asignar; los cancelados quedan en rojo sin borrarse; si un vuelo cambió de hora y ya no cabe en su turno, sus posiciones vuelven a la bandeja.</p>` : "";
+  const hechas = (rec.novedades || []).slice().reverse().map(n => `<tr><td>${esc(fechaHora(n.aplicado))}</td><td>${esc(FUENTES[n.fuente] ? FUENTES[n.fuente].nombre : n.fuente)}</td><td>${esc(n.archivo)}</td>
+    <td class="num">${n.cambios.length}</td><td><button class="btn claro" data-xlshecha="${esc(n.id)}">Excel</button> <button class="btn claro" data-desnov="${esc(n.id)}" ${soloLectura() ? "disabled" : ""}>Desaplicar</button></td></tr>`).join("");
+  main.innerHTML = `${avisoHist()}<div class="cab-dia"><h2>Novedades de ${esc(rec.base)}</h2><span class="sub">Carga la actualización de la aerolínea (un archivo, o uno de Wingo y uno de JetSMART) para ver qué se atrasó, adelantó, canceló o es nuevo, y aplícalo al sorteo.</span></div>
+    <div class="nov-fuentes">${tarjetas}</div>${ayudaPrev}${todos}${prev}
+    <div class="panel"><h3>Novedades aplicadas a esta proyección <span>${(rec.novedades || []).length}${(rec.novedades || []).length ? ` · <a href="#" id="bXlsHechas">descargar resumen de todas (Excel)</a>` : ""}</span></h3>
+      ${hechas ? `<div class="desliza"><table><thead><tr><th>Aplicada</th><th>Archivo de</th><th>Nombre</th><th>Cambios</th><th></th></tr></thead><tbody>${hechas}</tbody></table></div>`
+        : `<p class="sub" style="padding:8px 12px">Todavía no se ha aplicado ninguna.</p>`}</div>
+    <input type="file" id="fNov" accept=".xlsx" hidden>`;
+  bindAvisoHist();
+  let fuente = null;
+  main.querySelectorAll("[data-nov]").forEach(b => b.onclick = () => { fuente = b.dataset.nov; $("#fNov").click(); });
+  $("#fNov").onchange = e => { const f = e.target.files[0]; e.target.value = ""; if (f && fuente) cargarNovedad(fuente, f); };
+  main.querySelectorAll("[data-aplnov]").forEach(b => b.onclick = () => { const p = pvs[+b.dataset.aplnov]; APP.novPrev = pvs.filter(x => x !== p); aplicarNovedadArchivo([p]); });
+  main.querySelectorAll("[data-descnov]").forEach(b => b.onclick = () => { APP.novPrev = pvs.filter((x, i) => i !== +b.dataset.descnov); render(); });
+  main.querySelectorAll("[data-xlsnov]").forEach(b => b.onclick = () => { const p = pvs[+b.dataset.xlsnov]; excelNovedades([p], nombreResumen(p.fuente + "_SIN_APLICAR")); });
+  const bt = $("#bAplTodo"); if (bt) bt.onclick = () => { APP.novPrev = pvs.filter(p => !p.res.cambios.length); aplicarNovedadArchivo(conCambios); };
+  const bx = $("#bXlsTodo"); if (bx) bx.onclick = () => excelNovedades(conCambios, nombreResumen("SIN_APLICAR"));
+  const comoLista = n => ({ fuente: n.fuente, archivo: n.archivo, aplicado: n.aplicado, res: { cambios: n.cambios } });
+  main.querySelectorAll("[data-xlshecha]").forEach(b => b.onclick = () => { const n = rec.novedades.find(x => x.id === b.dataset.xlshecha); excelNovedades([comoLista(n)], nombreResumen(n.fuente)); });
+  const bh = $("#bXlsHechas"); if (bh) bh.onclick = e => { e.preventDefault(); excelNovedades(rec.novedades.map(comoLista), nombreResumen("APLICADAS")); };
+  main.querySelectorAll("[data-desnov]").forEach(b => b.onclick = async () => {
+    const r = await dialogo("Desaplicar novedad", `<p>Los vuelos vuelven a la hora del manning, los nuevos se quitan del sorteo (con sus posiciones) y los cancelados vuelven a la normalidad.</p>`, [{ t: "Cancelar" }, { t: "Desaplicar", prim: true }]);
+    if (r === 1) desaplicarNovedad(b.dataset.desnov);
+  });
+}
+APP.trOrden = { col: "min", asc: false }; APP.trBase = null;
+async function renderTra(main) {
+  const T = await cargarTransitos(), rec = APP.rec;
+  const bases = [...new Set(T.filas.map(t => t.base))].sort();
+  const fb = APP.trBase || (bases.includes(SC.up(rec.base)) ? SC.up(rec.base) : "TODAS");
+  const cols = [["fecha", "Fecha"], ["base", "Base"], ["reg", "Matrícula"], ["llega", "Llega (vuelo)"], ["sta", "STA"], ["vuelo", "Sale (vuelo)"], ["std", "STD"], ["min", "Tránsito"], ["desde", "Cubrir desde"]];
+  const o = APP.trOrden;
+  const q = SC.up(APP.trBusca || "").replace(/\s+/g, "");
+  const filas = T.filas.filter(t => (fb === "TODAS" || t.base === fb || (t.obs === "noConecta" && t.llegaA === fb)) && (!q || SC.up(t.vuelo + "|" + t.llega).replace(/\s+/g, "").includes(q))).slice().sort((a, b) => {
+    const x = a[o.col], y = b[o.col]; const r = typeof x === "number" ? x - y : String(x).localeCompare(String(y)); return o.asc ? r : -r; });
+  const largos = filas.filter(t => !t.obs && t.min > TRANSITO_LARGO).length, revisar = filas.filter(t => t.obs).length;
+  const dorados = Object.values(rec.transitos || {}).filter(t => t.dorado).length;
+  const filasH = filas.map((t, i) => {
+    const v = vueloDeTransito(t), ap = (rec.transitos || {})[claveTr(t)];
+    const accion = t.obs === "noConecta" ? `<span class="sub">no se procesa</span>` : !v ? `<span class="sub">${t.base !== SC.up(rec.base) ? `abre ${esc(t.base)}` : t.fecha.slice(0, 7) !== rec.mes ? "otro mes" : "no está en el sorteo"}</span>`
+      : ap ? `<button class="btn claro" data-trq="${i}">Desaplicar</button>${ap.dorado ? ` <span class="tag-nov dorado">dorado</span>` : ""}${ap.extra ? ` <span class="sub">+${ap.extra * 15} min</span>` : ""}`
+      : `<button class="btn ${!t.obs && t.min > TRANSITO_LARGO ? "prim" : "claro"}" data-tra="${i}" ${soloLectura() ? "disabled" : ""}>Aplicar</button>`;
+    const cls = t.obs === "noConecta" ? "tr-noconecta" : t.obs ? "tr-revisar" : t.min > TRANSITO_LARGO ? "tr-largo" : "";
+    return `<tr class="${cls}"><td class="num">${esc(t.fecha.slice(8))}/${esc(t.fecha.slice(5, 7))}</td><td>${esc(t.base)}</td><td>${esc(t.reg)}</td><td class="num">${esc(t.llega)}${tagFerry(t.llega)}${t.llegaA ? ` <small>${esc(t.llegaDe || "")}→${esc(t.llegaA)}</small>` : ""}</td>
+      <td class="num">${SC.hhmm(t.sta)}</td><td class="num">${esc(t.vuelo)}${tagFerry(t.vuelo)}</td><td class="num">${SC.hhmm(t.std)}</td><td class="num"><b>${durTxt(t.min)}</b></td><td class="num">${SC.hhmm(t.desde)}</td>
+      <td class="tr-nota">${t.nota ? esc(t.nota) : ""}</td><td>${accion}</td><td><button class="quitar-r" data-trx="${i}" title="Quitar esta fila de la tabla">×</button></td></tr>`;
+  }).join("");
+  main.innerHTML = `${avisoHist()}<div class="cab-dia"><h2>Tránsitos</h2><span class="sub">${T.filas.length ? `De ${esc(T.archivo || "")} · cargado ${esc(fechaHora(T.cargado))}. ` : ""}Más de 1:15 es tránsito largo (resaltado). Lo que viene del día anterior o pasa de 6 h queda en amarillo para revisarlo (posible percnota); lo que no conecta (la llegada no es la ciudad de la siguiente salida) no se procesa. Aplica los que quieras: el vuelo queda en dorado en el sorteo y al hacer clic en él puedes sumarle cuadritos de 15 min antes.</span>
+    <span class="guardar-reglas"><span class="sub">${dorados} vuelo(s) en dorado</span><button class="btn prim" id="bGuardarTr" ${dorados ? "" : "disabled"}>Guardar cambios</button>
+      ${T.filas.length ? `<button class="btn claro" id="bBorrarTr" title="Vacía la tabla de tránsitos (lo ya aplicado al sorteo se queda)">Borrar tabla</button>` : ""}</span></div>
+    ${T.filas.length ? `<div class="panel"><h3>Base <select id="selTrBase">${["TODAS", ...bases].map(b => `<option ${b === fb ? "selected" : ""}>${b}</option>`).join("")}</select>
+      <input type="search" id="busqTr" class="buscador" placeholder="Buscar número de vuelo" value="${esc(APP.trBusca || "")}">
+      <span>${filas.length} filas · ${largos} tránsitos largos · ${revisar} para revisar · clic en un encabezado para ordenar</span></h3>
+      <div class="desliza" style="max-height:none"><table class="t-tra"><thead><tr>${cols.map(([k, n]) => `<th data-ord="${k}" style="cursor:pointer">${n}${o.col === k ? (o.asc ? " ▲" : " ▼") : ""}</th>`).join("")}<th data-ord="obs" style="cursor:pointer">Observación</th><th></th><th></th></tr></thead><tbody>${filasH}</tbody></table></div></div>`
+      : `<div class="panel"><p style="padding:12px">Todavía no hay tránsitos. Carga un archivo de JetSMART en <a href="#" id="irNov">Novedades</a>: los tránsitos se calculan solos con la matrícula y las horas.</p></div>`}`;
+  bindAvisoHist();
+  const s = $("#selTrBase"); if (s) s.onchange = () => { APP.trBase = s.value; render(); };
+  const bq = $("#busqTr"); if (bq) { bq.oninput = () => { APP.trBusca = bq.value; clearTimeout(APP.tBusca); APP.tBusca = setTimeout(() => { render(); setTimeout(() => { const x = $("#busqTr"); if (x) { x.focus(); x.setSelectionRange(x.value.length, x.value.length); } }, 30); }, 250); }; }
+  main.querySelectorAll("[data-ord]").forEach(th => th.onclick = () => { const k = th.dataset.ord; APP.trOrden = { col: k, asc: APP.trOrden.col === k ? !APP.trOrden.asc : true }; render(); });
+  main.querySelectorAll("[data-tra]").forEach(b => b.onclick = () => aplicarTransito(filas[+b.dataset.tra], true));
+  main.querySelectorAll("[data-trq]").forEach(b => b.onclick = () => aplicarTransito(filas[+b.dataset.trq], false));
+  const g = $("#bGuardarTr"); if (g) g.onclick = guardarCambiosTransitos;
+  main.querySelectorAll("[data-trx]").forEach(b => b.onclick = async () => { const t = filas[+b.dataset.trx]; await guardarTransitos(T.filas.filter(x => x !== t), T.archivo); render(); });
+  const bb = $("#bBorrarTr"); if (bb) bb.onclick = async () => {
+    const r = await dialogo("Borrar tabla de tránsitos", `<p>Se vacía la tabla de tránsitos (${T.filas.length} filas, de todas las bases). Los tránsitos que ya aplicaste al sorteo se quedan como están.</p>`, [{ t: "Cancelar" }, { t: "Borrar", prim: true }]);
+    if (r === 1) { await guardarTransitos([], ""); render(); toast("Tabla de tránsitos vacía."); }
+  };
+  const ir = $("#irNov"); if (ir) ir.onclick = e => { e.preventDefault(); APP.dia = "NOV"; render(); };
+}
+
+/* ===================== UBICAR VUELOS AUTOMÁTICAMENTE EN EL SORTEO =====================
+   Arma turnos con las posiciones (piezas) que están por asignar en un día. Las reglas son solo para la máquina:
+   lo que pones a mano (bajar vuelos, escribir turnos) no se valida con esto.
+   Reglas fijas:
+     - dentro de un turno los vuelos van uno detrás de otro: no se puede meter un vuelo en medio de la posición de otro;
+     - un vuelo solo puede montarse 15 min (una franja) sobre el final o el inicio de otro, y solo si el vuelo al
+       que se le "quita" ese cuarto de hora tiene 3 posiciones o más (a los de 1 o 2 posiciones no se les quita nada).
+   Reglas por base (Reglas de la base → Turnos para ubicar automáticamente, APP.reglas.turnosAuto[BASE]):
+     - turno normal: mínimo, ideal (desde–hasta) y máximo de horas (por defecto 7, 8–10, 12);
+     - turno partido (opcional): dos tramos de al menos X horas, con una pausa de A a B horas entre ellos, máximo
+       Y horas trabajadas en total y un máximo de partidos por día;
+     - part time (opcional): de X a Y horas y un máximo de turnos part time por día.
+   Cómo se arma, en tres pasos:
+     1. Turnos normales (MILP con HiGHS, el mismo de la programación): cada pieza es un nodo y un arco i→j dice "en
+        el mismo turno, después de i va j"; cada cadena es un turno. T[i] es la franja de entrada del turno de i
+        (igual en toda la cadena, con M grande en cada arco usado). Objetivo: el menor número de turnos (−1000 por
+        arco), luego 2 por franja sobre el ideal y 5 por franja que le falte al mínimo. El máximo es duro (con 45 min de
+        margen: la entrada se adelanta hasta media hora y la salida se redondea a :00/:30); el mínimo es blando y el horario se alarga al escribirlo.
+     2. Partidos (si están activos): emparejamiento de turnos del paso 1 que quedan a una pausa de A a B horas, con
+        tramos de al menos X horas y máximo Y trabajadas; cada par es una persona menos.
+     3. Part time (si están activos): los turnos normales más cortos (hasta el máximo de part time) pasan a part
+        time, hasta la cantidad permitida.
+   Un solo modelo con los tres tipos a la vez resultó demasiado grande (20.000 restricciones por día y sin solución
+   en 30 s), por eso se resuelve por pasos. */
+
+const TURNOS_DEF = {
+  normal: { min: 7, idealMin: 8, idealMax: 10, max: 12 },
+  partido: { activo: false, minTramo: 4, pausaMin: 5, pausaMax: 6, maxHoras: 12, cantidad: 2 },
+  partime: { activo: false, min: 4, max: 6, cantidad: 2 },
+};
+// Configuración de turnos de una base (lo guardado, completado con los valores por defecto)
+// Se guarda por base en APP.reglas.turnosAuto[BASE]; las bases sin configuración propia usan __GENERAL__.
+function turnosCfg(base = APP.rec.base) {
+  const ta = APP.reglas.turnosAuto || {};
+  const g = APP.turnosBorrador && APP.turnosBorrador.base === SC.up(base) ? APP.turnosBorrador.cfg : (ta[SC.up(base)] || ta.__GENERAL__ || {});
+  return { normal: Object.assign({}, TURNOS_DEF.normal, g.normal), partido: Object.assign({}, TURNOS_DEF.partido, g.partido), partime: Object.assign({}, TURNOS_DEF.partime, g.partime) };
+}
+const F = h => Math.round(h * 4);                     // horas -> franjas de 15 min
+
+// Piezas por asignar del día que entran en la ubicación automática (no las de vuelos cancelados)
+function piezasAuto(d) {
+  const v = val(d), porId = Object.fromEntries(vuelosDia(d).map(x => [x.id, x]));
+  const pos = {};
+  for (const x of vuelosDia(d)) pos[x.id] = Math.max(0, ...x.need);
+  return v.pendientes.filter(p => porId[p.fid] && !porId[p.fid].cancelado).map((p, i) => ({ i, fid: p.fid, k: p.k, ini: p.ini, fin: p.fin, pos: pos[p.fid] }));
+}
+// ¿b puede ir justo después de a en el mismo tramo de turno, sin pasarse de maxF franjas desde a?
+function puedeSeguir(a, b, maxF = F(12) - 3) {
+  if (a.fid === b.fid || b.ini < a.fin) return false;                       // en medio de otro vuelo: no
+  if (b.ini === a.fin && a.pos < 3 && b.pos < 3) return false;              // montarse 15 min solo sobre vuelos de 3+ posiciones
+  return b.fin + 1 - a.ini <= maxF;
+}
+function modeloAuto(ps, tc = turnosCfg()) {
+  const M = 96, N = tc.normal, maxN = F(N.max) - 3, arcos = [], R = [], obj = [], bin = [];
+  for (const a of ps) for (const b of ps) if (puedeSeguir(a, b, maxN)) arcos.push({ n: `x${a.i}_${b.i}`, a, b });
+  let nr = 0; const fila = (e, op, rhs) => R.push(` r${nr++}: ${e} ${op} ${rhs}`);
+  for (const x of arcos) { bin.push(x.n); obj.push(`- 1000 ${x.n}`); }
+  const sale = {}, entra = {};
+  for (const x of arcos) { (sale[x.a.i] ||= []).push(x.n); (entra[x.b.i] ||= []).push(x.n); }
+  for (const p of ps) {
+    if ((sale[p.i] || []).length > 1) fila(sale[p.i].map(n => `+ ${n}`).join(" "), "<=", 1);
+    if ((entra[p.i] || []).length > 1) fila(entra[p.i].map(n => `+ ${n}`).join(" "), "<=", 1);
+    // sin anterior: el turno entra con esta pieza (T = ini); con anterior, T viene de la cadena
+    fila(`T${p.i}${(entra[p.i] || []).map(n => ` + ${M} ${n}`).join("")}`, ">=", p.ini);
+    // duración máxima (dura) y sobre el ideal (blanda), desde la entrada del turno hasta el final de esta pieza
+    fila(`T${p.i}`, ">=", p.fin + 1 - maxN);
+    fila(`e${p.i} + T${p.i}`, ">=", p.fin + 1 - F(N.idealMax));
+    obj.push(`+ 2 e${p.i}`);
+    // turno corto: si esta pieza es la última del turno, cada franja que le falte para el mínimo cuesta 5
+    // (menos que un turno de más: nunca agrega turnos por esto, pero prefiere juntar las piezas sueltas)
+    fila(`c${p.i} - T${p.i}${(sale[p.i] || []).map(n => ` + ${M} ${n}`).join("")}`, ">=", F(N.min) - (p.fin + 1));
+    obj.push(`+ 5 c${p.i}`);
+  }
+  for (const x of arcos) {                                                   // misma entrada en toda la cadena
+    fila(`T${x.b.i} - T${x.a.i} + ${M} ${x.n}`, "<=", M);
+    fila(`T${x.a.i} - T${x.b.i} + ${M} ${x.n}`, "<=", M);
+  }
+  const cotas = ps.map(p => ` 0 <= T${p.i} <= ${p.ini}\n e${p.i} >= 0\n c${p.i} >= 0`).join("\n");
+  const lp = `Minimize\n obj: ${obj.join(" ") || "0"}\nSubject To\n${R.join("\n")}\nBounds\n${cotas}\nBinary\n ${bin.join(" ")}\nEnd\n`;
+  return { lp, arcos, nVars: bin.length + ps.length * 3, nRest: R.length };
+}
+// Tramo de un turno en minutos, redondeado a :00/:30 y alargado hasta el mínimo dado
+function tramoDe(c, minimo = 0) {
+  const a = entradaTurno(c.piezas[0].ini * 15), fin = Math.max(...c.piezas.map(p => p.fin));
+  return [a, Math.max(Math.ceil((fin + 1) * 15 / 30) * 30, a + minimo)];
+}
+// Paso 2, partidos: junta pares de turnos (uno temprano y uno tarde) con una pausa de A a B horas entre ellos,
+// cada tramo de al menos X horas y máximo Y horas trabajadas. Cada par es una persona menos. Se escogen con un
+// emparejamiento en HiGHS (el máximo de pares, hasta la cantidad permitida; a igualdad, menos horas trabajadas).
+async function juntarPartidos(cadenas, PA) {
+  const min = PA.minTramo * 60, pares = [];
+  cadenas.forEach((A, i) => cadenas.forEach((B, j) => {
+    if (i === j) return;
+    const ta = tramoDe(A, min), tb = tramoDe(B, min), pausa = tb[0] - ta[1], trab = (ta[1] - ta[0]) + (tb[1] - tb[0]);
+    if (pausa >= PA.pausaMin * 60 && pausa <= PA.pausaMax * 60 && trab <= PA.maxHoras * 60) pares.push({ n: `y${pares.length}`, i, j, trab });
+  }));
+  if (!pares.length) return cadenas;
+  const R = []; let nr = 0;
+  cadenas.forEach((c, k) => { const l = pares.filter(p => p.i === k || p.j === k).map(p => p.n); if (l.length > 1) R.push(` r${nr++}: ${l.join(" + ")} <= 1`); });
+  R.push(` r${nr++}: ${pares.map(p => p.n).join(" + ")} <= ${PA.cantidad}`);
+  const lp = `Minimize\n obj: ${pares.map(p => `- ${1000 - p.trab / 100} ${p.n}`).join(" ")}\nSubject To\n${R.join("\n")}\nBinary\n ${pares.map(p => p.n).join(" ")}\nEnd\n`;
+  const r = await resolverHighs(lp, 10);
+  const elegidos = r.ok ? pares.filter(p => r.sol[p.n]) : [];
+  const usados = new Set(), out = [];
+  for (const p of elegidos) { usados.add(p.i); usados.add(p.j); out.push({ tipo: "partido", piezas: [...cadenas[p.i].piezas, ...cadenas[p.j].piezas] }); }
+  cadenas.forEach((c, k) => { if (!usados.has(k)) out.push(c); });
+  return out;
+}
+// Paso 3, part time: los turnos normales más cortos (hasta X horas de vuelos) pasan a part time, hasta la cantidad
+// permitida; así llevan el mínimo de part time y no el de turno normal.
+function marcarPartime(cadenas, PT) {
+  const cand = cadenas.filter(c => c.tipo === "normal").map(c => ({ c, dur: (t => t[1] - t[0])(tramoDe(c)) }))
+    .filter(x => x.dur <= PT.max * 60).sort((a, b) => a.dur - b.dur).slice(0, PT.cantidad);
+  cand.forEach(x => { x.c.tipo = "partime"; });
+  return cadenas;
+}
+// Respaldo sin HiGHS: va tomando piezas por hora de inicio y las pega al turno normal abierto que mejor encaje
+function cadenasVoraz(ps, tc = turnosCfg()) {
+  const maxF = F(tc.normal.max) - 3, turnos = [];
+  for (const p of [...ps].sort((a, b) => a.ini - b.ini || b.fin - a.fin)) {
+    const t = turnos.filter(c => puedeSeguir(c.piezas[c.piezas.length - 1], p, maxF) && p.fin + 1 - c.piezas[0].ini <= maxF)
+      .sort((a, b) => (b.piezas[b.piezas.length - 1].fin - a.piezas[a.piezas.length - 1].fin))[0];
+    if (t) t.piezas.push(p); else turnos.push({ tipo: "normal", piezas: [p] });
+  }
+  return turnos;
+}
+// Turnos a partir de la solución: se sigue cada arco desde las piezas que no tienen anterior
+function cadenasDeSolucion(ps, arcos, sol) {
+  const sig = {}, tieneAnt = new Set();
+  for (const x of arcos) if (sol[x.n]) { sig[x.a.i] = x.b; tieneAnt.add(x.b.i); }
+  const out = [];
+  for (const p of ps) if (!tieneAnt.has(p.i)) { const c = { tipo: "normal", piezas: [p] }; let q = p; while (sig[q.i]) { q = sig[q.i]; c.piezas.push(q); } out.push(c); }
+  return out;
+}
+// Ubica las piezas por asignar de un día; deja intacto lo que ya está puesto.
+// Devuelve { turnos, piezas, metodo, partidos, partime }.
+async function ubicarVuelosDia(d, segundos = 15) {
+  const ps = piezasAuto(d), tc = turnosCfg();
+  if (!ps.length) return { turnos: 0, piezas: 0, metodo: "—", partidos: 0, partime: 0 };
+  let cadenas = null, metodo = "HiGHS";
+  try {
+    const M = modeloAuto(ps, tc);
+    if (!M.arcos.length) cadenas = ps.map(p => ({ tipo: "normal", piezas: [p] }));       // ninguna pieza puede seguir a otra
+    else {
+      const r = await resolverHighs(M.lp, segundos);
+      if (r.ok && /optimal|time limit/i.test(String(r.estado)) && Object.keys(r.sol).length) cadenas = cadenasDeSolucion(ps, M.arcos, r.sol);
+    }
+  } catch (e) { console.error(e); }
+  const voraz = cadenasVoraz(ps, tc);
+  if (!cadenas || voraz.length < cadenas.length) { cadenas = voraz; metodo = "rápido"; }
+  if (tc.partido.activo && tc.partido.cantidad > 0) cadenas = await juntarPartidos(cadenas, tc.partido);
+  if (tc.partime.activo && tc.partime.cantidad > 0) cadenas = marcarPartime(cadenas, tc.partime);
+  const dia = diaDe(d, APP.rec.dias);
+  // filas libres: sin horario, sin piezas, sin textos, que no sean puestos fijos ni ANTERIOR
+  const libre = f => !f.fijo && SC.up(f.marca) !== "ANTERIOR" && !SC.norm(f.horario || "") && !(f.asig || []).length && !Object.values(f.texto || {}).some(t => SC.norm(t));
+  cadenas.sort((a, b) => a.piezas[0].ini - b.piezas[0].ini);
+  for (const c of cadenas) {
+    let f = dia.filas.find(libre);
+    if (!f) { f = filaVacia(); const k = dia.filas.findIndex(x => x.fijo && SC.up(x.marca) !== "ANTERIOR"); dia.filas.splice(k < 0 ? dia.filas.length : k, 0, f); dia.filasDia = dia.filas.length; }
+    f.asig.push(...c.piezas.map(p => ({ fid: p.fid, k: p.k })));
+    // la fila la armó la máquina: su horario automático lleva el mínimo de horas de su tipo
+    f.horMin = (c.tipo === "partime" ? tc.partime.min : tc.normal.min) * 60;
+    if (c.tipo === "partido") f.horPartido = { minTramo: tc.partido.minTramo * 60, pausaMin: tc.partido.pausaMin * 60 }; else delete f.horPartido;
+    f.estado = f.estado || (c.tipo === "partime" ? "PT" : "");
+  }
+  autoHorarios(d, dia);
+  ordenarDia(dia);
+  cacheVal = {};
+  return { turnos: cadenas.length, piezas: ps.length, metodo, partidos: cadenas.filter(c => c.tipo === "partido").length, partime: cadenas.filter(c => c.tipo === "partime").length };
+}
+async function ubicarVuelosAuto(dActual) {
+  if (soloLectura()) return;
+  const tc = turnosCfg();
+  const r = await dialogo("Ubicar vuelos automáticamente", `<p>Arma turnos con las posiciones que están <b>por asignar</b>. Lo que ya está puesto (a mano o antes) no se toca.</p>
+    <ul class="nota"><li>Turnos normales de ${tc.normal.min} a ${tc.normal.max} h, idealmente de ${tc.normal.idealMin} a ${tc.normal.idealMax}.</li>
+    ${tc.partido.activo ? `<li>Partidos: hasta ${tc.partido.cantidad} por día; tramos de ${tc.partido.minTramo} h o más, pausa de ${tc.partido.pausaMin} a ${tc.partido.pausaMax} h, máximo ${tc.partido.maxHoras} h trabajadas.</li>` : ""}
+    ${tc.partime.activo ? `<li>Part time: hasta ${tc.partime.cantidad} por día, de ${tc.partime.min} a ${tc.partime.max} h.</li>` : ""}
+    <li>Los vuelos van uno detrás de otro: nada en medio de la posición de otro vuelo. Un vuelo puede montarse 15 min sobre otro solo si ese otro tiene 3 posiciones o más.</li>
+    <li>Se cambia en Reglas de ${esc(APP.rec.base)} → Turnos para ubicar automáticamente.</li></ul>
+    <label class="fila-f"><input type="radio" name="uvA" value="dia" checked> Solo este día (${+dActual})</label>
+    <label class="fila-f"><input type="radio" name="uvA" value="mes"> Todos los días del mes</label>`, [{ t: "Cancelar" }, { t: "Ubicar", prim: true }]);
+  const todos = document.querySelector('[name="uvA"][value="mes"]').checked;
+  if (r !== 1) return;
+  const dias = todos ? diasDelMes() : [dActual];
+  APP.undo.push({ todo: { charters: clon(APP.rec.charters || []), dias: clon(APP.rec.dias), dia: APP.dia }, novedades: clon(APP.rec.novedades || []), transitos: clon(APP.rec.transitos || {}) });
+  let t = 0, p = 0, pa = 0, pt = 0; const metodos = new Set();
+  for (const [i, d] of dias.entries()) {
+    if (dias.length > 1) toast(`Ubicando día ${+d} (${i + 1} de ${dias.length})…`);
+    cacheVal = {};
+    const x = await ubicarVuelosDia(d, dias.length > 1 ? 5 : 12);
+    t += x.turnos; p += x.piezas; pa += x.partidos; pt += x.partime; if (x.piezas) metodos.add(x.metodo);
+    const s = siguiente(d); if (s) sincronizarAnterior(s);
+  }
+  cacheVal = {}; guardar(); render();
+  toast(p ? `${p} posición(es) ubicadas en ${t} turno(s) nuevo(s)${pa ? `, ${pa} partido(s)` : ""}${pt ? `, ${pt} part time` : ""} (${[...metodos].join(", ")}). Deshacer las quita.` : "No había posiciones por asignar.");
+}
+// Bases conocidas: las de las reglas, las de las proyecciones guardadas y las de Generar manning
+function basesConocidas() {
+  const bs = new Set((APP.reglas.reglas || []).map(r => SC.up(r.base)).filter(Boolean));
+  (APP.claves || []).forEach(k => bs.add(k.split("|")[0]));
+  String((APP.reglas.gen && APP.reglas.gen.bases) || (typeof GEN_DEF !== "undefined" ? GEN_DEF.bases : "")).split(/[,\s]+/).filter(Boolean).forEach(b => bs.add(SC.up(b)));
+  if (APP.rec) bs.add(SC.up(APP.rec.base));
+  return [...bs].sort();
+}
+// Panel de Reglas: configuración de los turnos que arma la ubicación automática. Los cambios quedan en borrador
+// hasta "Guardar turnos…", que pregunta dónde aplicarlos: solo esta base, todas o las que se elijan.
+function htmlTurnosAuto(base) {
+  const B = SC.up(base), ta = APP.reglas.turnosAuto || {};
+  const tc = turnosCfg(base), n = (k, v, paso = 0.5) => `<input type="number" data-ta="${k}" value="${v}" step="${paso}" min="0" max="24" style="width:58px">`;
+  const conPartido = basesConocidas().filter(b => turnosCfg(b).partido.activo), conPT = basesConocidas().filter(b => turnosCfg(b).partime.activo);
+  const borrador = APP.turnosBorrador && APP.turnosBorrador.base === B;
+  return `<div class="panel" style="margin-bottom:14px"><h3>Turnos para ubicar automáticamente en ${esc(base)} <span>solo aplican al botón "Ubicar vuelos automáticamente"; a mano no hay restricciones</span></h3>
+    <div class="t-auto">
+      <div><b>Turno normal</b><br>mínimo ${n("normal.min", tc.normal.min)} h · ideal de ${n("normal.idealMin", tc.normal.idealMin)} a ${n("normal.idealMax", tc.normal.idealMax)} h · máximo ${n("normal.max", tc.normal.max)} h</div>
+      <div><label><input type="checkbox" data-ta="partido.activo" ${tc.partido.activo ? "checked" : ""}> <b>Turnos partidos</b></label><br>
+        hasta ${n("partido.cantidad", tc.partido.cantidad, 1)} por día · cada tramo mínimo ${n("partido.minTramo", tc.partido.minTramo)} h · pausa de ${n("partido.pausaMin", tc.partido.pausaMin)} a ${n("partido.pausaMax", tc.partido.pausaMax)} h · máximo ${n("partido.maxHoras", tc.partido.maxHoras)} h trabajadas</div>
+      <div><label><input type="checkbox" data-ta="partime.activo" ${tc.partime.activo ? "checked" : ""}> <b>Part time</b></label><br>
+        hasta ${n("partime.cantidad", tc.partime.cantidad, 1)} por día · de ${n("partime.min", tc.partime.min)} a ${n("partime.max", tc.partime.max)} h</div>
+    </div>
+    <div style="padding:0 12px 10px;display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+      <button class="btn ${borrador ? "prim" : "claro"}" id="bGuardarTA">Guardar turnos…</button>${borrador ? `<button class="btn claro" id="bDescTA">Descartar cambios</button><span class="aviso-am">Cambios sin guardar</span>` : ""}
+      <span class="sub">${ta[B] ? `${esc(B)} tiene su propia configuración` : "Usa la configuración de todas las bases"}. Partidos en: ${conPartido.length ? esc(conPartido.join(", ")) : "ninguna base"} · Part time en: ${conPT.length ? esc(conPT.join(", ")) : "ninguna base"}.</span></div></div>`;
+}
+function bindTurnosAuto(base) {
+  const B = SC.up(base);
+  document.querySelectorAll("[data-ta]").forEach(el => el.onchange = () => {
+    const [g, k] = el.dataset.ta.split(".");
+    const cur = turnosCfg(base);
+    cur[g][k] = el.type === "checkbox" ? el.checked : Math.max(0, +el.value || 0);
+    APP.turnosBorrador = { base: B, cfg: cur };
+    render();
+  });
+  const bd = $("#bDescTA"); if (bd) bd.onclick = () => { APP.turnosBorrador = null; render(); };
+  $("#bGuardarTA").onclick = async () => {
+    const cfgN = clon(turnosCfg(base)), bases = basesConocidas();
+    const p = dialogo("¿Dónde aplicar estos turnos?", `<p>Turno normal ${cfgN.normal.min}–${cfgN.normal.max} h · partidos ${cfgN.partido.activo ? `sí (hasta ${cfgN.partido.cantidad} por día)` : "no"} · part time ${cfgN.partime.activo ? `sí (hasta ${cfgN.partime.cantidad} por día)` : "no"}.</p>
+      <label class="fila-f"><input type="radio" name="taDonde" value="esta" checked> Solo en ${esc(B)}</label>
+      <label class="fila-f"><input type="radio" name="taDonde" value="todas"> En todas las bases (reemplaza lo que tenga cada una)</label>
+      <label class="fila-f"><input type="radio" name="taDonde" value="elegir"> Solo en las bases que marque:</label>
+      <div class="dias-exp" style="margin-left:24px">${bases.map(b => `<label class="dia-exp"><input type="checkbox" data-tab="${esc(b)}" ${b === B ? "checked" : ""}> ${esc(b)}</label>`).join("")}</div>`,
+      [{ t: "Cancelar" }, { t: "Guardar", prim: true }]);
+    document.querySelectorAll("[data-tab]").forEach(c => c.onchange = () => { document.querySelector('[name="taDonde"][value="elegir"]').checked = true; });
+    const r = await p;
+    const donde = (document.querySelector('[name="taDonde"]:checked') || {}).value;
+    const elegidas = [...document.querySelectorAll("[data-tab]:checked")].map(c => c.dataset.tab);
+    if (r !== 1) return;
+    APP.reglas.turnosAuto ||= {};
+    if (donde === "todas") { APP.reglas.turnosAuto = { __GENERAL__: cfgN }; }
+    else for (const b of donde === "elegir" ? elegidas : [B]) APP.reglas.turnosAuto[b] = clon(cfgN);
+    APP.turnosBorrador = null;
+    await guardarReglas(); render();
+    toast(donde === "todas" ? "Turnos guardados para todas las bases." : `Turnos guardados en ${(donde === "elegir" ? elegidas : [B]).join(", ") || "ninguna base"}.`);
+  };
+}
+
 menus();
 $("#main").innerHTML = `<p style="padding:40px;color:var(--suave)">Abriendo lo último que trabajaste…</p>`;
 cargarReglas().then(cargarCarpeta).then(cargarCarpetaManning).then(refrescarClaves).then(abrirUltimo);
@@ -4469,7 +5410,8 @@ addEventListener("pagehide", guardarYa);
 addEventListener("beforeunload", guardarYa);
 window.__APP = APP;            // para pruebas
 window.__prog = { modeloOptimo, ubicarOptimo, esPercP, validarProg, ubicarPersonas, personas, celda, ponerCelda, infoCelda, columnasProg, tiempos, noCumple, evaluar, requisitos, importarProgExcel, grupoATipos, habilitacionesACursos, importarPersonal, exportarPersonal, codigoBase };
-window.__acciones = { generarDesdeArchivo, unidadesGen, libroManning, cargarManning, importarSorteo, exportar, exportarBases, congelar, abrirRegistro, cambio, diaDe, val, aplicarFijos, CARPETA };
+window.__comp = { LECTORES, calcularTransitos, compararNovedad, leerLibro };
+window.__acciones = { juntarPartidos, tramoDe, modeloAuto, resolverHighs, ubicarVuelosDia, piezasAuto, puedeSeguir, generarDesdeArchivo, unidadesGen, libroManning, cargarManning, importarSorteo, exportar, exportarBases, congelar, abrirRegistro, cambio, diaDe, val, aplicarFijos, CARPETA };
 })();
 </script>
 </body>
