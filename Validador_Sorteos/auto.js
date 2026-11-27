@@ -132,11 +132,67 @@ function cadenasDeSolucion(ps, arcos, sol) {
   for (const p of ps) if (!tieneAnt.has(p.i)) { const c = { tipo: "normal", piezas: [p] }; let q = p; while (sig[q.i]) { q = sig[q.i]; c.piezas.push(q); } out.push(c); }
   return out;
 }
+// ¿dos piezas pueden ir en la misma fila? Sin cruzarse; solo se pueden tocar 15 min si alguna tiene 3+ posiciones.
+function compatibles(a, b) {
+  if (a.fid === b.fid) return false;
+  if (a.fin < b.ini || b.fin < a.ini) return true;
+  if (a.fin === b.ini || b.fin === a.ini) return a.pos >= 3 || b.pos >= 3;
+  return false;
+}
+// Paso 0: antes de armar turnos nuevos, llena los puestos fijos del día con las piezas que les correspondan
+// (su aerolínea, o todas si el puesto acepta todas), sin cruzarse con lo que ya tienen:
+//   percnotas primero, luego ternas: solo piezas que caben completas dentro de su horario; en cada fila se toman
+//     las que terminan primero (así caben las más posibles);
+//   carga: su horario se respeta; solo recibe piezas que quedan completas antes de su inicio o después de su final,
+//     y el turno se alarga hasta ellas sin pasar de 12 h (el horario de ese día queda como horarioDia).
+//   "otro puesto" nunca recibe vuelos de la máquina.
+// Devuelve las piezas que siguen por asignar y cuántas se pusieron en cada tipo de puesto.
+function llenarFijos(d, ps, tc = turnosCfg()) {
+  const dia = diaDe(d, APP.rec.dias), v = val(d), porId = Object.fromEntries(vuelosDia(d).map(x => [x.id, x]));
+  const posDe = fid => Math.max(0, ...((porId[fid] || {}).need || [0]));
+  const libres = new Set(ps.map(p => p.i)), cuenta = { PERC: 0, TERNA: 0, CARGA: 0 };
+  const yaEn = f => (f.asig || []).map(a => { const p = (v.piezas[a.fid] || []).find(x => x.k === a.k); return p && { fid: a.fid, ini: p.ini, fin: p.fin, pos: posDe(a.fid) }; }).filter(Boolean);
+  const cabeEnFila = (puestas, p) => puestas.every(q => compatibles(q, p));
+  const orden = { PERC: 0, TERNA: 1, CARGA: 2 };
+  const filas = dia.filas.filter(f => f.fijo && orden[f.fijo.tipo] !== undefined).sort((a, b) => orden[a.fijo.tipo] - orden[b.fijo.tipo]);
+  const maxCarga = tc.normal.max * 60;
+  for (const f of filas) {
+    const fj = f.fijo, ant = SC.up(f.marca) === "ANTERIOR";
+    const h = SC.leerHorario(f.horario, ant, cfg()); if (!h.valido) continue;
+    const delPuesto = p => libres.has(p.i) && porId[p.fid] && SC.cubreFijo(fj, porId[p.fid].proyecto);
+    const puestas = yaEn(f), nuevas = [];
+    if (fj.tipo !== "CARGA") {
+      const cands = ps.filter(p => delPuesto(p) && v.piezas[p.fid].find(x => x.k === p.k).slots.every(sl => SC.enTurno(h, sl))).sort((a, b) => a.fin - b.fin || a.ini - b.ini);
+      for (const p of cands) if (libres.has(p.i) && cabeEnFila([...puestas, ...nuevas], p)) { nuevas.push(p); libres.delete(p.i); }
+    } else if (!ant && h.horas.length === 2) {
+      let A = h.horas[0], B = h.horas[1]; if (B <= A) B += 1440;
+      if (B > 1440) continue;                                                   // carga que cruza medianoche: no se alarga
+      const fuera = ps.filter(delPuesto);
+      // después del final: en orden de inicio, mientras el turno no pase de 12 h
+      for (const p of fuera.filter(p => p.ini * 15 >= B).sort((a, b) => a.ini - b.ini)) {
+        const fin = Math.ceil((p.fin + 1) * 15 / 30) * 30;
+        if (libres.has(p.i) && Math.max(B, fin) - A <= maxCarga && cabeEnFila([...puestas, ...nuevas], p)) { nuevas.push(p); libres.delete(p.i); B = Math.max(B, fin); }
+      }
+      // antes del inicio: de la más cercana hacia atrás
+      for (const p of fuera.filter(p => (p.fin + 1) * 15 <= A).sort((a, b) => b.fin - a.fin)) {
+        const ini = entradaTurno(p.ini * 15);
+        if (libres.has(p.i) && B - Math.min(A, ini) <= maxCarga && cabeEnFila([...puestas, ...nuevas], p)) { nuevas.push(p); libres.delete(p.i); A = Math.min(A, ini); }
+      }
+      if (nuevas.length) { const hor = `${SC.hhmm(A)} A ${SC.hhmm(B % 1440)}`; if (SC.norm(hor) !== SC.norm(f.horario)) { f.horario = hor; fj.horarioDia = hor; } }
+    }
+    f.asig.push(...nuevas.map(p => ({ fid: p.fid, k: p.k })));
+    cuenta[fj.tipo] += nuevas.length;
+  }
+  return { resto: ps.filter(p => libres.has(p.i)), cuenta };
+}
 // Ubica las piezas por asignar de un día; deja intacto lo que ya está puesto.
 // Devuelve { turnos, piezas, metodo, partidos, partime }.
 async function ubicarVuelosDia(d, segundos = 15) {
-  const ps = piezasAuto(d), tc = turnosCfg();
-  if (!ps.length) return { turnos: 0, piezas: 0, metodo: "—", partidos: 0, partime: 0 };
+  const tc = turnosCfg(), todas = piezasAuto(d);
+  if (!todas.length) return { turnos: 0, piezas: 0, metodo: "—", partidos: 0, partime: 0, fijos: { PERC: 0, TERNA: 0, CARGA: 0 } };
+  const { resto, cuenta: enFijos } = llenarFijos(d, todas, tc);
+  const ps = resto.map((p, i) => Object.assign({}, p, { i }));
+  if (!ps.length) { cacheVal = {}; autoHorarios(d, diaDe(d, APP.rec.dias)); return { turnos: 0, piezas: todas.length, metodo: "puestos fijos", partidos: 0, partime: 0, fijos: enFijos }; }
   let cadenas = null, metodo = "HiGHS";
   try {
     const M = modeloAuto(ps, tc);
@@ -166,7 +222,7 @@ async function ubicarVuelosDia(d, segundos = 15) {
   autoHorarios(d, dia);
   ordenarDia(dia);
   cacheVal = {};
-  return { turnos: cadenas.length, piezas: ps.length, metodo, partidos: cadenas.filter(c => c.tipo === "partido").length, partime: cadenas.filter(c => c.tipo === "partime").length };
+  return { turnos: cadenas.length, piezas: todas.length, fijos: enFijos, metodo, partidos: cadenas.filter(c => c.tipo === "partido").length, partime: cadenas.filter(c => c.tipo === "partime").length };
 }
 async function ubicarVuelosAuto(dActual) {
   if (soloLectura()) return;
@@ -175,6 +231,7 @@ async function ubicarVuelosAuto(dActual) {
     <ul class="nota"><li>Turnos normales de ${tc.normal.min} a ${tc.normal.max} h, idealmente de ${tc.normal.idealMin} a ${tc.normal.idealMax}.</li>
     ${tc.partido.activo ? `<li>Partidos: hasta ${tc.partido.cantidad} por día; tramos de ${tc.partido.minTramo} h o más, pausa de ${tc.partido.pausaMin} a ${tc.partido.pausaMax} h, máximo ${tc.partido.maxHoras} h trabajadas.</li>` : ""}
     ${tc.partime.activo ? `<li>Part time: hasta ${tc.partime.cantidad} por día, de ${tc.partime.min} a ${tc.partime.max} h.</li>` : ""}
+    <li>Primero llena las percnotas, después las ternas y la carga del día (la carga solo con vuelos antes de su inicio o después de su final, hasta 12 h); con lo que sobre arma turnos nuevos. "Otro puesto" no recibe vuelos.</li>
     <li>Los vuelos van uno detrás de otro: nada en medio de la posición de otro vuelo. Un vuelo puede montarse 15 min sobre otro solo si ese otro tiene 3 posiciones o más.</li>
     <li>Se cambia en Reglas de ${esc(APP.rec.base)} → Turnos para ubicar automáticamente.</li></ul>
     <label class="fila-f"><input type="radio" name="uvA" value="dia" checked> Solo este día (${+dActual})</label>
@@ -183,16 +240,16 @@ async function ubicarVuelosAuto(dActual) {
   if (r !== 1) return;
   const dias = todos ? diasDelMes() : [dActual];
   APP.undo.push({ todo: { charters: clon(APP.rec.charters || []), dias: clon(APP.rec.dias), dia: APP.dia }, novedades: clon(APP.rec.novedades || []), transitos: clon(APP.rec.transitos || {}) });
-  let t = 0, p = 0, pa = 0, pt = 0; const metodos = new Set();
+  let t = 0, p = 0, pa = 0, pt = 0, fx = 0; const metodos = new Set();
   for (const [i, d] of dias.entries()) {
     if (dias.length > 1) toast(`Ubicando día ${+d} (${i + 1} de ${dias.length})…`);
     cacheVal = {};
     const x = await ubicarVuelosDia(d, dias.length > 1 ? 5 : 12);
-    t += x.turnos; p += x.piezas; pa += x.partidos; pt += x.partime; if (x.piezas) metodos.add(x.metodo);
+    t += x.turnos; p += x.piezas; pa += x.partidos; pt += x.partime; fx += Object.values(x.fijos || {}).reduce((a, b) => a + b, 0); if (x.piezas) metodos.add(x.metodo);
     const s = siguiente(d); if (s) sincronizarAnterior(s);
   }
   cacheVal = {}; guardar(); render();
-  toast(p ? `${p} posición(es) ubicadas en ${t} turno(s) nuevo(s)${pa ? `, ${pa} partido(s)` : ""}${pt ? `, ${pt} part time` : ""} (${[...metodos].join(", ")}). Deshacer las quita.` : "No había posiciones por asignar.");
+  toast(p ? `${p} posición(es) ubicadas: ${fx} en puestos fijos y el resto en ${t} turno(s) nuevo(s)${pa ? `, ${pa} partido(s)` : ""}${pt ? `, ${pt} part time` : ""} (${[...metodos].join(", ")}). Deshacer las quita.` : "No había posiciones por asignar.");
 }
 // Bases conocidas: las de las reglas, las de las proyecciones guardadas y las de Generar manning
 function basesConocidas() {

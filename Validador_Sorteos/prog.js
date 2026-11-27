@@ -1,7 +1,7 @@
 /* ======================= PROGRAMACIÓN DE PERSONAS ======================= */
 // Personas por base (APP.reglas.personas[BASE]) y, por mes, la celda de cada persona y día (APP.rec.prog).
 // Una celda puede estar ligada a una fila del sorteo ({fila}) o tener texto libre ({t}): horario, D o novedad.
-const TIPOS_P = ["AGENTE DE VUELO", "CARGA", "PERCNOTA", "SUPERVISOR"];
+const TIPOS_P = ["AGENTE DE VUELO", "CARGA", "PERCNOTA", "TERNA", "SUPERVISOR"];
 const TIPOS_TODOS = ["TODO", ...TIPOS_P, "NO OPERATIVO", "PART TIME"];
 const ESPECIALES = ["TODO", "PART TIME", "NO OPERATIVO"];
 const PROG_DEF = { ptMax: 6, descansoMin: 12, ausencias: ["N/A", "INC", "VACACIONES", "VAC", "SANCION", "SANCIÓN", "LICENCIA", "CALAMIDAD", "PERMISO", "SUSPENSION", "SUSPENSIÓN"] };
@@ -39,11 +39,11 @@ function ponerCelda(pid, iso, v) {
   c[pid] ||= {};
   if (!v || (!v.t && !v.fila && !v.nota)) delete c[pid][iso]; else c[pid][iso] = v;
 }
-// columnas: desde el domingo de la semana del día 1 hasta el último día del mes
+// columnas: los 7 últimos días del mes anterior y luego todo el mes. Esos 7 días se llenan al importar la
+// programación (si el archivo los trae) o a mano, y cuentan para 12 h, 24 h, 6x1 y el ciclo de la percnota.
 function columnasProg() {
-  // siempre trae la semana anterior completa (domingo a sábado) aunque el mes empiece en domingo
-  const ini = fechaISO(APP.rec.mes, "01"), ayer = sumarDias(ini, -1);
-  const desde = sumarDias(ayer, -new Date(ayer + "T00:00:00Z").getUTCDay());
+  const ini = fechaISO(APP.rec.mes, "01");
+  const desde = sumarDias(ini, -7);
   const out = [];
   for (let i = 0; ; i++) { const iso = sumarDias(desde, i); if (iso.slice(0, 7) > APP.rec.mes) break; out.push(iso); }
   return out;
@@ -69,11 +69,12 @@ function filasSorteo(d) {
 // Qué pide una fila del sorteo a quien la tome: tipo (vuelo, carga, percnota), cursos (prefijos de sus vuelos y de
 // la aerolínea de la percnota) y horario absoluto.
 function requisitos(d, f) {
-  const tipo = f.fijo ? (f.fijo.tipo === "CARGA" ? "CARGA" : "PERCNOTA") : "AGENTE DE VUELO";
+  // percnota pide grupo PERCNOTA, terna pide TERNA, carga pide CARGA; "otro puesto" y los turnos de vuelo, agente de vuelo
+  const tipo = f.fijo ? ({ CARGA: "CARGA", PERC: "PERCNOTA", TERNA: "TERNA" }[f.fijo.tipo] || "AGENTE DE VUELO") : "AGENTE DE VUELO";
   const vs = APP.rec.vuelos[d] || [];
   const cursos = new Set();
   for (const a of f.asig || []) { const v = vs.find(x => x.id === a.fid); if (v) cursos.add(SC.up(prefijoDe(v.proyecto))); }
-  if (f.fijo && f.fijo.tipo === "PERC" && f.fijo.cubre && f.fijo.cubre !== "*") cursos.add(SC.up(prefijoDe(f.fijo.cubre)));
+  if (f.fijo && f.fijo.tipo !== "CARGA" && f.fijo.cubre && !esTodas(f.fijo.cubre)) cursos.add(SC.up(prefijoDe(f.fijo.cubre)));
   const t = tiempos(f.horario);
   return { tipo, cursos: [...cursos], t, codigos: (f.asig || []).map(a => (vs.find(x => x.id === a.fid) || {}).codigo).filter(Boolean) };
 }
@@ -191,7 +192,7 @@ function ubicarPersonas() {
     const d = iso.slice(8);
     const ya = new Set(ps.map(p => (celda(p.id, iso) || {}).fila).filter(Boolean));
     const filas = filasSorteo(d).filter(f => !ya.has(f.id)).map(f => ({ f, req: requisitos(d, f) }));
-    const orden = x => (x.req.tipo === "PERCNOTA" ? 0 : x.req.tipo === "CARGA" ? 1 : 2);
+    const orden = x => (x.req.tipo === "PERCNOTA" ? 0 : x.req.tipo === "TERNA" ? 1 : x.req.tipo === "CARGA" ? 2 : 3);
     filas.sort((a, b) => orden(a) - orden(b) || a.req.t.ini - b.req.t.ini);
     const rachas = Object.fromEntries(ps.map(p => [p.id, racha(p.id)(idx)]));
     // quien ya completó 6 días descansa (D puesta por el validador)
@@ -310,7 +311,7 @@ function renderProg(main) {
   const { cols, ps, celdas, porDia, pendientes } = V;
   const fmt = iso => `${+iso.slice(8)}/${+iso.slice(5, 7)}`;
   const totPend = Object.values(pendientes).reduce((s, l) => s + l.length, 0);
-  const cab = cols.map(iso => `<th class="pd ${enMes(iso) ? "" : "previa"}" data-iso="${iso}" title="${enMes(iso) ? "" : "Semana anterior al mes: se escribe a mano"}">
+  const cab = cols.map(iso => `<th class="pd ${enMes(iso) ? "" : "previa"}" data-iso="${iso}" title="${enMes(iso) ? "" : "Últimos 7 días del mes anterior: se llenan al importar la programación o a mano"}">
       <span class="dd">${DSEM_L[dowISO(iso)].slice(0, 3)}</span><b>${fmt(iso)}</b>${enMes(iso) && pendientes[iso].length ? `<i class="pend" title="${pendientes[iso].length} turno(s) sin persona">${pendientes[iso].length}</i>` : ""}</th>`).join("");
   let rojos = 0, amarillos = 0;
   const selIsos = seleccionadas();
@@ -319,7 +320,7 @@ function renderProg(main) {
       const x = celdas[`${p.id}|${iso}`], inf = x.inf, c = inf.c || {};
       const r = x.al.some(a => a[0] === "rojo"), am = !r && x.al.length;
       if (r) rojos++; else if (am) amarillos++;
-      const tipoT = inf.tipo === "turno" ? (inf.req.tipo === "CARGA" ? "tc" : inf.req.tipo === "PERCNOTA" ? "tp" : "tv") : "";
+      const tipoT = inf.tipo === "turno" ? (inf.req.tipo === "CARGA" ? "tc" : inf.req.tipo === "PERCNOTA" || inf.req.tipo === "TERNA" ? "tp" : "tv") : "";
       const cls = ["pc", inf.tipo, tipoT, c.auto ? "auto" : "", r ? "err" : am ? "warn" : "", enMes(iso) ? "" : "previa",
         APP.progSel && APP.progSel.pid === p.id && selIsos.includes(iso) ? "sel" : ""].join(" ");
       const tit = [inf.tipo === "turno" ? `${inf.req.tipo.toLowerCase()} · ${inf.texto}${inf.req.codigos.length ? "\nVuelos: " + inf.req.codigos.join(", ") : ""}${c.auto ? "\nLo puso el validador" : ""}` : inf.texto,
@@ -334,10 +335,10 @@ function renderProg(main) {
   // bandeja: los turnos del sorteo de cada día que aún no tienen persona, debajo de su día
   const bandeja = cols.map(iso => {
     if (!enMes(iso)) return `<td class="bj previa"></td>`;
-    const ord = rq => (rq.tipo === "PERCNOTA" ? 0 : rq.tipo === "CARGA" ? 1 : 2);
+    const ord = rq => (rq.tipo === "PERCNOTA" ? 0 : rq.tipo === "TERNA" ? 1 : rq.tipo === "CARGA" ? 2 : 3);
     const chips = pendientes[iso].map(f => ({ f, rq: requisitos(iso.slice(8), f) }))
       .sort((a, b) => ord(a.rq) - ord(b.rq) || a.rq.t.ini - b.rq.t.ini).map(({ f, rq }) => {
-      const k = rq.tipo === "CARGA" ? "tc" : rq.tipo === "PERCNOTA" ? "tp" : "tv";
+      const k = rq.tipo === "CARGA" ? "tc" : rq.tipo === "PERCNOTA" || rq.tipo === "TERNA" ? "tp" : "tv";
       return `<span class="chip-t ${k}" data-fila="${f.id}" data-iso="${iso}" title="${esc(`${rq.tipo.toLowerCase()} · ${f.horario}${rq.codigos.length ? "\nVuelos: " + rq.codigos.join(", ") : ""}\nArrástralo a una persona de esta columna`)}">${esc(corto(f.horario))}</span>`;
     }).join("");
     return `<td class="bj" data-iso="${iso}"><div class="bj-l">${chips || `<span class="bj-ok" title="Todos los turnos de este día tienen persona">✓</span>`}</div>${pendientes[iso].length > 5 ? `<small class="bj-n">${pendientes[iso].length} turnos</small>` : ""}</td>`;
@@ -358,7 +359,7 @@ function renderProg(main) {
     <li><b>Ubícalos automáticamente</b> o arrástralos a la persona, en la misma columna.</li>
     <li>Ajusta: arrastra una celda a otra persona, devuélvela a la bandeja, o haz doble clic para escribir (D, INC, curso…).</li>
   </ol>
-  <div class="leyenda-p"><span class="pc tv">Vuelo</span><span class="pc tc">Carga</span><span class="pc tp">Percnota</span><span class="pc tv auto">Puesto por el validador</span><span class="pc D">D Descanso</span><span class="pc novedad">Novedad</span><span class="pc warn">Aviso</span><span class="pc err">Error</span><span class="pc previa">Semana anterior (a mano)</span></div>
+  <div class="leyenda-p"><span class="pc tv">Vuelo</span><span class="pc tc">Carga</span><span class="pc tp">Percnota</span><span class="pc tv auto">Puesto por el validador</span><span class="pc D">D Descanso</span><span class="pc novedad">Novedad</span><span class="pc warn">Aviso</span><span class="pc err">Error</span><span class="pc previa">7 días del mes anterior</span></div>
   ${ps.length ? "" : `<div class="panel" style="padding:16px;margin-bottom:12px">Primero agrega las personas de ${esc(APP.rec.base)} con <b>Agregar persona</b>. Quedan guardadas para todos los meses.</div>`}
 ${sel ? `<div class="det-p panel"><h3>${esc(pSel.nombre)} · ${selIsos.length > 1 ? `${fmt(selIsos[0])} a ${fmt(selIsos[selIsos.length - 1])} (${selIsos.length} días)` : `${DSEM_L[dowISO(APP.progSel.iso)].toLowerCase()} ${fmt(APP.progSel.iso)}`} <span>${sel.racha ? `${sel.racha} día(s) seguidos trabajando` : ""}</span></h3>
      <div class="det-cuerpo">
@@ -585,6 +586,7 @@ async function libroProg() {
       const x = V.celdas[`${p.id}|${iso}`], cel = row.getCell(10 + j);
       cel.value = x.inf.texto || null;
       cel.alignment = { horizontal: "center" };
+      if (x.inf.tipo === "D") { cel.fill = relleno("FFFFC000"); cel.font = { bold: true, color: { argb: "FF5A3D00" } }; }   // descanso: amarillo anaranjado
       const notas = [x.inf.c && x.inf.c.nota, ...x.al.filter(a => a[0] === "rojo").map(a => a[1])].filter(Boolean);
       if (notas.length) cel.note = notas.join("\n");
     });
@@ -606,6 +608,7 @@ function grupoATipos(g) {
   if (/PERNOCTA|PERCNOTA/.test(u)) t.push("PERCNOTA");
   if (/SUPERVISOR/.test(u)) t.push("SUPERVISOR");
   if (/CARGA/.test(u)) t.push("CARGA");
+  if (/\bTERNAS?\b/.test(u)) t.push("TERNA");
   if (/NO OPERATIVO/.test(u)) t.push("NO OPERATIVO");
   if (/VUELO/.test(u) && !t.some(x => TIPOS_P.includes(x))) t.push("AGENTE DE VUELO");
   if (/\bTODO\b/.test(u) && !t.some(x => TIPOS_P.includes(x))) t.push("TODO");

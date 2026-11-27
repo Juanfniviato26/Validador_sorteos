@@ -76,6 +76,30 @@ with sync_playwright() as p:
         const a=ps.find(p=>p.ini<30),b=ps.find(p=>p.ini>a.fin+22);f.asig.push({{fid:a.fid,k:a.k}},{{fid:b.fid,k:b.k}});f.__p=[a.ini,a.fin,b.ini,b.fin]}});
       const f=__APP.rec.dias['{d}'].filas.find(f=>f.horPartido);return f?[f.horario,f.__p]:null}}""")
     print('horario partido:', h); assert h and len(h[0].split(' A ')) == 3
+    # puestos fijos: una percnota de todas las aerolíneas y una carga corta; la máquina los llena primero
+    pg.click('[data-dia="REG"]'); pg.wait_for_timeout(300)
+    pg.click('#bAddPerc'); pg.wait_for_timeout(200); pg.click('#bAddCarga'); pg.wait_for_timeout(200)
+    nf = pg.locator('#tFijos tr[data-f]').count()
+    fx = lambda i, k: f'#tFijos tr[data-f="{i}"] [data-k="{k}"]'
+    pg.select_option(fx(nf - 2, 'cubre'), '*'); pg.wait_for_timeout(200)
+    for i, a, z in [(nf - 2, '05:00', '17:00'), (nf - 1, '09:00', '11:00')]:
+        pg.fill(fx(i, 'inicio'), a); pg.dispatch_event(fx(i, 'inicio'), 'change'); pg.wait_for_timeout(150)
+        pg.fill(fx(i, 'fin'), z); pg.dispatch_event(fx(i, 'fin'), 'change'); pg.wait_for_timeout(150)
+    print('fijos:', pg.evaluate("()=>__APP.reglas.fijos.__GENERAL__.map(f=>[f.tipo,f.cubre,f.inicio,f.fin])"))
+    pg.click(f'[data-dia="{d}"]'); pg.wait_for_timeout(300)
+    pg.evaluate(f"()=>__acciones.cambio('{d}',dd=>{{dd.filas.forEach(f=>{{if(!f.fijo&&f.horAuto){{f.asig=[];f.horario='';delete f.horAuto}}}})}})"); pg.wait_for_timeout(200)
+    res = pg.evaluate(f"async()=>__acciones.ubicarVuelosDia('{d}',12)"); print('con puestos fijos:', res)
+    assert res['fijos']['PERC'] > 0 and res['fijos']['CARGA'] > 0, res
+    chk = pg.evaluate(f"""()=>{{const v=__acciones.val('{d}');return __APP.rec.dias['{d}'].filas.filter(f=>f.fijo&&f.marca!=='ANTERIOR'&&(f.fijo.tipo==='PERC'||f.fijo.tipo==='CARGA')).map(f=>{{
+      const ps=f.asig.map(a=>v.piezas[a.fid].find(p=>p.k===a.k)).sort((a,b)=>a.ini-b.ini);let mal=0;for(let i=1;i<ps.length;i++)if(ps[i].ini<ps[i-1].fin)mal++;
+      return {{t:f.fijo.tipo,h:f.horario,n:ps.length,mal,rango:ps.length?[ps[0].ini*15,(Math.max(...ps.map(p=>p.fin))+1)*15]:null}}}})}}""")
+    print('  filas fijas:', chk)
+    for c in chk:
+        assert c['mal'] == 0, c
+        a, z = int(c['h'][:2]) * 60 + int(c['h'][3:5]), int(c['h'][-5:-3]) * 60 + int(c['h'][-2:])
+        if c['t'] == 'PERC' and c['n']: assert c['rango'][0] >= 300 and c['rango'][1] <= 1020, c
+        if c['t'] == 'CARGA': assert a <= 540 and z >= 660 and (z - a) <= 720, c
+    assert pg.evaluate(f"()=>__acciones.val('{d}').pendientes.length") == 0
     print('errores', err); assert not err
     b.close()
 print('ok')
