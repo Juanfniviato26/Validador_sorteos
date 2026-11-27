@@ -18,7 +18,7 @@ else:
 threading.Thread(target=srv.serve_forever, daemon=True).start()
 ORDEN = ['test_core.js', 'test_reglas.js', 'prueba_ui.py', 'prueba_reglas.py', 'prueba_fijos.py', 'prueba_copa.py', 'prueba_etd.py',
          'prueba_orden.py', 'prueba_varios.py', 'prueba_tarjeta.py', 'prueba_carga.py', 'prueba_sesion.py', 'prueba_armar.py',
-         'prueba_prog.py', 'prueba_import.py', 'prueba_personal.py', 'prueba_carpeta.py', 'prueba_percfilas.py', 'prueba_gen.py', 'prueba_charter.py', 'prueba_reglas_prog.py', 'prueba_opt.py', 'prueba_mejoras.py', 'prueba_novedades.py', 'prueba_auto.py']
+         'prueba_prog.py', 'prueba_import.py', 'prueba_personal.py', 'prueba_carpeta.py', 'prueba_percfilas.py', 'prueba_gen.py', 'prueba_charter.py', 'prueba_reglas_prog.py', 'prueba_opt.py', 'prueba_mejoras.py', 'prueba_novedades.py', 'prueba_auto.py', 'prueba_especiales.py', 'prueba_extras.py']
 solo = sys.argv[1:] or ORDEN
 fallas = []
 for t in solo:

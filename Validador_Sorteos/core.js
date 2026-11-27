@@ -287,12 +287,43 @@ const SC = (() => {
   const aMin = v => { const m = aMinutos(v); return m === null ? null : m; };
   // Regla (esquema) que aplica a un vuelo en una base: mismo proyecto (por prefijo), ETD dentro del rango y destino
   // exacto; si no hay, ADZ cae en INTERNACIONAL y luego en TODOS. Devuelve la regla o null.
+  /* Reglas especiales (rc.especiales): excepciones al esquema general de una aerolínea en una base.
+     { id, activa, base, proyecto, vuelos: "1234, 5678" (vacío = todos), etdDesde, etdHasta (vacío = sin límite),
+       modo: "posiciones" (mismas horas, otra cantidad) | "esquema" (tramos propios), posiciones, tramos,
+       vigencia: "siempre" | "dias" (dias[0..6], 0 = domingo) | "fechas" (desde, hasta AAAA-MM-DD), nota }
+     Prioridad: la que nombra vuelos manda sobre la que solo tiene rango de horas; a igualdad, la primera de la lista. */
+  const claveNumVuelo = v => { const s = up(String(v ?? "")).replace(/\s+/g, ""); const m = s.match(/(\d{1,5})([A-Z]?)$/) || s.match(/(\d{2,5})([A-Z]?)/); return m ? String(+m[1]) + m[2] : s; };
+  function vigenteEn(e, fecha) {
+    if (!e.vigencia || e.vigencia === "siempre" || !fecha) return true;
+    if (e.vigencia === "dias") { const w = new Date(fecha + "T00:00:00Z").getUTCDay(); return !!(e.dias || [])[w]; }
+    if (e.vigencia === "fechas") return (!e.desde || fecha >= e.desde) && (!e.hasta || fecha <= e.hasta);
+    return true;
+  }
+  function buscarEspecial(fl, base, rc) {
+    const pn = sinEsp(fl.proyecto), cv = claveNumVuelo(fl.vuelo ?? fl.num);
+    const cand = (rc.especiales || []).filter(e => e.activa !== false && up(e.base) === up(base) && sinEsp(e.proyecto) && pn.startsWith(sinEsp(e.proyecto)))
+      .filter(e => { const vs = String(e.vuelos || "").split(/[,;\s]+/).filter(Boolean).map(claveNumVuelo); return !vs.length || vs.includes(cv); })
+      .filter(e => { const a = aMin(e.etdDesde), b = aMin(e.etdHasta); return (a === null || fl.etd >= a) && (b === null || fl.etd <= b); })
+      .filter(e => vigenteEn(e, fl.fecha));
+    const conVuelos = e => String(e.vuelos || "").trim() !== "";
+    return cand.find(conVuelos) || cand[0] || null;
+  }
+  function describirEspecial(e) {
+    const vs = String(e.vuelos || "").trim(), a = norm(e.etdDesde), b = norm(e.etdHasta);
+    const quien = vs ? `vuelo ${vs}` : a || b ? `sale ${a ? "desde " + a : ""}${a && b ? " " : ""}${b ? "hasta " + b : ""}` : "todos";
+    const que = e.modo === "esquema" ? e.tramos : `${e.posiciones} posiciones`;
+    const cuando = e.vigencia === "dias" ? ` · ${["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"].filter((x, i) => (e.dias || [])[i]).join(" ")}` : e.vigencia === "fechas" ? ` · ${e.desde || "…"} a ${e.hasta || "…"}` : "";
+    return `${e.proyecto} ${quien}: ${que}${cuando}`;
+  }
   function buscarRegla(fl, base, rc) {
     const tipo = tipoDestino(fl.destino, rc.nacionales);
     const pn = sinEsp(fl.proyecto);
     const cand = (rc.reglas || []).filter(r => up(r.base) === up(base) && sinEsp(r.proyecto) && pn.startsWith(sinEsp(r.proyecto)))
       .filter(r => { const a = aMin(r.etdDesde), b = aMin(r.etdHasta);
         return (a === null || fl.etd >= a) && (b === null || fl.etd <= b); });
+    // una regla con rango de hora de salida (etdDesde/etdHasta) manda sobre la que no lo tiene
+    const conRango = r => aMin(r.etdDesde) !== null || aMin(r.etdHasta) !== null;
+    cand.sort((a, b) => conRango(b) - conRango(a));
     const por = t => cand.find(r => up(r.destino || "TODOS") === t);
     return por(tipo) || (tipo === "ADZ" ? por("INTERNACIONAL") : null) || por("TODOS") || null;
   }
@@ -327,6 +358,17 @@ const SC = (() => {
       const segs = r ? leerTramos(r.tramos).segs : [];
       if (rc.fuente === "reglas" && r && segs.length) { v.need = needDesdeTramos(v.etd, segs); v.origenNeed = "regla"; }
       else { v.need = v.needArchivo.slice(); v.origenNeed = rc.fuente === "reglas" ? "archivo (sin regla)" : "archivo"; }
+      // regla especial (por vuelo o por hora de salida, con vigencia): manda sobre el esquema general
+      const esp = v.excluido ? null : buscarEspecial(v, base, rc);
+      if (esp) {
+        if (esp.modo === "esquema") { const sg = leerTramos(esp.tramos).segs; if (sg.length) v.need = needDesdeTramos(v.etd, sg); }
+        else if (+esp.posiciones > 0) {                       // mismas horas, otra cantidad: se suma la diferencia a cada franja
+          const mx = Math.max(0, ...v.need), dlt = +esp.posiciones - mx;
+          if (mx) v.need = v.need.map(x => (x > 0 ? Math.max(1, x + dlt) : 0));
+        }
+        v.especial = esp.id; v.origenNeed = "regla especial";
+        v.regla = `ESPECIAL ${describirEspecial(esp)}${v.regla ? ` (en vez de ${v.regla})` : ""}`;
+      } else delete v.especial;
       const k = v.proyecto || "SIN PROYECTO";
       const e = (est[k] ||= { proyecto: k, vuelos: 0, excluidos: 0, conRegla: 0, sinRegla: 0 });
       e.vuelos++;
@@ -581,7 +623,7 @@ const SC = (() => {
   }
 
   return { NF, norm, up, hhmm, aMinutos, aFecha, valorCelda, CONFIG_DEFECTO, numeroDe, numerosCelda, codigoVuelo,
-           REGLAS_DEFECTO, leerTramos, explicarTramos, needDesdeTramos, tipoDestino, buscarRegla, excluidoPor, aplicarReglas,
+           REGLAS_DEFECTO, leerTramos, explicarTramos, needDesdeTramos, tipoDestino, buscarRegla, buscarEspecial, describirEspecial, excluidoPor, aplicarReglas,
            leerManning, recodificar, convertirTextoEnPiezas, piezas, leerHorario, enTurno, cubreFijo, validarDia, turnosQueCruzan, compararDias };
 })();
 if (typeof module !== "undefined") module.exports = SC;
