@@ -47,7 +47,7 @@ with sync_playwright() as p:
     pg.screenshot(path=os.path.join(SAL, 'pf_dia05.png'))
     # configuración general
     pg.click('#bArchivo'); pg.click('[data-acc="config"]'); pg.wait_for_timeout(300)
-    pg.fill('#cfFilas', '25'); pg.click('#dlgPie button.prim'); pg.wait_for_timeout(600)
+    pg.fill('#cfFilas', '25'); pg.click('#bGuardarCfg'); pg.wait_for_timeout(600)
     print('5 config 25:', n('05'), n('20'))
     pg.reload(); pg.wait_for_timeout(2500); print('6 tras recargar:', n('05'), fil('05')[:3])
     print('errores', err); b.close()

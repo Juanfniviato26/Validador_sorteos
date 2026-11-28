@@ -1,0 +1,270 @@
+/* ══════════════════════════════════════════════════════════════════════════
+   CAPÍTULO 6 · La pantalla principal
+   ──────────────────────────────────────────────────────────────────────────
+   render(): decide qué se dibuja (inicio, resumen, un día, reglas, programación…). También el buscador
+   del sorteo y la burbuja de horas grasa.
+   Usa:  Todo lo anterior.
+   Deja: render(), renderResumen(), renderItinerario().
+   ══════════════════════════════════════════════════════════════════════════ */
+
+/* ================================ RENDER ================================ */
+// La última base y día abiertos se guardan para volver a abrirlos solos la próxima vez.
+let tSesion = null, ultSesion = "";
+// Anota qué proyección y qué día están abiertos, para reabrirlos al volver a abrir el archivo.
+function recordarSesion() {
+  const v = APP.rec && !APP.ver ? `${APP.rec.clave}|${APP.dia}` : "";
+  if (v === ultSesion) return;
+  ultSesion = v; clearTimeout(tSesion);
+  tSesion = setTimeout(() => {
+    (APP.rec && !APP.ver ? DB.put({ clave: "__sesion__", rec: APP.rec.clave, dia: APP.dia }) : DB.borrar("__sesion__")).catch(() => {});
+  }, 300);
+}
+// Al arrancar: reabre la última proyección y día de la sesión anterior (o la más reciente); si no hay, muestra el inicio.
+async function abrirUltimo() {
+  try {
+    const ses = await DB.get("__sesion__");
+    let r = ses && ses.rec ? await DB.get(ses.rec) : null;
+    if (!r && (APP.claves || []).length) {          // sin sesión guardada: la proyección modificada más recientemente
+      const l = await DB.lista();
+      l.sort((a, b) => String(b.actualizado || "").localeCompare(String(a.actualizado || "")));
+      r = l[0] || null;
+    }
+    if (r) { abrirRegistro(r, ses && ses.rec === r.clave ? ses.dia : "RES"); return; }
+  } catch (e) { console.error(e); }
+  render();
+}
+// Redibuja toda la pantalla según APP.dia: inicio, Generar manning, Resumen, Reglas, Programación o un día.
+function render() {
+  cacheVal = {};
+  recordarSesion();
+  const main = $("#main");
+  $("#bDeshacer").disabled = !APP.undo.length || soloLectura();
+  if (APP.dia === "GEN") { pintarCtx(); if (APP.rec) renderDias(); renderGen(main); return; }
+  if (!APP.rec) { $("#dias").classList.add("oculto"); pintarCtx(); renderInicio(); return; }
+  pintarCtx();
+  renderDias();
+  if (APP.dia === "RES") renderResumen(main); else if (APP.dia === "REG") renderReglas(main); else if (APP.dia === "PROG") renderProg(main); else if (APP.dia === "NOV") renderNov(main); else if (APP.dia === "ITI") renderItinerario(main); else if (APP.dia === "TRA") renderTra(main); else renderDia(main);
+}
+
+// Pantalla de inicio: cargar manning, generar manning y lista de proyecciones guardadas en el navegador.
+function renderInicio() {
+  const main = $("#main");
+  main.innerHTML = `<section class="inicio">
+    <h2>Valida el sorteo contra el manning</h2>
+    <p>Carga el manning del mes. Aparecen todos los días con sus vuelos; en cada día escribes los turnos y arrastras cada vuelo a la fila de la persona que lo cubre.</p>
+    <div class="soltar" id="soltar"><p style="margin:0 0 10px;color:var(--texto)">Arrastra aquí el manning (.xlsx). Puedes soltar varios a la vez, uno por base.</p>
+      <button class="btn prim" id="bCargarIni">Escoger archivo</button></div>
+    <p style="margin:12px 0 0">¿Todavía no tienes el manning? <button class="btn claro" id="bGenIni">Generar manning desde el consolidado de vuelos</button></p>
+    <h3 style="font-size:16px;margin:24px 0 6px">Proyecciones guardadas en este navegador</h3>
+    <p class="sub" style="color:var(--suave);margin:0 0 6px">Tu trabajo se guarda solo en este computador, aunque cierres el archivo o lo apagues. Ojo: se pierde si borras el historial del navegador o abres el archivo en otro navegador. Para tener una copia en OneDrive, usa Archivo → Carpeta de trabajo.</p>
+    <ul class="guardados" id="lGuardados"><li style="color:var(--suave)">Buscando…</li></ul>
+  </section>`;
+  $("#bCargarIni").onclick = () => $("#fManning").click();
+  $("#bGenIni").onclick = () => { APP.dia = "GEN"; render(); };
+  const z = $("#soltar");
+  z.ondragover = e => { e.preventDefault(); z.classList.add("sobre"); };
+  z.ondragleave = () => z.classList.remove("sobre");
+  z.ondrop = e => { e.preventDefault(); z.classList.remove("sobre"); if (e.dataTransfer.files.length) cargarManning(e.dataTransfer.files); };
+  DB.lista().then(lista => {
+    const ul = $("#lGuardados"); if (!ul) return;
+    lista.sort((a, b) => String(b.actualizado).localeCompare(String(a.actualizado)));
+    ul.innerHTML = lista.length ? lista.map(r => `<li><span><b>${esc(nombreUnidad(r.clave))}</b> · ${esc(nombreMes(r.mes))}
+        <small style="color:var(--suave)"> · actualizado ${esc(fechaHora(r.actualizado))} · ${r.hist?.length || 0} copia(s) en historial</small></span>
+        <span><button class="btn claro" data-abrir="${esc(r.clave)}">Abrir</button>
+        <button class="btn claro" data-borrar="${esc(r.clave)}">Eliminar</button></span></li>`).join("")
+      : `<li style="color:var(--suave)">Todavía no hay proyecciones. Carga un manning para empezar.</li>`;
+    ul.onclick = async e => {
+      const a = e.target.dataset.abrir, b = e.target.dataset.borrar;
+      if (a) abrirRegistro(await DB.get(a));
+      if (b) {
+        const r = await dialogo("Eliminar proyección", `<p>Se borra la proyección <b>${esc(nombreUnidad(b))} · ${esc(nombreMes(b.split("|")[1]))}</b> y su historial de este equipo. Esto no se puede deshacer.</p>`, [{ t: "Cancelar" }, { t: "Eliminar", prim: true }]);
+        if (r === 1) { await DB.borrar(b); refrescarClaves(); renderInicio(); }
+      }
+    };
+  }).catch(() => { $("#lGuardados").innerHTML = `<li>Este navegador no permite guardar datos locales. Usa "Descargar respaldo" para no perder el trabajo.</li>`; });
+}
+
+// Barra de pestañas: Resumen, Reglas, Programación, Generar manning y un botón por día (verde u rojo según alertas).
+function renderDias() {
+  const nav = $("#dias"); nav.classList.remove("oculto");
+  const html = [`<button class="dia-t res ${APP.dia === "RES" ? "act" : ""}" data-dia="RES">Resumen del mes</button>`,
+                `<button class="dia-t res ${APP.dia === "REG" ? "act" : ""}" data-dia="REG">Ficha de ${esc(nombreUnidad(APP.rec.clave))}</button>`,
+                `<button class="dia-t res ${APP.dia === "PROG" ? "act" : ""}" data-dia="PROG">Programación</button>`,
+                `<button class="dia-t res ${APP.dia === "GEN" ? "act" : ""}" data-dia="GEN" title="Crear el manning desde el consolidado de vuelos">Generar manning</button>`,
+                `<button class="dia-t res ${APP.dia === "ITI" ? "act" : ""}" data-dia="ITI" title="Todos los vuelos del mes, con buscador">Itinerario</button>`,
+                `<button class="dia-t res ${APP.dia === "NOV" ? "act" : ""}" data-dia="NOV" title="Comparar con la actualización de Wingo o JetSMART">Novedades${(APP.rec.novedades || []).length ? ` (${APP.rec.novedades.length})` : ""}</button>`,
+                `<button class="dia-t res ${APP.dia === "TRA" ? "act" : ""} ${Object.values(APP.rec.transitos || {}).some(t => t.dorado) ? "dorado" : ""}" data-dia="TRA" title="Tránsitos largos de JetSMART">Tránsitos</button>`];
+  for (const d of diasDelMes()) {
+    const v = val(d);
+    const n = v.alertas.length;
+    html.push(`<button class="dia-t ${n ? "mal" : "ok"} ${APP.dia === d ? "act" : ""}" data-dia="${d}" title="${n} alerta(s)">
+      <span class="s">${diaSemana(APP.rec.mes, d)}</span><span class="d num">${+d}</span><span class="e"></span></button>`);
+  }
+  nav.innerHTML = html.join("");
+}
+
+/* ---------------- buscador del sorteo: busca un vuelo en todos los días y lleva hasta él ---------------- */
+// Dónde está cada vuelo que coincide: día, fila (o bandeja si tiene posiciones por asignar) y el vuelo.
+function buscarEnSorteo(q) {
+  const t = SC.up(q || "").replace(/[\s-]+/g, ""); if (t.length < 2) return [];
+  const out = [];
+  for (const d of diasDelMes()) {
+    const v = val(d), dia = diaDe(d);
+    for (const x of vuelosDia(d)) {
+      if (!SC.up(`${x.codigo}|${x.vuelo}|${x.num}`).replace(/[\s-]+/g, "").includes(t)) continue;
+      const filas = dia.filas.map((f, r) => ((f.asig || []).some(a => a.fid === x.id) ? r : -1)).filter(r => r >= 0);
+      const pend = v.pendientes.filter(p => p.fid === x.id).length;
+      out.push({ d, fid: x.id, codigo: x.codigo, etd: x.etdTxt, proyecto: x.proyecto, filas, pend });
+    }
+  }
+  return out;
+}
+// Abre el día del vuelo y lo señala: se desplaza hasta su primera celda en el sorteo o, si no está ubicado, hasta la bandeja.
+function irAVuelo(d, fid) {
+  APP.marcado = fid; APP.flash = fid;
+  if (APP.dia !== d) { APP.dia = d; render(); window.scrollTo(0, 0); } else render();
+}
+// Lleva la pantalla hasta la pieza del vuelo fid (en una fila o en la bandeja) y la hace destellar.
+function irAPieza(fid) {
+  const sel = `[data-fid="${CSS.escape(fid)}"]`;
+  const el = document.querySelector(`#tablero .fila ${sel}`) || document.querySelector(`.pieza${sel}`) || document.querySelector(`#tVuelos tr${sel}`);
+  if (!el) return;
+  el.scrollIntoView({ block: "center", inline: "center", behavior: "smooth" });
+  document.querySelectorAll(`#tablero ${sel}, .pieza${sel}`).forEach(x => { x.classList.remove("destello"); void x.offsetWidth; x.classList.add("destello"); });
+}
+// Conecta el buscador del sorteo: busca en todos los días y, al escoger un resultado, va hasta el vuelo.
+function bindBuscaSorteo() {
+  const inp = $("#busqS"), res = $("#resS"); if (!inp) return;
+  let lista = [];
+  const pintar = () => {
+    lista = buscarEnSorteo(inp.value);
+    if (!SC.norm(inp.value)) { res.hidden = true; return; }
+    res.hidden = false;
+    res.innerHTML = lista.length ? lista.slice(0, 40).map((x, i) => `<button type="button" data-ir="${i}"><b>${esc(x.codigo)}</b> · día ${+x.d} · ETD ${esc(x.etd)}
+        <small>${x.filas.length ? `fila ${x.filas.map(r => r + 1).join(", ")}` : ""}${x.filas.length && x.pend ? " · " : ""}${x.pend ? `${x.pend} por asignar (bandeja)` : ""}</small></button>`).join("") + (lista.length > 40 ? `<small>… y ${lista.length - 40} más</small>` : "")
+      : `<small>Ningún vuelo con "${esc(inp.value)}" en este mes.</small>`;
+  };
+  inp.oninput = () => { APP.busqS = inp.value; pintar(); };
+  inp.onfocus = () => { if (SC.norm(inp.value)) pintar(); };
+  inp.onkeydown = e => {
+    if (e.key === "Enter") { const aqui = lista.find(x => x.d === APP.dia) || lista[0]; if (aqui) { res.hidden = true; irAVuelo(aqui.d, aqui.fid); } }
+    if (e.key === "Escape") { res.hidden = true; }
+  };
+  res.onclick = e => { const b = e.target.closest("[data-ir]"); if (!b) return; const x = lista[+b.dataset.ir]; res.hidden = true; irAVuelo(x.d, x.fid); };
+  document.addEventListener("pointerdown", function fuera(ev) { if (!ev.target.closest(".busca-s")) { res.hidden = true; document.removeEventListener("pointerdown", fuera); } });
+}
+
+/* ---------------- horas grasa: tiempo de turno sin vuelos asignados ---------------- */
+// Por cada fila con horario, en este día: franjas del turno, franjas con al menos un vuelo y la diferencia (grasa).
+// Las filas ANTERIOR cuentan solo su parte de este día. Se filtra por tipo de turno (vuelos, percnota, carga, terna, otros).
+const TIPOS_GRASA = { VUELO: "Turnos de vuelos", PERC: "Percnota", CARGA: "Carga", TERNA: "Terna", OTRO: "Otros puestos fijos" };
+// Horas grasa del día d: por turno, las franjas pagadas sin vuelos asignados, y el % del día.
+function horasGrasa(d) {
+  const v = val(d), dia = diaDe(d), sel = APP.grasaTipos || Object.fromEntries(Object.keys(TIPOS_GRASA).map(k => [k, true]));
+  const filas = []; let tot = 0, cub = 0;
+  dia.filas.forEach((f, r) => {
+    const tipo = f.fijo ? (TIPOS_GRASA[f.fijo.tipo] ? f.fijo.tipo : "PERC") : "VUELO";
+    const vf = v.filas[r]; if (!vf || !sel[tipo]) return;
+    const turno = vf.celdas.filter(c => c.turno).length; if (!turno) return;
+    const conV = vf.celdas.filter(c => c.turno && c.codigos.length).length;
+    filas.push({ r, tipo, horario: f.horario, ant: SC.up(f.marca) === "ANTERIOR", h: turno / 4, hv: conV / 4, g: (turno - conV) / 4 });
+    tot += turno; cub += conV;
+  });
+  return { filas, total: tot / 4, conVuelos: cub / 4, grasa: (tot - cub) / 4, pct: tot ? (tot - cub) / tot * 100 : 0 };
+}
+// Burbuja de horas grasa, con el selector de qué tipos de fila se cuentan.
+function htmlGrasa(d) {
+  const g = horasGrasa(d), sel = APP.grasaTipos || Object.fromEntries(Object.keys(TIPOS_GRASA).map(k => [k, true]));
+  const hf = x => x.toFixed(2).replace(/\.?0+$/, "");
+  return `<div class="panel-grasa" id="panelGrasa"><div class="pg-cab"><b>Horas grasa del día ${+d}</b><button class="btn claro" id="bGrasaX" title="Cerrar">×</button></div>
+    <div class="pg-tipos">${Object.entries(TIPOS_GRASA).map(([k, n]) => `<label><input type="checkbox" data-gt="${k}" ${sel[k] ? "checked" : ""}> ${n}</label>`).join("")}</div>
+    <div class="pg-total"><span class="pg-pct ${g.pct > 40 ? "malo" : ""}">${g.pct.toFixed(1)}%</span> de grasa · ${hf(g.grasa)} h sin vuelos de ${hf(g.total)} h de turno (${hf(g.conVuelos)} h con vuelos)</div>
+    <div class="pg-lista"><table><thead><tr><th>Fila</th><th>Turno</th><th>Tipo</th><th>Horas</th><th>Con vuelos</th><th>Grasa</th></tr></thead><tbody>
+    ${g.filas.map(x => `<tr data-gr="${x.r}"><td class="num">${x.r + 1}</td><td class="num">${esc(x.horario)}${x.ant ? " <small>(anterior)</small>" : ""}</td><td>${esc(TIPOS_GRASA[x.tipo])}</td><td class="num">${hf(x.h)}</td><td class="num">${hf(x.hv)}</td>
+      <td class="num ${x.h && x.g / x.h > 0.5 ? "malo" : ""}"><b>${hf(x.g)} h</b> <small>${x.h ? (x.g / x.h * 100).toFixed(0) : 0}%</small></td></tr>`).join("") || `<tr><td colspan="6" class="sub">No hay turnos de los tipos marcados.</td></tr>`}
+    </tbody></table></div></div>`;
+}
+// Abre y cierra la burbuja de horas grasa y guarda qué tipos se cuentan.
+function bindGrasa(d) {
+  $("#bGrasa").onclick = () => { APP.verGrasa = !APP.verGrasa; guardarScroll(); render(); };
+  const x = $("#bGrasaX"); if (x) x.onclick = () => { APP.verGrasa = false; guardarScroll(); render(); };
+  document.querySelectorAll("[data-gt]").forEach(c => c.onchange = () => {
+    APP.grasaTipos = Object.fromEntries([...document.querySelectorAll("[data-gt]")].map(e => [e.dataset.gt, e.checked])); guardarScroll(); render(); });
+  document.querySelectorAll("[data-gr]").forEach(tr => tr.onclick = () => { const f = document.querySelector(`#tablero .fila[data-r="${tr.dataset.gr}"]`); if (f) { f.scrollIntoView({ block: "center", behavior: "smooth" }); f.classList.remove("destello"); void f.offsetWidth; f.classList.add("destello"); } });
+}
+// Pantalla Itinerario: todos los vuelos del mes en una tabla, con buscador por número de vuelo, proyecto o fecha.
+// Clic en un vuelo: abre su día con el vuelo resaltado.
+function renderItinerario(main) {
+  const [y, m] = APP.rec.mes.split("-").map(Number);
+  const filas = [];
+  for (const d of diasDelMes()) {
+    const v = val(d), fecha = new Date(Date.UTC(y, m - 1, +d));
+    for (const x of [...(APP.rec.vuelos[d] || [])].sort((a, b) => (a.etd ?? 0) - (b.etd ?? 0))) {
+      const i = v.infoV[x.id];
+      const nov = x.novedad === "NUEVO" ? `<span class="tag-nov nuevo">NUEVO</span>` : x.cancelado ? `<span class="tag-nov cancelado">CANCELADO</span>`
+        : x.cambio ? `<span class="tag-nov ${x.cambio.tipo === "ATRASO" ? "atraso" : "adelanto"}">${x.cambio.tipo} ${x.cambio.min}′</span>` : "";
+      const tr = transitoDe(d, x);
+      const buscar = [x.codigo, x.vuelo, x.proyecto, `${+d}/${m}`, `${d}/${String(m).padStart(2, "0")}`, `${d}/${String(m).padStart(2, "0")}/${y}`, `${y}-${String(m).padStart(2, "0")}-${d}`, DSEM[fecha.getUTCDay()]].join("|");
+      filas.push(`<tr class="vuelo ${x.excluido ? "v-excl" : ""}" data-dia="${d}" data-fid="${esc(x.id)}" data-b="${esc("|" + SC.up(buscar).replace(/[\s-]+/g, "") + "|")}">
+        <td class="num">${DSEM[fecha.getUTCDay()]} ${d}/${String(m).padStart(2, "0")}</td><td class="num">${esc(x.codigo)}${tagFerry(x)}</td><td>${esc(x.proyecto)}</td><td class="num">${esc(x.etdTxt)}</td>
+        <td>${esc(x.origen)}</td><td>${esc(x.destino)}</td><td class="num">${x.excluido ? "—" : i ? (i.reqMax ? `${i.cob}/${i.reqMax}` : "—") : ""}</td>
+        <td>${x.excluido ? `<span class="sub">excluido</span>` : i ? esc(i.estado) : ""}</td><td>${x.charter ? `<span class="tag-ch">CHARTER</span>` : ""}${nov}${tr ? ` <span class="tag-nov ${tr.dorado ? "dorado" : "tr"}">TR ${durTxt(tr.min)}</span>` : ""}</td></tr>`);
+    }
+  }
+  main.innerHTML = `${avisoHist()}<div class="cab-dia"><h2>Itinerario de ${esc(nombreUnidad(APP.rec.clave))} · ${esc(nombreMes(APP.rec.mes))}</h2><span class="sub">Todos los vuelos del mes, con sus novedades. Clic en un vuelo para abrir su día.</span></div>
+    <div class="panel"><h3><input type="search" id="busqI" class="buscador ancho" placeholder="Buscar por número de vuelo, proyecto o fecha (ej. 5301, JETSMART, 26/11, Lun)" value="${esc(APP.busqI || "")}"> <span id="cuentaI"></span></h3>
+      <div class="desliza" style="max-height:none"><table class="t-iti"><thead><tr><th>Fecha</th><th>Vuelo</th><th>Proyecto</th><th>ETD</th><th>Origen</th><th>Destino</th><th>Posiciones</th><th>Validación</th><th>Novedad</th></tr></thead>
+      <tbody id="tIti">${filas.join("")}</tbody></table></div></div>`;
+  bindAvisoHist();
+  const filtrar = () => {
+    const ts = SC.up(APP.busqI || "").split(/\s+/).map(t => t.replace(/-/g, "")).filter(Boolean); let n = 0;
+    // una fecha (con /) tiene que coincidir completa: 5/10 no trae el 15/10 ni el 25/10
+    document.querySelectorAll("#tIti tr").forEach(tr => { const ok = ts.every(t => (t.includes("/") ? tr.dataset.b.includes("|" + t + "|") : tr.dataset.b.includes(t))); tr.style.display = ok ? "" : "none"; if (ok) n++; });
+    $("#cuentaI").textContent = `${n} de ${filas.length} vuelos`;
+  };
+  filtrar();
+  $("#busqI").oninput = e => { APP.busqI = e.target.value; filtrar(); };
+  $("#tIti").onclick = e => { const tr = e.target.closest("tr[data-dia]"); if (!tr) return; APP.dia = tr.dataset.dia; APP.marcado = tr.dataset.fid; render(); window.scrollTo(0, 0); };
+}
+// Pantalla Resumen del mes: estado y contadores de cada día, y comparación contra el historial si está activa.
+function renderResumen(main) {
+  const cmp = APP.comparar;
+  let filas = "", tot = { v: 0, c: 0, u: 0, n: 0, p: 0, ht: 0, ha: 0, a: 0, ch: 0 };
+  for (const d of diasDelMes()) {
+    const v = val(d), c = v.cont;
+    const ch = cmp ? SC.compararDias(diaDe(d), cmp.dias[d]) : 0;
+    tot.v += c.vuelos; tot.c += c.completas; tot.u += c.unaPos; tot.n += c.noAparecen; tot.p += c.piezasPendientes;
+    tot.ht += c.horasTurno; tot.ha += c.horasAsig; tot.tv = (tot.tv || 0) + c.turnosVuelo; tot.tc = (tot.tc || 0) + c.turnosCarga; tot.tp = (tot.tp || 0) + c.turnosPerc; tot.a += v.alertas.length; tot.ch += ch;
+    filas += `<tr data-dia="${d}"><td>${diaSemana(APP.rec.mes, d)} ${+d}</td><td class="num">${c.vuelos}</td><td class="num">${c.completas}</td>
+      <td class="num">${c.unaPos}</td><td class="num ${c.noAparecen ? "malo" : ""}">${c.noAparecen}</td>
+      <td class="num ${c.piezasPendientes ? "malo" : ""}">${c.piezasPendientes}</td><td class="num">${c.horasTurno.toFixed(2)}</td>
+      <td class="num">${c.horasAsig.toFixed(2)}</td><td class="num">${c.turnosVuelo}</td><td class="num">${c.turnosCarga}</td><td class="num">${c.turnosPerc}</td><td class="num ${v.alertas.length ? "malo" : ""}">${v.alertas.length}</td>
+      ${cmp ? `<td class="num">${ch}</td>` : ""}</tr>`;
+  }
+  main.innerHTML = `${avisoHist()}
+    <div class="cab-dia"><h2>Resumen de ${esc(nombreMes(APP.rec.mes))}</h2>
+      <span class="sub">${esc(nombreUnidad(APP.rec.clave))} · manning: ${esc(APP.rec.manning?.archivo || "—")}</span></div>
+    ${htmlCambiosMes()}
+    ${cmp ? `<p class="sub" style="color:var(--suave);margin:0 0 8px">Comparando con la copia del historial "${esc(cmp.nota || "sin nota")}" (${esc(fechaHora(cmp.fecha))}). <button class="btn claro" id="bQuitarCmp">Quitar comparación</button></p>` : ""}
+    <div class="panel"><div class="desliza" style="max-height:none"><table class="resumen">
+      <thead><tr><th>Día</th><th>Vuelos</th><th>Posiciones completas</th><th>Una sola posición</th><th>No aparecen</th>
+      <th>Piezas sin asignar</th><th>Horas en turno</th><th>Horas asignadas</th><th>Turnos de vuelo</th><th>Turnos de carga</th><th>Turnos de percnota</th><th>Alertas</th>${cmp ? "<th>Filas cambiadas</th>" : ""}</tr></thead>
+      <tbody>${filas}</tbody>
+      <tfoot><tr style="font-weight:600"><td>Total</td><td class="num">${tot.v}</td><td class="num">${tot.c}</td><td class="num">${tot.u}</td>
+      <td class="num">${tot.n}</td><td class="num">${tot.p}</td><td class="num">${tot.ht.toFixed(2)}</td><td class="num">${tot.ha.toFixed(2)}</td>
+      <td class="num">${tot.tv}</td><td class="num">${tot.tc}</td><td class="num">${tot.tp}</td><td class="num">${tot.a}</td>${cmp ? `<td class="num">${tot.ch}</td>` : ""}</tr></tfoot></table></div></div>`;
+  main.querySelectorAll("tbody").forEach(tb => tb.onclick = e => { const tr = e.target.closest("tr[data-dia]"); if (tr) { APP.dia = tr.dataset.dia; render(); } });
+  const bdA = $("#bDeshacerArmado"); if (bdA) bdA.onclick = deshacerArmado;
+  const boC = $("#bOcultarCambios"); if (boC) boC.onclick = () => { delete APP.rec.armado; APP.antesArmado = null; guardar(); render(); };
+  const q = $("#bQuitarCmp"); if (q) q.onclick = () => { APP.comparar = null; render(); };
+  bindAvisoHist();
+}
+// Franja de aviso cuando se está viendo una copia del historial (solo lectura).
+function avisoHist() {
+  if (!APP.ver) return "";
+  return `<div class="aviso-hist"><span>Estás viendo la copia del historial <b>"${esc(APP.ver.nota || "sin nota")}"</b> del ${esc(fechaHora(APP.ver.fecha))}. Es solo lectura.</span>
+    <button class="btn claro" id="bVolverProy">Volver a la proyección</button></div>`;
+}
+// Conecta el botón "Volver a la proyección" de la franja de historial.
+function bindAvisoHist() { const b = $("#bVolverProy"); if (b) b.onclick = () => { APP.ver = null; render(); }; }
+

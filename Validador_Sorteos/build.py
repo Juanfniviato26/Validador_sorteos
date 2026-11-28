@@ -1,15 +1,29 @@
-# Une las fuentes en Validador_Sorteos.html. Las librerías (ExcelJS y HiGHS) están en vendor/, así no hace falta npm.
-import re
-html=open('app.html',encoding='utf-8').read()
-def seguro(js):  # evita cerrar la etiqueta <script> antes de tiempo
-    return js.replace('</script','<\\/script')
-ex=open('vendor/exceljs.min.js',encoding='utf-8').read()
-core=open('core.js',encoding='utf-8').read()
-ui=open('ui.js',encoding='utf-8').read().replace('/*__PROG__*/', open('prog.js',encoding='utf-8').read()).replace('/*__GEN__*/', open('gen.js',encoding='utf-8').read()).replace('/*__CHARTER__*/', open('charter.js',encoding='utf-8').read()).replace('/*__OPT__*/', open('opt.js',encoding='utf-8').read()).replace('/*__COMP__*/', open('comp.js',encoding='utf-8').read()).replace('/*__AUTO__*/', open('auto.js',encoding='utf-8').read())
-import base64
-hs=open('vendor/highs.js',encoding='utf-8').read()
-hw=base64.b64encode(open('vendor/highs.wasm','rb').read()).decode()
-html=html.replace('/*__HIGHS__*/',seguro(hs)).replace('/*__HIGHSWASM__*/',hw)
-html=html.replace('/*__EXCELJS__*/',seguro(ex)).replace('/*__CORE__*/',seguro(core)).replace('/*__UI__*/',seguro(ui))
-open('Validador_Sorteos.html','w',encoding='utf-8').write(html)
-print(len(html)//1024,'KB')
+# Arma Validador_Sorteos.html a partir de los capítulos de src/ (ver INDICE.md).
+#
+#   app.html             la pantalla: estilos y estructura; tiene marcas donde van los scripts
+#   src/01_nucleo.js     la lógica pura (SC), en su propio <script>
+#   src/02 … src/20      la interfaz, en orden de lectura, dentro de una sola función (un solo ámbito)
+#   vendor/              ExcelJS y HiGHS (el optimizador), copiados tal cual
+#
+# Nunca se edita Validador_Sorteos.html a mano: se edita el capítulo y se corre  python3 build.py
+import base64, glob, os
+
+AQUI = os.path.dirname(os.path.abspath(__file__))
+leer = lambda ruta: open(os.path.join(AQUI, ruta), encoding='utf-8').read()
+seguro = lambda js: js.replace('</script', '<\\/script')        # que el código no cierre la etiqueta antes de tiempo
+
+capitulos = sorted(glob.glob(os.path.join(AQUI, 'src', '[0-9][0-9]_*.js')))
+nucleo, interfaz = capitulos[0], capitulos[1:]
+assert os.path.basename(nucleo) == '01_nucleo.js', 'el capítulo 01 debe ser el núcleo'
+
+cuerpo = '\n'.join(f'/* ───────── {os.path.basename(c)} ───────── */\n' + open(c, encoding='utf-8').read() for c in interfaz)
+ui = '/* INTERFAZ DEL VALIDADOR DE SORTEOS: capítulos 02 a 20 de src/, en orden (ver INDICE.md) */\n(() => {\n' + cuerpo + '})();\n'
+
+html = leer('app.html')
+html = html.replace('/*__HIGHS__*/', seguro(leer('vendor/highs.js')))
+html = html.replace('/*__HIGHSWASM__*/', base64.b64encode(open(os.path.join(AQUI, 'vendor/highs.wasm'), 'rb').read()).decode())
+html = html.replace('/*__EXCELJS__*/', seguro(leer('vendor/exceljs.min.js')))
+html = html.replace('/*__CORE__*/', seguro(open(nucleo, encoding='utf-8').read()))
+html = html.replace('/*__UI__*/', seguro(ui))
+open(os.path.join(AQUI, 'Validador_Sorteos.html'), 'w', encoding='utf-8').write(html)
+print(len(html) // 1024, 'KB ·', len(capitulos), 'capítulos')

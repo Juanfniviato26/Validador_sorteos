@@ -15,6 +15,7 @@ with sync_playwright() as p:
     err = []; pg.on('pageerror', lambda e: err.append(str(e)))
     pg.goto('file://' + os.path.join(os.path.dirname(AQUI), 'Validador_Sorteos.html')); pg.wait_for_timeout(400)
     pg.evaluate("()=>indexedDB.deleteDatabase('validador-sorteos')"); pg.reload(); pg.wait_for_timeout(600)
+    pg.evaluate("()=>{__APP.reglas.grupos={BOG:[]}}")   # esta prueba usa BOG completa (sin grupos)
     pg.set_input_files('#fManning', os.path.join(DAT, 'manning_bog.xlsx')); pg.wait_for_timeout(4000)
     d = pg.evaluate("()=>Object.keys(__APP.rec.vuelos).sort()[4]")
     pg.click(f'[data-dia="{d}"]'); pg.wait_for_timeout(300)
@@ -22,8 +23,12 @@ with sync_playwright() as p:
     man = pg.evaluate(f"""()=>{{const v=__acciones.val('{d}');const p=v.pendientes[0];__acciones.cambio('{d}',dd=>{{const f=dd.filas.find(f=>!f.fijo&&!f.marca);f.horario='00:00 A 23:45';f.asig.push({{fid:p.fid,k:p.k}})}});return __APP.rec.dias['{d}'].filas.find(f=>f.horario==='00:00 A 23:45').id}}""")
     n0 = pg.evaluate(f"()=>__acciones.piezasAuto('{d}').length"); print('posiciones por asignar:', n0)
     pg.click('#bAutoV'); pg.wait_for_timeout(300); pg.click('#dlgPie button.prim')
-    pg.wait_for_function("()=>[...document.querySelectorAll('.toast')].some(t=>/ubicadas/.test(t.textContent))", timeout=60000)
-    print('aviso:', [t for t in pg.locator('.toast').all_inner_texts() if 'ubicadas' in t])
+    # un solo día: sale el cuadro "Así quedó el día" con el porqué de cada turno
+    pg.wait_for_function("()=>/Así quedó el día/.test((document.querySelector('#dlg')||{}).textContent||'')", timeout=60000)
+    filas_pq = pg.locator('.t-porque tbody tr').count(); txt = pg.locator('.t-porque tbody tr').first.inner_text()
+    print('resultado:', filas_pq, 'turnos |', txt.replace('\n', ' | ')[:160]); assert filas_pq > 0
+    pg.click('#dlgPie button.prim'); pg.wait_for_timeout(300)
+    nq = pg.locator('.fila .porque').count(); print('filas con ?:', nq); assert nq == filas_pq
     pend = pg.evaluate(f"()=>__acciones.val('{d}').pendientes.length"); print('pendientes después:', pend); assert pend == 0
     rev = pg.evaluate(REVISAR, d)
     durs = sorted(x['dur'] / 60 for x in rev)

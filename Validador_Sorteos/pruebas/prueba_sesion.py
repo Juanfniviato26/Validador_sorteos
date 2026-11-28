@@ -17,6 +17,7 @@ with sync_playwright() as p:
     print('3 nueva pestaña:', pg.evaluate("()=>__APP.rec&&__APP.rec.clave"), pg.evaluate("()=>__APP.dia"))
     # subir otra base
     pg.click('#bArchivo'); 
+    pg.evaluate("()=>{__APP.reglas.grupos={BOG:[]}}")   # esta prueba usa BOG completa (sin grupos)
     pg.set_input_files('#fManning','/home/claude/sorteo_app/pruebas/datos/manning_bog.xlsx'); pg.wait_for_timeout(3500)
     print('4 dialogo?', pg.locator('#dlg[open]').count())
     print('4 abierta', pg.evaluate("()=>__APP.rec.clave"), 'bases', pg.evaluate("()=>__APP.claves"), 'pestañas', pg.locator('.pest-bases button').all_inner_texts())

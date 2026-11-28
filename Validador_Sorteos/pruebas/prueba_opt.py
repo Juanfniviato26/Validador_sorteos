@@ -47,7 +47,7 @@ with sync_playwright() as p:
        res.sinPersona=Object.values(V.pendientes).reduce((s,l)=>s+l.length,0); return res;}"""
     import time; t=time.time()
     pg.click('#bUbicar'); pg.wait_for_timeout(300); pg.select_option('#optSeg', '60'); pg.click('#dlgPie button.prim')
-    pg.wait_for_function("()=>[...document.querySelectorAll('.toast')].some(x=>/HiGHS|método rápido|No se pudo/.test(x.textContent))", timeout=200000)
+    pg.wait_for_function("()=>[...document.querySelectorAll('.toast')].some(x=>/lo mejor posible|opción rápida|No se pudo/.test(x.textContent))", timeout=200000)
     print('toast (%.0f s):' % (time.time() - t), [x for x in pg.evaluate("()=>[...document.querySelectorAll('.toast')].map(x=>x.textContent)") if 'turnos' in x or 'No se' in x])
     q = pg.evaluate("""()=>{const V=__prog.validarProg();const r={rojosAuto:0,h24:0,h12:0,percCiclo:0,percOk:0,ej:[]};
       for(const [k,x] of Object.entries(V.celdas)){const [pid,iso]=k.split('|');const c=x.inf.c||{};
