@@ -43,7 +43,9 @@ const entradaTurno = (m, margen = margenLlegada()) => Math.max(0, Math.floor((m 
 // Entra en la hora en punto o la media hora anterior al primer vuelo (con margen: entradaTurno) y sale en la siguiente después del último
 // (si el último termina a las 12:45, sale a las 13:00). Los turnos que armó la máquina no bajan de cfg().minHorasTurno. Si escribes el horario a mano, esa fila ya no cambia
 // sola (f.horAuto = false); si lo borras, vuelve a calcularse. Percnotas, carga y filas ANTERIOR no se tocan.
+const firmaFila = f => (f.asig || []).map(x => `${x.fid}:${x.k}`).sort().join(",");
 function autoHorarios(d, dia) {
+  if (dia.avance === "revisado") dia.avance = "armado";          // cambió algo en un día revisado: hay que volver a revisarlo
   const pz = {};
   for (const v of vuelosDia(d)) pz[v.id] = SC.piezas(v);
   const redondo = (a, b, minimo) => {                       // franjas a..b -> [entrada, salida] en minutos, a :00/:30
@@ -54,9 +56,16 @@ function autoHorarios(d, dia) {
   const txt = ([a, b]) => `${SC.hhmm(a)} A ${SC.hhmm(b % 1440)}`;
   for (const f of dia.filas) {
     if (f.fijo || SC.up(f.marca) === "ANTERIOR") continue;
+    // si a una fila armada por la máquina le pasan o le quitan vuelos, su "?" ya no es cierto: se borra, y el corte del
+    // turno partido se vuelve a buscar (en la pausa más larga) con los vuelos que quedaron
+    if (f.porque) {
+      const fm = firmaFila(f);
+      if (f.porqueFirma === undefined) f.porqueFirma = fm;
+      else if (f.porqueFirma !== fm) { delete f.porque; delete f.porqueFirma; if (f.horPartido) delete f.horPartido.corte; }
+    }
     if (SC.norm(f.horario || "") && !f.horAuto) continue;            // escrito a mano
     const ps = (f.asig || []).map(x => (pz[x.fid] || []).find(y => y.k === x.k)).filter(Boolean).sort((a, b) => a.ini - b.ini);
-    if (!ps.length) { if (f.horAuto) { f.horario = ""; delete f.horAuto; delete f.horMin; delete f.horPartido; delete f.porque; } continue; }
+    if (!ps.length) { if (f.horAuto) { f.horario = ""; delete f.horAuto; delete f.horMin; delete f.horPartido; delete f.porque; delete f.porqueFirma; } continue; }
     // mínimo de horas solo en filas que armó la ubicación automática (f.horMin, en minutos); a mano no hay mínimo
     const minimo = f.horMin === true ? (cfg().minHorasTurno ?? 7) * 60 : (f.horMin || 0);
     let partido = null;

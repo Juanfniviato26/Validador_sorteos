@@ -164,7 +164,7 @@ function htmlResumenFicha(base) {
     ${tarjeta("f-auto", "Ubicación automática", [`Normal ${tc.normal.min}–${tc.normal.max} h (ideal ${tc.normal.idealMin}–${tc.normal.idealMax})`,
       `Partidos: ${tc.partido.activo ? `hasta ${tc.partido.cantidad} por día` : "no"} · Part time: ${tc.partime.activo ? `hasta ${tc.partime.cantidad}` : "no"}`,
       `Llega ${tc.equilibrio.margen} min antes · acepta ${tc.equilibrio.grasaPersona} h sin vuelos por persona ahorrada`])}
-    ${tarjeta("f-cfg", "Configuración general", [`Tolerancia en los extremos: ${c.tolerancia ? "sí" : "no"}`, `Alerta de horas extras desde ${c.horasAlerta} h`, `${c.filasPorDia} filas por día`])}
+    ${tarjeta("f-cfg", "Configuración general", [`Tolerancia: ${c.tolActiva ? `${c.tolMin} min en vuelos de ${c.tolDesdeH} h o más` : "apagada"}`, `Alerta de horas extras desde ${c.horasAlerta} h`, `${c.filasPorDia} filas por día`])}
     ${tarjeta("f-col", "Colores del Excel", [`<span class="ficha-sw">${sw(col.turnos.slice(0, 8))}</span>`, `<span class="ficha-sw">${sw([col.perc, col.carga, col.terna, col.otro])}</span> fijos`])}
   </div>
   <nav class="ficha-nav">${SECCIONES_FICHA.map(([id, n]) => `<button type="button" data-ir="${id}">${n}</button>`).join("")}</nav>`;
@@ -175,8 +175,10 @@ function htmlConfigGeneral() {
   const c = cfg(), pref = Object.entries(c.prefijos).map(([k, v]) => `${k}=${v}`).join("\n");
   return `<div class="panel" id="panelConfig" style="margin-bottom:14px"><h3>Configuración general de ${esc(nombreUnidad(APP.rec.clave))} <span>cómo se valida y se exporta el sorteo</span></h3>
     <div class="cfg-gen">
-      <div><label><input type="checkbox" id="cfTol" ${c.tolerancia ? "checked" : ""}> Tolerancia en los extremos de cada vuelo</label>
-        <p class="nota">En el primer y el último cuadrito del vuelo se acepta una persona menos, y un vuelo puesto 15 min antes o después no sale como error.</p>
+      <div><label><input type="checkbox" id="cfTol" ${c.tolActiva ? "checked" : ""}> Usar tolerancia al revisar los vuelos</label>
+        <div class="fila-f" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">De <input type="number" id="cfTolMin" min="15" max="120" step="15" value="${c.tolMin}" style="width:64px"> min,
+          solo en vuelos de <input type="number" id="cfTolH" min="0" max="24" step="0.5" value="${c.tolDesdeH}" style="width:64px"> horas o más</div>
+        <p class="nota">Si la enciendes: al comienzo y al final de esos vuelos se acepta una persona menos durante esos minutos, y una persona puesta hasta ese tiempo antes o después del vuelo no sale como error. Apagada, el vuelo se revisa exacto.</p>
         <label><input type="checkbox" id="cfVal" ${c.exportarValidacion ? "checked" : ""}> Incluir la validación en el Excel exportado</label>
         <p class="nota">Apagado (recomendado): el Excel sale igual al sorteo de siempre. Encendido: agrega columnas de revisión y alertas.</p>
         <p class="nota">Cada cuadrito del sorteo son 15 minutos. Un turno "06:00 A 14:00" se pinta hasta el cuadrito de las 13:45; uno que termina a las 00:00 no pasa al día siguiente.</p></div>
@@ -193,7 +195,10 @@ function htmlConfigGeneral() {
 function bindConfigGeneral() {
   $("#bGuardarCfg").onclick = () => {
     const c = cfg();
-    c.tolerancia = $("#cfTol").checked;
+    c.tolActiva = $("#cfTol").checked;
+    c.tolMin = Math.max(15, Math.round((+$("#cfTolMin").value || 15) / 15) * 15);
+    c.tolDesdeH = Math.max(0, +$("#cfTolH").value || 0);
+    delete c.tolerancia;
     c.exportarValidacion = $("#cfVal").checked;
     c.horasAlerta = Math.max(1, +$("#cfHoras").value || 12);
     c.estados = $("#cfEst").value.split(",").map(SC.up).filter(Boolean);
@@ -272,7 +277,7 @@ function renderReglas(main) {
     return `<tr data-f="${i}">
       <td><select data-k="tipo">${Object.entries(TIPOS_FIJO).map(([k, n]) => `<option value="${k}" ${f.tipo === k ? "selected" : ""}>${n}</option>`).join("")}</select></td>
       <td><input data-k="etiqueta" value="${esc(f.etiqueta)}" size="14" placeholder="${f.tipo === "CARGA" ? "CARGA" : f.tipo === "TERNA" ? "TERNA CM" : f.tipo === "OTRO" ? "Nombre del puesto" : "PER CM"}" ${f.tipo === "OTRO" && !f.etiqueta ? 'style="border-color:var(--rojo)"' : ""}></td>
-      <td>${f.tipo !== "CARGA"
+      <td>${true
         ? `<select data-k="cubre" title="Qué vuelos puede recibir este puesto: los de una aerolínea o los de todas"><option value="*" ${esTodas(f.cubre) ? "selected" : ""}>Todas las aerolíneas</option>${[...new Set([...proyectosBase(), esTodas(f.cubre) ? "" : SC.up(f.cubre)].filter(Boolean))].sort().map(x => `<option ${SC.up(f.cubre) === x ? "selected" : ""}>${esc(x)}</option>`).join("")}</select>`
         : `<span style="color:var(--suave)">Todas</span>`}</td>
       <td><input data-k="inicio" value="${esc(f.inicio)}" size="5" placeholder="HH:MM" inputmode="numeric"></td>
@@ -340,7 +345,7 @@ function renderReglas(main) {
     <div class="desliza" style="max-height:none"><table class="t-fijos"><thead><tr><th>Tipo</th><th>Texto en el sorteo</th><th>Aerolínea</th><th>Entrada</th><th>Salida</th><th>Personas</th><th>Días de la semana</th><th>Turno</th><th></th></tr></thead>
       <tbody id="tFijos">${filasF || `<tr><td colspan="9" style="color:var(--suave);padding:10px">Sin puestos fijos. Agrega las percnotas y la carga de ${esc(nU)}; quedan para todos los meses.</td></tr>`}</tbody></table></div>
     <div style="padding:8px 12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button class="btn claro" id="bAddPerc">Agregar percnota</button><button class="btn claro" id="bAddCarga">Agregar carga</button><button class="btn claro" id="bAddTerna">Agregar terna</button><button class="btn claro" id="bAddOtro" title="Un puesto fijo con el nombre que quieras; los vuelos se le ponen a mano">Agregar otro puesto fijo</button>
-      <span class="sub" style="color:var(--suave)">${lf.length ? `Este mes: ${totPers} turnos fijos, ${totHoras.toFixed(1)} h. ` : ""}Estos puestos aparecen solos todos los días que marques, con su horario. La percnota recibe vuelos de su aerolínea; la carga, de cualquiera. En un día puntual del sorteo les puedes cambiar el horario o quitarlas.</span></div></div>
+      <span class="sub" style="color:var(--suave)">${lf.length ? `Este mes: ${totPers} turnos fijos, ${totHoras.toFixed(1)} h. ` : ""}Estos puestos aparecen solos todos los días que marques, con su horario. Cada puesto (percnota, carga o terna) recibe vuelos de la aerolínea que le escojas, o de todas. En un día puntual del sorteo les puedes cambiar el horario o quitarlas.</span></div></div>
   </section>
   <section class="ficha-sec" id="f-auto">
   ${htmlTurnosAuto(U)}
@@ -373,14 +378,14 @@ function renderReglas(main) {
     if (e.target.dataset.dsem !== undefined) f.dias[+e.target.dataset.dsem] = e.target.checked;
     else if (k === "cantidad") f.cantidad = Math.max(0, Math.min(30, Math.round(+e.target.value || 0)));
     else if (k === "cubre") {             // al cambiar la aerolínea, el texto sugerido cambia con ella (PER CM, TERNA JA, PER TODAS…)
-      const pre = f.tipo === "TERNA" ? "TERNA" : "PER", suf = c => (esTodas(c) ? "TODAS" : prefijoDe(c));
+      const pre = f.tipo === "TERNA" ? "TERNA" : f.tipo === "CARGA" ? "CARGA" : "PER", suf = c => (esTodas(c) ? (f.tipo === "CARGA" ? "" : "TODAS") : prefijoDe(c));
       const antes = `${pre} ${suf(f.cubre)}`;
       f.cubre = esTodas(e.target.value) ? "*" : SC.up(e.target.value);
-      if (f.tipo !== "OTRO" && (!f.etiqueta || SC.up(f.etiqueta) === antes)) f.etiqueta = `${pre} ${suf(f.cubre)}`;
+      if (f.tipo !== "OTRO" && (!f.etiqueta || SC.up(f.etiqueta) === SC.norm(antes))) f.etiqueta = SC.norm(`${pre} ${suf(f.cubre)}`);
     }
     else if (k === "tipo") {
       f.tipo = e.target.value;
-      if (f.tipo === "CARGA") { f.cubre = "*"; f.etiqueta = "CARGA"; }
+      if (f.tipo === "CARGA") { f.cubre = f.cubre || "*"; f.etiqueta = SC.norm(`CARGA ${esTodas(f.cubre) ? "" : prefijoDe(f.cubre)}`); }
       else if (f.tipo === "OTRO") { if (/^(PER|TERNA|CARGA)\b/.test(SC.up(f.etiqueta))) f.etiqueta = ""; if (!f.cubre) f.cubre = "*"; }
       else { if (esTodas(f.cubre) && f.tipo !== "PERC") f.cubre = f.cubre || "*"; f.etiqueta = `${f.tipo === "TERNA" ? "TERNA" : "PER"} ${esTodas(f.cubre) ? "TODAS" : prefijoDe(f.cubre)}`; }
     }

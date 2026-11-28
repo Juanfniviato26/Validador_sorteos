@@ -33,7 +33,7 @@ const umbralLargo = () => { const u = APP.reglas && APP.reglas.transitoLargo; re
 const esLargo = t => (!t.obs || t.obs === "mas6") && t.min !== null && t.min > umbralLargo();
 const FUENTES = {
   WINGO: { nombre: "Wingo", aerolinea: "WINGO", ayuda: "El archivo de cambios que envía Wingo." },
-  JS_EFF: { nombre: "JetSMART · tránsito largo", aerolinea: "JETSMART", ayuda: "El archivo de tránsitos largos de JetSMART (con fechas desde y hasta)." },
+  JS_EFF: { nombre: "JetSMART · tránsito largo", aerolinea: "JETSMART", ayuda: "El archivo de tránsitos largos de JetSMART (con fechas desde y hasta).", soloSusRutas: true },
   JS_DIA: { nombre: "JetSMART · programación diaria", aerolinea: "JETSMART", ayuda: "La programación del día que envía JetSMART." },
 };
 const sinEspC = t => SC.up(t).normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Z0-9]/g, "");   // "DÍA" -> "DIA"
@@ -141,6 +141,10 @@ function compararNovedad(fuente, filas) {
   const delMes = deOtroGrupo ? [] : filas.filter(x => x.fecha.slice(0, 7) === rec.mes && x.origen === base && x.std !== null);
   const fechas = [...new Set(filas.filter(x => x.fecha.slice(0, 7) === rec.mes).map(x => x.fecha))].sort();
   const cambios = [];
+  // El archivo de tránsitos de JetSMART trae solo los vuelos nacionales: un destino que no aparece en ninguna fila desde
+  // esta base (SCL, ANF…) no lo cubre ese archivo, y sus vuelos no se dan por cancelados.
+  const rutas = FUENTES[fuente].soloSusRutas ? new Set(filas.filter(x => x.origen === base).map(x => x.destino)) : null;
+  const fueraArchivo = new Map();
   for (const iso of fechas) {
     const d = iso.slice(8), vs = (rec.vuelos[d] || []).filter(v => !v.charter && esDeAerolinea(v, aero));
     const nuevos = delMes.filter(x => x.fecha === iso);
@@ -153,9 +157,12 @@ function compararNovedad(fuente, filas) {
       const dm = difHora(v.etd, x.std);
       if (dm) cambios.push({ tipo: dm > 0 ? "ATRASO" : "ADELANTO", dia: d, id: v.id, codigo: v.codigo, antes: v.etd, etd: x.std, min: Math.abs(dm) });
     }
-    for (const v of vs) if (!usados.has(v.id) && !v.cancelado && !v.excluido) cambios.push({ tipo: "CANCELADO", dia: d, id: v.id, codigo: v.codigo, antes: v.etd });
+    for (const v of vs) if (!usados.has(v.id) && !v.cancelado && !v.excluido) {
+      if (rutas && rutas.size && !rutas.has(SC.up(v.destino))) { fueraArchivo.set(SC.up(v.destino), (fueraArchivo.get(SC.up(v.destino)) || 0) + 1); continue; }
+      cambios.push({ tipo: "CANCELADO", dia: d, id: v.id, codigo: v.codigo, antes: v.etd });
+    }
   }
-  return { cambios, fechas, filasBase: delMes.length, otroGrupo: deOtroGrupo };
+  return { cambios, fechas, filasBase: delMes.length, otroGrupo: deOtroGrupo, fueraArchivo: [...fueraArchivo].sort() };
 }
 
 /* ---------------- aplicar a la proyección ---------------- */
@@ -417,7 +424,7 @@ function renderNov(main) {
     return `<div class="panel" style="margin-bottom:14px"><h3>${esc(FUENTES[pv.fuente].nombre)} · ${esc(pv.archivo)} <span>${pv.leidas} vuelos leídos · ${r.filasBase} de ${esc(nombreUnidad(rec.clave))} en ${esc(nombreMes(rec.mes))} · fechas ${r.fechas.length ? `${+r.fechas[0].slice(8)} a ${+r.fechas[r.fechas.length - 1].slice(8)}` : "—"}</span></h3>
       <div style="padding:8px 12px">${r.otroGrupo ? `${esc(FUENTES[pv.fuente].aerolinea)} no es de ${esc(nombreUnidad(rec.clave))}: este archivo se aplica abriendo el sorteo de ese grupo. ` : ""}${r.cambios.length
         ? `<b>${cuenta("NUEVO")}</b> nuevos · <b>${cuenta("CANCELADO")}</b> cancelados · <b>${cuenta("ATRASO")}</b> atrasos · <b>${cuenta("ADELANTO")}</b> adelantos${cuenta("REAPARECE") ? ` · <b>${cuenta("REAPARECE")}</b> vuelven a aparecer` : ""}`
-        : "Sin cambios: el sorteo ya coincide con este archivo."}</div>
+        : "Sin cambios: el sorteo ya coincide con este archivo."}${(r.fueraArchivo || []).length ? `<p class="sub" style="margin:6px 0 0">No se revisaron ${r.fueraArchivo.reduce((n, x) => n + x[1], 0)} vuelo(s) a ${esc(r.fueraArchivo.map(x => x[0]).join(", "))}: este archivo no trae esos destinos (son internacionales), así que no se marcan como cancelados.</p>` : ""}</div>
       ${r.cambios.length ? `<div class="desliza"><table><thead><tr><th>Día</th><th>Cambio</th><th>Vuelo</th><th>Detalle</th></tr></thead><tbody>${r.cambios.map(filaCambio).join("")}</tbody></table></div>` : ""}
       <div style="padding:8px 12px;display:flex;gap:8px;flex-wrap:wrap">${r.cambios.length ? `<button class="btn prim" data-aplnov="${ix}" ${soloLectura() ? "disabled" : ""}>Aplicar ${r.cambios.length} cambio(s) al sorteo</button>
         <button class="btn claro" data-xlsnov="${ix}">Descargar resumen (Excel)</button>` : ""}<button class="btn claro" data-descnov="${ix}">${r.cambios.length ? "Descartar" : "Cerrar"}</button></div></div>`;

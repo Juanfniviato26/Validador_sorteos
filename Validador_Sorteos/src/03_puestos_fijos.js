@@ -30,8 +30,7 @@ function fijosBase(base) {
   const clave = usaPropios(base) ? SC.up(base) : GENERAL;
   const l = (APP.reglas.fijos[clave] ||= []);
   l.forEach(f => {
-    if (f.tipo === "CARGA") f.cubre = "*";                       // la carga lleva vuelos de cualquier aerolínea
-    else if (f.cubre === undefined) f.cubre = "COPA";
+    if (f.cubre === undefined) f.cubre = f.tipo === "CARGA" ? "*" : "COPA";   // la carga, si no se dijo, lleva vuelos de cualquier aerolínea
     else if (esTodas(f.cubre)) f.cubre = "*";                     // percnota, terna u otro puesto de todas las aerolíneas
     else f.cubre = String(f.cubre).split(/[,;]+/)[0].trim();      // o de una sola
   });
