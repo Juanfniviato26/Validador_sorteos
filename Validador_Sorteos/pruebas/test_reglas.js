@@ -1,4 +1,4 @@
-const ExcelJS=require('exceljs'); const SC=require('../core.js');
+const ExcelJS=require('exceljs'); const SC=require('../src/01_nucleo.js');
 (async()=>{
  const wb=new ExcelJS.Workbook(); await wb.xlsx.readFile(require('path').join(__dirname,'datos','manning_clo.xlsx'));
  const filas=[]; wb.worksheets[0].eachRow({includeEmpty:true},(row,r)=>{filas[r-1]=row.values.slice(1)});

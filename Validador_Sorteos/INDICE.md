@@ -1,0 +1,55 @@
+# El validador de sorteos, contado en capítulos
+
+La herramienta es un solo archivo, `Validador_Sorteos.html`, que funciona sin internet. Ese archivo no se escribe a mano: `build.py` lo arma juntando los capítulos de `src/` en orden, más la pantalla (`app.html`) y dos librerías (`vendor/`).
+
+Los capítulos se leen como un libro: cada uno empieza con un recuadro que dice **de qué trata**, **qué usa** de los anteriores y **qué deja** para los siguientes. Para entender una parte basta con leer su capítulo y los que nombra.
+
+## La historia en una frase
+
+Se carga el **manning** del mes (5); el **núcleo** convierte cada vuelo en posiciones de 15 minutos según las reglas de la base (1); el analista arma el **sorteo** día por día, arrastrando posiciones a filas de turnos (7, 9), o deja que la **máquina** lo haga (19); la herramienta **valida** que todo quede cubierto (1, 5) y lo **exporta** a Excel (11). Alrededor: la **ficha de la base** con su configuración (10), la **programación** de personas (14, 17), las **novedades** de las aerolíneas y los **tránsitos** (18).
+
+## Índice
+
+| Capítulo | Archivo | De qué trata |
+|---|---|---|
+| **Parte I · El núcleo** | | |
+| 1 | `01_nucleo.js` | Leer el manning, aplicar esquemas y reglas especiales, partir cada vuelo en posiciones, leer horarios y validar un día. Sin pantalla: se prueba con Node. |
+| **Parte II · Lo básico de la pantalla** | | |
+| 2 | `02_herramientas_y_estado.js` | Utilidades, la base de datos local (IndexedDB) y `APP`, el estado de lo que está abierto. |
+| 3 | `03_puestos_fijos.js` | Percnota, terna, carga y otros puestos que existen todos los días. |
+| 4 | `04_guardar_y_deshacer.js` | `cambio()`, guardar, deshacer, avisos, diálogos y el horario que se pinta solo. |
+| 5 | `05_cargar_manning.js` | Abrir el Excel del manning, los grupos de aerolíneas (BOG y MDE por partes), cambiar de proyección y validar un día con caché. |
+| 6 | `06_pantalla_principal.js` | `render()`: qué se dibuja; barra de días, buscador, horas grasa, itinerario y resumen. |
+| **Parte III · El sorteo** | | |
+| 7 | `07_vista_del_dia.js` | La cuadrícula de un día: vuelos arriba, filas de turnos abajo. |
+| 8 | `08_armar_el_mes.js` | Copiar a cada día el sorteo de la semana anterior. |
+| 9 | `09_tarjeta_y_arrastre.js` | Clic, arrastre y escritura sobre el sorteo. |
+| 10 | `10_ficha_de_la_base.js` | La ficha de la base: resumen en tarjetas y todas las secciones de configuración. |
+| 11 | `11_exportar_a_excel.js` | El libro de Excel del sorteo, coloreado por turno. |
+| 12 | `12_carpeta_de_trabajo.js` | Guardado automático en una carpeta del computador. |
+| 13 | `13_importar_historial_respaldo.js` | Importar un sorteo, congelar versiones y el respaldo descargable. |
+| **Parte IV · Alrededor del sorteo** | | |
+| 14 | `14_programacion_de_personas.js` | Quién trabaja cada turno, con las reglas de descanso. |
+| 15 | `15_generar_manning.js` | Crear los mannings desde un consolidado de vuelos. |
+| 16 | `16_vuelos_charter.js` | Vuelos que no vienen en el manning. |
+| 17 | `17_optimizador_de_personas.js` | Repartir turnos entre personas con HiGHS (programación entera). |
+| 18 | `18_novedades_y_transitos.js` | Cambios de Wingo y JetSMART, tránsitos largos y pernoctas. |
+| 19 | `19_ubicacion_automatica.js` | La máquina arma los turnos: equilibrio personas–grasa, el porqué de cada turno y la curva. |
+| **Epílogo** | | |
+| 20 | `20_menus_y_arranque.js` | Los menús y lo que pasa al abrir el archivo. |
+
+## Convenciones
+
+- **Una franja** es un bloque de 15 minutos; el día tiene 96 (índice 0 = 00:00).
+- **Una pieza** es una posición de un vuelo: el tramo de franjas que cubre una persona.
+- **Una fila** es un turno del sorteo; sus piezas están en `f.asig`.
+- **Una unidad** es una base o una base con su grupo de aerolíneas (`BOG#COPA-WINGO`, ver `unidad()` en el capítulo 2). Puestos fijos, reglas especiales, turnos para ubicar y personal se guardan por unidad; esquemas, exclusiones y destinos, por base.
+- **Todo cambio** pasa por `cambio(d, fn)` (capítulo 4): así se puede deshacer y se guarda solo.
+- Las funciones tienen un comentario encima que dice qué hacen; los nombres están en español, como el negocio.
+- `window.__APP`, `__acciones`, `__prog` y `__comp` existen para las pruebas; no se quitan.
+
+## Cómo se cambia algo
+
+1. Busca en el índice el capítulo y edítalo en `src/`.
+2. `python3 build.py`
+3. `python3 pruebas/correr.py` hasta que diga **Todo bien.**

@@ -35,7 +35,6 @@ with sync_playwright() as p:
     pg.click('#bAddE'); pg.wait_for_timeout(300)
     e1 = lambda k: f'#tEsp tr[data-e="1"] [data-ke="{k}"]'
     pg.select_option(e1('proyecto'), 'COPA'); pg.wait_for_timeout(250)
-    pg.select_option(e1('alcance'), 'horario'); pg.wait_for_timeout(250)
     pg.fill(e1('etdHasta'), '0959'); pg.dispatch_event(e1('etdHasta'), 'change'); pg.wait_for_timeout(250)
     pg.select_option(e1('modo'), 'esquema'); pg.wait_for_timeout(300)
     pg.fill(e1('tramos'), '180-0:3'); pg.dispatch_event(e1('tramos'), 'change'); pg.wait_for_timeout(300)
@@ -43,6 +42,23 @@ with sync_playwright() as p:
       return {temprano:vs.filter(v=>v.etd<=599).map(v=>[Math.max(...v.need),v.need.filter(x=>x>0).length,!!v.especial]).slice(0,3),
         tarde:vs.filter(v=>v.etd>599&&v.especial).length, etdHasta:__APP.reglas.especiales[1].etdHasta}}""")
     print('4 rango de horas:', r4, '|', pg.locator('#tEsp tr[data-e="1"] .esp-frase').inner_text()); assert r4['etdHasta'] == '09:59' and all(x[2] for x in r4['temprano']) and r4['tarde'] <= 1
+    # destino + solo alargar (20 min antes -> 2 cuadritos, 15 después -> 1) combinado con nada más
+    pg.click('#bAddE'); pg.wait_for_timeout(300)
+    e2 = lambda k: f'#tEsp tr[data-e="2"] [data-ke="{k}"]'
+    v2 = V("()=>{const v=Object.values(__APP.rec.vuelos).flat().find(v=>v.proyecto!=='COPA'&&!v.excluido&&!v.especial&&v.destino&&Math.max(...v.need)>0);return {id:v.id,p:v.proyecto,dest:v.destino,need:v.need.slice()}}")
+    pg.select_option(e2('proyecto'), v2['p']); pg.wait_for_timeout(250)
+    pg.click('#tEsp tr[data-e="2"] details.esp-dest summary'); pg.wait_for_timeout(150)
+    pg.check(f'#tEsp tr[data-e="2"] [data-edest="{v2["dest"]}"]'); pg.wait_for_timeout(300)
+    pg.select_option(e2('modo'), 'alargar'); pg.wait_for_timeout(250)
+    pg.fill(e2('antes'), '20'); pg.dispatch_event(e2('antes'), 'change'); pg.wait_for_timeout(250)
+    pg.fill(e2('despues'), '15'); pg.dispatch_event(e2('despues'), 'change'); pg.wait_for_timeout(300)
+    n1 = V(f"()=>{{const v=Object.values(__APP.rec.vuelos).flat().find(v=>v.id==='{v2['id']}');return v.need.slice()}}")
+    f0 = next(i for i, x in enumerate(v2['need']) if x); l0 = max(i for i, x in enumerate(v2['need']) if x)
+    f1 = next(i for i, x in enumerate(n1) if x); l1 = max(i for i, x in enumerate(n1) if x)
+    frase = pg.locator('#tEsp tr[data-e="2"] .esp-frase').inner_text()
+    print('5 destino + alargar:', v2['p'], v2['dest'], (f0, l0), '->', (f1, l1), '|', frase)
+    assert f1 == f0 - 2 and l1 == l0 + 1 and max(n1) == max(v2['need']) and 'destino' in frase and '30 min antes' in frase
+    otro = V(f"()=>Object.values(__APP.rec.vuelos).flat().filter(v=>v.proyecto==='{v2['p']}'&&v.destino!=='{v2['dest']}'&&v.especial).length"); assert otro == 0
     print('errores', err); assert not err
     b.close()
 print('ok')

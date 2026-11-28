@@ -1,0 +1,303 @@
+/* ══════════════════════════════════════════════════════════════════════════
+   CAPÍTULO 9 · Tarjeta del vuelo y arrastre
+   ──────────────────────────────────────────────────────────────────────────
+   Lo que pasa al hacer clic o arrastrar: la tarjeta con los datos del vuelo, bajar piezas a una fila,
+   moverlas, escribir horarios.
+   Usa:  cambio() (4) y renderDia (7).
+   Deja: La interacción del sorteo.
+   ══════════════════════════════════════════════════════════════════════════ */
+
+/* ---------------------------- tarjeta del vuelo ---------------------------- */
+function cerrarTarjeta() { document.querySelectorAll(".tarjeta-v").forEach(x => x.remove()); }
+// Tarjeta flotante con destino, ETD y esquema de un vuelo al hacer clic en su pieza.
+function tarjetaVuelo(d, fid, k, fila, x, y) {
+  cerrarTarjeta();
+  const fl = (APP.rec.vuelos[d] || []).find(v => v.id === fid);
+  if (!fl) return;
+  const info = val(d).infoV[fid] || {};
+  const p = SC.piezas(fl).find(z => z.k === k);
+  const tipo = SC.tipoDestino(fl.destino, APP.reglas.nacionales);
+  const ex = fl.regla ? SC.explicarTramos(fl.regla.split("·").pop().trim()) : null;
+  const esquema = fl.origenNeed === "regla" && fl.regla
+    ? `<b>${esc(fl.regla.split("·").pop().trim())}</b><br><span>${esc(ex && ex.ok ? ex.texto : "")}</span><br><small>Regla ${esc(APP.rec.base)} · ${esc(fl.regla.split("·")[0].trim())}</small>`
+    : `<b>Franjas del manning</b><br><small>${fl.regla ? "Hay regla pero está en uso la fuente del archivo" : `Sin regla para ${esc(fl.proyecto)} en ${esc(APP.rec.base)}`}</small>`;
+  const tr = transitoDe(d, fl);
+  const t = document.createElement("div");
+  t.className = "tarjeta-v";
+  t.innerHTML = `<div class="tv-cab" style="background:${colorProyecto(fl.proyecto)}"><b>${esc(fl.codigo)}</b><span>${esc(fl.proyecto)}</span><button title="Cerrar">×</button></div>
+    <dl>
+      <dt>Destino</dt><dd>${esc(fl.destino || "—")} <small>${esc(tipo === "ADZ" ? "ADZ" : tipo.toLowerCase())}</small></dd>
+      <dt>Hora de salida</dt><dd class="num">${esc(fl.etdTxt || "—")}</dd>
+      <dt>Esquema</dt><dd>${esquema}</dd>
+      ${p ? `<dt>Esta posición</dt><dd class="num">${k} de ${info.reqMax ?? "—"} · ${SC.hhmm(p.ini * 15)}–${SC.hhmm(p.fin * 15 + 15)}${fila !== null && fila !== undefined ? ` · fila ${fila + 1}` : " · sin asignar"}</dd>` : ""}
+      <dt>Validación</dt><dd class="${info.ok ? "tv-ok" : "tv-mal"}">${esc(info.estado || "")}${info.reqMax ? ` <small class="num">(${info.cob}/${info.reqMax})</small>` : ""}</dd>
+      ${fl.cambio ? `<dt>Novedad</dt><dd>${esc(fl.cambio.tipo)} ${fl.cambio.min} min (antes ${esc(fl.cambio.antes)})</dd>` : fl.novedad === "NUEVO" ? `<dt>Novedad</dt><dd>Vuelo nuevo de la actualización</dd>` : fl.cancelado ? `<dt>Novedad</dt><dd class="tv-mal">Cancelado en la actualización</dd>` : ""}
+      ${tr ? `<dt>Tránsito</dt><dd>${SC.hhmm(tr.min)} desde ${esc(tr.llega)} · llega ${SC.hhmm(tr.desde)}<br>
+        <span class="tv-cuad">${tr.extra ? `+${tr.extra * 15} min antes` : "sin cuadritos agregados"}
+        ${soloLectura() ? "" : `<button class="btn claro" data-cuad="-1" ${tr.extra ? "" : "disabled"} title="Quitar un cuadrito de 15 min">−</button><button class="btn prim" data-cuad="1" title="Agregar un cuadrito de 15 min antes, en todas las posiciones">+ cuadrito</button>`}</span></dd>` : ""}
+    </dl>`;
+  document.body.appendChild(t);
+  const w = t.offsetWidth, h = t.offsetHeight;
+  t.style.left = Math.max(8, Math.min(x + 12, innerWidth - w - 8)) + "px";
+  t.style.top = Math.max(8, y + 14 + h > innerHeight ? y - h - 10 : y + 14) + "px";
+  t.querySelector("button").onclick = cerrarTarjeta;
+  t.querySelectorAll("[data-cuad]").forEach(b => b.onclick = () => { cerrarTarjeta(); cuadritoTransito(d, fid, +b.dataset.cuad); tarjetaVuelo(d, fid, k, fila, x, y); });
+  setTimeout(() => document.addEventListener("pointerdown", function fuera(ev) {
+    if (!t.contains(ev.target)) { t.remove(); document.removeEventListener("pointerdown", fuera); }
+  }), 0);
+}
+document.addEventListener("keydown", e => { if (e.key === "Escape") cerrarTarjeta(); });
+
+/* ---------------------------- interacción del día ---------------------------- */
+function bindDia(d) {
+  $("#tVuelos").onclick = e => {
+    const tr = e.target.closest("tr"); if (!tr) return;
+    APP.marcado = APP.marcado === tr.dataset.fid ? null : tr.dataset.fid;
+    const fl = vuelosDia(d).find(x => x.id === APP.marcado);
+    guardarScroll(); render();
+    if (fl) { const p = SC.piezas(fl)[0]; if (p) $("#tablero").scrollLeft = Math.max(0, p.ini * 22 - 200); }
+  };
+  $("#bCharter").onclick = () => editarCharter(null, d);
+  document.querySelectorAll("[data-charter]").forEach(b => b.onclick = ev => { ev.preventDefault(); editarCharter(b.dataset.charter, d); });
+  $("#bMasFilas").onclick = () => cambio(d, dia => { dia.filasDia = dia.filas.length + 5; ordenarDia(dia); });
+  $("#bLimpiar").onclick = async () => {
+    const r = await dialogo("Vaciar el día", "<p>Se borran los turnos y vuelos puestos en este día. Las percnotas y la carga se vuelven a poner solas. Si te equivocas, usa Deshacer.</p>", [{ t: "Cancelar" }, { t: "Vaciar", prim: true }]);
+    if (r === 1) cambio(d, dia => { dia.filas = Array.from({ length: cfg().filasPorDia }, filaVacia); aplicarFijos(); sincronizarAnterior(d); });
+  };
+  const tab = $("#tablero");
+  tab.addEventListener("change", e => {
+    const campo = e.target.dataset.campo; if (!campo) return;
+    const r = +e.target.closest(".fila").dataset.r;
+    guardarScroll();
+    cambio(d, dia => {
+      const f = dia.filas[r];
+      if (campo === "horario" && f.fijo && SC.up(f.marca) !== "ANTERIOR") {       // percnota o carga: el horario cambia solo en este día
+        const v = SC.norm(e.target.value);
+        if (v) { f.fijo.horarioDia = v; f.horario = v; } else { delete f.fijo.horarioDia; aplicarFijos(); }
+        ordenarDia(dia);
+        return;
+      }
+      f[campo] = e.target.value; if (campo === "marca" && !e.target.value) delete f.enlace;
+      if (campo === "horario") { delete f.horAuto; delete f.horMin; delete f.horPartido; delete f.porque; }                             // escrito a mano: ya no se recalcula (si queda vacío, sí)
+    });
+  });
+  tab.addEventListener("keydown", e => {
+    if (e.key === "Enter" && e.target.dataset.campo) {
+      const r = +e.target.closest(".fila").dataset.r;
+      APP.foco = { r: r + 1, campo: e.target.dataset.campo };
+      e.target.blur();
+      if (!APP.foco) return;
+      const el = document.querySelector(`.fila[data-r="${r + 1}"] [data-campo="${e.target.dataset.campo}"]`);
+      if (el) { el.focus(); APP.foco = null; }
+    }
+  });
+  tab.addEventListener("click", async e => {
+    const pq = e.target.closest("[data-porque]");               // "?" de una fila armada por la máquina: por qué quedó así
+    if (pq) { const f = APP.rec.dias[d].filas[+pq.dataset.porque]; dialogo(`Por qué la máquina armó ${esc(f.horario)}`, `<p>${esc(f.porque)}</p>`, [{ t: "Entendido", prim: true }]); return; }
+    const q = e.target.closest("[data-quitar]"); if (!q) return;
+    const r = +q.dataset.quitar, f0 = APP.rec.dias[d].filas[r];
+    const nV = new Set(f0.asig.map(a => a.fid)).size, nT = Object.keys(f0.texto || {}).length;
+    if (nV || nT) {
+      const que = [nV ? `${nV} vuelo(s)` : "", nT ? `${nT} celda(s) escritas` : ""].filter(Boolean).join(" y ");
+      if (await dialogo("Borrar fila", `<p>La fila ${r + 1}${f0.horario ? ` (${esc(f0.horario)})` : ""} tiene ${que}. Si la borras, esas posiciones vuelven a quedar sin asignar.</p>`, [{ t: "Cancelar" }, { t: "Borrar fila", prim: true }]) !== 1) return;
+    }
+    guardarScroll();
+    cambio(d, dia => {
+      const f = dia.filas[r];
+      if (f.fijo && SC.up(f.marca) !== "ANTERIOR") (dia.fijosQuitados ||= []).push(f.fijo.clave);
+      else if (!f.enlace) dia.filasDia = Math.max(1, dia.filas.length - 1);   // este día queda con una fila menos
+      dia.filas.splice(r, 1); ordenarDia(dia);
+    });
+  });
+  tab.addEventListener("dblclick", e => {
+    const c = e.target.closest(".c.b"); if (!c || soloLectura()) return;
+    const r = +c.closest(".fila").dataset.r;
+    quitarPieza(d, r, c.dataset.fid, +c.dataset.k);
+  });
+  tab.addEventListener("pointerdown", e => iniciarPuntero(e, d));
+}
+// Recuerda la posición del sorteo para restaurarla después de redibujar.
+function guardarScroll() { const t = $("#tablero"); if (t) APP.scroll = { x: t.scrollLeft, y: t.scrollTop }; }
+// Devuelve una pieza a la bandeja (la quita de su fila).
+function quitarPieza(d, r, fid, k) {
+  guardarScroll();
+  cambio(d, dia => { dia.filas[r].asig = dia.filas[r].asig.filter(a => !(a.fid === fid && a.k === k)); });
+  APP.sel = null;
+}
+
+/* arrastre de piezas y selección de celdas */
+function iniciarPuntero(e, d) {
+  if (e.button !== 0 || soloLectura()) return;
+  const pieza = e.target.closest(".pieza");
+  const celdaB = e.target.closest(".c.b");
+  const celda = e.target.closest(".c");
+  if (pieza || celdaB) {
+    e.preventDefault();
+    const el = pieza || celdaB;
+    const origen = pieza ? null : +celdaB.closest(".fila").dataset.r;
+    arrastrar(e, d, el.dataset.fid, +el.dataset.k, origen);
+  } else if (celda) {
+    e.preventDefault();
+    seleccionarRango(e, d, +celda.closest(".fila").dataset.r, +celda.dataset.s);
+  }
+}
+
+// Arrastre de piezas: el fantasma se pega a las franjas del vuelo (por su ETD) y al soltar la pieza queda en la fila
+// (si cabe en el turno, la fila puede llevar esa aerolínea y no tiene otra posición del mismo vuelo).
+function arrastrar(e, d, fid, k, origen) {
+  const fl = vuelosDia(d).find(x => x.id === fid);
+  const p = SC.piezas(fl).find(x => x.k === k);
+  const x0 = e.clientX, y0 = e.clientY;
+  let fantasma = null, destino = null, movido = false, ultimaFila = null;
+  const tab = $("#tablero");
+  let auto = null;
+  const limpiar = () => { document.querySelectorAll(".fila.sobre,.carriles.sobre").forEach(x => x.classList.remove("sobre")); };
+  const mover = ev => {
+    if (!movido && Math.hypot(ev.clientX - x0, ev.clientY - y0) < 4) return;
+    if (!movido) {
+      movido = true;
+      fantasma = document.createElement("div"); fantasma.className = "fantasma";
+      fantasma.style.background = colorProyecto(fl.proyecto);
+      fantasma.style.width = Math.min(260, (p.fin - p.ini + 1) * 22) + "px";
+      fantasma.textContent = `${fl.codigo} · ${k}`;
+      document.body.appendChild(fantasma);
+    }
+    limpiar();
+    const bajo = document.elementFromPoint(ev.clientX, ev.clientY);
+    const fila = bajo && bajo.closest(".fila");
+    const pool = bajo && bajo.closest("#pool");
+    destino = null;
+    fantasma.classList.remove("encaja", "fuera");
+    if (fila) {
+      fila.classList.add("sobre"); destino = { r: +fila.dataset.r };
+      // la pieza no se ubica donde sueltas: va a las franjas que le tocan por su ETD. El fantasma lo muestra.
+      const c0 = fila.querySelector(`.c[data-s="${p.ini}"]`);
+      if (c0) {
+        const rc = c0.getBoundingClientRect(), rt = tab.getBoundingClientRect(), w = (p.fin - p.ini + 1) * rc.width;
+        if (destino.r !== ultimaFila) {        // que la ventana del vuelo quede a la vista
+          ultimaFila = destino.r;
+          const izq = tab.querySelector(".fila .izq").getBoundingClientRect().right;
+          if (rc.left < izq || rc.left + w > rt.right) tab.scrollLeft += rc.left - izq - 60;
+        }
+        const r2 = c0.getBoundingClientRect();
+        fantasma.style.left = r2.left + "px"; fantasma.style.top = r2.top + 1 + "px"; fantasma.style.width = w + "px";
+        fantasma.textContent = `${fl.codigo} · ${k} · ${SC.hhmm(p.ini * 15)}–${SC.hhmm(p.fin * 15 + 15)}`;
+        fantasma.classList.add("encaja");
+        const fuera = !fila.classList.contains("anterior") && p.slots.some(s => { const c = fila.querySelector(`.c[data-s="${s}"]`); return c && !c.classList.contains("t"); });
+        fantasma.classList.toggle("fuera", fuera);
+      }
+    } else {
+      ultimaFila = null;
+      fantasma.style.left = ev.clientX + 10 + "px"; fantasma.style.top = ev.clientY - 9 + "px";
+      fantasma.style.width = Math.min(260, (p.fin - p.ini + 1) * 22) + "px";
+      fantasma.textContent = `${fl.codigo} · ${k}`;
+      if (pool) { pool.classList.add("sobre"); destino = { pool: true }; }
+    }
+    // desplazamiento automático cerca de los bordes del tablero
+    const rect = tab.getBoundingClientRect();
+    clearInterval(auto);
+    const dy = ev.clientY < rect.top + 40 ? -18 : ev.clientY > rect.bottom - 40 ? 18 : 0;
+    if (dy) auto = setInterval(() => { tab.scrollTop += dy; }, 30);
+  };
+  const soltar = ev => {
+    document.removeEventListener("pointermove", mover);
+    document.removeEventListener("pointerup", soltar);
+    clearInterval(auto); limpiar();
+    if (fantasma) fantasma.remove();
+    if (!movido) {           // clic sin arrastrar: seleccionar el bloque (Supr para quitarlo) y mostrar la tarjeta del vuelo
+      if (origen !== null) { APP.sel = { r: origen, fid, k }; guardarScroll(); render(); }
+      tarjetaVuelo(d, fid, k, origen, ev.clientX, ev.clientY);
+      return;
+    }
+    if (!destino) return;
+    guardarScroll();
+    if (destino.pool) { if (origen !== null) quitarPieza(d, origen, fid, k); return; }
+    if (destino.r === origen) return;
+    const dia = diaDe(d);
+    const fjD = dia.filas[destino.r].fijo;
+    if (fjD && !SC.cubreFijo(fjD, fl.proyecto)) { toast(`La fila ${destino.r + 1} es ${fjD.etiqueta}: solo lleva posiciones de ${fjD.cubre || "ningún proyecto"}. Cámbialo en Ficha de la base → Puestos fijos.`); return; }
+    if (dia.filas[destino.r].asig.some(a => a.fid === fid)) { toast(`La fila ${destino.r + 1} ya tiene una posición del ${fl.codigo}.`); return; }
+    cambio(d, dd => {
+      if (origen !== null) dd.filas[origen].asig = dd.filas[origen].asig.filter(a => !(a.fid === fid && a.k === k));
+      dd.filas[destino.r].asig.push({ fid, k });
+    });
+    APP.sel = null;
+  };
+  document.addEventListener("pointermove", mover);
+  document.addEventListener("pointerup", soltar);
+}
+
+// Selección de varias celdas de una fila con el mouse (para escribir o borrar de una vez).
+function seleccionarRango(e, d, r, s0) {
+  let s1 = s0;
+  const filaEl = e.target.closest(".fila");
+  const pintar = () => filaEl.querySelectorAll(".c").forEach(c => {
+    const s = +c.dataset.s; c.classList.toggle("sel", s >= Math.min(s0, s1) && s <= Math.max(s0, s1));
+  });
+  pintar();
+  const mover = ev => {
+    const bajo = document.elementFromPoint(ev.clientX, ev.clientY);
+    const c = bajo && bajo.closest(".c");
+    if (c && c.closest(".fila") === filaEl) { s1 = +c.dataset.s; pintar(); }
+  };
+  const soltar = ev => {
+    document.removeEventListener("pointermove", mover);
+    document.removeEventListener("pointerup", soltar);
+    abrirEditor(d, r, Math.min(s0, s1), Math.max(s0, s1), ev.clientX, ev.clientY);
+  };
+  document.addEventListener("pointermove", mover);
+  document.addEventListener("pointerup", soltar);
+}
+// Si lo escrito es el código de un vuelo del día, se ubica la pieza en sus franjas (por su ETD), no donde se seleccionó.
+function ubicarEscrito(d, r, t) {
+  const nums = SC.numerosCelda(t);
+  if (nums.length !== 1) return false;
+  const vs = vuelosDia(d).filter(v => v.num === nums[0]);
+  if (!vs.length) return false;
+  const dia = diaDe(d), fila = dia.filas[r];
+  if (fila.fijo && !SC.cubreFijo(fila.fijo, vs[0].proyecto)) { toast(`La fila ${r + 1} es ${fila.fijo.etiqueta}: solo lleva posiciones de ${fila.fijo.cubre || "ningún proyecto"}.`); return true; }
+  const v = val(d);
+  for (const fl of vs) {
+    if (fila.asig.some(x => x.fid === fl.id)) continue;
+    const p = v.pendientes.find(x => x.fid === fl.id);
+    if (!p) continue;
+    cambio(d, dd => { dd.filas[r].asig.push({ fid: fl.id, k: p.k }); });
+    toast(`${fl.codigo} ubicado en su ventana: ${SC.hhmm(p.ini * 15)}–${SC.hhmm(p.fin * 15 + 15)} (posición ${p.k}, ETD ${fl.etdTxt}).`);
+    return true;
+  }
+  toast(vs.some(fl => fila.asig.some(x => x.fid === fl.id)) ? `La fila ${r + 1} ya tiene una posición del ${vs[0].codigo}.` : `Todas las posiciones del ${vs[0].codigo} ya están asignadas.`);
+  return true;
+}
+// Editor en línea para escribir texto en una o varias celdas del sorteo.
+function abrirEditor(d, r, a, b, x, y) {
+  document.querySelectorAll(".editor").forEach(el => el.remove());
+  const dia = diaDe(d);
+  const actual = SC.norm(dia.filas[r].texto[a] || "");
+  const ed = document.createElement("div"); ed.className = "editor";
+  ed.innerHTML = `<small class="num">Fila ${r + 1} · ${SC.hhmm(a * 15)}–${SC.hhmm(b * 15 + 15)}</small>
+    <input value="${esc(actual)}" placeholder="Texto o número de vuelo (vacío = borrar)"><button class="btn prim">Aplicar</button>`;
+  ed.style.left = Math.min(x, innerWidth - 420) + "px"; ed.style.top = Math.min(y + 12, innerHeight - 60) + "px";
+  document.body.appendChild(ed);
+  const inp = ed.querySelector("input"); inp.focus(); inp.select();
+  const cerrar = () => { ed.remove(); document.querySelectorAll(".c.sel").forEach(c => c.classList.remove("sel")); };
+  const aplicar = () => {
+    const t = SC.norm(inp.value);
+    cerrar(); guardarScroll();
+    if (t && ubicarEscrito(d, r, t)) return;
+    cambio(d, dd => { for (let s = a; s <= b; s++) { if (t) dd.filas[r].texto[s] = t; else delete dd.filas[r].texto[s]; } });
+  };
+  ed.querySelector("button").onclick = aplicar;
+  inp.onkeydown = ev => { if (ev.key === "Enter") aplicar(); if (ev.key === "Escape") cerrar(); };
+  setTimeout(() => document.addEventListener("pointerdown", function fuera(ev) {
+    if (!ed.contains(ev.target)) { cerrar(); document.removeEventListener("pointerdown", fuera); }
+  }), 0);
+}
+
+document.addEventListener("keydown", e => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && !/INPUT|TEXTAREA/.test(document.activeElement.tagName)) { e.preventDefault(); deshacer(); }
+  if ((e.key === "Delete" || e.key === "Backspace") && APP.sel && !/INPUT|TEXTAREA/.test(document.activeElement.tagName) && /^\d+$/.test(APP.dia)) {
+    e.preventDefault(); quitarPieza(APP.dia, APP.sel.r, APP.sel.fid, APP.sel.k);
+  }
+});
+
+

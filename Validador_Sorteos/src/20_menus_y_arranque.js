@@ -1,0 +1,68 @@
+/* ══════════════════════════════════════════════════════════════════════════
+   CAPÍTULO 20 · Menús y arranque
+   ──────────────────────────────────────────────────────────────────────────
+   Los menús de la barra y lo que pasa al abrir el archivo: leer reglas, reconectar la carpeta y
+   reabrir lo último.
+   Usa:  Todo el libro.
+   Deja: —
+   ══════════════════════════════════════════════════════════════════════════ */
+
+/* ============================== MENÚS ============================== */
+function menus() {
+  const pares = [["#bArchivo", "#mArchivo"], ["#bHist", "#mHist"], ["#bExportar", "#mExportar"]];
+  for (const [b, m] of pares) {
+    $(b).onclick = e => {
+      e.stopPropagation();
+      const abierto = $(m).classList.contains("abierto");
+      document.querySelectorAll(".menu-pop").forEach(x => x.classList.remove("abierto"));
+      if (!abierto) $(m).classList.add("abierto");
+    };
+  }
+  document.addEventListener("click", () => document.querySelectorAll(".menu-pop").forEach(x => x.classList.remove("abierto")));
+  document.querySelectorAll(".menu-pop").forEach(m => m.onclick = e => {
+    const acc = e.target.dataset.acc; if (!acc) return;
+    m.classList.remove("abierto");
+    const sinRec = () => { if (!APP.rec) { toast("Primero carga un manning."); return true; } return false; };
+    ({
+      cargar: () => $("#fManning").click(),
+      importar: () => !sinRec() && $("#fImportar").click(),
+      respaldo: () => !sinRec() && respaldo(),
+      restaurar: () => $("#fRespaldo").click(),
+      config: () => !sinRec() && irAFicha("f-cfg"),
+      colores: () => !sinRec() && irAFicha("f-col"),
+      cerrar: async () => { clearTimeout(tGuardar); await guardar(true); APP.rec = null; APP.ver = null; render(); },
+      congelar: () => !sinRec() && congelar(),
+      verHist: () => !sinRec() && verHistorial(),
+      expDia: () => !sinRec() && exportar(false),
+      expMes: () => !sinRec() && exportar(true),
+      expDias: () => !sinRec() && exportarDias(),
+      expBases: () => !sinRec() && exportarBases(),
+      armar: () => !sinRec() && armarMes(),
+      carpeta: () => elegirCarpeta(),
+      generar: () => { APP.dia = "GEN"; render(); },
+    })[acc]();
+  });
+  $("#fProg").onchange = e => { const f = e.target.files[0]; e.target.value = ""; if (f) importarProgExcel(f); };
+  $("#fGen").onchange = e => { const f = e.target.files[0]; e.target.value = ""; if (f) generarDesdeArchivo(f); };
+  $("#fPersonal").onchange = e => { const f = e.target.files[0]; e.target.value = ""; if (f) importarPersonal(f); };
+  $("#fManning").onchange = async e => { const fs = [...e.target.files]; e.target.value = ""; if (fs.length) cargarManning(fs); };
+  $("#fImportar").onchange = e => { if (e.target.files[0]) importarSorteo(e.target.files[0]); e.target.value = ""; };
+  $("#fReglas").onchange = e => { if (e.target.files[0]) importarReglas(e.target.files[0]); e.target.value = ""; };
+  $("#fRespaldo").onchange = e => { if (e.target.files[0]) restaurar(e.target.files[0]); e.target.value = ""; };
+  $("#bDeshacer").onclick = deshacer;
+  $("#bCarpeta").onclick = () => (CARPETA.ok ? elegirCarpeta() : pedirPermiso());
+  $("#dias").onclick = e => { const b = e.target.closest("[data-dia]"); if (b) { APP.dia = b.dataset.dia === "INICIO" ? "RES" : b.dataset.dia; APP.sel = null; render(); window.scrollTo(0, 0); } };
+}
+
+menus();
+$("#main").innerHTML = `<p style="padding:40px;color:var(--suave)">Abriendo lo último que trabajaste…</p>`;
+cargarReglas().then(cargarCarpeta).then(cargarCarpetaManning).then(refrescarClaves).then(abrirUltimo);
+// al cerrar o cambiar de pestaña, guardar lo pendiente sin esperar los 700 ms
+const guardarYa = () => { if (APP.rec && tGuardar) { clearTimeout(tGuardar); tGuardar = null; guardar(true); } if (APP.rec) respaldoCarpeta(APP.rec, true); };
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") guardarYa(); });
+addEventListener("pagehide", guardarYa);
+addEventListener("beforeunload", guardarYa);
+window.__APP = APP;            // para pruebas
+window.__prog = { modeloOptimo, ubicarOptimo, esPercP, validarProg, ubicarPersonas, personas, celda, ponerCelda, infoCelda, columnasProg, tiempos, noCumple, evaluar, requisitos, importarProgExcel, grupoATipos, habilitacionesACursos, importarPersonal, exportarPersonal, codigoBase };
+window.__comp = { LECTORES, calcularTransitos, compararNovedad, leerLibro };
+window.__acciones = { irAFicha, editorGrupos, gruposBase, curvaEquilibrio, porqueTurno, grupoATipos, juntarPartidos, tramoDe, modeloAuto, modeloColumnas, cadenasDeColumnas, turnosCfg, cadenasDeSolucion, costoCadenas, entradaTurno, leerHorario: SC.leerHorario, resolverHighs, ubicarVuelosDia, piezasAuto, puedeSeguir, generarDesdeArchivo, unidadesGen, libroManning, cargarManning, importarSorteo, exportar, exportarBases, congelar, abrirRegistro, cambio, diaDe, val, aplicarFijos, CARPETA };
