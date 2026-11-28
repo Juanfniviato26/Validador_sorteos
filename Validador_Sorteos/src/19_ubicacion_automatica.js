@@ -456,7 +456,7 @@ async function ubicarVuelosDia(d, segundos = 15) {
     detalle.push({ f, c, m: medirTurno(c, tc) });
   }
   autoHorarios(d, dia);
-  for (const x of detalle) x.f.porque = porqueTurno(x.c, tc, x.f.horario);      // con el horario ya calculado
+  for (const x of detalle) { x.f.porque = porqueTurno(x.c, tc, x.f.horario); x.f.porqueFirma = firmaFila(x.f); }      // con el horario ya calculado
   ordenarDia(dia);
   cacheVal = {};
   return { turnos: cadenas.length, piezas: todas.length, fijos: enFijos, metodo, costo: costoCadenas(cadenas, tc), partidos: cadenas.filter(c => c.tipo === "partido").length, partime: cadenas.filter(c => c.tipo === "partime").length,

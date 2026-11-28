@@ -61,7 +61,9 @@ const SC = (() => {
   /* ---------------- configuración por defecto ---------------- */
   const CONFIG_DEFECTO = {
     pintarSalida: false,         // como la cuadrícula del Excel: "06:00 A 14:00" pinta de 06:00 a 13:45 (la franja de salida no)
-    tolerancia: true,            // 1 persona menos y ±1 franja en los extremos de cada vuelo
+    tolActiva: false,            // tolerancia en los extremos de los vuelos largos (apagada salvo que la base la encienda)
+    tolMin: 15,                  //   cuántos minutos: 1 persona menos en ese tramo al comienzo y al final, y puesto hasta ese tiempo antes/después no es error
+    tolDesdeH: 3,                //   solo en vuelos cuya posición dura al menos estas horas
     horasAlerta: 12,             // turnos de estas horas o más: alerta de horas extras
     minHorasTurno: 7,            // turnos armados por la ubicación automática: duran al menos esto (se alarga la salida)
     estados: ["D", "F", "CAP"],  // textos que van en lugar de un horario
@@ -575,14 +577,16 @@ const SC = (() => {
       const vent = need.map((x, s) => x > 0 ? s : -1).filter(s => s >= 0);
       const fw = vent[0], lw = vent[vent.length - 1];
       const reqMax = Math.max(0, ...need);
+      // tolerancia: k franjas en cada extremo, solo si está encendida y el vuelo dura lo suficiente
+      const kTol = cfg.tolActiva && vent.length && (lw - fw + 1) * 15 >= (+cfg.tolDesdeH || 0) * 60 ? Math.max(0, Math.round((+cfg.tolMin || 0) / 15)) : 0;
       let faltan = 0, primFalta = null, fueraHor = 0, primFueraHor = null, peorDef = 0;
       for (let s = 0; s < NF; s++) {
         const def = need[s] - a[s];
         if (def > peorDef) peorDef = def;
-        const tol = cfg.tolerancia && (s === fw || s === lw) ? 1 : 0;
+        const tol = kTol && (s < fw + kTol || s > lw - kTol) && s >= fw && s <= lw ? 1 : 0;
         if (def - tol > 0) { faltan += def - tol; if (primFalta === null) primFalta = s; }
         if (need[s] === 0 && a[s] > 0) {
-          const tolF = cfg.tolerancia && (s === fw - 1 || s === lw + 1);
+          const tolF = kTol && ((s >= fw - kTol && s < fw) || (s > lw && s <= lw + kTol));
           if (!tolF) { fueraHor++; if (primFueraHor === null) primFueraHor = s; }
         }
       }

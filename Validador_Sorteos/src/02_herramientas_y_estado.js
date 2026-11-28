@@ -8,6 +8,7 @@
    ══════════════════════════════════════════════════════════════════════════ */
 
 const NF = SC.NF;
+const ANCHO_CUADRITO = 60;        // px de cada cuadrito de 15 min en el sorteo (igual a --cw en app.html)
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const clon = o => JSON.parse(JSON.stringify(o));

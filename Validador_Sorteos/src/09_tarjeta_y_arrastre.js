@@ -55,7 +55,7 @@ function bindDia(d) {
     APP.marcado = APP.marcado === tr.dataset.fid ? null : tr.dataset.fid;
     const fl = vuelosDia(d).find(x => x.id === APP.marcado);
     guardarScroll(); render();
-    if (fl) { const p = SC.piezas(fl)[0]; if (p) $("#tablero").scrollLeft = Math.max(0, p.ini * 22 - 200); }
+    if (fl) { const p = SC.piezas(fl)[0]; if (p) $("#tablero").scrollLeft = Math.max(0, p.ini * ANCHO_CUADRITO - 200); }
   };
   $("#bCharter").onclick = () => editarCharter(null, d);
   document.querySelectorAll("[data-charter]").forEach(b => b.onclick = ev => { ev.preventDefault(); editarCharter(b.dataset.charter, d); });
@@ -78,7 +78,7 @@ function bindDia(d) {
         return;
       }
       f[campo] = e.target.value; if (campo === "marca" && !e.target.value) delete f.enlace;
-      if (campo === "horario") { delete f.horAuto; delete f.horMin; delete f.horPartido; delete f.porque; }                             // escrito a mano: ya no se recalcula (si queda vacío, sí)
+      if (campo === "horario") { delete f.horAuto; delete f.horMin; delete f.horPartido; delete f.porque; delete f.porqueFirma; }                             // escrito a mano: ya no se recalcula (si queda vacío, sí)
     });
   });
   tab.addEventListener("keydown", e => {
@@ -158,7 +158,7 @@ function arrastrar(e, d, fid, k, origen) {
       movido = true;
       fantasma = document.createElement("div"); fantasma.className = "fantasma";
       fantasma.style.background = colorProyecto(fl.proyecto);
-      fantasma.style.width = Math.min(260, (p.fin - p.ini + 1) * 22) + "px";
+      fantasma.style.width = Math.min(260, (p.fin - p.ini + 1) * ANCHO_CUADRITO) + "px";
       fantasma.textContent = `${fl.codigo} · ${k}`;
       document.body.appendChild(fantasma);
     }
@@ -189,7 +189,7 @@ function arrastrar(e, d, fid, k, origen) {
     } else {
       ultimaFila = null;
       fantasma.style.left = ev.clientX + 10 + "px"; fantasma.style.top = ev.clientY - 9 + "px";
-      fantasma.style.width = Math.min(260, (p.fin - p.ini + 1) * 22) + "px";
+      fantasma.style.width = Math.min(260, (p.fin - p.ini + 1) * ANCHO_CUADRITO) + "px";
       fantasma.textContent = `${fl.codigo} · ${k}`;
       if (pool) { pool.classList.add("sobre"); destino = { pool: true }; }
     }

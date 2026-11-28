@@ -35,7 +35,7 @@ function renderDia(main) {
   const c = v.cont;
   main.innerHTML = `${avisoHist()}
   <div class="cab-dia"><h2>${esc(titulo[0].toUpperCase() + titulo.slice(1))}</h2>
-    <span class="sub">${(dia.fijosQuitados || []).length ? `<a href="#" id="bRestCarga" title="Volver a poner las percnotas y cargas quitadas en este día">${dia.fijosQuitados.length} puesto(s) fijo(s) quitado(s) este día · restaurar</a> · ` : ""}${dia.filasDia ? `<a href="#" id="bRestFilas" title="Volver a ${cfg().filasPorDia} filas; solo se quitan las filas vacías">${dia.filas.length} filas en este día · volver a ${cfg().filasPorDia}</a> · ` : ""}${vuelos.length} vuelos · ${c.piezasPendientes} posiciones sin asignar${excluidosDia(d).length ? ` · ${excluidosDia(d).length} vuelos que no cuentan en ${esc(APP.rec.base)}` : ""}${cmpTxt}</span></div>
+    <span class="sub">${(dia.fijosQuitados || []).length ? `<a href="#" id="bRestCarga" title="Volver a poner las percnotas y cargas quitadas en este día">${dia.fijosQuitados.length} puesto(s) fijo(s) quitado(s) este día · restaurar</a> · ` : ""}${dia.filasDia ? `<a href="#" id="bRestFilas" title="Volver a ${cfg().filasPorDia} filas; solo se quitan las filas vacías">${dia.filas.length} filas en este día · volver a ${cfg().filasPorDia}</a> · ` : ""}${vuelos.length} vuelos · ${c.piezasPendientes} posiciones sin asignar${excluidosDia(d).length ? ` · ${excluidosDia(d).length} vuelos que no cuentan en ${esc(APP.rec.base)}` : ""}${cmpTxt}</span>${htmlAvance(d, dia)}</div>
   ${htmlChartersDia(d)}
   <div class="arriba">
     <div class="panel"><h3>Vuelos del manning <input type="search" id="busqV" class="buscador" placeholder="Buscar vuelo o proyecto" value="${esc(APP.busqV || "")}"> <span>clic en un vuelo para verlo en el sorteo</span></h3>
@@ -87,6 +87,7 @@ function renderDia(main) {
   $("#bCurva").onclick = () => verCurvaEquilibrio(d);
   bindBuscaSorteo(); bindGrasa(d);
   if (APP.flash) { const fid = APP.flash; APP.flash = null; setTimeout(() => irAPieza(fid), 30); }
+  document.querySelectorAll("[data-avance]").forEach(b => b.onclick = () => marcarAvance(d, b.dataset.avance));
   const brc = $("#bRestCarga");
   if (brc) brc.onclick = ev => { ev.preventDefault(); cambio(d, dd => { delete dd.fijosQuitados; aplicarFijos(); sincronizarAnterior(d); }); };
   const brf = $("#bRestFilas");
@@ -101,14 +102,31 @@ function renderDia(main) {
   if (APP.scroll) { const t = $("#tablero"); t.scrollLeft = APP.scroll.x; t.scrollTop = APP.scroll.y; APP.scroll = null; }
 }
 
+// Avance del trabajo en cada día, para no perderse: sin marcar → armado (ya se pusieron los turnos) → revisado
+// (alguien lo revisó). Lo marca la persona; si después cambia algo en un día revisado, vuelve a "armado" (autoHorarios).
+const AVANCES = [["", "Sin marcar"], ["armado", "Armado"], ["revisado", "Revisado"]];
+function htmlAvance(d, dia) {
+  const a = dia.avance || "", ds = diasDelMes();
+  const n = k => ds.filter(x => ((APP.rec.dias[x] || {}).avance || "") === k).length;
+  return `<span class="avance" title="Marca hasta dónde vas con este día. Si cambias algo en un día revisado, vuelve a quedar como armado.">
+    <span class="av-lab">Este día está:</span>${AVANCES.map(([k, t]) => `<button type="button" class="av-b ${k || "nada"} ${a === k ? "act" : ""}" data-avance="${k}" ${soloLectura() ? "disabled" : ""}>${t}</button>`).join("")}
+    <span class="av-cuenta">Mes: ${n("revisado")} revisados · ${n("armado")} armados · ${ds.length - n("revisado") - n("armado")} sin marcar</span></span>`;
+}
+function marcarAvance(d, k) {
+  if (soloLectura()) return;
+  const dia = diaDe(d, APP.rec.dias);
+  if (k) dia.avance = k; else delete dia.avance;
+  guardar(); render();
+}
 // Marca visual de un vuelo por novedad: dorado (tránsito largo sin guardar), nuevo (verde) o cancelado (rojo).
 const claseNov = (d, fl) => !fl ? "" : doradoDe(d, fl) ? "nv-dorado" : fl.novedad === "NUEVO" ? "nv-nuevo" : fl.cancelado ? "nv-cancelado" : "";
 // HTML del sorteo de un día: barra de horas, bandeja de piezas por asignar (fijas arriba) y las filas con sus celdas.
 function htmlTablero(d, v, dia) {
-  const cw = 22;
+  const cw = ANCHO_CUADRITO;
   // eje de horas
   let eje = `<div class="eje"><div class="izq"><span style="width:34px">#</span><span style="width:72px">Consec.</span><span style="width:44px">Est.</span><span>Horario</span></div>`;
-  for (let h = 0; h < 24; h++) eje += `<div class="h num">${String(h).padStart(2, "0")}:00</div>`;
+  // un encabezado por cuadrito de 15 min, igual que la cuadrícula del Excel (00:00, 00:15, 00:30…)
+  for (let s = 0; s < SC.NF; s++) eje += `<div class="h num">${SC.hhmm(s * 15)}</div>`;
   eje += `</div>`;
   // piezas pendientes, acomodadas en carriles
   const pend = [...v.pendientes].sort((a, b) => a.ini - b.ini || b.fin - a.fin);

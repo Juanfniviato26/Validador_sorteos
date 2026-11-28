@@ -97,7 +97,8 @@ function renderDias() {
   for (const d of diasDelMes()) {
     const v = val(d);
     const n = v.alertas.length;
-    html.push(`<button class="dia-t ${n ? "mal" : "ok"} ${APP.dia === d ? "act" : ""}" data-dia="${d}" title="${n} alerta(s)">
+    const av = (APP.rec.dias[d] || {}).avance || "";
+    html.push(`<button class="dia-t ${n ? "mal" : "ok"} ${APP.dia === d ? "act" : ""} ${av ? "av-" + av : ""}" data-dia="${d}" title="${n} alerta(s)${av ? ` · ${av === "revisado" ? "Revisado" : "Armado"}` : ""}">
       <span class="s">${diaSemana(APP.rec.mes, d)}</span><span class="d num">${+d}</span><span class="e"></span></button>`);
   }
   nav.innerHTML = html.join("");

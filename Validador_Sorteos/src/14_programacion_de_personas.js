@@ -27,7 +27,9 @@ function personas(base = unidad()) {
   }
   return l;
 }
-const tiposDe = p => (p.tipos || []).map(SC.up), cursosDe = p => (p.cursos || []).map(SC.up);
+// Grupo de personal de una persona. Si tiene un grupo concreto (CARGA, PERCNOTA…), "TODO" no cuenta: solo hace ese grupo.
+const tiposDe = p => { const t = (p.tipos || []).map(SC.up); return t.some(x => TIPOS_P.includes(x)) ? t.filter(x => x !== "TODO") : t; },
+  cursosDe = p => (p.cursos || []).map(SC.up);
 // ¿el validador puede ponerle turnos solo? Los supervisores y los no operativos se programan a mano.
 function ubicableAuto(p) {
   const t = tiposDe(p), reales = t.filter(x => TIPOS_P.includes(x));
@@ -538,7 +540,7 @@ async function agregarTag(pid, campo) {
   const chk = t => `<label class="fila-f" style="display:inline-flex;margin:2px 10px 2px 0"><input type="checkbox" value="${esc(t)}" ${actuales.includes(t) ? "checked" : ""}> ${esc(t)}</label>`;
   let html;
   if (campo === "tipos") html = `<p>${TIPOS_TODOS.map(chk).join("")}</p>
-    <p class="nota">TODO = puede hacer cualquier grupo. SUPERVISOR y NO OPERATIVO no reciben turnos automáticos: se les ponen a mano (al NO OPERATIVO, con aviso). PART TIME = turnos de máximo ${progCfg().ptMax} h.</p>`;
+    <p class="nota">TODO = puede hacer cualquier turno. Si marcas CARGA, PERCNOTA o TERNA, la asignación automática solo le pone turnos de ese grupo (a mano puedes ponerle otro y sale la observación). SUPERVISOR y NO OPERATIVO no reciben turnos automáticos: se les ponen a mano (al NO OPERATIVO, con aviso). PART TIME = turnos de máximo ${progCfg().ptMax} h.</p>`;
   else {
     const lista = [...new Set([...cursosConocidos(), ...personas().flatMap(cursosDe)])].sort();
     html = `<p>${lista.map(chk).join("")}</p><label>Otro curso</label><input id="tagNueva" style="width:100%;padding:6px" placeholder="Ej. AEROMEXICO">
@@ -548,7 +550,7 @@ async function agregarTag(pid, campo) {
   const marcadas = [...$("#dlgCuerpo").querySelectorAll("input[type=checkbox]:checked")].map(c => c.value);
   const nueva = $("#tagNueva") ? SC.up(SC.norm($("#tagNueva").value)) : "";
   p[campo] = [...new Set([...marcadas, ...(nueva ? nueva.split(/[,;\-]+/).map(x => x.trim()).filter(Boolean) : [])])];
-  if (campo === "tipos" && !p.tipos.length) p.tipos = ["TODO"];
+  if (campo === "tipos") p.tipos = p.tipos.some(x => TIPOS_P.includes(x)) ? p.tipos.filter(x => x !== "TODO") : (p.tipos.length ? p.tipos : ["TODO"]);
   guardarReglas(); render();
 }
 // Formulario para crear o editar una persona (datos, grupo, cursos, part time, baja).
