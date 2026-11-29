@@ -68,6 +68,7 @@ function modeloOptimo(k0 = 0, k1 = Infinity) {
     const perc = esPercP(p);
     for (const tu of turnos) {
       if (fijo[`${p.id}|${tu.k}`]) continue;                          // celda ocupada a mano
+      if (violaRestr(p, tu.iso, tu.t, { aeros: aerolineasFila(tu.iso.slice(8), tu.fila) }).length) continue;   // restricción de la persona
       const al = evaluar(p, tu.req);
       if (al.some(a => a[0] === "rojo")) continue;                     // no puede (grupo, curso, part time)
       const ant = fijo[`${p.id}|${tu.k - 1}`], sig = fijo[`${p.id}|${tu.k + 1}`];
@@ -102,6 +103,16 @@ function modeloOptimo(k0 = 0, k1 = Infinity) {
     const trabajaFijo = k => (fx(k) && fx(k).trabaja ? 1 : 0);
     // un turno por día
     for (let k = 0; k < K; k++) if (W(k).length > 1) fila(suma(W(k)), "<=", 1);
+    // máximo de turnos largos (12 h o más) seguidos: en cada ventana de largosMax + 1 días, a lo sumo largosMax
+    { const L = pc.largosMax, H = pc.largoHoras * 60;
+      const largoFijo = k => (k >= 0 && fx(k) && fx(k).t && fx(k).t.dur >= H ? 1 : 0);
+      for (let s = Math.max(0, k0 - L); s + L < K + L && s < K; s++) {
+        const ks = Array.from({ length: L + 1 }, (_, i) => s + i);
+        const vs = ks.flatMap(k => (k < K ? W(k) : []).filter(x => x.tu.t.dur >= H));
+        if (!vs.length) continue;
+        const fijos = ks.reduce((n, k) => n + largoFijo(k), 0);
+        fila(suma(vs), "<=", Math.max(0, L - fijos));
+      } }
     // 12 h entre días seguidos (agregado: el turno de hoy contra todos los incompatibles de mañana)
     for (let k = 0; k < K - 1; k++) for (const x of W(k)) {
       const malos = W(k + 1).filter(y => 1440 + y.tu.t.ini - x.tu.t.fin < minimo);

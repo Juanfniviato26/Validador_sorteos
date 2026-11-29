@@ -53,11 +53,14 @@ with sync_playwright() as p:
     pg.click('#bAplTodo'); pg.wait_for_timeout(600); pg.click('#dlgPie button:has-text("Ahora no")'); pg.wait_for_timeout(300)
     print('  aplicados juntos:', V("()=>__APP.rec.novedades.map(n=>n.fuente+':'+n.cambios.length)")); assert len(V("()=>__APP.rec.novedades")) == 2
     pg.click('[data-dia="TRA"]'); pg.wait_for_timeout(500)
-    filas = pg.locator('.t-tra tbody tr').count(); largos = pg.locator('.t-tra tr.tr-largo').count()
-    print('4 tránsitos:', filas, 'largos:', largos); assert filas >= 8 and largos >= 4
-    pg.click('.t-tra th[data-ord="vuelo"]'); pg.wait_for_timeout(300)
-    print('  ordenado por vuelo:', pg.locator('.t-tra tbody tr td:nth-child(6)').all_inner_texts()[:4])
-    pg.click('.t-tra tr.tr-largo [data-tra]'); pg.wait_for_timeout(500)
+    filas = pg.locator('.t-xls tbody tr').count()
+    cab = pg.locator('.t-xls thead th').all_inner_texts()[:14]
+    tiempos = [x for x in pg.locator('.t-xls tbody td:nth-child(14)').all_inner_texts() if x]
+    pern = [x for x in pg.locator('.t-xls tbody td:nth-child(13)').all_inner_texts() if x]
+    print('4 tránsitos:', filas, '| columnas:', cab[0], '…', cab[-2:], '| tiempos:', tiempos[:5], '| pernoctas:', set(pern))
+    assert filas >= 8 and cab[12:14] == ['Pernocta', 'Transito Largo'] and len(tiempos) >= 4 and set(pern) == {'PERNOCTA'}
+    pg.check('#chkLargos'); pg.wait_for_timeout(400); nl = pg.locator('.t-xls tbody tr').count(); print('  solo largos:', nl); assert 0 < nl < filas
+    pg.locator('.t-xls [data-tra]').first.click(); pg.wait_for_timeout(500)
     tr = V("()=>Object.entries(__APP.rec.transitos)"); print('  aplicado:', tr); assert len(tr) == 1 and tr[0][1]['dorado']
     d, num = tr[0][0].split('|')
     fid = V(f"()=>__APP.rec.vuelos['{d}'].find(v=>v.num==={num}).id")
@@ -80,10 +83,14 @@ with sync_playwright() as p:
     pg.click('[data-nov="JS_EFF"]'); pg.set_input_files('#fNov', os.path.join(DAT, 'nov_js_eff.xlsx')); pg.wait_for_timeout(1200)
     r = V("()=>{const x=__APP.novPrev.find(x=>x.fuente==='JS_EFF');return {fechas:x.res.fechas,leidas:x.leidas}}"); print('7 effective:', r); assert r['fechas'] == ['2026-10-05'] and r['leidas'] == 2
     pg.click('[data-dia="TRA"]'); pg.wait_for_timeout(400)
-    n0 = pg.locator('.t-tra tbody tr').count(); pg.click('.t-tra [data-trx="0"]'); pg.wait_for_timeout(400)
-    n1 = pg.locator('.t-tra tbody tr').count(); print('8 quitar fila:', n0, '->', n1); assert n1 == n0 - 1
+    pg.uncheck('#chkLargos'); pg.wait_for_timeout(300)
+    with pg.expect_download() as dl: pg.click('#bExcelTr')
+    ruta = os.path.join(SAL, 'transitos.xlsx'); dl.value.save_as(ruta)
+    from openpyxl import load_workbook
+    wx = load_workbook(ruta)['Base']; enc = [c.value for c in wx[1]]
+    print('8 excel:', wx.max_row - 1, 'filas', enc[:3], enc[-2:]); assert enc[0] == 'EFFECTIVE FROM' and enc[-1] == 'Transito Largo' and wx.max_row - 1 == pg.locator('.t-xls tbody tr').count()
     pg.click('#bBorrarTr'); pg.wait_for_timeout(200); pg.click('#dlgPie button.prim'); pg.wait_for_timeout(400)
-    print('  borrar tabla:', pg.locator('.t-tra').count()); assert pg.locator('.t-tra').count() == 0
+    print('  borrar tabla:', pg.locator('.t-xls').count()); assert pg.locator('.t-xls').count() == 0
     # buscador de la tabla de tránsitos, observaciones (no conecta / día anterior) y ferry
     from openpyxl import Workbook
     import datetime as dt
@@ -95,11 +102,12 @@ with sync_playwright() as p:
     rt = os.path.join(SAL, 'tr_obs.xlsx'); wbt.save(rt)
     pg.click('[data-dia="NOV"]'); pg.wait_for_timeout(300)
     pg.click('[data-nov="JS_DIA"]'); pg.set_input_files('#fNov', rt); pg.wait_for_timeout(1000)
-    pg.click('[data-dia="TRA"]'); pg.wait_for_timeout(500); pg.select_option('#selTrBase', 'TODAS'); pg.wait_for_timeout(400)
-    notas = pg.locator('.t-tra td.tr-nota').all_inner_texts(); notas = [n for n in notas if n]
-    print('9 observaciones:', notas); assert any('No se procesa' in n for n in notas) and any('día anterior' in n for n in notas) and any('6 h' in n for n in notas)
-    print('  ferry:', pg.locator('.t-tra .tag-nov.ferry').count()); assert pg.locator('.t-tra .tag-nov.ferry').count() >= 1
-    pg.fill('#busqTr', '4004'); pg.wait_for_timeout(700); print('  buscar 4004:', pg.locator('.t-tra tbody tr').count()); assert pg.locator('.t-tra tbody tr').count() == 1
+    pg.click('[data-dia="TRA"]'); pg.wait_for_timeout(500)
+    nerr = pg.locator('.t-xls tr.tr-error').count(); notas = [pg.locator('.t-xls tbody tr').nth(i).get_attribute('title') or '' for i in range(pg.locator('.t-xls tbody tr').count())]
+    print('9 filas con error (gris oscuro):', nerr, [n for n in notas if n]); assert nerr == 1 and any('No se procesa' in n for n in notas)
+    pg.select_option('#selTrCiudad', 'CLO'); pg.wait_for_timeout(400); ciu = set(pg.locator('.t-xls tbody td:nth-child(8)').all_inner_texts()); print('  filtro CLO:', ciu); assert ciu == {'CLO'}
+    pg.select_option('#selTrCiudad', 'TODAS'); pg.wait_for_timeout(300)
+    pg.fill('#busqTr', '4004'); pg.wait_for_timeout(700); print('  buscar 4004:', pg.locator('.t-xls tbody tr').count()); assert pg.locator('.t-xls tbody tr').count() == 1
     # itinerario con buscador
     pg.click('[data-dia="ITI"]'); pg.wait_for_timeout(500)
     tot = pg.locator('#tIti tr').count(); pg.fill('#busqI', 'wingo 5/10'); pg.wait_for_timeout(200)

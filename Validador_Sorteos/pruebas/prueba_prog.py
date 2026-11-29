@@ -63,9 +63,24 @@ with sync_playwright() as p:
     print('noCumple carga->JA persona:', pg.evaluate("()=>__prog.noCumple(__prog.personas()[12],{tipo:'CARGA',cursos:[],t:{dur:480}})"))
     print('part time 10h:', pg.evaluate("()=>__prog.noCumple(__prog.personas()[15],{tipo:'AGENTE DE VUELO',cursos:['CM'],t:{dur:600}})"))
     # nombre en el sorteo
-    pg.click('[data-dia="02"]'); pg.wait_for_timeout(500)
-    print('nombres en sorteo:', pg.locator('.fila .quien').count())
+    pg.click('[data-dia="01"]'); pg.wait_for_timeout(500)
+    nom = pg.locator('.fila .quien:not(.sin-asig):not(:empty)').count(); sa = pg.locator('.fila .quien.sin-asig').count()
+    pend = pg.evaluate("()=>(__prog.validarProg().pendientes['2026-11-01']||[]).length")
+    print('nombres en sorteo:', nom, '| sin asignar (rojo):', sa, '| pendientes del día:', pend); assert sa == pend and pg.locator('.fila input.hor.sin-asig').count() == sa
+    import base64, io
+    from openpyxl import load_workbook
+    b64 = pg.evaluate("async()=>{const wb=new ExcelJS.Workbook();__acciones.hojaDia(wb,'01');const buf=await wb.xlsx.writeBuffer();let s='';const u=new Uint8Array(buf);for(let i=0;i<u.length;i+=8192)s+=String.fromCharCode(...u.subarray(i,i+8192));return btoa(s)}")
+    wsd = load_workbook(io.BytesIO(base64.b64decode(b64))).worksheets[0]
+    rojas = sum(1 for r in wsd.iter_rows(min_row=2) if r[8].fill and r[8].fill.fgColor and r[8].fill.fgColor.rgb == 'FFC62828')
+    print('  en el Excel del sorteo, horarios en rojo:', rojas); assert rojas == sa and sa > 0
     pg.click('[data-dia="PROG"]'); pg.wait_for_timeout(400)
-    with pg.expect_download(timeout=60000) as dl: pg.click('#bExpProg')
-    dl.value.save_as('/home/claude/sorteo_app/pruebas/salidas/prog_exp.xlsx'); print('exportado')
+    pg.click('#bExpProg'); pg.wait_for_timeout(300); pg.click('[data-exr="1-15"]')
+    with pg.expect_download(timeout=60000) as dl: pg.click('#dlgPie button.prim')
+    dl.value.save_as('/home/claude/sorteo_app/pruebas/salidas/prog_exp.xlsx'); pg.wait_for_timeout(800)
+    resumen = pg.locator('#dlgCuerpo').inner_text(); print('exportado (1-15):', resumen.replace('\n', ' | ')[:300])
+    assert 'del día 1 al 15' in resumen and ('sin persona' in resumen or 'tienen persona' in resumen)
+    from openpyxl import load_workbook
+    ws = load_workbook('/home/claude/sorteo_app/pruebas/salidas/prog_exp.xlsx').worksheets[0]
+    fechas = [c.value for c in ws[1][9:] if c.value]; print('  columnas de días:', len(fechas), fechas[0], fechas[-1]); assert len(fechas) == 15
+    pg.click('#dlgPie button.prim'); pg.wait_for_timeout(300)
     print('errores', err); b.close()
