@@ -96,6 +96,7 @@ function hojaDia(wb, d, colores = coloresTurnos([d])) {
     row.getCell(K.est).value = f.estado || null;
     row.getCell(K.hor).value = f.horario || null;
     for (const c of [K.con, K.est, K.hor]) { const cel = row.getCell(c); cel.border = borde; cel.alignment = { horizontal: "center", vertical: "middle" }; }
+    if (turnoSinPersona(d, f)) for (const c of [K.con, K.est, K.hor]) { const cel = row.getCell(c); cel.fill = relleno("FFC62828"); cel.font = { bold: true, color: { argb: C.blanco } }; }   // turno sin persona
     // la franja del turno se pinta: percnota y carga con su color fijo; los demás turnos, con el color de su horario
     const cc = coloresConf();
     const colorFila = f.fijo ? aArgb({ CARGA: cc.carga, TERNA: cc.terna, OTRO: cc.otro }[f.fijo.tipo] || cc.perc) : (colores[claveHorario(f.horario)] || null);

@@ -13,8 +13,29 @@
 const TIPOS_P = ["AGENTE DE VUELO", "CARGA", "PERCNOTA", "TERNA", "SUPERVISOR"];
 const TIPOS_TODOS = ["TODO", ...TIPOS_P, "NO OPERATIVO", "PART TIME"];
 const ESPECIALES = ["TODO", "PART TIME", "NO OPERATIVO"];
-const PROG_DEF = { ptMax: 6, descansoMin: 12, ausencias: ["N/A", "INC", "VACACIONES", "VAC", "SANCION", "SANCIÓN", "LICENCIA", "CALAMIDAD", "PERMISO", "SUSPENSION", "SUSPENSIÓN"] };
+const PROG_DEF = { ptMax: 6, descansoMin: 12, largosMax: 4, largoHoras: 12, ausencias: ["N/A", "INC", "VACACIONES", "VAC", "SANCION", "SANCIÓN", "LICENCIA", "CALAMIDAD", "PERMISO", "SUSPENSION", "SUSPENSIÓN"] };
 const progCfg = () => Object.assign({}, PROG_DEF, APP.reglas.progCfg || {});
+// Colores para marcar a las personas en la programación (fondo del nombre). El color es de la persona: se ve en
+// todos los meses, en Cobertura, en Restricciones y en el Excel.
+const COLORES_P = [["", "Sin color"], ["#F8C9C4", "Rojo"], ["#FBD9B5", "Naranja"], ["#FCEBA4", "Amarillo"], ["#CDEBC9", "Verde"],
+  ["#BFE3E6", "Turquesa"], ["#C6DBF5", "Azul"], ["#DCD0F5", "Morado"], ["#F6CDE6", "Rosado"], ["#D6D9DE", "Gris"]];
+const estiloColorP = p => (p && p.color ? ` style="background:${p.color}"` : "");
+// Menú pequeño con los colores, junto al punto donde se hizo clic
+function elegirColorP(pid, x, y) {
+  const p = personas().find(q => q.id === pid); if (!p) return;
+  document.querySelectorAll(".menu-color").forEach(m => m.remove());
+  const m = document.createElement("div");
+  m.className = "menu-color";
+  m.innerHTML = `<div class="mc-tit">Color de ${esc(p.nombre)}</div>${COLORES_P.map(([c, n]) => `<button data-c="${c}" title="${n}" class="${(p.color || "") === c ? "act" : ""}" style="background:${c || "#fff"}">${c ? "" : "∅"}</button>`).join("")}`;
+  m.style.left = Math.min(x, innerWidth - 240) + "px"; m.style.top = Math.min(y, innerHeight - 110) + "px";
+  document.body.appendChild(m);
+  m.onclick = e => {
+    const b = e.target.closest("[data-c]"); if (!b) return;
+    if (b.dataset.c) p.color = b.dataset.c; else delete p.color;
+    m.remove(); guardarReglas(); render();
+  };
+  setTimeout(() => document.addEventListener("pointerdown", function fuera(e) { if (!m.contains(e.target)) { m.remove(); document.removeEventListener("pointerdown", fuera, true); } }, true), 0);
+}
 // Palabras que se escriben en la programación, por base o grupo (Ficha de la base → Palabras de la programación):
 // novedad = la persona no está disponible ese día (vacaciones, incapacidad…); curso = capacitación con horario.
 const CURSO_DEF = ["CURSO", "CAP", "CAPACITACION", "CAPACITACIÓN"];
@@ -203,6 +224,7 @@ function validarProg() {
   const enlaces = enlacesManuales(cols, ps);
   for (const p of ps) {
     let racha = 0, prev = null, ult = null, huboD = false, libres = 0, bloque = [], casoRacha = null;
+    let racha12 = 0, caso12 = null;                          // turnos largos (12 h o más) en días seguidos
     const perc = esPercP(p);
     cols.forEach((iso, ci) => {
       let inf = infoCelda(p.id, iso); const al = [];
@@ -258,6 +280,19 @@ function validarProg() {
         else if (!SC.norm(inf.c.nota || "")) al.push(["rojo", `Día ${racha} seguido sin descanso: pasa de 8, escribe en la nota por qué.`]);
         else al.push(["amarillo", `Día ${racha} seguido sin descanso (con nota).`]);
       }
+      // más de 4 turnos seguidos de 12 h (configurable): rojo
+      const pcL = progCfg();
+      if (inf.t && inf.t.dur >= pcL.largoHoras * 60) racha12++; else racha12 = 0;
+      if (racha12 > pcL.largosMax) {
+        al.push(["rojo", `Turno de ${pcL.largoHoras} h o más número ${racha12} seguido: máximo ${pcL.largosMax} seguidos.`]);
+        if (enMes(iso)) {
+          if (!caso12) { caso12 = { p, iso, desde: cols[ci - racha12 + 1], tipo: "largos", texto: `Más de ${pcL.largosMax} turnos seguidos de ${pcL.largoHoras} h`, dias: racha12, horas: 0, debe: 0 }; casos.push(caso12); }
+          else { caso12.dias = racha12; caso12.iso = iso; }
+        }
+      } else if (!racha12) caso12 = null;
+      // restricciones de la persona (pestaña Restricciones): a mano se permiten, con aviso
+      if (inf.trabaja && enMes(iso)) for (const r of violaRestr(p, iso, inf.t, { trabaja: true, aeros: inf.fila ? aerolineasFila(iso.slice(8), inf.fila) : null }))
+        al.push(["amarillo", `Restricción de ${p.nombre}: ${fraseRestr(r)}.`]);
       celdas[`${p.id}|${iso}`] = { inf, al, racha };
       prev = inf;
     });
@@ -326,7 +361,15 @@ function ubicarPersonas() {
       return s;
     };
     for (const x of filas) {
-      let cand = auto.filter(p => libre(p, iso) && !noCumple(p, x.req) && doce(p, x.req.t));
+      const aerosX = aerolineasFila(d, x.f);
+      const pcL = progCfg(), largo = x.req.t.dur >= pcL.largoHoras * 60;
+      const seguidos12 = p => {                                 // turnos largos pegados antes y después de este día
+        let n = 1;
+        for (let i = idx - 1; i >= 0; i--) { const t = infoCelda(p.id, cols[i]).t; if (t && t.dur >= pcL.largoHoras * 60) n++; else break; }
+        for (let i = idx + 1; i < cols.length; i++) { const t = infoCelda(p.id, cols[i]).t; if (t && t.dur >= pcL.largoHoras * 60) n++; else break; }
+        return n;
+      };
+      let cand = auto.filter(p => libre(p, iso) && !noCumple(p, x.req) && doce(p, x.req.t) && !violaRestr(p, iso, x.req.t, { aeros: aerosX }).length && (!largo || seguidos12(p) <= pcL.largosMax));
       let corrido = false;
       if (!cand.length) {                                      // corre un descanso: hasta 8 días seguidos
         cand = auto.filter(p => { const c = celda(p.id, iso); return c && c.auto && c.t === "D" && rachas[p.id] < 8 && !noCumple(p, x.req) && doce(p, x.req.t); });
@@ -412,6 +455,7 @@ function htmlTags(p, campo) {
 // Pantalla Programación: encabezado, ajustes, detalle de la celda, plantilla con paneles fijos, contadores y bandeja.
 function renderProg(main) {
   if (APP.progVista === "cobertura") return renderCobertura(main);
+  if (APP.progVista === "restricciones") return renderRestricciones(main);
   if (!APP.rec.prog) APP.rec.prog = { celdas: {} };
   const V = validarProg();
   const { cols, ps, celdas, porDia, pendientes } = V;
@@ -421,6 +465,8 @@ function renderProg(main) {
       <span class="dd">${DSEM_L[dowISO(iso)].slice(0, 3)}</span><b>${fmt(iso)}</b>${enMes(iso) && pendientes[iso].length ? `<i class="pend" title="${pendientes[iso].length} turno(s) sin persona">${pendientes[iso].length}</i>` : ""}</th>`).join("");
   let rojos = 0, amarillos = 0;
   const selIsos = seleccionadas();
+  const restrDia = {};                                     // restricciones que aplican en cada celda (marca y texto)
+  for (const p of ps) for (const iso of cols) { const l = enMes(iso) ? restriccionesDe(p.id, iso) : []; if (l.length) restrDia[`${p.id}|${iso}`] = l; }
   const filas = ps.map((p, i) => {
     const tds = cols.map(iso => {
       const x = celdas[`${p.id}|${iso}`], inf = x.inf, c = inf.c || {};
@@ -430,11 +476,11 @@ function renderProg(main) {
       const cls = ["pc", inf.tipo, inf.curso ? "curso" : "", tipoT, c.auto ? "auto" : "", r ? "err" : am ? "warn" : "", enMes(iso) ? "" : "previa",
         APP.progSel && APP.progSel.pid === p.id && selIsos.includes(iso) ? "sel" : ""].join(" ");
       const tit = [inf.enlazado ? `Escrito a mano: se toma como el turno de ${inf.req.tipo.toLowerCase()} ${inf.fila.horario} del sorteo` : "", inf.tipo === "turno" ? `${inf.req.tipo.toLowerCase()} · ${inf.texto}${inf.req.codigos.length ? "\nVuelos: " + inf.req.codigos.join(", ") : ""}${c.auto ? "\nLo puso el validador" : ""}` : inf.texto,
-        ...x.al.map(a => (a[0] === "rojo" ? "✖ " : "⚠ ") + a[1]), c.nota ? "Nota: " + c.nota : ""].filter(Boolean).join("\n");
+        ...x.al.map(a => (a[0] === "rojo" ? "✖ " : "⚠ ") + a[1]), c.nota ? "Nota: " + c.nota : "", ...(restrDia[`${p.id}|${iso}`] || []).map(r => "Restricción: " + fraseRestr(r))].filter(Boolean).join("\n");
       const txt = inf.tipo === "turno" || (inf.tipo === "manual" && !inf.curso) ? corto(inf.texto) : inf.texto;
-      return `<td class="${cls}" data-p="${p.id}" data-iso="${iso}" title="${esc(tit)}">${esc(txt)}${c.nota ? `<i class="nota-i"></i>` : ""}</td>`;
+      return `<td class="${cls}" data-p="${p.id}" data-iso="${iso}" title="${esc(tit)}">${esc(txt)}${c.nota ? `<i class="nota-i"></i>` : ""}${restrDia[`${p.id}|${iso}`] ? `<i class="restr-i"></i>` : ""}</td>`;
     }).join("");
-    return `<tr><td class="pn num">${i + 1}</td><td class="pnom" data-editp="${p.id}" title="Clic para editar los datos de la persona">${esc(p.nombre || "(sin nombre)")}<small>${esc([p.posicion, p.grupo].filter(Boolean).join(" · "))}</small></td>
+    return `<tr><td class="pn num">${i + 1}</td><td class="pnom" data-editp="${p.id}" title="Clic para editar los datos de la persona"${estiloColorP(p)}><b class="p-color" data-colorp="${p.id}" title="Color de la persona"></b>${esc(p.nombre || "(sin nombre)")}<small>${esc([p.posicion, p.grupo].filter(Boolean).join(" · "))}</small></td>
       <td class="ptipo" data-tagsp="${p.id}">${htmlTags(p, "tipos")}</td><td class="pcur" data-tagsp="${p.id}">${htmlTags(p, "cursos")}</td>${tds}</tr>`;
   }).join("");
   const fila = (t, k, malo) => `<tr class="cont-p"><td class="pn"></td><td class="pnom" colspan="3">${t}</td>${cols.map(iso => `<td class="num ${malo && porDia[iso][k] ? "malo" : ""}">${k === "sinPersona" && !enMes(iso) ? "" : porDia[iso][k]}</td>`).join("")}</tr>`;
@@ -455,8 +501,9 @@ function renderProg(main) {
   <div class="cab-dia"><h2>Programación de ${esc(nombreMes(APP.rec.mes))}</h2>
     <span class="sub">${esc(nombreUnidad(APP.rec.clave))} · ${ps.length} personas · ${totPend ? `<b class="malo">${totPend} turnos sin persona</b>` : "todos los turnos tienen persona"}${rojos ? ` · <b class="malo">${rojos} celdas con error</b>` : ""}${amarillos ? ` · ${amarillos} avisos` : ""}</span>
     <span class="acciones"><button class="btn claro" id="bAddPersona">Agregar persona</button><button class="btn claro" id="bPersonal" title="Un solo Excel con el personal de todas las bases (columna BASE)">Personal de todas las bases</button><button class="btn claro" id="bImpProg">Importar programación (Excel)</button><button class="btn claro" id="bExpProg">Exportar programación</button></span></div>
-  <div class="tabs-p"><button data-pvista="plantilla" class="act">Programación</button><button data-pvista="cobertura">Cobertura${V.casos.length ? ` <i class="tab-n" title="Casos de descanso insuficiente">${V.casos.length}</i>` : ""}</button></div>
+  <div class="tabs-p"><button data-pvista="plantilla" class="act">Programación</button><button data-pvista="cobertura">Cobertura${V.casos.length ? ` <i class="tab-n" title="Casos de descanso insuficiente">${V.casos.length}</i>` : ""}</button><button data-pvista="restricciones">Restricciones${restriccionesTodas().length ? ` <i class="tab-n gris">${restriccionesTodas().length}</i>` : ""}</button></div>
   <div class="cfg-p">Descanso mínimo entre turnos <input type="number" id="cfgDesc" min="0" max="24" step="0.5" value="${progCfg().descansoMin}"> h
+    <span title="Más turnos largos seguidos que este número sale en rojo, y la asignación automática no los pone">· Máximo <input type="number" id="cfgLMax" min="1" max="14" step="1" value="${progCfg().largosMax}" style="width:46px"> turnos seguidos de <input type="number" id="cfgLH" min="6" max="16" step="0.5" value="${progCfg().largoHoras}" style="width:52px"> h o más</span>
     <span title="Horas máximas de un turno para las personas PART TIME">· Part time: máximo <input type="number" id="cfgPT" min="1" max="12" step="0.5" value="${progCfg().ptMax}"> h por turno</span>
     <label class="foco-sw" title="Marca la fila y la columna de la celda donde estás, para no perderte"><input type="checkbox" id="cfgFoco" ${APP.focoP === false ? "" : "checked"}> Celda de foco</label>
     <a href="#" id="bPasos">${APP.verPasos ? "Ocultar ayuda" : "¿Cómo funciona?"}</a></div>
@@ -545,8 +592,9 @@ function bindProg(V) {
   $("#bImpProg").onclick = () => $("#fProg").click();
   $("#bPersonal").onclick = menuPersonal;
   const cfgN = (k, el) => el.onchange = () => { const v = +el.value; if (!(v >= 0)) return; APP.reglas.progCfg = Object.assign({}, APP.reglas.progCfg || {}, { [k]: v }); guardarReglas(); render(); };
-  cfgN("descansoMin", $("#cfgDesc")); cfgN("ptMax", $("#cfgPT"));
+  cfgN("descansoMin", $("#cfgDesc")); cfgN("ptMax", $("#cfgPT")); cfgN("largosMax", $("#cfgLMax")); cfgN("largoHoras", $("#cfgLH"));
   g.addEventListener("click", e => {
+    const co = e.target.closest("[data-colorp]"); if (co) { e.stopPropagation(); elegirColorP(co.dataset.colorp, e.clientX, e.clientY); return; }
     const ed = e.target.closest("[data-editp]"); if (ed) { editarPersona(ed.dataset.editp); return; }
     const qt = e.target.closest("[data-quitartag]");
     if (qt) { const p = personas().find(x => x.id === qt.closest("[data-tagsp]").dataset.tagsp); const k = qt.dataset.campo; p[k] = (p[k] || []).filter(t => t !== qt.dataset.quitartag); if (k === "tipos" && !p.tipos.length) p.tipos = ["TODO"]; guardarReglas(); render(); return; }
@@ -654,6 +702,7 @@ async function editarPersona(pid) {
   const p = pid ? personas().find(x => x.id === pid) : { id: uid(), tipos: ["TODO"], cursos: [] };
   const campos = [["codigo", "Código empresarial"], ["cedula", "Cédula"], ["nombre", "Apellidos y nombre"], ["ceco", "CECO"], ["obs", "Observaciones"], ["contrato", "Tipo de contrato"], ["grupo", "Grupo"], ["posicion", "Posición"]];
   const html = campos.map(([k, l]) => `<label>${l}</label><input data-k="${k}" value="${esc(p[k] || "")}" style="width:100%;padding:5px;margin-bottom:6px">`).join("") +
+    `<label>Color</label><div class="col-p">${COLORES_P.map(([c, n]) => `<label title="${n}"><input type="radio" name="colP" value="${c}" ${(p.color || "") === c ? "checked" : ""}><span style="background:${c || "#fff"}">${c ? "" : "∅"}</span></label>`).join("")}</div>` +
     `<p class="nota">El grupo de personal y los cursos se cambian en sus columnas (clic en uno para quitarlo, + para agregar).</p>`;
   const bot = pid ? [{ t: "Cancelar" }, { t: "Dar de baja" }, { t: "Guardar", prim: true }] : [{ t: "Cancelar" }, { t: "Agregar", prim: true }];
   const r = await dialogo(pid ? "Editar persona" : "Agregar persona", html, bot);
@@ -663,18 +712,50 @@ async function editarPersona(pid) {
     p.baja = new Date().toISOString(); guardarReglas(); render(); return;
   }
   $("#dlgCuerpo").querySelectorAll("input[data-k]").forEach(i => { p[i.dataset.k] = SC.norm(i.value); });
+  const colP = $("#dlgCuerpo").querySelector('[name="colP"]:checked'); if (colP) { if (colP.value) p.color = colP.value; else delete p.color; }
   if (!p.nombre) { toast("Falta el nombre."); return; }
   if (!pid) personas().push(p);
   guardarReglas(); render();
 }
 // Exporta la programación del mes a Excel.
+// Primero se escogen los días (todo el mes, una quincena o un rango); al terminar dice cuántos turnos del sorteo
+// quedaron sin persona en esos días.
 async function exportarProg() {
-  const buf = await libroProg();
-  return entregar(buf, `PROG_${sufijoUnidad()}_${APP.rec.mes}.xlsx`, APP.rec.base, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+  const dias = diasDelMes(), n = dias.length;
+  const html = `<p>¿Qué días quieres exportar?</p>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px">Desde el día <input type="number" id="exDesde" min="1" max="${n}" value="1" style="width:64px"> hasta el día <input type="number" id="exHasta" min="1" max="${n}" value="${n}" style="width:64px"></div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" class="btn claro mini" data-exr="1-${n}">Todo el mes</button><button type="button" class="btn claro mini" data-exr="1-15">Primera quincena (1–15)</button><button type="button" class="btn claro mini" data-exr="16-${n}">Segunda quincena (16–${n})</button></div>
+    <p class="nota">Si exportas todo el mes, el archivo trae también los últimos días del mes anterior, como hasta ahora.</p>`;
+  const pr = dialogo("Exportar programación", html, [{ t: "Cancelar" }, { t: "Exportar", prim: true }]);
+  setTimeout(() => document.querySelectorAll("[data-exr]").forEach(b => b.onclick = () => { const [a, z] = b.dataset.exr.split("-"); $("#exDesde").value = a; $("#exHasta").value = z; }), 0);
+  if (await pr !== 1) return;
+  let a = Math.min(n, Math.max(1, Math.round(+$("#exDesde").value || 1))), z = Math.min(n, Math.max(1, Math.round(+$("#exHasta").value || n)));
+  if (z < a) [a, z] = [z, a];
+  const todo = a === 1 && z === n;
+  const rango = todo ? null : { desde: fechaISO(APP.rec.mes, String(a).padStart(2, "0")), hasta: fechaISO(APP.rec.mes, String(z).padStart(2, "0")) };
+  const buf = await libroProg(rango);
+  const nombre = `PROG_${sufijoUnidad()}_${APP.rec.mes}${todo ? "" : `_DIAS_${String(a).padStart(2, "0")}-${String(z).padStart(2, "0")}`}.xlsx`;
+  await entregar(buf, nombre, APP.rec.base, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+  // turnos del sorteo sin persona en los días exportados
+  const V = validarProg();
+  const isos = V.cols.filter(iso => enMes(iso) && (!rango || (iso >= rango.desde && iso <= rango.hasta)));
+  const porDia = isos.map(iso => ({ iso, l: V.pendientes[iso] || [] })).filter(x => x.l.length);
+  const total = porDia.reduce((s, x) => s + x.l.length, 0);
+  const tipoDe = (iso, f) => (requisitos(iso.slice(8), f).tipo || "").toLowerCase().replace("agente de vuelo", "vuelo");
+  const detalle = porDia.map(x => {
+    const c = {}; x.l.forEach(f => { const t = tipoDe(x.iso, f); c[t] = (c[t] || 0) + 1; });
+    return `<tr><td>${esc(DSEM_L[dowISO(x.iso)].slice(0, 3).toLowerCase())} ${+x.iso.slice(8)}</td><td class="num"><b>${x.l.length}</b></td><td>${esc(Object.entries(c).map(([t, k]) => `${k} de ${t}`).join(", "))}</td></tr>`;
+  }).join("");
+  await dialogo("Programación exportada", `<p>Se exportó ${todo ? "todo el mes" : `del día ${a} al ${z}`} en <b>${esc(nombre)}</b>.</p>
+    ${total ? `<p class="rojo-t" style="font-size:15px"><b>Quedaron ${total} turno(s) del sorteo sin persona</b> en ${porDia.length} día(s):</p>
+      <div style="max-height:300px;overflow:auto"><table class="t-pend"><thead><tr><th>Día</th><th>Sin persona</th><th>De qué</th></tr></thead><tbody>${detalle}</tbody></table></div>`
+      : `<p style="color:#1f5c37;font-size:15px"><b>Todos los turnos del sorteo de esos días tienen persona.</b></p>`}`, [{ t: "Entendido", prim: true }]);
 }
 // Libro ExcelJS de la programación: una fila por persona y una columna por día, con contadores y notas.
-async function libroProg() {
-  const V = validarProg();
+async function libroProg(rango = null) {
+  const V0 = validarProg();
+  // con un rango de días se exportan solo esas columnas (y la cobertura y los descansos de esos días)
+  const V = rango ? Object.assign({}, V0, { cols: V0.cols.filter(iso => iso >= rango.desde && iso <= rango.hasta), casos: V0.casos.filter(c => c.iso >= rango.desde && c.iso <= rango.hasta) }) : V0;
   const wb = new ExcelJS.Workbook();
   const ws = wb.addWorksheet(`PROG_${sufijoUnidad()}`.slice(0, 31), { views: [{ state: "frozen", xSplit: 9, ySplit: 2 }] });
   const enc = ["CODIGO EMPRESARIAL", "CEDULA", "APELLIDOS Y NOMBRE ", "CECO", "OBSERVACIONES", "TIPO DE CONTRATO", "GRUPO", "POSICIÓN", "HABILITACIONES/CURSOS"];
@@ -690,6 +771,7 @@ async function libroProg() {
   V.ps.forEach((p, i) => {
     const row = ws.getRow(3 + i);
     [p.codigo, p.cedula, p.nombre, p.ceco, p.obs, p.contrato, p.grupo || (p.tipos || []).join("/"), p.posicion, (p.cursos || []).join("-")].forEach((v, k) => { row.getCell(k + 1).value = v || null; });
+    if (p.color) row.getCell(3).fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF" + p.color.slice(1).toUpperCase() } };
     V.cols.forEach((iso, j) => {
       const x = V.celdas[`${p.id}|${iso}`], cel = row.getCell(10 + j);
       cel.value = x.inf.texto || null;
