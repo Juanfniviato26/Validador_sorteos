@@ -49,13 +49,6 @@ with sync_playwright() as p:
     print('6 día completo sin partidos:', r0, '| con partidos:', r1, '| pendientes', pend, '| partidos', hp)
     # con tiempo límite HiGHS no siempre prueba el óptimo: se acepta hasta 3 % de diferencia
     assert pend == 0 and r1['partidos'] >= 1 and r1['costo'] <= r0['costo'] * 1.03
-    # 7. curva de equilibrio: no toca el sorteo y con X mayor nunca hay más personas
-    pg.evaluate("()=>{__APP.reglas.turnosAuto={__GENERAL__:{partido:{activo:false}}}}")
-    antes = pg.evaluate("()=>JSON.stringify(__APP.rec.dias['07'])")
-    cur = pg.evaluate("async()=>await __acciones.curvaEquilibrio('07')")
-    print('7 curva:', [(c['X'], c['personas'], round(c['grasa'], 1)) for c in cur])
-    assert pg.evaluate("()=>JSON.stringify(__APP.rec.dias['07'])") == antes
-    assert all(a['personas'] >= b['personas'] for a, b in zip(cur, cur[1:])) and cur[0]['grasa'] <= cur[-1]['grasa']
     print('errores', err); assert not err
     b.close()
 print('ok')

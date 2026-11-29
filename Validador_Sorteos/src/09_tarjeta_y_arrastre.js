@@ -217,11 +217,14 @@ function arrastrar(e, d, fid, k, origen) {
     const fjD = dia.filas[destino.r].fijo;
     if (fjD && !SC.cubreFijo(fjD, fl.proyecto)) { toast(`La fila ${destino.r + 1} es ${fjD.etiqueta}: solo lleva posiciones de ${fjD.cubre || "ningún proyecto"}. Cámbialo en Ficha de la base → Puestos fijos.`); return; }
     if (dia.filas[destino.r].asig.some(a => a.fid === fid)) { toast(`La fila ${destino.r + 1} ya tiene una posición del ${fl.codigo}.`); return; }
+    let ampliado = null;
     cambio(d, dd => {
       if (origen !== null) dd.filas[origen].asig = dd.filas[origen].asig.filter(a => !(a.fid === fid && a.k === k));
       dd.filas[destino.r].asig.push({ fid, k });
+      ampliado = ampliarHorario(d, dd.filas[destino.r], fid, k);
     });
     APP.sel = null;
+    if (ampliado) toast(`El turno de la fila ${destino.r + 1} no alcanzaba a cubrir el ${fl.codigo}: quedó ${ampliado}.`);
   };
   document.addEventListener("pointermove", mover);
   document.addEventListener("pointerup", soltar);

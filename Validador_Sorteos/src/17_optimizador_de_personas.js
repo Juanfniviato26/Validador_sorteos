@@ -42,6 +42,7 @@ function modeloOptimo(k0 = 0, k1 = Infinity) {
     if (inf.tipo === "turno") usadas.add(`${iso}|${inf.fila.id}`);
     fijo[`${p.id}|${k}`] = { trabaja: !!inf.trabaja, t: inf.t || null, rest: inf.tipo === "D" || inf.tipo === "ausencia", ocupada: true };
   });
+  for (const [k, f] of enlacesManuales(cols, ps)) usadas.add(`${k.split("|")[1]}|${f.id}`);   // horarios a mano que ya son un turno
   // 2. turnos por asignar, por día del mes
   const turnos = [];                                  // { i, k, iso, fila, t, req, noche }
   const porK = {};

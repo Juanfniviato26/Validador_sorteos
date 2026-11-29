@@ -133,7 +133,7 @@ function bindEspeciales(base, reaplicar) {
 // qué aerolíneas cuentan → cuántas personas pide cada vuelo → excepciones → puestos fijos → cómo ubica la
 // máquina → configuración general → colores del Excel.
 const SECCIONES_FICHA = [["f-aero", "Aerolíneas"], ["f-grp", "Grupos"], ["f-esq", "Esquemas"], ["f-esp", "Reglas especiales"], ["f-excl", "Exclusiones"],
-  ["f-fijos", "Puestos fijos"], ["f-auto", "Ubicación automática"], ["f-cfg", "Configuración general"], ["f-col", "Colores"]];
+  ["f-fijos", "Puestos fijos"], ["f-auto", "Ubicación automática"], ["f-cfg", "Configuración general"], ["f-pal", "Palabras"], ["f-col", "Colores"]];
 
 // Abre la ficha de la base en una sección (desde los menús o desde una tarjeta del resumen).
 function irAFicha(seccion) {
@@ -165,9 +165,37 @@ function htmlResumenFicha(base) {
       `Partidos: ${tc.partido.activo ? `hasta ${tc.partido.cantidad} por día` : "no"} · Part time: ${tc.partime.activo ? `hasta ${tc.partime.cantidad}` : "no"}`,
       `Llega ${tc.equilibrio.margen} min antes · acepta ${tc.equilibrio.grasaPersona} h sin vuelos por persona ahorrada`])}
     ${tarjeta("f-cfg", "Configuración general", [`Tolerancia: ${c.tolActiva ? `${c.tolMin} min en vuelos de ${c.tolDesdeH} h o más` : "apagada"}`, `Alerta de horas extras desde ${c.horasAlerta} h`, `${c.filasPorDia} filas por día`])}
+    ${tarjeta("f-pal", "Palabras de la programación", [`Novedad: ${palabrasProg(unidad()).novedad.length} palabras`, `Curso: ${esc(palabrasProg(unidad()).curso.join(", "))}`])}
     ${tarjeta("f-col", "Colores del Excel", [`<span class="ficha-sw">${sw(col.turnos.slice(0, 8))}</span>`, `<span class="ficha-sw">${sw([col.perc, col.carga, col.terna, col.otro])}</span> fijos`])}
   </div>
   <nav class="ficha-nav">${SECCIONES_FICHA.map(([id, n]) => `<button type="button" data-ir="${id}">${n}</button>`).join("")}</nav>`;
+}
+
+// Sección "Palabras de la programación": qué se escribe en una celda para decir que la persona tiene novedad (no
+// está disponible) o curso. Son de esta base o grupo; se pueden agregar las que se vayan necesitando.
+function htmlPalabras() {
+  const P = palabrasProg(unidad());
+  const chips = (k, l) => l.map(w => `<span class="tag-p">${esc(w)}<b data-quitapal="${k}" data-w="${esc(w)}" title="Quitar">×</b></span>`).join(" ");
+  return `<div class="panel" style="margin-bottom:14px"><h3>Palabras de la programación <span>${esc(nombreUnidad(APP.rec.clave))}</span></h3>
+    <div class="cfg-gen">
+      <div><b>Novedad</b> <span class="sub">(la persona no está disponible ese día)</span><p>${chips("novedad", P.novedad)}</p>
+        <input type="text" id="palNov" placeholder="Nueva palabra, ej. LUTO" style="width:200px"> <button class="btn claro" id="bPalNov">Agregar</button>
+        <p class="nota">Una celda que empieza con una de estas palabras cuenta como novedad en la cobertura (ej. "VAC", "INC 3 DÍAS").</p></div>
+      <div><b>Curso</b> <span class="sub">(capacitación con horario)</span><p>${chips("curso", P.curso)}</p>
+        <input type="text" id="palCur" placeholder="Nueva palabra, ej. ENTRENAMIENTO" style="width:200px"> <button class="btn claro" id="bPalCur">Agregar</button>
+        <p class="nota">Ejemplo: <b>CURSO JA 8 A 13</b>. Si además tuvo turno, sepáralo con un guion: <b>CURSO JA 8 A 13 - 13:00 A 17:00</b>. Para los descansos cuenta de la primera entrada a la última salida.</p></div>
+    </div><div style="padding:0 12px 10px"><button class="btn claro" id="bPalDef">Volver a las palabras de fábrica</button></div></div>`;
+}
+function bindPalabras() {
+  const U = unidad();
+  const guardarP = (k, lista) => { ((APP.reglas.palabrasProg ||= {})[U] ||= {})[k] = lista; guardarReglas(); render(); setTimeout(() => irAFicha("f-pal"), 0); };
+  const agregar = (k, id) => { const w = SC.up(SC.norm($(id).value)); if (!w) return; const l = palabrasProg(U)[k]; if (!l.includes(w)) guardarP(k, [...l, w]); };
+  $("#bPalNov").onclick = () => agregar("novedad", "#palNov");
+  $("#bPalCur").onclick = () => agregar("curso", "#palCur");
+  $("#palNov").onkeydown = e => { if (e.key === "Enter") agregar("novedad", "#palNov"); };
+  $("#palCur").onkeydown = e => { if (e.key === "Enter") agregar("curso", "#palCur"); };
+  document.querySelectorAll("[data-quitapal]").forEach(b => b.onclick = () => { const k = b.dataset.quitapal; guardarP(k, palabrasProg(U)[k].filter(w => w !== b.dataset.w)); });
+  $("#bPalDef").onclick = () => { if (APP.reglas.palabrasProg) delete APP.reglas.palabrasProg[U]; guardarReglas(); render(); setTimeout(() => irAFicha("f-pal"), 0); };
 }
 
 // Sección "Configuración general" de la ficha (antes era un cuadro de diálogo aparte).
@@ -353,6 +381,9 @@ function renderReglas(main) {
   <section class="ficha-sec" id="f-cfg">
   ${htmlConfigGeneral()}
   </section>
+  <section class="ficha-sec" id="f-pal">
+  ${htmlPalabras()}
+  </section>
   <section class="ficha-sec" id="f-col">
   ${htmlColores()}
   </section>
@@ -431,7 +462,7 @@ function renderReglas(main) {
   $("#tReglas").addEventListener("click", e => { const q = e.target.dataset.quitar; if (q !== undefined) { rc.reglas.splice(+q, 1); reaplicar(); } });
   bindEspeciales(U, reaplicar);
   bindColores();
-  bindConfigGeneral();
+  bindConfigGeneral(); bindPalabras();
   bindGrupos(base);
   $("#bAddR").onclick = () => { rc.reglas.push({ base: fb === "TODAS" ? base : fb, proyecto: "", destino: "TODOS", etdDesde: "", etdHasta: "", tramos: "" }); reaplicar(); };
   $("#tExcl").addEventListener("change", e => {

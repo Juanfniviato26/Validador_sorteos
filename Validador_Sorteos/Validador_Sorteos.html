@@ -9,7 +9,7 @@
   --asfalto:#23272e; --asfalto-2:#323842; --papel:#f6f7f9; --linea:#d9dde3; --linea-2:#eceef2;
   --texto:#1d2229; --suave:#5d6673; --marino:#1b365d; --azul-tabla:#366092;
   --turno:#bdd7ee; --pista:#f2c230; --rojo:#c00000; --ok:#2f7d4f; --negro:#000;
-  --cw:60px; --rh:26px; --izq:350px;
+  --cw:48px; --rh:26px; --izq:350px;
   font-family:"Bahnschrift","Segoe UI","Roboto Condensed","Arial Narrow",system-ui,sans-serif;
   color:var(--texto); background:var(--papel); font-size:14px; line-height:1.4;
 }
@@ -104,7 +104,7 @@ td.est-ok{color:var(--ok)}
 .eje{position:sticky;top:0;z-index:8;height:30px;background:var(--azul-tabla);color:#fff}
 .eje .izq{background:var(--azul-tabla);color:#fff;border-right-color:#2b4d77;align-items:center;font-weight:600;font-size:12px}
 .eje .izq span{padding:0 6px}
-.eje .h{flex:0 0 var(--cw);width:var(--cw);font-size:13px;font-weight:700;color:#fff;display:flex;align-items:center;justify-content:center;border-left:1px solid #fff;letter-spacing:.2px}
+.eje .h{flex:0 0 var(--cw);width:var(--cw);font-size:12px;font-weight:700;color:#fff;display:flex;align-items:center;justify-content:center;border-left:1px solid #fff;letter-spacing:.2px}
 .cab-t{position:sticky;top:0;z-index:9;width:calc(var(--izq) + 96 * var(--cw));box-shadow:0 3px 6px rgba(0,0,0,.12)}
 .cab-t .eje{position:relative}
 .carriles{background:#eef1f5;border-bottom:2px solid var(--linea);max-height:30vh;overflow-y:auto;overflow-x:hidden}
@@ -173,7 +173,8 @@ table.prog thead .pn,table.prog thead .pnom,table.prog thead .ptipo,table.prog t
 .cfg-p{font-size:12px;color:var(--suave);margin:-4px 0 8px}
 .cfg-p input{width:54px;padding:2px 4px}
 .tag-p{display:inline-block;font-size:10px;font-weight:600;background:#e6ecf5;color:#1B365D;border-radius:3px;padding:0 4px;margin:1px 2px 1px 0;cursor:pointer}
-.tag-p.tipo{background:#e2efe6;color:#2f6b45}.tag-p.esp{background:#fff1b8;color:#7a5b00}
+.tag-p.tipo{background:#e2efe6;color:#2f6b45}
+.cfg-gen .tag-p{font-size:12px;padding:2px 6px;cursor:default}.tag-p b[data-quitapal]{margin-left:5px;cursor:pointer;color:#a33}.tag-p.esp{background:#fff1b8;color:#7a5b00}
 .tag-p:hover{text-decoration:line-through}
 .tag-mas{font-size:11px;line-height:1;border:1px dashed #9aa4b2;background:none;border-radius:3px;padding:0 4px;color:var(--suave);cursor:pointer}
 td.pc{min-width:108px;max-width:108px;overflow:hidden;text-align:center;cursor:grab;position:relative;user-select:none;white-space:normal;line-height:1.15;font-size:11.5px;padding:2px 3px}
@@ -198,6 +199,34 @@ tr.cont-p td:nth-child(2){text-align:left;position:sticky;left:28px;z-index:2}
 .pasos-p{display:flex;gap:18px;flex-wrap:wrap;margin:0 0 8px;padding:8px 12px 8px 30px;background:#fff8dc;border:1px solid #ecd98a;border-radius:4px;font-size:13px}
 .pasos-p li{margin-right:10px}.pasos-p[hidden]{display:none}
 .leyenda-p{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 8px;font-size:11px}
+td.pc.curso,.leyenda-p .pc.curso{background:#fdebd3;color:#7a4300;font-weight:600}
+#gridP .dia-marcado{box-shadow:inset 2px 0 0 #2f6fd0,inset -2px 0 0 #2f6fd0}
+#gridP th.dia-marcado{background:#2f6fd0!important;color:#fff}
+.g-mes{margin-bottom:14px}.g-mes svg{display:block;padding:0 8px 6px}.g-barra{cursor:pointer}.g-barra:hover path{fill:#c0581b}
+.g-filtros{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:8px 12px}
+.seg{display:inline-flex;border:1px solid var(--linea);border-radius:6px;overflow:hidden}.seg button{border:0;background:#fff;padding:4px 12px;font-size:13px;cursor:pointer}.seg button.act{background:var(--marino);color:#fff}
+.tabs-p{display:flex;gap:4px;margin:0 0 10px;border-bottom:2px solid var(--linea)}
+.tabs-p button{border:0;background:none;padding:7px 16px;font-size:14px;font-weight:600;color:var(--suave);cursor:pointer;border-bottom:3px solid transparent;margin-bottom:-2px}
+.tabs-p button.act{color:var(--marino);border-bottom-color:var(--marino)}
+.tabs-p .tab-n{font-style:normal;background:#c62828;color:#fff;border-radius:9px;padding:0 6px;font-size:11px;margin-left:4px}
+.cob-cab{padding:0 0 4px;margin-bottom:14px}
+.cob-nav{display:flex;align-items:center;gap:10px;padding:10px 12px 0}.cob-nav h3{margin:0;font-size:17px;min-width:230px;text-align:center}
+.cob-res{padding:4px 12px;margin:6px 0;font-weight:600}.cob-res.malo{color:#b3261e}
+.t-cob td,.t-cob th{padding:6px 10px}.t-cob small{color:var(--suave)}
+.cob-dif{font-weight:700}.cob-dif.falta{color:#b3261e;background:#fdeaea}.cob-dif.ok{color:#1f5c37;background:#e3f3e8}
+.t-cob tr.cob-total td{border-top:2px solid #1B365D;background:#f6f8fb}.t-cob tr.cob-total small{display:block;color:var(--suave);font-weight:400}
+.t-cobm tr.cob-total td{border-top:3px solid #fff}.t-cobm tr.cob-total .cob-g{font-weight:800}
+.cob-mes{margin-bottom:14px}.t-cobm{border-collapse:collapse;font-size:12px}
+.t-cobm th{padding:3px 0;min-width:30px;text-align:center;cursor:pointer;font-weight:600}.t-cobm th span{display:block;font-size:10px;color:var(--suave);font-weight:400}
+.t-cobm th.act{background:#2f6fd0;color:#fff}.t-cobm th.act span{color:#dfe9fb}
+.t-cobm .cob-g{padding:4px 10px;white-space:nowrap;font-weight:600}
+.cobm{text-align:center;height:26px;border:2px solid #fff;cursor:pointer;font-weight:600}
+.cobm.ok{background:#d7efdf;color:#1f5c37}.cobm.f1{background:#f8d3cf;color:#8c1d16}.cobm.f2{background:#ee9d95;color:#5e0f0a}.cobm.f3{background:#c62828;color:#fff}.cobm.nd{background:#f3f4f6}
+.cobm.act{outline:2px solid #2f6fd0;outline-offset:-2px}
+.cob-desc{margin-bottom:14px}.t-casos td{padding:6px 10px;vertical-align:top}.t-casos td small{display:block;color:var(--suave)}
+.t-casos tr{cursor:pointer}.t-casos tr:hover td{background:#f3f6fb}.t-casos tr.grave td:first-child{box-shadow:inset 3px 0 0 #c62828}
+.cob-desc a.act{font-weight:700;color:var(--texto);text-decoration:none}
+.cob-req summary{padding:10px 12px;cursor:pointer}.t-req input{width:56px;padding:3px 4px}.t-req td,.t-req th{padding:4px 6px}
 .leyenda-p .pc{display:inline-block;padding:2px 8px;border:1px solid #e3e6ea;position:static}
 .leyenda-p .pc.err{box-shadow:inset 0 0 0 2px #c62828;background:#fdeaea}.leyenda-p .pc.warn{box-shadow:inset 0 0 0 2px #e0a800}
 .leyenda-p .pc.D{background:#FFC000;color:#5a3d00}.leyenda-p .pc.novedad{background:#f3eefa;color:#5b3c88}
@@ -350,10 +379,7 @@ tr.v-dorado td{background:#f7e7a6}
 .t-esp td{vertical-align:top}.esp-det{margin-top:4px;font-size:12px;white-space:nowrap}.esp-frase{white-space:normal;min-width:260px;max-width:380px;font-size:12.5px;line-height:1.4}
 .esp-frase small{color:var(--suave)}.esp-frase input{margin-top:4px}
 .porque{flex:0 0 auto;width:18px;height:18px;border-radius:50%;border:1px solid var(--marino);background:#fff;color:var(--marino);font-size:11px;font-weight:700;line-height:1;padding:0;cursor:pointer;margin:0 2px}
-.t-curva{margin-top:8px;font-size:12.5px}.t-curva th.act{background:#c0581b}.t-curva td:first-child{font-weight:600}
 .t-porque td{vertical-align:top;font-size:12.5px}.t-porque td .sub{color:var(--suave);font-size:11.5px}
-.curva-ley{display:flex;gap:18px;font-size:12px;color:var(--suave);margin:4px 0}.curva-ley i{display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:5px;vertical-align:-1px}.curva-ley i.ln{height:3px;background:#c0581b;vertical-align:3px}
-.curva-lect{background:#f3f6fb;border-left:3px solid var(--marino);padding:8px 10px;font-size:13px}
 .ed-grupos{display:flex;flex-direction:column;gap:6px}.ed-g{display:flex;align-items:center;gap:8px}.ed-g .ed-n{width:20px;height:20px;border-radius:50%;background:var(--marino);color:#fff;font-size:11px;display:inline-flex;align-items:center;justify-content:center}.ed-g input[data-gnom]{flex:1;min-width:180px}.ed-g label{font-size:12px;color:var(--suave);white-space:nowrap}
 .t-edgr td{padding:3px 8px}.t-edgr select{min-width:220px}
 .ficha-res{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:10px}
@@ -1155,7 +1181,7 @@ if (typeof module !== "undefined") module.exports = SC;
    ══════════════════════════════════════════════════════════════════════════ */
 
 const NF = SC.NF;
-const ANCHO_CUADRITO = 60;        // px de cada cuadrito de 15 min en el sorteo (igual a --cw en app.html)
+const ANCHO_CUADRITO = 48;        // px de cada cuadrito de 15 min en el sorteo (igual a --cw en app.html)
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const clon = o => JSON.parse(JSON.stringify(o));
@@ -1526,6 +1552,34 @@ function autoHorarios(d, dia) {
     } else f.horario = txt(redondo(ps[0].ini, Math.max(...ps.map(p => p.fin)), minimo));
     f.horAuto = true;
   }
+}
+// Al soltar un vuelo en una fila con horario escrito a mano (o traído del día anterior o de un Excel) que no lo
+// alcanza a cubrir, el horario se amplía lo justo: entra con el margen de llegada antes del vuelo y sale en la media hora
+// siguiente a que termine. Nunca se acorta lo escrito. Devuelve el horario nuevo, o null si ya lo cubría.
+function ampliarHorario(d, f, fid, k) {
+  if (!f || f.fijo || SC.up(f.marca) === "ANTERIOR" || f.horAuto || !SC.norm(f.horario || "")) return null;
+  const h = SC.leerHorario(f.horario, false, cfg());
+  if (!h.valido || !(h.horas.length === 2 || h.horas.length === 4)) return null;
+  const fl = vuelosDia(d).find(x => x.id === fid), p = fl && SC.piezas(fl).find(x => x.k === k);
+  if (!p || p.slots.every(sl => SC.enTurno(h, sl))) return null;
+  const ini = entradaTurno(p.ini * 15), fin = Math.ceil((p.fin + 1) * 15 / 30) * 30;
+  // tramos en minutos corridos (la salida después de la entrada)
+  const tr = [];
+  for (let i = 0; i < h.horas.length; i += 2) {
+    let a = h.horas[i], b = h.horas[i + 1];
+    if (tr.length && a < tr[0][0]) a += 1440;                       // el segundo tramo empieza después de medianoche
+    if (b <= a) b += 1440;
+    tr.push([a, b]);
+  }
+  // se amplía el tramo más cercano al vuelo
+  const dist = ([a, b]) => fin < a ? a - fin : ini > b ? ini - b : 0;
+  const t = tr.reduce((m, x) => dist(x) < dist(m) ? x : m, tr[0]);
+  const na = Math.min(t[0], ini), nb = Math.max(t[1], fin);
+  if (nb - na > 16 * 60) return null;                               // no tiene sentido (p. ej. vuelo de madrugada en un turno de noche)
+  t[0] = na; t[1] = nb;
+  if (tr.length === 2 && tr[0][1] > tr[1][0]) { tr[0][1] = Math.max(tr[0][1], tr[1][1]); tr.pop(); }   // los tramos se juntaron
+  f.horario = tr.map(([a, b]) => `${SC.hhmm(a % 1440)} A ${SC.hhmm(b % 1440)}`).join(" ");
+  return f.horario;
 }
 // Deshace el último cambio guardado en APP.undo (un día del sorteo, la programación, las reglas o los charter).
 function deshacer() {
@@ -2060,6 +2114,52 @@ function bindGrasa(d) {
 }
 // Pantalla Itinerario: todos los vuelos del mes en una tabla, con buscador por número de vuelo, proyecto o fecha.
 // Clic en un vuelo: abre su día con el vuelo resaltado.
+// Gráfica del itinerario: un barra por día del mes con la cantidad de vuelos (o posiciones, u horas de posición),
+// de todas las aerolíneas o de una. No cuenta vuelos excluidos ni cancelados. Clic en una barra: abre ese día.
+const METRICAS_ITI = { vuelos: ["Vuelos", v => 1], pos: ["Posiciones", v => Math.max(0, ...(v.need || [0]))], horas: ["Horas de posición", v => (v.need || []).reduce((a, b) => a + b, 0) / 4] };
+function htmlGraficaMes() {
+  const met = METRICAS_ITI[APP.itiMet] ? APP.itiMet : "vuelos", [nomMet, valor] = METRICAS_ITI[met];
+  const aero = APP.itiAero || "";
+  const [y, m] = APP.rec.mes.split("-").map(Number);
+  const dias = diasDelMes();
+  const proyectos = [...new Set(dias.flatMap(d => (APP.rec.vuelos[d] || []).map(v => v.proyecto)))].sort();
+  const datos = dias.map(d => {
+    const vs = (APP.rec.vuelos[d] || []).filter(v => !v.excluido && !v.cancelado && (!aero || v.proyecto === aero));
+    const por = {}; for (const v of vs) por[v.proyecto] = (por[v.proyecto] || 0) + valor(v);
+    return { d, total: vs.reduce((n, v) => n + valor(v), 0), por, dow: new Date(Date.UTC(y, m - 1, +d)).getUTCDay() };
+  });
+  const max = Math.max(1, ...datos.map(x => x.total)), prom = datos.reduce((n, x) => n + x.total, 0) / datos.length;
+  const paso = max <= 10 ? 2 : max <= 25 ? 5 : max <= 60 ? 10 : max <= 150 ? 25 : max <= 300 ? 50 : 100, tope = Math.ceil(max / paso) * paso;
+  const W = 980, H = 250, M = { l: 40, r: 12, t: 16, b: 38 }, bw = (W - M.l - M.r) / datos.length;
+  const yv = v => H - M.b - (v / tope) * (H - M.t - M.b);
+  const fmtN = v => met === "horas" ? (Math.round(v * 10) / 10).toString().replace(".", ",") : String(Math.round(v));
+  const grid = []; for (let v = 0; v <= tope; v += paso) grid.push(`<line x1="${M.l}" x2="${W - M.r}" y1="${yv(v)}" y2="${yv(v)}" stroke="#e6e8ec"/><text x="${M.l - 6}" y="${yv(v) + 4}" text-anchor="end" font-size="11" fill="#6b7480">${v}</text>`);
+  const maxD = datos.reduce((a, x) => x.total > a.total ? x : a, datos[0]), minD = datos.reduce((a, x) => x.total < a.total ? x : a, datos[0]);
+  const barras = datos.map((x, i) => {
+    const h = H - M.b - yv(x.total), xx = M.l + i * bw + bw * 0.18, w = bw * 0.64;
+    const det = Object.entries(x.por).sort((a, b) => b[1] - a[1]).map(([p, n]) => `${p}: ${fmtN(n)}`).join("\n");
+    const finde = x.dow === 0 || x.dow === 6;
+    const r = Math.min(4, w / 2, h);
+    return `<g class="g-barra" data-giradia="${x.d}"><title>${DSEM[x.dow]} ${+x.d}: ${fmtN(x.total)} ${nomMet.toLowerCase()}${det && !aero ? "\n" + det : ""}\nClic: abrir el día</title>
+      <rect x="${M.l + i * bw}" y="${M.t}" width="${bw}" height="${H - M.t - M.b}" fill="transparent"/>
+      ${x.total ? `<path d="M${xx},${H - M.b} V${H - M.b - h + r} Q${xx},${H - M.b - h} ${xx + r},${H - M.b - h} H${xx + w - r} Q${xx + w},${H - M.b - h} ${xx + w},${H - M.b - h + r} V${H - M.b} Z" fill="${x === maxD ? "#0f2a4a" : "#3d6fa8"}"/>` : ""}
+      ${x === maxD || x === minD ? `<text x="${xx + w / 2}" y="${H - M.b - h - 5}" text-anchor="middle" font-size="11" font-weight="700" fill="#1d2229">${fmtN(x.total)}</text>` : ""}
+      <text x="${xx + w / 2}" y="${H - M.b + 14}" text-anchor="middle" font-size="11" fill="${finde ? "#b3261e" : "#1d2229"}">${+x.d}</text>
+      <text x="${xx + w / 2}" y="${H - M.b + 27}" text-anchor="middle" font-size="9.5" fill="#8a929c">${"DLMXJVS"[x.dow]}</text></g>`;
+  }).join("");
+  const lp = yv(prom);
+  return `<div class="panel g-mes"><h3>${esc(nomMet)} por día <span>${esc(aero || "todas las aerolíneas")} · promedio ${fmtN(prom)} por día · más: ${DSEM[maxD.dow]} ${+maxD.d} (${fmtN(maxD.total)}) · menos: ${DSEM[minD.dow]} ${+minD.d} (${fmtN(minD.total)})</span></h3>
+    <div class="g-filtros"><span class="seg">${Object.entries(METRICAS_ITI).map(([k, [n]]) => `<button data-itimet="${k}" class="${k === met ? "act" : ""}">${n}</button>`).join("")}</span>
+      <select id="itiAero"><option value="">Todas las aerolíneas</option>${proyectos.map(p => `<option ${p === aero ? "selected" : ""}>${esc(p)}</option>`).join("")}</select>
+      <span class="sub">Sin vuelos excluidos ni cancelados. Fin de semana en rojo. Pasa el mouse por una barra para ver el detalle por aerolínea.</span></div>
+    <svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${esc(nomMet)} por día del mes">${grid.join("")}${barras}
+      <line x1="${M.l}" x2="${W - M.r}" y1="${lp}" y2="${lp}" stroke="#c0581b" stroke-width="1.5" stroke-dasharray="5 4"/><rect x="${M.l + 4}" y="${lp - 17}" width="${(String(fmtN(prom)).length + 9) * 6.4}" height="14" rx="3" fill="#fff" opacity=".9"/><text x="${M.l + 8}" y="${lp - 6}" font-size="11" fill="#9a4614">promedio ${fmtN(prom)}</text></svg></div>`;
+}
+function bindGraficaMes() {
+  document.querySelectorAll("[data-itimet]").forEach(b => b.onclick = () => { APP.itiMet = b.dataset.itimet; render(); });
+  const s = $("#itiAero"); if (s) s.onchange = () => { APP.itiAero = s.value; render(); };
+  document.querySelectorAll("[data-giradia]").forEach(g => g.onclick = () => { APP.dia = g.dataset.giradia; render(); window.scrollTo(0, 0); });
+}
 function renderItinerario(main) {
   const [y, m] = APP.rec.mes.split("-").map(Number);
   const filas = [];
@@ -2078,10 +2178,11 @@ function renderItinerario(main) {
     }
   }
   main.innerHTML = `${avisoHist()}<div class="cab-dia"><h2>Itinerario de ${esc(nombreUnidad(APP.rec.clave))} · ${esc(nombreMes(APP.rec.mes))}</h2><span class="sub">Todos los vuelos del mes, con sus novedades. Clic en un vuelo para abrir su día.</span></div>
+    ${htmlGraficaMes()}
     <div class="panel"><h3><input type="search" id="busqI" class="buscador ancho" placeholder="Buscar por número de vuelo, proyecto o fecha (ej. 5301, JETSMART, 26/11, Lun)" value="${esc(APP.busqI || "")}"> <span id="cuentaI"></span></h3>
       <div class="desliza" style="max-height:none"><table class="t-iti"><thead><tr><th>Fecha</th><th>Vuelo</th><th>Proyecto</th><th>ETD</th><th>Origen</th><th>Destino</th><th>Posiciones</th><th>Validación</th><th>Novedad</th></tr></thead>
       <tbody id="tIti">${filas.join("")}</tbody></table></div></div>`;
-  bindAvisoHist();
+  bindAvisoHist(); bindGraficaMes();
   const filtrar = () => {
     const ts = SC.up(APP.busqI || "").split(/\s+/).map(t => t.replace(/-/g, "")).filter(Boolean); let n = 0;
     // una fecha (con /) tiene que coincidir completa: 5/10 no trae el 15/10 ni el 25/10
@@ -2201,7 +2302,6 @@ function renderDia(main) {
     <span class="ayuda">Escribe el horario de cada fila. Arrastra cada vuelo de arriba a la fila de la persona que lo cubre: se acomoda solo en su hora, la sueltes donde la sueltes. También puedes escribir el número del vuelo en una celda.</span>
     ${Object.values(APP.rec.transitos || {}).some(t => t.dorado) ? `<button class="btn prim" id="bGuardarTrD" title="Quita el dorado de los vuelos con tránsito largo y deja los cuadritos agregados">Guardar cambios de tránsitos</button>` : ""}
     <button class="btn prim" id="bAutoV" ${soloLectura() || !v.pendientes.length ? "disabled" : ""} title="La herramienta arma los turnos con los vuelos que faltan por poner">Ubicar vuelos automáticamente</button>
-    <button class="btn claro" id="bCurva" ${!v.pendientes.length ? "disabled" : ""} title="Compara: con menos personas quedan más horas pagadas sin vuelos. Solo muestra, no cambia el sorteo.">Comparar opciones</button>
     <button class="btn claro" id="bCharter" ${soloLectura() ? "disabled" : ""} title="Agregar un vuelo que no viene en el manning">+ Vuelo charter</button>
     <button class="btn claro" id="bMasFilas" ${soloLectura() ? "disabled" : ""}>Agregar 5 filas</button>
     <button class="btn claro" id="bLimpiar" ${soloLectura() ? "disabled" : ""}>Vaciar el día</button></div>
@@ -2222,7 +2322,6 @@ function renderDia(main) {
   $("#busqV").oninput = e => { APP.busqV = e.target.value; const vis = filtrarV(); if (vis.length === 1 && APP.marcado !== vis[0]) { APP.marcado = vis[0]; guardarScroll(); APP.foco = null; render(); setTimeout(() => { const x = $("#busqV"); if (x) { x.focus(); x.setSelectionRange(x.value.length, x.value.length); } }, 0); } };
   const bgt = $("#bGuardarTrD"); if (bgt) bgt.onclick = guardarCambiosTransitos;
   $("#bAutoV").onclick = () => ubicarVuelosAuto(d);
-  $("#bCurva").onclick = () => verCurvaEquilibrio(d);
   bindBuscaSorteo(); bindGrasa(d);
   if (APP.flash) { const fid = APP.flash; APP.flash = null; setTimeout(() => irAPieza(fid), 30); }
   document.querySelectorAll("[data-avance]").forEach(b => b.onclick = () => marcarAvance(d, b.dataset.avance));
@@ -2834,11 +2933,14 @@ function arrastrar(e, d, fid, k, origen) {
     const fjD = dia.filas[destino.r].fijo;
     if (fjD && !SC.cubreFijo(fjD, fl.proyecto)) { toast(`La fila ${destino.r + 1} es ${fjD.etiqueta}: solo lleva posiciones de ${fjD.cubre || "ningún proyecto"}. Cámbialo en Ficha de la base → Puestos fijos.`); return; }
     if (dia.filas[destino.r].asig.some(a => a.fid === fid)) { toast(`La fila ${destino.r + 1} ya tiene una posición del ${fl.codigo}.`); return; }
+    let ampliado = null;
     cambio(d, dd => {
       if (origen !== null) dd.filas[origen].asig = dd.filas[origen].asig.filter(a => !(a.fid === fid && a.k === k));
       dd.filas[destino.r].asig.push({ fid, k });
+      ampliado = ampliarHorario(d, dd.filas[destino.r], fid, k);
     });
     APP.sel = null;
+    if (ampliado) toast(`El turno de la fila ${destino.r + 1} no alcanzaba a cubrir el ${fl.codigo}: quedó ${ampliado}.`);
   };
   document.addEventListener("pointermove", mover);
   document.addEventListener("pointerup", soltar);
@@ -3055,7 +3157,7 @@ function bindEspeciales(base, reaplicar) {
 // qué aerolíneas cuentan → cuántas personas pide cada vuelo → excepciones → puestos fijos → cómo ubica la
 // máquina → configuración general → colores del Excel.
 const SECCIONES_FICHA = [["f-aero", "Aerolíneas"], ["f-grp", "Grupos"], ["f-esq", "Esquemas"], ["f-esp", "Reglas especiales"], ["f-excl", "Exclusiones"],
-  ["f-fijos", "Puestos fijos"], ["f-auto", "Ubicación automática"], ["f-cfg", "Configuración general"], ["f-col", "Colores"]];
+  ["f-fijos", "Puestos fijos"], ["f-auto", "Ubicación automática"], ["f-cfg", "Configuración general"], ["f-pal", "Palabras"], ["f-col", "Colores"]];
 
 // Abre la ficha de la base en una sección (desde los menús o desde una tarjeta del resumen).
 function irAFicha(seccion) {
@@ -3087,9 +3189,37 @@ function htmlResumenFicha(base) {
       `Partidos: ${tc.partido.activo ? `hasta ${tc.partido.cantidad} por día` : "no"} · Part time: ${tc.partime.activo ? `hasta ${tc.partime.cantidad}` : "no"}`,
       `Llega ${tc.equilibrio.margen} min antes · acepta ${tc.equilibrio.grasaPersona} h sin vuelos por persona ahorrada`])}
     ${tarjeta("f-cfg", "Configuración general", [`Tolerancia: ${c.tolActiva ? `${c.tolMin} min en vuelos de ${c.tolDesdeH} h o más` : "apagada"}`, `Alerta de horas extras desde ${c.horasAlerta} h`, `${c.filasPorDia} filas por día`])}
+    ${tarjeta("f-pal", "Palabras de la programación", [`Novedad: ${palabrasProg(unidad()).novedad.length} palabras`, `Curso: ${esc(palabrasProg(unidad()).curso.join(", "))}`])}
     ${tarjeta("f-col", "Colores del Excel", [`<span class="ficha-sw">${sw(col.turnos.slice(0, 8))}</span>`, `<span class="ficha-sw">${sw([col.perc, col.carga, col.terna, col.otro])}</span> fijos`])}
   </div>
   <nav class="ficha-nav">${SECCIONES_FICHA.map(([id, n]) => `<button type="button" data-ir="${id}">${n}</button>`).join("")}</nav>`;
+}
+
+// Sección "Palabras de la programación": qué se escribe en una celda para decir que la persona tiene novedad (no
+// está disponible) o curso. Son de esta base o grupo; se pueden agregar las que se vayan necesitando.
+function htmlPalabras() {
+  const P = palabrasProg(unidad());
+  const chips = (k, l) => l.map(w => `<span class="tag-p">${esc(w)}<b data-quitapal="${k}" data-w="${esc(w)}" title="Quitar">×</b></span>`).join(" ");
+  return `<div class="panel" style="margin-bottom:14px"><h3>Palabras de la programación <span>${esc(nombreUnidad(APP.rec.clave))}</span></h3>
+    <div class="cfg-gen">
+      <div><b>Novedad</b> <span class="sub">(la persona no está disponible ese día)</span><p>${chips("novedad", P.novedad)}</p>
+        <input type="text" id="palNov" placeholder="Nueva palabra, ej. LUTO" style="width:200px"> <button class="btn claro" id="bPalNov">Agregar</button>
+        <p class="nota">Una celda que empieza con una de estas palabras cuenta como novedad en la cobertura (ej. "VAC", "INC 3 DÍAS").</p></div>
+      <div><b>Curso</b> <span class="sub">(capacitación con horario)</span><p>${chips("curso", P.curso)}</p>
+        <input type="text" id="palCur" placeholder="Nueva palabra, ej. ENTRENAMIENTO" style="width:200px"> <button class="btn claro" id="bPalCur">Agregar</button>
+        <p class="nota">Ejemplo: <b>CURSO JA 8 A 13</b>. Si además tuvo turno, sepáralo con un guion: <b>CURSO JA 8 A 13 - 13:00 A 17:00</b>. Para los descansos cuenta de la primera entrada a la última salida.</p></div>
+    </div><div style="padding:0 12px 10px"><button class="btn claro" id="bPalDef">Volver a las palabras de fábrica</button></div></div>`;
+}
+function bindPalabras() {
+  const U = unidad();
+  const guardarP = (k, lista) => { ((APP.reglas.palabrasProg ||= {})[U] ||= {})[k] = lista; guardarReglas(); render(); setTimeout(() => irAFicha("f-pal"), 0); };
+  const agregar = (k, id) => { const w = SC.up(SC.norm($(id).value)); if (!w) return; const l = palabrasProg(U)[k]; if (!l.includes(w)) guardarP(k, [...l, w]); };
+  $("#bPalNov").onclick = () => agregar("novedad", "#palNov");
+  $("#bPalCur").onclick = () => agregar("curso", "#palCur");
+  $("#palNov").onkeydown = e => { if (e.key === "Enter") agregar("novedad", "#palNov"); };
+  $("#palCur").onkeydown = e => { if (e.key === "Enter") agregar("curso", "#palCur"); };
+  document.querySelectorAll("[data-quitapal]").forEach(b => b.onclick = () => { const k = b.dataset.quitapal; guardarP(k, palabrasProg(U)[k].filter(w => w !== b.dataset.w)); });
+  $("#bPalDef").onclick = () => { if (APP.reglas.palabrasProg) delete APP.reglas.palabrasProg[U]; guardarReglas(); render(); setTimeout(() => irAFicha("f-pal"), 0); };
 }
 
 // Sección "Configuración general" de la ficha (antes era un cuadro de diálogo aparte).
@@ -3275,6 +3405,9 @@ function renderReglas(main) {
   <section class="ficha-sec" id="f-cfg">
   ${htmlConfigGeneral()}
   </section>
+  <section class="ficha-sec" id="f-pal">
+  ${htmlPalabras()}
+  </section>
   <section class="ficha-sec" id="f-col">
   ${htmlColores()}
   </section>
@@ -3353,7 +3486,7 @@ function renderReglas(main) {
   $("#tReglas").addEventListener("click", e => { const q = e.target.dataset.quitar; if (q !== undefined) { rc.reglas.splice(+q, 1); reaplicar(); } });
   bindEspeciales(U, reaplicar);
   bindColores();
-  bindConfigGeneral();
+  bindConfigGeneral(); bindPalabras();
   bindGrupos(base);
   $("#bAddR").onclick = () => { rc.reglas.push({ base: fb === "TODAS" ? base : fb, proyecto: "", destino: "TODOS", etdDesde: "", etdHasta: "", tramos: "" }); reaplicar(); };
   $("#tExcl").addEventListener("change", e => {
@@ -3975,6 +4108,40 @@ const TIPOS_TODOS = ["TODO", ...TIPOS_P, "NO OPERATIVO", "PART TIME"];
 const ESPECIALES = ["TODO", "PART TIME", "NO OPERATIVO"];
 const PROG_DEF = { ptMax: 6, descansoMin: 12, ausencias: ["N/A", "INC", "VACACIONES", "VAC", "SANCION", "SANCIÓN", "LICENCIA", "CALAMIDAD", "PERMISO", "SUSPENSION", "SUSPENSIÓN"] };
 const progCfg = () => Object.assign({}, PROG_DEF, APP.reglas.progCfg || {});
+// Palabras que se escriben en la programación, por base o grupo (Ficha de la base → Palabras de la programación):
+// novedad = la persona no está disponible ese día (vacaciones, incapacidad…); curso = capacitación con horario.
+const CURSO_DEF = ["CURSO", "CAP", "CAPACITACION", "CAPACITACIÓN"];
+function palabrasProg(U = unidad()) {
+  const g = (APP.reglas.palabrasProg || {})[U] || (APP.reglas.palabrasProg || {})[String(U).split("#")[0]] || {};
+  return { novedad: g.novedad || progCfg().ausencias, curso: g.curso || CURSO_DEF };
+}
+const tienePalabra = (txt, lista) => lista.some(w => new RegExp(`(^|[^A-ZÁÉÍÓÚÑ0-9])${SC.up(w).replace(/[.*+?^${}()|[\]\\/]/g, "\\$&")}($|[^A-ZÁÉÍÓÚÑ0-9])`).test(SC.up(txt)));
+// Horas escritas con o sin dos puntos: "8 A 13", "08:00 A 13:00", "8:30a13". Devuelve [[ini, fin], …] en minutos.
+function paresHoras(txt) {
+  const out = [];
+  for (const m of SC.up(txt).matchAll(/(?<![\d:])(\d{1,2})(?::(\d{2}))?\s*A\s*(\d{1,2})(?::(\d{2}))?(?![\d:])/g)) {
+    const a = +m[1] * 60 + +(m[2] || 0), b = +m[3] * 60 + +(m[4] || 0);
+    if (+m[1] <= 24 && +m[3] <= 24 && +(m[2] || 0) < 60 && +(m[4] || 0) < 60 && a !== b) out.push([a % 1440, b % 1440]);
+  }
+  return out;
+}
+// Celda con curso: "CURSO JA 8 A 13 - 13:00 A 17:00". La parte con la palabra de curso es el curso; lo que va
+// separado por el guion es un turno. Para descansos y horas cuenta de la primera entrada a la última salida.
+function leerCurso(t) {
+  const P = palabrasProg();
+  if (!tienePalabra(t, P.curso)) return null;
+  const partes = SC.up(t).split(/\s+[-–]\s+|\s*\/\/\s*/);
+  const tramos = [];
+  for (const parte of partes) for (const [a, b] of paresHoras(parte)) tramos.push({ a, b, curso: tienePalabra(parte, P.curso) || partes.length === 1 });
+  if (!tramos.length) return { soloCurso: true, t: null };
+  // minutos corridos: cada tramo después del anterior
+  let off = 0, prev = -1;
+  const abs = tramos.map(x => { let a = x.a + off; if (a < prev) { off += 1440; a += 1440; } let b = x.b + off; if (b <= a) b += 1440; prev = b; return Object.assign({}, x, { a, b }); });
+  const ini = abs[0].a, fin = Math.max(...abs.map(x => x.b));
+  const dur = abs.reduce((n, x) => n + (x.b - x.a), 0);
+  const turno = abs.filter(x => !x.curso);
+  return { soloCurso: !turno.length, t: { ini, fin, dur, partido: abs.length > 1 }, horasCurso: abs.filter(x => x.curso).reduce((n, x) => n + x.b - x.a, 0) / 60 };
+}
 // Personas guardadas de una base (APP.reglas.personas[BASE]); migra las etiquetas del formato viejo a tipos y cursos.
 function personas(base = unidad()) {
   APP.reglas.personas ||= {};
@@ -4077,10 +4244,46 @@ function infoCelda(pid, iso) {
   const t = SC.norm(c.t || "");
   if (!t) return { tipo: "vacio", texto: "", c };
   if (SC.up(t) === "D") return { tipo: "D", texto: "D", c };
-  const ti = tiempos(t);
+  const P = palabrasProg();
+  if (P.novedad.some(a => SC.up(t).startsWith(SC.up(a)))) return { tipo: "ausencia", texto: t, c, trabaja: false };
+  const cu = leerCurso(t);
+  if (cu) return cu.soloCurso ? { tipo: "curso", texto: t, t: cu.t, c, trabaja: true, curso: true }
+                              : { tipo: "manual", texto: t, t: cu.t, c, trabaja: true, curso: true };
+  let ti = tiempos(t);
+  if (!ti && /^\s*\d{1,2}(:\d{2})?\s*A\s*\d{1,2}(:\d{2})?\s*$/i.test(t)) {        // "8 A 13" sin dos puntos
+    const [[a, b]] = paresHoras(t).length ? paresHoras(t) : [[null, null]];
+    if (a !== null) { const f = b <= a ? b + 1440 : b; ti = { ini: a, fin: f, dur: f - a, partido: false }; }
+  }
   if (ti) return { tipo: "manual", texto: t, t: ti, c, trabaja: true };
-  const aus = progCfg().ausencias.some(a => SC.up(t).startsWith(SC.up(a)));
-  return { tipo: aus ? "ausencia" : "novedad", texto: t, c, trabaja: !aus };
+  return { tipo: "novedad", texto: t, c, trabaja: true };
+}
+// Horarios escritos a mano que coinciden con un turno del sorteo de ese día (hasta 30 min de diferencia en la
+// entrada y en la salida) y que nadie ha tomado: se toman como ese turno. Así, "02:00 A 10:00" escrito a mano
+// cuenta como el turno de carga de esa hora, sale de los turnos por asignar y se valida igual que si se
+// hubiera arrastrado. Si hay varios, primero el exacto, luego el del grupo de la persona, luego percnota, terna,
+// carga y vuelo. Devuelve Map `${pid}|${iso}` -> fila del sorteo.
+const ORDEN_ENLACE = { PERCNOTA: 0, TERNA: 1, CARGA: 2, "AGENTE DE VUELO": 3 };
+function enlacesManuales(cols = columnasProg(), ps = activas()) {
+  const out = new Map();
+  for (const iso of cols) {
+    if (!enMes(iso)) continue;
+    const d = iso.slice(8), filas = filasSorteo(d);
+    if (!filas.length) continue;
+    const tomadas = new Set(ps.map(p => (celda(p.id, iso) || {}).fila).filter(Boolean));
+    const cands = filas.filter(f => !tomadas.has(f.id)).map(f => ({ f, t: tiempos(f.horario), req: requisitos(d, f) }));
+    for (const p of ps) {
+      const c = celda(p.id, iso);
+      if (!c || c.fila || !SC.norm(c.t || "")) continue;
+      const inf = infoCelda(p.id, iso);
+      if (inf.tipo !== "manual" || inf.curso || !inf.t) continue;
+      const tp = tiposDe(p);
+      const ok = cands.filter(x => !tomadas.has(x.f.id) && Math.abs(x.t.ini - inf.t.ini) <= 30 && Math.abs(x.t.fin - inf.t.fin) <= 30)
+        .sort((a, b) => ((a.t.ini !== inf.t.ini || a.t.fin !== inf.t.fin) - (b.t.ini !== inf.t.ini || b.t.fin !== inf.t.fin))
+          || (!tp.includes(a.req.tipo) - !tp.includes(b.req.tipo)) || (ORDEN_ENLACE[a.req.tipo] ?? 9) - (ORDEN_ENLACE[b.req.tipo] ?? 9));
+      if (ok.length) { out.set(`${p.id}|${iso}`, ok[0].f); tomadas.add(ok[0].f.id); }
+    }
+  }
+  return out;
 }
 // validación de toda la programación: alertas por celda y contadores por día
 function validarProg() {
@@ -4088,13 +4291,18 @@ function validarProg() {
   const celdas = {}, porDia = {};
   const usadas = {};                                       // fila del sorteo -> personas
   for (const iso of cols) porDia[iso] = { total: ps.length, turno: 0, disp: 0, desc: 0, nov: 0, sinPersona: 0 };
+  // casos de descanso insuficiente, para el resumen de Cobertura y la hoja DESCANSOS del Excel
+  const casos = [];
+  const enlaces = enlacesManuales(cols, ps);
   for (const p of ps) {
-    let racha = 0, prev = null, ult = null, huboD = false, libres = 0, bloque = [];
+    let racha = 0, prev = null, ult = null, huboD = false, libres = 0, bloque = [], casoRacha = null;
     const perc = esPercP(p);
     cols.forEach((iso, ci) => {
-      const inf = infoCelda(p.id, iso), al = [];
+      let inf = infoCelda(p.id, iso); const al = [];
+      const enl = enlaces.get(`${p.id}|${iso}`);
+      if (enl) inf = Object.assign({}, inf, { fila: enl, req: requisitos(iso.slice(8), enl), enlazado: true });
       const k = porDia[iso];
-      if (inf.tipo === "turno" || inf.tipo === "manual") k.turno++;
+      if (inf.tipo === "turno" || inf.tipo === "manual" || inf.tipo === "curso") k.turno++;
       else if (inf.tipo === "vacio") k.disp++;
       else if (inf.tipo === "D") k.desc++;
       else k.nov++;
@@ -4102,17 +4310,26 @@ function validarProg() {
       if (inf.tipo === "turno") {
         (usadas[`${iso}|${inf.fila.id}`] ||= []).push(p);
         al.push(...evaluar(p, inf.req));
+      } else if (inf.enlazado) {
+        (usadas[`${iso}|${inf.fila.id}`] ||= []).push(p);
+        al.push(...evaluar(p, inf.req));
       } else if (inf.tipo === "manual") al.push(...evaluar(p, { t: inf.t }));
       // 12 horas entre la salida del turno anterior y la entrada de este
       if (inf.t && prev && prev.t) {
         const libre = 1440 + inf.t.ini - prev.t.fin;
         const minimo = progCfg().descansoMin;
-        if (libre < minimo * 60) al.push(["rojo", `Solo ${Math.max(0, libre / 60).toFixed(1)} h entre la salida del turno anterior (${prev.texto}) y la entrada de este; deben ser ${minimo} h.`]);
+        if (libre < minimo * 60) {
+          al.push(["rojo", `Solo ${Math.max(0, libre / 60).toFixed(1)} h entre la salida del turno anterior (${prev.texto}) y la entrada de este; deben ser ${minimo} h.`]);
+          if (enMes(iso)) casos.push({ p, iso, desde: cols[ci - 1], tipo: "turnos", texto: "Entre turno y turno", antes: prev.texto, despues: inf.texto, horas: Math.max(0, libre / 60), debe: minimo });
+        }
       }
       // 6x1: después del descanso, 24 h libres entre la salida del último turno y la entrada del siguiente
       if (!perc && inf.t && ult && huboD) {
         const libre = (ci - ult.ci) * 1440 + inf.t.ini - ult.t.fin;
-        if (libre < 24 * 60) al.push(["rojo", `Solo ${Math.max(0, libre / 60).toFixed(1)} h libres desde la salida del último turno antes del descanso (${ult.texto}); deben ser 24 h.`]);
+        if (libre < 24 * 60) {
+          al.push(["rojo", `Solo ${Math.max(0, libre / 60).toFixed(1)} h libres desde la salida del último turno antes del descanso (${ult.texto}); deben ser 24 h.`]);
+          if (enMes(iso)) casos.push({ p, iso, desde: cols[ult.ci], tipo: "descanso", texto: "Turno, descanso y turno", antes: ult.texto, despues: inf.texto, horas: Math.max(0, libre / 60), debe: 24 });
+        }
       }
       // percnota 4x2: 2 días, 2 noches y 2 libres
       if (perc && inf.trabaja) {
@@ -4123,6 +4340,11 @@ function validarProg() {
       if (inf.tipo === "D") huboD = true;
       if (inf.t) { ult = { ci, t: inf.t, texto: inf.texto }; huboD = false; }
       racha = inf.trabaja ? racha + 1 : 0;
+      if (!perc && racha > 8 && enMes(iso)) {                 // más de 8 días seguidos: un caso por racha, con su largo
+        if (!casoRacha) { casoRacha = { p, iso, desde: cols[ci - racha + 1], tipo: "racha", texto: "Más de 8 días seguidos sin descanso", dias: racha, horas: 0, debe: 0 }; casos.push(casoRacha); }
+        else { casoRacha.dias = racha; casoRacha.iso = iso; }
+      }
+      if (!racha) casoRacha = null;
       if (perc && inf.trabaja && racha > 4) al.push(["amarillo", `Percnota: día ${racha} seguido; el ciclo es 4 de trabajo y 2 libres.`]);
       else if (!perc && inf.trabaja && racha > 6) {
         if (racha <= 8) al.push(["amarillo", `Día ${racha} seguido sin descanso: descanso corrido.`]);
@@ -4141,13 +4363,16 @@ function validarProg() {
     pendientes[iso] = filasSorteo(d).filter(f => !usadas[`${iso}|${f.id}`]);
     porDia[iso].sinPersona = pendientes[iso].length;
   }
-  return { cols, ps, celdas, porDia, pendientes };
+  return { cols, ps, celdas, porDia, pendientes, casos };
 }
 // quién tiene cada fila del sorteo (para mostrarlo en el sorteo)
 function personaDeFila(d, filaId) {
   if (!APP.rec.prog) return null;
   const iso = fechaISO(APP.rec.mes, d);
-  return personas().find(p => !p.baja && (celda(p.id, iso) || {}).fila === filaId) || null;
+  const p = personas().find(p => !p.baja && (celda(p.id, iso) || {}).fila === filaId);
+  if (p) return p;
+  for (const [k, f] of enlacesManuales([iso])) if (f.id === filaId) return personas().find(x => x.id === k.split("|")[0]) || null;
+  return null;
 }
 
 /* ---------- ubicación automática ---------- */
@@ -4162,6 +4387,7 @@ function ubicarPersonas() {
     if (!enMes(iso)) return;
     const d = iso.slice(8);
     const ya = new Set(ps.map(p => (celda(p.id, iso) || {}).fila).filter(Boolean));
+    for (const [k, f] of enlacesManuales([iso], ps)) ya.add(f.id);        // horarios escritos a mano que ya son ese turno
     const filas = filasSorteo(d).filter(f => !ya.has(f.id)).map(f => ({ f, req: requisitos(d, f) }));
     const orden = x => (x.req.tipo === "PERCNOTA" ? 0 : x.req.tipo === "TERNA" ? 1 : x.req.tipo === "CARGA" ? 2 : 3);
     filas.sort((a, b) => orden(a) - orden(b) || a.req.t.ini - b.req.t.ini);
@@ -4278,6 +4504,7 @@ function htmlTags(p, campo) {
 }
 // Pantalla Programación: encabezado, ajustes, detalle de la celda, plantilla con paneles fijos, contadores y bandeja.
 function renderProg(main) {
+  if (APP.progVista === "cobertura") return renderCobertura(main);
   if (!APP.rec.prog) APP.rec.prog = { celdas: {} };
   const V = validarProg();
   const { cols, ps, celdas, porDia, pendientes } = V;
@@ -4292,12 +4519,12 @@ function renderProg(main) {
       const x = celdas[`${p.id}|${iso}`], inf = x.inf, c = inf.c || {};
       const r = x.al.some(a => a[0] === "rojo"), am = !r && x.al.length;
       if (r) rojos++; else if (am) amarillos++;
-      const tipoT = inf.tipo === "turno" ? (inf.req.tipo === "CARGA" ? "tc" : inf.req.tipo === "PERCNOTA" || inf.req.tipo === "TERNA" ? "tp" : "tv") : "";
-      const cls = ["pc", inf.tipo, tipoT, c.auto ? "auto" : "", r ? "err" : am ? "warn" : "", enMes(iso) ? "" : "previa",
+      const tipoT = inf.tipo === "turno" || inf.enlazado ? (inf.req.tipo === "CARGA" ? "tc" : inf.req.tipo === "PERCNOTA" || inf.req.tipo === "TERNA" ? "tp" : "tv") : "";
+      const cls = ["pc", inf.tipo, inf.curso ? "curso" : "", tipoT, c.auto ? "auto" : "", r ? "err" : am ? "warn" : "", enMes(iso) ? "" : "previa",
         APP.progSel && APP.progSel.pid === p.id && selIsos.includes(iso) ? "sel" : ""].join(" ");
-      const tit = [inf.tipo === "turno" ? `${inf.req.tipo.toLowerCase()} · ${inf.texto}${inf.req.codigos.length ? "\nVuelos: " + inf.req.codigos.join(", ") : ""}${c.auto ? "\nLo puso el validador" : ""}` : inf.texto,
+      const tit = [inf.enlazado ? `Escrito a mano: se toma como el turno de ${inf.req.tipo.toLowerCase()} ${inf.fila.horario} del sorteo` : "", inf.tipo === "turno" ? `${inf.req.tipo.toLowerCase()} · ${inf.texto}${inf.req.codigos.length ? "\nVuelos: " + inf.req.codigos.join(", ") : ""}${c.auto ? "\nLo puso el validador" : ""}` : inf.texto,
         ...x.al.map(a => (a[0] === "rojo" ? "✖ " : "⚠ ") + a[1]), c.nota ? "Nota: " + c.nota : ""].filter(Boolean).join("\n");
-      const txt = inf.tipo === "turno" || inf.tipo === "manual" ? corto(inf.texto) : inf.texto;
+      const txt = inf.tipo === "turno" || (inf.tipo === "manual" && !inf.curso) ? corto(inf.texto) : inf.texto;
       return `<td class="${cls}" data-p="${p.id}" data-iso="${iso}" title="${esc(tit)}">${esc(txt)}${c.nota ? `<i class="nota-i"></i>` : ""}</td>`;
     }).join("");
     return `<tr><td class="pn num">${i + 1}</td><td class="pnom" data-editp="${p.id}" title="Clic para editar los datos de la persona">${esc(p.nombre || "(sin nombre)")}<small>${esc([p.posicion, p.grupo].filter(Boolean).join(" · "))}</small></td>
@@ -4321,6 +4548,7 @@ function renderProg(main) {
   <div class="cab-dia"><h2>Programación de ${esc(nombreMes(APP.rec.mes))}</h2>
     <span class="sub">${esc(nombreUnidad(APP.rec.clave))} · ${ps.length} personas · ${totPend ? `<b class="malo">${totPend} turnos sin persona</b>` : "todos los turnos tienen persona"}${rojos ? ` · <b class="malo">${rojos} celdas con error</b>` : ""}${amarillos ? ` · ${amarillos} avisos` : ""}</span>
     <span class="acciones"><button class="btn claro" id="bAddPersona">Agregar persona</button><button class="btn claro" id="bPersonal" title="Un solo Excel con el personal de todas las bases (columna BASE)">Personal de todas las bases</button><button class="btn claro" id="bImpProg">Importar programación (Excel)</button><button class="btn claro" id="bExpProg">Exportar programación</button></span></div>
+  <div class="tabs-p"><button data-pvista="plantilla" class="act">Programación</button><button data-pvista="cobertura">Cobertura${V.casos.length ? ` <i class="tab-n" title="Casos de descanso insuficiente">${V.casos.length}</i>` : ""}</button></div>
   <div class="cfg-p">Descanso mínimo entre turnos <input type="number" id="cfgDesc" min="0" max="24" step="0.5" value="${progCfg().descansoMin}"> h
     <span title="Horas máximas de un turno para las personas PART TIME">· Part time: máximo <input type="number" id="cfgPT" min="1" max="12" step="0.5" value="${progCfg().ptMax}"> h por turno</span>
     <label class="foco-sw" title="Marca la fila y la columna de la celda donde estás, para no perderte"><input type="checkbox" id="cfgFoco" ${APP.focoP === false ? "" : "checked"}> Celda de foco</label>
@@ -4329,9 +4557,9 @@ function renderProg(main) {
     <li><b>Arma los turnos</b> en el sorteo de cada día.</li>
     <li>Aparecen abajo, en <b>Turnos por asignar</b>, debajo de su día.</li>
     <li><b>Ubícalos automáticamente</b> o arrástralos a la persona, en la misma columna.</li>
-    <li>Ajusta: arrastra una celda a otra persona, devuélvela a la bandeja, o haz doble clic para escribir (D, INC, curso…).</li>
+    <li>Ajusta: arrastra una celda a otra persona, devuélvela a la bandeja, o haz doble clic para escribir (D, INC, VAC…). Un curso se escribe así: <b>CURSO JA 8 A 13</b>; si después tuvo turno: <b>CURSO JA 8 A 13 - 13:00 A 17:00</b>.</li>
   </ol>
-  <div class="leyenda-p"><span class="pc tv">Vuelo</span><span class="pc tc">Carga</span><span class="pc tp">Percnota</span><span class="pc tv auto">Puesto por el validador</span><span class="pc D">D Descanso</span><span class="pc novedad">Novedad</span><span class="pc warn">Aviso</span><span class="pc err">Error</span><span class="pc previa">7 días del mes anterior</span></div>
+  <div class="leyenda-p"><span class="pc tv">Vuelo</span><span class="pc tc">Carga</span><span class="pc tp">Percnota</span><span class="pc tv auto">Puesto por el validador</span><span class="pc D">D Descanso</span><span class="pc curso">Curso</span><span class="pc novedad">Novedad</span><span class="pc warn">Aviso</span><span class="pc err">Error</span><span class="pc previa">7 días del mes anterior</span></div>
   ${ps.length ? "" : `<div class="panel" style="padding:16px;margin-bottom:12px">Primero agrega las personas de ${esc(nombreUnidad(APP.rec.clave))} con <b>Agregar persona</b>. Quedan guardadas para todos los meses.</div>`}
 ${sel ? `<div class="det-p panel"><h3>${esc(pSel.nombre)} · ${selIsos.length > 1 ? `${fmt(selIsos[0])} a ${fmt(selIsos[selIsos.length - 1])} (${selIsos.length} días)` : `${DSEM_L[dowISO(APP.progSel.iso)].toLowerCase()} ${fmt(APP.progSel.iso)}`} <span>${sel.racha ? `${sel.racha} día(s) seguidos trabajando` : ""}</span></h3>
      <div class="det-cuerpo">
@@ -4346,7 +4574,8 @@ ${sel ? `<div class="det-p panel"><h3>${esc(pSel.nombre)} · ${selIsos.length > 
     <tfoot><tr class="bandeja" id="bandeja"><td class="pn"></td><td class="pnom" colspan="3"><b>Turnos por asignar</b><small>${totPend} sin persona · arrástralos hacia arriba</small>
       <button class="btn prim" id="bUbicar" ${ps.length && totPend ? "" : "disabled"}>Ubicar turnos automáticamente</button></td>${bandeja}</tr></tfoot></table></div>
 `;
-  bindProg(V);
+  bindProg(V); bindTabsProg();
+  if (APP.progDiaMarcado) document.querySelectorAll(`#gridP [data-iso="${APP.progDiaMarcado}"]`).forEach(x => x.classList.add("dia-marcado"));
   const g = $("#gridP");
   ajustarAltoGrid();
   if (APP.progScroll) { g.scrollLeft = APP.progScroll.x; g.scrollTop = APP.progScroll.y; }
@@ -4569,6 +4798,7 @@ async function libroProg() {
     row.getCell(3).value = t; row.getCell(3).font = { bold: true };
     V.cols.forEach((iso, j) => { row.getCell(10 + j).value = k === "sinPersona" && !enMes(iso) ? null : V.porDia[iso][k]; row.getCell(10 + j).alignment = { horizontal: "center" }; });
   });
+  hojasCoberturaExcel(wb, V);                                  // hojas COBERTURA y DESCANSOS (capítulo 21)
   return wb.xlsx.writeBuffer();
 }
 
@@ -5252,6 +5482,7 @@ function modeloOptimo(k0 = 0, k1 = Infinity) {
     if (inf.tipo === "turno") usadas.add(`${iso}|${inf.fila.id}`);
     fijo[`${p.id}|${k}`] = { trabaja: !!inf.trabaja, t: inf.t || null, rest: inf.tipo === "D" || inf.tipo === "ausencia", ocupada: true };
   });
+  for (const [k, f] of enlacesManuales(cols, ps)) usadas.add(`${k.split("|")[1]}|${f.id}`);   // horarios a mano que ya son un turno
   // 2. turnos por asignar, por día del mes
   const turnos = [];                                  // { i, k, iso, fila, t, req, noche }
   const porK = {};
@@ -5980,7 +6211,7 @@ async function renderTra(main) {
    Arma los turnos del día con lo que está por asignar: puestos fijos primero, luego normales y
    partidos en un solo cálculo que equilibra personas y horas grasa.
    Usa:  resolverHighs (17), cambio() (4).
-   Deja: ubicarVuelosDia(), porqueTurno() (el "?" de cada fila), verCurvaEquilibrio() y el panel de turnos.
+   Deja: ubicarVuelosDia(), porqueTurno() (el "?" de cada fila) y el panel de turnos.
    ══════════════════════════════════════════════════════════════════════════ */
 
 /* ===================== UBICAR VUELOS AUTOMÁTICAMENTE EN EL SORTEO =====================
@@ -6299,7 +6530,7 @@ function compatibles(a, b) {
 //     y el turno se alarga hasta ellas sin pasar de 12 h (el horario de ese día queda como horarioDia).
 //   "otro puesto" nunca recibe vuelos de la máquina.
 // Devuelve las piezas que siguen por asignar y cuántas se pusieron en cada tipo de puesto.
-// Con soloMedir no escribe nada en el día (lo usa la curva de equilibrio).
+// Con soloMedir no escribe nada en el día (solo cuenta).
 function llenarFijos(d, ps, tc = turnosCfg(), soloMedir = false) {
   const dia = diaDe(d, APP.rec.dias), v = val(d), porId = Object.fromEntries(vuelosDia(d).map(x => [x.id, x]));
   const posDe = fid => Math.max(0, ...((porId[fid] || {}).need || [0]));
@@ -6340,7 +6571,7 @@ function llenarFijos(d, ps, tc = turnosCfg(), soloMedir = false) {
 }
 // Arma los turnos (cadenas de piezas) de un grupo de piezas, sin tocar el sorteo. Primero el modelo por columnas;
 // si el día tiene demasiadas combinaciones, el de arcos; y siempre compara con el método rápido. Lo usan
-// ubicarVuelosDia (que después escribe las filas) y la curva de equilibrio (que solo mide).
+// ubicarVuelosDia (que después escribe las filas).
 async function armarCadenas(ps, tc, segundos) {
   let cadenas = null, metodo = "HiGHS";
   try {
@@ -6439,73 +6670,6 @@ async function ubicarVuelosDia(d, segundos = 15) {
     detalle: detalle.map(x => ({ horario: x.f.horario, tipo: x.c.tipo, pagadas: x.m.pagadas / 4, grasa: x.m.grasa / 4, porque: x.f.porque })) };
 }
 
-// ─── Curva de equilibrio ───────────────────────────────────────────────────
-// Resuelve el día con varios valores de "una persona = X horas grasa" sin tocar el sorteo, para ver cuántas
-// personas y cuántas horas grasa da cada uno. Sirve para escoger X con datos en lugar de suponerlo.
-const VALORES_CURVA = [1, 2, 3, 4, 6, 8, 10, 12];
-async function curvaEquilibrio(d, alAvanzar = () => {}) {
-  const base = turnosCfg(), todas = piezasAuto(d);
-  if (!todas.length) return [];
-  const { resto } = llenarFijos(d, todas, base, true);
-  const ps = resto.map((p, i) => Object.assign({}, p, { i }));
-  const out = [];
-  for (const [i, X] of VALORES_CURVA.entries()) {
-    alAvanzar(i, VALORES_CURVA.length);
-    const tc = Object.assign({}, base, { equilibrio: Object.assign({}, base.equilibrio, { grasaPersona: X }) });
-    const { cadenas } = ps.length ? await armarCadenas(ps, tc, 6) : { cadenas: [] };
-    const ms = cadenas.map(c => medirTurno(c, tc));
-    out.push({ X, personas: cadenas.length, grasa: ms.reduce((a, m) => a + m.grasa, 0) / 4, pagadas: ms.reduce((a, m) => a + m.pagadas, 0) / 4,
-      partidos: cadenas.filter(c => c.tipo === "partido").length });
-  }
-  return out;
-}
-const coma = (v, d = 1) => v.toFixed(d).replace(".", ",");   // número con coma decimal
-// Dibuja la comparación: barras = personas necesarias; línea = horas pagadas sin vuelos. El valor actual va resaltado.
-function htmlCurva(puntos, actual) {
-  if (!puntos.length) return `<p class="nota">Este día no tiene posiciones por asignar.</p>`;
-  const W = 620, H = 230, m = { l: 20, r: 20, t: 28, b: 40 }, n = puntos.length, bw = (W - m.l - m.r) / n;
-  const maxP = Math.max(...puntos.map(p => p.personas)) || 1, maxG = Math.max(...puntos.map(p => p.grasa)) || 1;
-  const alto = H - m.t - m.b, yP = v => H - m.b - (v / maxP) * alto * 0.8, yG = v => H - m.b - (v / maxG) * alto, x = i => m.l + bw * i + bw / 2;
-  const barras = puntos.map((p, i) => `<rect x="${x(i) - bw * 0.3}" y="${yP(p.personas)}" width="${bw * 0.6}" height="${H - m.b - yP(p.personas)}" rx="3" fill="${p.X === actual ? "#1b365d" : "#b7c3d6"}"><title>${p.personas} personas</title></rect>
-    <text x="${x(i)}" y="${H - m.b - 8}" text-anchor="middle" font-size="12" font-weight="700" fill="#fff">${p.personas}</text>
-    <text x="${x(i)}" y="${H - m.b + 16}" text-anchor="middle" font-size="12" fill="#1d2229" font-weight="${p.X === actual ? 700 : 400}">${p.X} h${p.X === actual ? " (hoy)" : ""}</text>`).join("");
-  const linea = puntos.map((p, i) => `${i ? "L" : "M"}${x(i)},${yG(p.grasa)}`).join(" ");
-  const puntosG = puntos.map((p, i) => `<circle cx="${x(i)}" cy="${yG(p.grasa)}" r="4" fill="#c0581b"><title>${horasTxt(p.grasa)} sin vuelos</title></circle>`).join("");
-  return `<div class="curva-ley"><span><i style="background:#b7c3d6"></i>Personas necesarias (número dentro de la barra)</span><span><i class="ln"></i>Horas pagadas sin vuelos</span></div>
-    <svg viewBox="0 0 ${W} ${H}" width="100%" style="max-width:${W}px" role="img" aria-label="Personas y horas sin vuelos según cuántas horas se aceptan para ahorrar una persona">
-    ${barras}<path d="${linea}" fill="none" stroke="#c0581b" stroke-width="2.5"/>${puntosG}
-    <text x="${m.l}" y="${H - 6}" font-size="12" fill="#5d6673">Horas sin vuelos que se aceptan para ahorrar una persona</text></svg>
-    <table class="t-curva"><thead><tr><th>Si se aceptan hasta…</th>${puntos.map(p => `<th class="${p.X === actual ? "act" : ""}">${p.X} h</th>`).join("")}</tr></thead>
-    <tbody><tr><td>Personas</td>${puntos.map(p => `<td class="num">${p.personas}</td>`).join("")}</tr>
-    <tr><td>Horas sin vuelos</td>${puntos.map(p => `<td class="num">${horasTxt(p.grasa).replace(" min", "")}</td>`).join("")}</tr>
-    <tr><td>Turnos partidos</td>${puntos.map(p => `<td class="num">${p.partidos}</td>`).join("")}</tr></tbody></table>`;
-}
-// Lectura en palabras: dónde está hoy, qué pasa si se baja o se sube, y cuál es el valor más bajo que ya
-// consigue el menor número de personas (de ahí en adelante subirlo no ahorra a nadie).
-function lecturaCurva(pts, actual) {
-  if (!pts.length) return "";
-  const hoy = pts.find(p => p.X === actual) || pts[0];
-  const minP = Math.min(...pts.map(p => p.personas)), maxP = Math.max(...pts.map(p => p.personas));
-  if (minP === maxP) return `En este día da lo mismo el valor: siempre salen <b>${minP} personas</b>. Lo que decide el número de personas son los vuelos que coinciden a la misma hora, no este ajuste.`;
-  const punto = pts.find(p => p.personas === minP);
-  const masBajo = pts[0];
-  const partes = [`<b>Hoy (${actual} h):</b> el día queda con <b>${hoy.personas} personas</b> y ${horasTxt(hoy.grasa)} pagadas sin vuelos.`];
-  if (masBajo.personas > hoy.personas) partes.push(`Si se aceptara solo ${masBajo.X} h, harían falta <b>${masBajo.personas - hoy.personas} persona${masBajo.personas - hoy.personas > 1 ? "s" : ""} más</b> para quitar ${horasTxt(Math.max(0, hoy.grasa - masBajo.grasa))} sin vuelos.`);
-  partes.push(punto.X < actual ? `Con ${punto.X} h ya se llega al mínimo de ${minP} personas: subirlo más no ahorra a nadie y solo suma tiempo sin vuelos.`
-    : punto.X > actual ? `Subiéndolo a ${punto.X} h se bajaría a ${minP} personas, a cambio de ${horasTxt(Math.max(0, punto.grasa - hoy.grasa))} más sin vuelos.`
-    : `Es el valor más bajo que ya consigue el mínimo de ${minP} personas: un buen punto.`);
-  return partes.join(" ");
-}
-// Botón "Comparar opciones": calcula la comparación del día abierto y la muestra con una lectura en palabras.
-async function verCurvaEquilibrio(d) {
-  const actual = turnosCfg().equilibrio.grasaPersona;
-  toast("Comparando opciones para el día (tarda unos segundos)…");
-  const pts = await curvaEquilibrio(d, (i, n) => toast(`Comparando opciones: ${i + 1} de ${n}…`));
-  await dialogo(`Día ${+d}: menos personas o menos tiempo sin vuelos`, `<p>Al armar los turnos hay que escoger: <b>menos personas</b> (pero con más horas pagadas sin vuelos) o <b>más personas</b> (con turnos más justos). El ajuste dice cuántas horas sin vuelos se aceptan para ahorrar una persona. Así quedaría este día con cada valor; el sorteo no cambia.</p>
-    ${htmlCurva(pts, actual)}<p class="curva-lect">${lecturaCurva(pts, actual)}</p>
-    <p class="nota">El ajuste se cambia en Ficha de ${esc(nombreUnidad(APP.rec.clave))} → Ubicación automática.</p>`, [{ t: "Cerrar", prim: true }]);
-}
-
 // Botón "Ubicar vuelos automáticamente": pregunta qué días y ubica cada uno.
 async function ubicarVuelosAuto(dActual) {
   if (soloLectura()) return;
@@ -6573,7 +6737,7 @@ function htmlTurnosAuto(base) {
       <div style="grid-column:span 2"><b>¿Cuántas horas sin vuelos se aceptan para ahorrar una persona?</b><br>hasta ${n("equilibrio.grasaPersona", tc.equilibrio.grasaPersona)} horas
         <div class="sub">Al armar los turnos, la máquina puede poner menos personas con turnos más largos (con tiempo pagado sin vuelos) o más personas con turnos más justos.
           Con ${tc.equilibrio.grasaPersona} h: si para ahorrar una persona hay que pagar menos de ${tc.equilibrio.grasaPersona} h sin vuelos, la ahorra; si hay que pagar más, pone la persona.
-          <b>Número alto</b> = menos personas. <b>Número bajo</b> = turnos más justos. El botón <b>Comparar opciones</b> de cada día muestra qué pasaría con cada valor.</div></div>
+          <b>Número alto</b> = menos personas. <b>Número bajo</b> = turnos más justos.</div></div>
     </div>
     <div style="padding:0 12px 10px;display:flex;gap:10px;align-items:center;flex-wrap:wrap">
       <button class="btn ${borrador ? "prim" : "claro"}" id="bGuardarTA">Guardar turnos…</button>${borrador ? `<button class="btn claro" id="bDescTA">Descartar cambios</button><span class="aviso-am">Cambios sin guardar</span>` : ""}
@@ -6678,9 +6842,241 @@ document.addEventListener("visibilitychange", () => { if (document.visibilitySta
 addEventListener("pagehide", guardarYa);
 addEventListener("beforeunload", guardarYa);
 window.__APP = APP;            // para pruebas
-window.__prog = { tiposDe, modeloOptimo, ubicarOptimo, esPercP, validarProg, ubicarPersonas, personas, celda, ponerCelda, infoCelda, columnasProg, tiempos, noCumple, evaluar, requisitos, importarProgExcel, grupoATipos, habilitacionesACursos, importarPersonal, exportarPersonal, codigoBase };
+window.__prog = { tiposDe, datosCobertura, palabrasProg, leerCurso, libroProg, modeloOptimo, ubicarOptimo, esPercP, validarProg, ubicarPersonas, personas, celda, ponerCelda, infoCelda, columnasProg, tiempos, noCumple, evaluar, requisitos, importarProgExcel, grupoATipos, habilitacionesACursos, importarPersonal, exportarPersonal, codigoBase };
 window.__comp = { LECTORES, calcularTransitos, compararNovedad, leerLibro };
-window.__acciones = { irAFicha, marcarAvance, fijosBase, editorGrupos, gruposBase, curvaEquilibrio, porqueTurno, grupoATipos, juntarPartidos, tramoDe, modeloAuto, modeloColumnas, cadenasDeColumnas, turnosCfg, cadenasDeSolucion, costoCadenas, entradaTurno, leerHorario: SC.leerHorario, resolverHighs, ubicarVuelosDia, piezasAuto, puedeSeguir, generarDesdeArchivo, unidadesGen, libroManning, cargarManning, importarSorteo, exportar, exportarBases, congelar, abrirRegistro, cambio, diaDe, val, aplicarFijos, CARPETA };
+window.__acciones = { irAFicha, marcarAvance, ampliarHorario, fijosBase, editorGrupos, gruposBase, porqueTurno, grupoATipos, juntarPartidos, tramoDe, modeloAuto, modeloColumnas, cadenasDeColumnas, turnosCfg, cadenasDeSolucion, costoCadenas, entradaTurno, leerHorario: SC.leerHorario, resolverHighs, ubicarVuelosDia, piezasAuto, puedeSeguir, generarDesdeArchivo, unidadesGen, libroManning, cargarManning, importarSorteo, exportar, exportarBases, congelar, abrirRegistro, cambio, diaDe, val, aplicarFijos, CARPETA };
+
+/* ───────── 21_cobertura_y_descansos.js ───────── */
+/* ══════════════════════════════════════════════════════════════════════════
+   CAPÍTULO 21 · Cobertura y descansos
+   ──────────────────────────────────────────────────────────────────────────
+   Pestaña "Cobertura" de la programación: por día y por grupo de personal, cuántas personas se necesitan,
+   cuántas tienen turno, cuántas descansan o tienen novedad, y si faltan o sobran. Debajo, el resumen de las
+   personas que no descansaron lo suficiente (12 h entre turnos, 24 h alrededor del descanso en 6x1, más de 8
+   días seguidos). Las dos cosas salen también en el Excel de la programación (hojas COBERTURA y DESCANSOS).
+   Usa:  validarProg(), infoCelda(), requisitos() y filasSorteo() (capítulo 14).
+   Deja: renderCobertura(), datosCobertura(), hojasCoberturaExcel().
+   ══════════════════════════════════════════════════════════════════════════ */
+
+// Grupos en el orden en que se muestran. TODO = personas sin grupo concreto (pueden hacer cualquier turno).
+const GRUPOS_COB = ["AGENTE DE VUELO", "CARGA", "PERCNOTA", "TERNA", "SUPERVISOR", "TODO"];
+const NOMBRE_GRUPO = { "AGENTE DE VUELO": "Agente de vuelo", CARGA: "Carga", PERCNOTA: "Percnota", TERNA: "Terna", SUPERVISOR: "Supervisor", TODO: "Sin grupo (TODO)", TOTAL: "Total de la base" };
+const DSEM_COB = [["L", 1], ["M", 2], ["X", 3], ["J", 4], ["V", 5], ["S", 6], ["D", 0]];   // se muestran de lunes a domingo; el número es dowISO (0 = domingo)
+
+// Grupo de una persona para la cobertura: el primero de sus grupos concretos, o TODO.
+function grupoCob(p) {
+  const t = tiposDe(p);
+  return GRUPOS_COB.find(g => g !== "TODO" && t.includes(g)) || "TODO";
+}
+// Personas requeridas que escribió el usuario (APP.reglas.cobertura[unidad][grupo] = [7 valores, por dowISO: 0 = domingo]).
+// Un valor vacío quiere decir "lo que pida el sorteo".
+function reqManual(U = unidad()) { return ((APP.reglas.cobertura ||= {})[U] ||= {}); }
+function requeridos(iso, g, delSorteo) {
+  const m = (reqManual()[g] || [])[dowISO(iso)];
+  if (m !== undefined && m !== null && m !== "") return { n: +m, manual: true };
+  return delSorteo[g] !== undefined ? { n: delSorteo[g], manual: false } : null;
+}
+
+// Cuenta todo por día y grupo. "Con turno" va al grupo del turno que hace la persona (un TODO que hace un turno
+// de carga suma en Carga); descansos, novedades, cursos y celdas vacías van al grupo de la persona.
+function datosCobertura(V = validarProg()) {
+  const dias = V.cols.filter(enMes), out = {};
+  for (const iso of dias) {
+    const d = iso.slice(8), fila = {};
+    const delSorteo = {};
+    for (const f of filasSorteo(d)) { const g = requisitos(d, f).tipo; delSorteo[g] = (delSorteo[g] || 0) + 1; }
+    for (const g of GRUPOS_COB) fila[g] = { turno: 0, curso: 0, desc: 0, nov: 0, vacio: 0, otro: 0, cursoYTurno: 0 };
+    for (const p of V.ps) {
+      const inf = V.celdas[`${p.id}|${iso}`].inf, gp = grupoCob(p);
+      if (inf.tipo === "turno") fila[GRUPOS_COB.includes(inf.req.tipo) ? inf.req.tipo : gp].turno++;
+      else if (inf.enlazado) fila[GRUPOS_COB.includes(inf.req.tipo) ? inf.req.tipo : gp].turno++;   // a mano, pero es un turno del sorteo
+      else if (inf.tipo === "manual") {                         // horario escrito a mano: grupo de la persona (TODO hace vuelos)
+        const gm = gp === "TODO" ? "AGENTE DE VUELO" : gp;
+        fila[gm].turno++; if (inf.curso) fila[gm].cursoYTurno++;
+      }
+      else if (inf.tipo === "curso") fila[gp].curso++;
+      else if (inf.tipo === "D") fila[gp].desc++;
+      else if (inf.tipo === "ausencia") fila[gp].nov++;
+      else if (inf.tipo === "vacio") fila[gp].vacio++;
+      else fila[gp].otro++;
+    }
+    for (const g of GRUPOS_COB) {
+      const r = requeridos(iso, g, delSorteo), x = fila[g];
+      x.req = r ? r.n : null; x.reqManual = r ? r.manual : false;
+      x.dif = r ? x.turno - r.n : null;
+    }
+    // total de la base: todas las personas con turno contra la suma de lo requerido, sin importar el grupo
+    const conReq = GRUPOS_COB.filter(g => fila[g].req !== null);
+    const T = { turno: 0, curso: 0, desc: 0, nov: 0, vacio: 0, otro: 0, cursoYTurno: 0 };
+    for (const g of GRUPOS_COB) for (const k of Object.keys(T)) T[k] += fila[g][k];
+    T.req = conReq.length ? conReq.reduce((n, g) => n + fila[g].req, 0) : null;
+    T.reqManual = conReq.some(g => fila[g].reqManual);
+    T.dif = T.req === null ? null : T.turno - T.req;
+    fila.TOTAL = T;
+    out[iso] = fila;
+  }
+  // grupos que tienen algo en el mes (personas, turnos o requeridos)
+  const usados = GRUPOS_COB.filter(g => V.ps.some(p => grupoCob(p) === g) || dias.some(iso => out[iso][g].turno || out[iso][g].req));
+  return { dias, porDia: out, grupos: usados };
+}
+const txtDif = n => n === null ? "—" : n < 0 ? `Faltan ${-n}` : n > 0 ? `Sobran ${n}` : "Completo";
+const fmtDiaCob = iso => `${DSEM_L[dowISO(iso)].slice(0, 3).toLowerCase()} ${+iso.slice(8)}`;
+const horasCortas = h => `${Math.floor(h)} h${Math.round((h % 1) * 60) ? ` ${String(Math.round((h % 1) * 60)).padStart(2, "0")}` : ""}`;
+
+// Pestaña Cobertura (APP.progVista === "cobertura").
+function renderCobertura(main) {
+  if (!APP.rec.prog) APP.rec.prog = { celdas: {} };
+  const V = validarProg(), C = datosCobertura(V);
+  if (!C.dias.length) { main.innerHTML = `${avisoHist()}${cabProg(V)}<div class="panel" style="padding:16px">Este mes no tiene días.</div>`; bindTabsProg(); return; }
+  const dia = C.dias.includes(APP.cobDia) ? APP.cobDia : C.dias[0];
+  const fd = C.porDia[dia];
+  // resumen del día
+  const faltas = C.grupos.filter(g => fd[g].dif !== null && fd[g].dif < 0).map(g => `${-fd[g].dif} en ${NOMBRE_GRUPO[g].toLowerCase()}`);
+  const filasDia = C.grupos.map(g => {
+    const x = fd[g];
+    const diasFalta = C.dias.filter(iso => C.porDia[iso][g].dif !== null && C.porDia[iso][g].dif < 0);
+    const peor = diasFalta.sort((a, b) => C.porDia[a][g].dif - C.porDia[b][g].dif)[0];
+    return `<tr><td><b>${esc(NOMBRE_GRUPO[g])}</b></td>
+      <td class="num" title="${x.req === null ? "Sin cantidad: escríbela abajo si la necesitas" : x.reqManual ? "Cantidad que escribiste" : "Turnos de este grupo en el sorteo del día"}">${x.req === null ? "—" : x.req}${x.reqManual ? " ✎" : ""}</td>
+      <td class="num">${x.turno}${x.cursoYTurno ? ` <small title="También tuvieron curso">(${x.cursoYTurno} con curso)</small>` : ""}</td><td class="num">${x.curso}</td><td class="num">${x.desc}</td><td class="num">${x.nov}</td><td class="num">${x.vacio}${x.otro ? ` <small title="Celdas con un texto que no es horario, D, novedad ni curso">+${x.otro} otro</small>` : ""}</td>
+      <td class="cob-dif ${x.dif === null ? "" : x.dif < 0 ? "falta" : "ok"}">${txtDif(x.dif)}</td>
+      <td>${diasFalta.length ? `<a href="#" data-cobir="${peor}" data-g="${g}">${diasFalta.length} día(s) · peor: ${fmtDiaCob(peor)}</a>` : `<span class="sub">ninguno</span>`}</td></tr>`;
+  }).join("") + (() => {
+    const x = fd.TOTAL;
+    return `<tr class="cob-total"><td><b>Total de la base</b><small>todos los grupos juntos</small></td><td class="num">${x.req === null ? "—" : x.req}</td><td class="num">${x.turno}</td><td class="num">${x.curso}</td>
+      <td class="num">${x.desc}</td><td class="num">${x.nov}</td><td class="num">${x.vacio}</td><td class="cob-dif ${x.dif === null ? "" : x.dif < 0 ? "falta" : "ok"}">${txtDif(x.dif)}</td>
+      <td class="sub">${x.dif !== null && x.dif >= 0 && faltas.length ? "Hay personas suficientes: el faltante es de grupo, no de gente." : ""}</td></tr>`;
+  })();
+  // mes completo
+  const cabMes = C.dias.map(iso => `<th class="${iso === dia ? "act" : ""}" data-cobdia="${iso}"><span>${DSEM_L[dowISO(iso)].slice(0, 1)}</span>${+iso.slice(8)}</th>`).join("");
+  const filasMes = [...C.grupos, "TOTAL"].map(g => `<tr class="${g === "TOTAL" ? "cob-total" : ""}"><td class="cob-g">${esc(NOMBRE_GRUPO[g])}</td>${C.dias.map(iso => {
+    const x = C.porDia[iso][g];
+    const cls = x.dif === null ? "nd" : x.dif < 0 ? (x.dif <= -3 ? "f3" : x.dif === -2 ? "f2" : "f1") : "ok";
+    return `<td class="cobm ${cls} ${iso === dia ? "act" : ""}" data-cobir="${iso}" data-g="${g}" title="${esc(`${NOMBRE_GRUPO[g]} · ${fmtDiaCob(iso)}\nRequeridos: ${x.req ?? "—"} · con turno: ${x.turno} · descansan: ${x.desc} · novedad: ${x.nov} · en curso: ${x.curso} · sin asignar: ${x.vacio}\n${txtDif(x.dif)}\nClic: ir a la programación de ese día`)}">${x.dif === null ? "" : x.dif === 0 ? "✓" : x.dif > 0 ? "+" + x.dif : x.dif}</td>`;
+  }).join("")}</tr>`).join("");
+  // cantidades requeridas (opcionales)
+  const man = reqManual();
+  const filasReq = C.grupos.map(g => `<tr><td>${esc(NOMBRE_GRUPO[g])}</td><td><input type="number" min="0" max="999" data-reqtodos="${g}" placeholder="—" title="Escribe un número para ponerlo en todos los días"></td>
+    ${DSEM_COB.map(([l, i]) => `<td><input type="number" min="0" max="999" data-reqg="${g}" data-reqd="${i}" value="${(man[g] || [])[i] ?? ""}" placeholder="auto" title="${l}"></td>`).join("")}</tr>`).join("");
+  // descansos insuficientes
+  const casos = [...V.casos].sort((a, b) => (APP.cobOrden === "persona" ? a.p.nombre.localeCompare(b.p.nombre) || a.iso.localeCompare(b.iso)
+    : gravedad(b) - gravedad(a)));
+  const personasCaso = new Set(casos.map(c => c.p.id)).size;
+  const filaCaso = c => `<tr data-cobcaso="${c.p.id}|${c.iso}" class="${gravedad(c) >= 6 ? "grave" : ""}"><td>${esc(c.p.nombre)}<small>${esc(NOMBRE_GRUPO[grupoCob(c.p)])}</small></td>
+    <td>${c.tipo === "racha" ? `${fmtDiaCob(c.desde)} → ${fmtDiaCob(c.iso)}` : c.tipo === "descanso" ? `${fmtDiaCob(c.desde)} → D → ${fmtDiaCob(c.iso)}` : `${fmtDiaCob(c.desde)} → ${fmtDiaCob(c.iso)}`}</td>
+    <td>${esc(c.texto)}</td>
+    <td class="num">${c.tipo === "racha" ? `${c.dias} días` : horasCortas(c.horas)}</td><td class="num">${c.tipo === "racha" ? "máx. 8 días" : `${c.debe} h`}</td>
+    <td class="sub">${c.tipo === "racha" ? "" : esc(`${c.antes} → ${c.despues}`)}</td></tr>`;
+  main.innerHTML = `${avisoHist()}${cabProg(V)}
+  <div class="cob-cab panel"><div class="cob-nav"><button class="btn claro" id="cobAnt" ${C.dias.indexOf(dia) ? "" : "disabled"}>◀</button>
+      <h3>${esc(DSEM_L[dowISO(dia)][0] + DSEM_L[dowISO(dia)].slice(1).toLowerCase())} ${+dia.slice(8)} de ${esc(nombreMes(APP.rec.mes))}</h3><button class="btn claro" id="cobSig" ${C.dias.indexOf(dia) < C.dias.length - 1 ? "" : "disabled"}>▶</button></div>
+    <p class="cob-res ${faltas.length ? "malo" : ""}">${faltas.length ? `Te faltan ${faltas.join(" · ")}.` : "Este día no le falta personal a ningún grupo con cantidad requerida."}</p>
+    <div class="desliza"><table class="t-cob"><thead><tr><th>Grupo de personal</th><th>Requeridos</th><th>Con turno</th><th>En curso</th><th>Descansan</th><th>Novedad</th><th>Sin asignar</th><th>Diferencia</th><th>Días del mes con faltantes</th></tr></thead>
+      <tbody>${filasDia}</tbody></table></div>
+    <p class="nota">Requeridos: si no escribes una cantidad, son los turnos que tiene el sorteo de ese día para el grupo (✎ = la escribiste tú). "Con turno" cuenta a la persona en el grupo del turno que hace; un horario escrito a mano que coincide con un turno del sorteo (hasta 30 min de diferencia) cuenta como ese turno. El total junta todos los grupos: si dice "Completo" pero un grupo dice "Faltan", sobra gente en otro grupo.</p></div>
+  <div class="panel cob-mes"><h3>Todo el mes <span>rojo = faltan · verde = completo o sobran · clic para ir a ese día de la programación</span></h3>
+    <div class="desliza"><table class="t-cobm"><thead><tr><th></th>${cabMes}</tr></thead><tbody>${filasMes}</tbody></table></div></div>
+  <div class="panel cob-desc"><h3>Descansos insuficientes <span>${casos.length ? `${personasCaso} persona(s) · ${casos.length} caso(s)` : "ninguno"}</span></h3>
+    ${casos.length ? `<div style="padding:6px 12px" class="sub">Ordenar: <a href="#" data-cobord="gravedad" class="${APP.cobOrden === "persona" ? "" : "act"}">más grave primero</a> · <a href="#" data-cobord="persona" class="${APP.cobOrden === "persona" ? "act" : ""}">por persona</a> · clic en un caso para corregirlo</div>
+      <div class="desliza"><table class="t-casos"><thead><tr><th>Persona</th><th>Días</th><th>Qué pasó</th><th>Descansó</th><th>Debía</th><th>Turnos</th></tr></thead><tbody>${casos.map(filaCaso).join("")}</tbody></table></div>`
+      : `<p style="padding:10px 12px">Todas las personas descansaron lo que deben: ${progCfg().descansoMin} h entre turnos, 24 h alrededor del descanso y máximo 8 días seguidos.</p>`}</div>
+  <details class="panel cob-req" ${APP.cobReqAbierto ? "open" : ""}><summary><b>Personas requeridas por día</b> <span class="sub">(opcional: si lo dejas en blanco se usa lo que pide el sorteo)</span></summary>
+    <div class="desliza"><table class="t-req"><thead><tr><th>Grupo</th><th>Todos los días</th>${DSEM_COB.map(([l]) => `<th>${l}</th>`).join("")}</tr></thead><tbody>${filasReq}</tbody></table></div>
+    <div style="padding:6px 12px 10px"><button class="btn claro" id="cobReqBorrar">Volver a lo que pide el sorteo</button></div></details>`;
+  bindTabsProg();
+  $("#cobAnt").onclick = () => { APP.cobDia = C.dias[C.dias.indexOf(dia) - 1]; render(); };
+  $("#cobSig").onclick = () => { APP.cobDia = C.dias[C.dias.indexOf(dia) + 1]; render(); };
+  main.querySelectorAll("[data-cobdia]").forEach(th => th.onclick = () => { APP.cobDia = th.dataset.cobdia; render(); });
+  main.querySelectorAll("[data-cobir]").forEach(el => el.onclick = ev => { ev.preventDefault(); irADiaProg(el.dataset.cobir, el.dataset.g); });
+  main.querySelectorAll("[data-cobord]").forEach(a => a.onclick = ev => { ev.preventDefault(); APP.cobOrden = a.dataset.cobord; render(); });
+  main.querySelectorAll("[data-cobcaso]").forEach(tr => tr.onclick = () => { const [pid, iso] = tr.dataset.cobcaso.split("|"); irACeldaProg(pid, iso); });
+  const det = main.querySelector(".cob-req"); det.ontoggle = () => { APP.cobReqAbierto = det.open; };
+  const guardarReq = () => { guardarReglas(); render(); };
+  main.querySelectorAll("[data-reqg]").forEach(i => i.onchange = () => {
+    const g = i.dataset.reqg, arr = (man[g] ||= [null, null, null, null, null, null, null]);
+    arr[+i.dataset.reqd] = i.value === "" ? null : Math.max(0, Math.round(+i.value)); guardarReq();
+  });
+  main.querySelectorAll("[data-reqtodos]").forEach(i => i.onchange = () => {
+    if (i.value === "") return; man[i.dataset.reqtodos] = Array(7).fill(Math.max(0, Math.round(+i.value))); guardarReq();
+  });
+  $("#cobReqBorrar").onclick = () => { APP.reglas.cobertura[unidad()] = {}; guardarReq(); };
+}
+// Qué tan grave es un caso: horas que le faltaron (o días de más en una racha, contados como 3 h cada uno).
+const gravedad = c => c.tipo === "racha" ? (c.dias - 8) * 3 : c.debe - c.horas;
+
+// Encabezado común de Programación y Cobertura, con las dos pestañas.
+function cabProg(V) {
+  const vista = APP.progVista === "cobertura" ? "cobertura" : "plantilla";
+  return `<div class="cab-dia"><h2>Programación de ${esc(nombreMes(APP.rec.mes))}</h2><span class="sub">${esc(nombreUnidad(APP.rec.clave))} · ${V.ps.length} personas</span></div>
+    <div class="tabs-p"><button data-pvista="plantilla" class="${vista === "plantilla" ? "act" : ""}">Programación</button><button data-pvista="cobertura" class="${vista === "cobertura" ? "act" : ""}">Cobertura${V.casos.length ? ` <i class="tab-n" title="Casos de descanso insuficiente">${V.casos.length}</i>` : ""}</button></div>`;
+}
+function bindTabsProg() {
+  document.querySelectorAll("[data-pvista]").forEach(b => b.onclick = () => { APP.progVista = b.dataset.pvista; render(); window.scrollTo(0, 0); });
+}
+// Desde la cobertura: abre la programación con ese día marcado y, si viene un grupo, avisa el resumen.
+function irADiaProg(iso, g) {
+  APP.progVista = "plantilla"; APP.progDiaMarcado = iso; APP.progSel = null; APP.cobDia = iso;
+  render();
+  setTimeout(() => {
+    const th = document.querySelector(`#gridP th[data-iso="${iso}"]`);
+    if (th) { const gr = $("#gridP"); gr.scrollLeft = Math.max(0, th.offsetLeft - gr.clientWidth / 2); }
+    if (g) { const x = datosCobertura().porDia[iso][g];
+      toast(`${NOMBRE_GRUPO[g]} · ${fmtDiaCob(iso)}: ${x.turno} con turno${x.req !== null ? ` de ${x.req} requeridos — ${txtDif(x.dif).toLowerCase()}` : ""}, ${x.desc} descansan, ${x.nov} con novedad.`); }
+  }, 30);
+}
+function irACeldaProg(pid, iso) {
+  APP.progVista = "plantilla"; APP.progSel = { pid, iso }; APP.progDiaMarcado = iso;
+  render();
+  setTimeout(() => {
+    const td = document.querySelector(`#gridP td[data-p="${pid}"][data-iso="${iso}"]`), gr = $("#gridP");
+    if (td && gr) { gr.scrollLeft = Math.max(0, td.offsetLeft - gr.clientWidth / 2); gr.scrollTop = Math.max(0, td.offsetTop - gr.clientHeight / 2); }
+  }, 30);
+}
+
+// Hojas COBERTURA y DESCANSOS del Excel de la programación.
+function hojasCoberturaExcel(wb, V) {
+  const K = datosCobertura(V);
+  const blanco = { bold: true, color: { argb: "FFFFFFFF" } };
+  // COBERTURA: por cada grupo, un bloque de filas (requeridos, con turno, …, diferencia) y una columna por día
+  const ws = wb.addWorksheet("COBERTURA", { views: [{ state: "frozen", xSplit: 2, ySplit: 2 }] });
+  ws.getColumn(1).width = 20; ws.getColumn(2).width = 16;
+  ws.getRow(1).getCell(1).value = "GRUPO"; ws.getRow(1).getCell(2).value = "CONCEPTO";
+  K.dias.forEach((iso, j) => {
+    ws.getColumn(3 + j).width = 7;
+    const c = ws.getRow(1).getCell(3 + j); c.value = new Date(iso + "T00:00:00Z"); c.numFmt = "dd";
+    ws.getRow(2).getCell(3 + j).value = DSEM_L[dowISO(iso)].slice(0, 3);
+  });
+  for (const r of [1, 2]) ws.getRow(r).eachCell(c => { c.font = blanco; c.fill = relleno(C.marino); c.alignment = { horizontal: "center" }; });
+  const conceptos = [["REQUERIDOS", "req"], ["CON TURNO", "turno"], ["EN CURSO", "curso"], ["DESCANSAN", "desc"], ["NOVEDAD", "nov"], ["SIN ASIGNAR", "vacio"], ["DIFERENCIA", "dif"]];
+  let r = 3;
+  for (const g of [...K.grupos, "TOTAL"]) {
+    conceptos.forEach(([t, k], i) => {
+      const row = ws.getRow(r++);
+      if (!i) row.getCell(1).value = NOMBRE_GRUPO[g].toUpperCase();
+      row.getCell(2).value = t;
+      K.dias.forEach((iso, j) => {
+        const x = K.porDia[iso][g], cel = row.getCell(3 + j);
+        cel.value = x[k] === null ? null : x[k]; cel.alignment = { horizontal: "center" };
+        if (k === "dif" && x.dif !== null) cel.fill = relleno(x.dif < 0 ? "FFF4C7C3" : "FFD7EFDF");
+      });
+      if (k === "dif") row.font = { bold: true };
+    });
+    r++;
+  }
+  // DESCANSOS: un caso por fila
+  const wd = wb.addWorksheet("DESCANSOS", { views: [{ state: "frozen", ySplit: 1 }] });
+  const enc = ["CODIGO EMPRESARIAL", "CEDULA", "APELLIDOS Y NOMBRE", "GRUPO", "DESDE", "HASTA", "QUÉ PASÓ", "DESCANSÓ (H)", "DEBÍA (H)", "DÍAS SEGUIDOS", "TURNO ANTES", "TURNO DESPUÉS"];
+  [16, 13, 34, 18, 12, 12, 34, 13, 11, 13, 22, 22].forEach((w, i) => { wd.getColumn(i + 1).width = w; });
+  enc.forEach((t, i) => { const c = wd.getRow(1).getCell(i + 1); c.value = t; c.font = blanco; c.fill = relleno(C.marino); c.alignment = { horizontal: "center", wrapText: true }; });
+  [...V.casos].sort((a, b) => a.p.nombre.localeCompare(b.p.nombre) || a.iso.localeCompare(b.iso)).forEach((c, i) => {
+    const row = wd.getRow(2 + i);
+    [c.p.codigo || null, c.p.cedula || null, c.p.nombre, NOMBRE_GRUPO[grupoCob(c.p)], new Date(c.desde + "T00:00:00Z"), new Date(c.iso + "T00:00:00Z"), c.texto,
+      c.tipo === "racha" ? null : Math.round(c.horas * 100) / 100, c.tipo === "racha" ? null : c.debe, c.tipo === "racha" ? c.dias : null,
+      c.tipo === "racha" ? null : c.antes, c.tipo === "racha" ? null : c.despues].forEach((v, k) => { row.getCell(k + 1).value = v; });
+    row.getCell(5).numFmt = row.getCell(6).numFmt = "dd/mm/yyyy";
+  });
+  if (!V.casos.length) wd.getRow(2).getCell(3).value = "Sin casos: todas las personas descansaron lo que deben.";
+}
 })();
 </script>
 </body>

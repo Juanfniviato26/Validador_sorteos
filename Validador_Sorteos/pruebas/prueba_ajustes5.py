@@ -49,5 +49,14 @@ with sync_playwright() as p:
     # 7. CARGA + TODO: solo cuenta CARGA
     t = V("()=>{const p={tipos:['TODO','CARGA'],cursos:[]};return [__prog.tiposDe(p), !!__prog.noCumple(p,{tipo:'AGENTE DE VUELO',cursos:[]}), !!__prog.noCumple(p,{tipo:'CARGA',cursos:[]}), !!__prog.noCumple({tipos:['TODO'],cursos:[]},{tipo:'CARGA',cursos:[]})]}")
     print('6 grupo de personal:', t); assert t == [['CARGA'], True, False, False]
+    # 8. soltar un vuelo en una fila con horario a mano que no lo cubre: el horario se amplía (no se acorta)
+    d = V("()=>Object.keys(__APP.rec.vuelos).sort()[6]")
+    pg.click(f'[data-dia="{d}"]'); pg.wait_for_timeout(300)
+    am = V(f"""()=>{{const v=__acciones.val('{d}');const p=v.pendientes.filter(p=>p.ini>=40).sort((a,b)=>a.ini-b.ini)[0];
+       const i=__APP.rec.dias['{d}'].filas.findIndex(f=>!f.fijo&&!f.marca&&!f.horario&&!f.asig.length);let out=null;
+       __acciones.cambio('{d}',dd=>{{dd.filas[i].horario='06:00 A 08:00';dd.filas[i].asig.push({{fid:p.fid,k:p.k}});out=__acciones.ampliarHorario('{d}',dd.filas[i],p.fid,p.k)}});
+       const dentro=__acciones.ampliarHorario('{d}',__APP.rec.dias['{d}'].filas[i],p.fid,p.k);
+       return [out,dentro,__acciones.val('{d}').filas?null:0, p.ini]}}""")
+    print('7 ampliar horario:', am); assert am[0] and am[0].startswith('06:00 A ') and am[0] != '06:00 A 08:00' and am[1] is None
     assert not err, err
     print('Todo bien en ajustes.')
