@@ -37,6 +37,7 @@ Se carga el **manning** del mes (5); el **núcleo** convierte cada vuelo en posi
 | 19 | `19_ubicacion_automatica.js` | La máquina arma los turnos: equilibrio personas–grasa, el porqué de cada turno y la curva. |
 | **Epílogo** | | |
 | 20 | `20_menus_y_arranque.js` | Los menús y lo que pasa al abrir el archivo. |
+| 21 | `21_cobertura_y_descansos.js` | Pestaña Cobertura de la programación, resumen de descansos insuficientes y sus hojas del Excel. |
 
 ## Convenciones
 

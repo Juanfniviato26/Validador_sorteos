@@ -63,7 +63,6 @@ function renderDia(main) {
     <span class="ayuda">Escribe el horario de cada fila. Arrastra cada vuelo de arriba a la fila de la persona que lo cubre: se acomoda solo en su hora, la sueltes donde la sueltes. También puedes escribir el número del vuelo en una celda.</span>
     ${Object.values(APP.rec.transitos || {}).some(t => t.dorado) ? `<button class="btn prim" id="bGuardarTrD" title="Quita el dorado de los vuelos con tránsito largo y deja los cuadritos agregados">Guardar cambios de tránsitos</button>` : ""}
     <button class="btn prim" id="bAutoV" ${soloLectura() || !v.pendientes.length ? "disabled" : ""} title="La herramienta arma los turnos con los vuelos que faltan por poner">Ubicar vuelos automáticamente</button>
-    <button class="btn claro" id="bCurva" ${!v.pendientes.length ? "disabled" : ""} title="Compara: con menos personas quedan más horas pagadas sin vuelos. Solo muestra, no cambia el sorteo.">Comparar opciones</button>
     <button class="btn claro" id="bCharter" ${soloLectura() ? "disabled" : ""} title="Agregar un vuelo que no viene en el manning">+ Vuelo charter</button>
     <button class="btn claro" id="bMasFilas" ${soloLectura() ? "disabled" : ""}>Agregar 5 filas</button>
     <button class="btn claro" id="bLimpiar" ${soloLectura() ? "disabled" : ""}>Vaciar el día</button></div>
@@ -84,7 +83,6 @@ function renderDia(main) {
   $("#busqV").oninput = e => { APP.busqV = e.target.value; const vis = filtrarV(); if (vis.length === 1 && APP.marcado !== vis[0]) { APP.marcado = vis[0]; guardarScroll(); APP.foco = null; render(); setTimeout(() => { const x = $("#busqV"); if (x) { x.focus(); x.setSelectionRange(x.value.length, x.value.length); } }, 0); } };
   const bgt = $("#bGuardarTrD"); if (bgt) bgt.onclick = guardarCambiosTransitos;
   $("#bAutoV").onclick = () => ubicarVuelosAuto(d);
-  $("#bCurva").onclick = () => verCurvaEquilibrio(d);
   bindBuscaSorteo(); bindGrasa(d);
   if (APP.flash) { const fid = APP.flash; APP.flash = null; setTimeout(() => irAPieza(fid), 30); }
   document.querySelectorAll("[data-avance]").forEach(b => b.onclick = () => marcarAvance(d, b.dataset.avance));

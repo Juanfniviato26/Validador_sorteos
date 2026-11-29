@@ -195,6 +195,52 @@ function bindGrasa(d) {
 }
 // Pantalla Itinerario: todos los vuelos del mes en una tabla, con buscador por número de vuelo, proyecto o fecha.
 // Clic en un vuelo: abre su día con el vuelo resaltado.
+// Gráfica del itinerario: un barra por día del mes con la cantidad de vuelos (o posiciones, u horas de posición),
+// de todas las aerolíneas o de una. No cuenta vuelos excluidos ni cancelados. Clic en una barra: abre ese día.
+const METRICAS_ITI = { vuelos: ["Vuelos", v => 1], pos: ["Posiciones", v => Math.max(0, ...(v.need || [0]))], horas: ["Horas de posición", v => (v.need || []).reduce((a, b) => a + b, 0) / 4] };
+function htmlGraficaMes() {
+  const met = METRICAS_ITI[APP.itiMet] ? APP.itiMet : "vuelos", [nomMet, valor] = METRICAS_ITI[met];
+  const aero = APP.itiAero || "";
+  const [y, m] = APP.rec.mes.split("-").map(Number);
+  const dias = diasDelMes();
+  const proyectos = [...new Set(dias.flatMap(d => (APP.rec.vuelos[d] || []).map(v => v.proyecto)))].sort();
+  const datos = dias.map(d => {
+    const vs = (APP.rec.vuelos[d] || []).filter(v => !v.excluido && !v.cancelado && (!aero || v.proyecto === aero));
+    const por = {}; for (const v of vs) por[v.proyecto] = (por[v.proyecto] || 0) + valor(v);
+    return { d, total: vs.reduce((n, v) => n + valor(v), 0), por, dow: new Date(Date.UTC(y, m - 1, +d)).getUTCDay() };
+  });
+  const max = Math.max(1, ...datos.map(x => x.total)), prom = datos.reduce((n, x) => n + x.total, 0) / datos.length;
+  const paso = max <= 10 ? 2 : max <= 25 ? 5 : max <= 60 ? 10 : max <= 150 ? 25 : max <= 300 ? 50 : 100, tope = Math.ceil(max / paso) * paso;
+  const W = 980, H = 250, M = { l: 40, r: 12, t: 16, b: 38 }, bw = (W - M.l - M.r) / datos.length;
+  const yv = v => H - M.b - (v / tope) * (H - M.t - M.b);
+  const fmtN = v => met === "horas" ? (Math.round(v * 10) / 10).toString().replace(".", ",") : String(Math.round(v));
+  const grid = []; for (let v = 0; v <= tope; v += paso) grid.push(`<line x1="${M.l}" x2="${W - M.r}" y1="${yv(v)}" y2="${yv(v)}" stroke="#e6e8ec"/><text x="${M.l - 6}" y="${yv(v) + 4}" text-anchor="end" font-size="11" fill="#6b7480">${v}</text>`);
+  const maxD = datos.reduce((a, x) => x.total > a.total ? x : a, datos[0]), minD = datos.reduce((a, x) => x.total < a.total ? x : a, datos[0]);
+  const barras = datos.map((x, i) => {
+    const h = H - M.b - yv(x.total), xx = M.l + i * bw + bw * 0.18, w = bw * 0.64;
+    const det = Object.entries(x.por).sort((a, b) => b[1] - a[1]).map(([p, n]) => `${p}: ${fmtN(n)}`).join("\n");
+    const finde = x.dow === 0 || x.dow === 6;
+    const r = Math.min(4, w / 2, h);
+    return `<g class="g-barra" data-giradia="${x.d}"><title>${DSEM[x.dow]} ${+x.d}: ${fmtN(x.total)} ${nomMet.toLowerCase()}${det && !aero ? "\n" + det : ""}\nClic: abrir el día</title>
+      <rect x="${M.l + i * bw}" y="${M.t}" width="${bw}" height="${H - M.t - M.b}" fill="transparent"/>
+      ${x.total ? `<path d="M${xx},${H - M.b} V${H - M.b - h + r} Q${xx},${H - M.b - h} ${xx + r},${H - M.b - h} H${xx + w - r} Q${xx + w},${H - M.b - h} ${xx + w},${H - M.b - h + r} V${H - M.b} Z" fill="${x === maxD ? "#0f2a4a" : "#3d6fa8"}"/>` : ""}
+      ${x === maxD || x === minD ? `<text x="${xx + w / 2}" y="${H - M.b - h - 5}" text-anchor="middle" font-size="11" font-weight="700" fill="#1d2229">${fmtN(x.total)}</text>` : ""}
+      <text x="${xx + w / 2}" y="${H - M.b + 14}" text-anchor="middle" font-size="11" fill="${finde ? "#b3261e" : "#1d2229"}">${+x.d}</text>
+      <text x="${xx + w / 2}" y="${H - M.b + 27}" text-anchor="middle" font-size="9.5" fill="#8a929c">${"DLMXJVS"[x.dow]}</text></g>`;
+  }).join("");
+  const lp = yv(prom);
+  return `<div class="panel g-mes"><h3>${esc(nomMet)} por día <span>${esc(aero || "todas las aerolíneas")} · promedio ${fmtN(prom)} por día · más: ${DSEM[maxD.dow]} ${+maxD.d} (${fmtN(maxD.total)}) · menos: ${DSEM[minD.dow]} ${+minD.d} (${fmtN(minD.total)})</span></h3>
+    <div class="g-filtros"><span class="seg">${Object.entries(METRICAS_ITI).map(([k, [n]]) => `<button data-itimet="${k}" class="${k === met ? "act" : ""}">${n}</button>`).join("")}</span>
+      <select id="itiAero"><option value="">Todas las aerolíneas</option>${proyectos.map(p => `<option ${p === aero ? "selected" : ""}>${esc(p)}</option>`).join("")}</select>
+      <span class="sub">Sin vuelos excluidos ni cancelados. Fin de semana en rojo. Pasa el mouse por una barra para ver el detalle por aerolínea.</span></div>
+    <svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${esc(nomMet)} por día del mes">${grid.join("")}${barras}
+      <line x1="${M.l}" x2="${W - M.r}" y1="${lp}" y2="${lp}" stroke="#c0581b" stroke-width="1.5" stroke-dasharray="5 4"/><rect x="${M.l + 4}" y="${lp - 17}" width="${(String(fmtN(prom)).length + 9) * 6.4}" height="14" rx="3" fill="#fff" opacity=".9"/><text x="${M.l + 8}" y="${lp - 6}" font-size="11" fill="#9a4614">promedio ${fmtN(prom)}</text></svg></div>`;
+}
+function bindGraficaMes() {
+  document.querySelectorAll("[data-itimet]").forEach(b => b.onclick = () => { APP.itiMet = b.dataset.itimet; render(); });
+  const s = $("#itiAero"); if (s) s.onchange = () => { APP.itiAero = s.value; render(); };
+  document.querySelectorAll("[data-giradia]").forEach(g => g.onclick = () => { APP.dia = g.dataset.giradia; render(); window.scrollTo(0, 0); });
+}
 function renderItinerario(main) {
   const [y, m] = APP.rec.mes.split("-").map(Number);
   const filas = [];
@@ -213,10 +259,11 @@ function renderItinerario(main) {
     }
   }
   main.innerHTML = `${avisoHist()}<div class="cab-dia"><h2>Itinerario de ${esc(nombreUnidad(APP.rec.clave))} · ${esc(nombreMes(APP.rec.mes))}</h2><span class="sub">Todos los vuelos del mes, con sus novedades. Clic en un vuelo para abrir su día.</span></div>
+    ${htmlGraficaMes()}
     <div class="panel"><h3><input type="search" id="busqI" class="buscador ancho" placeholder="Buscar por número de vuelo, proyecto o fecha (ej. 5301, JETSMART, 26/11, Lun)" value="${esc(APP.busqI || "")}"> <span id="cuentaI"></span></h3>
       <div class="desliza" style="max-height:none"><table class="t-iti"><thead><tr><th>Fecha</th><th>Vuelo</th><th>Proyecto</th><th>ETD</th><th>Origen</th><th>Destino</th><th>Posiciones</th><th>Validación</th><th>Novedad</th></tr></thead>
       <tbody id="tIti">${filas.join("")}</tbody></table></div></div>`;
-  bindAvisoHist();
+  bindAvisoHist(); bindGraficaMes();
   const filtrar = () => {
     const ts = SC.up(APP.busqI || "").split(/\s+/).map(t => t.replace(/-/g, "")).filter(Boolean); let n = 0;
     // una fecha (con /) tiene que coincidir completa: 5/10 no trae el 15/10 ni el 25/10

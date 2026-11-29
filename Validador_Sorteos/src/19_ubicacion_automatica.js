@@ -4,7 +4,7 @@
    Arma los turnos del día con lo que está por asignar: puestos fijos primero, luego normales y
    partidos en un solo cálculo que equilibra personas y horas grasa.
    Usa:  resolverHighs (17), cambio() (4).
-   Deja: ubicarVuelosDia(), porqueTurno() (el "?" de cada fila), verCurvaEquilibrio() y el panel de turnos.
+   Deja: ubicarVuelosDia(), porqueTurno() (el "?" de cada fila) y el panel de turnos.
    ══════════════════════════════════════════════════════════════════════════ */
 
 /* ===================== UBICAR VUELOS AUTOMÁTICAMENTE EN EL SORTEO =====================
@@ -323,7 +323,7 @@ function compatibles(a, b) {
 //     y el turno se alarga hasta ellas sin pasar de 12 h (el horario de ese día queda como horarioDia).
 //   "otro puesto" nunca recibe vuelos de la máquina.
 // Devuelve las piezas que siguen por asignar y cuántas se pusieron en cada tipo de puesto.
-// Con soloMedir no escribe nada en el día (lo usa la curva de equilibrio).
+// Con soloMedir no escribe nada en el día (solo cuenta).
 function llenarFijos(d, ps, tc = turnosCfg(), soloMedir = false) {
   const dia = diaDe(d, APP.rec.dias), v = val(d), porId = Object.fromEntries(vuelosDia(d).map(x => [x.id, x]));
   const posDe = fid => Math.max(0, ...((porId[fid] || {}).need || [0]));
@@ -364,7 +364,7 @@ function llenarFijos(d, ps, tc = turnosCfg(), soloMedir = false) {
 }
 // Arma los turnos (cadenas de piezas) de un grupo de piezas, sin tocar el sorteo. Primero el modelo por columnas;
 // si el día tiene demasiadas combinaciones, el de arcos; y siempre compara con el método rápido. Lo usan
-// ubicarVuelosDia (que después escribe las filas) y la curva de equilibrio (que solo mide).
+// ubicarVuelosDia (que después escribe las filas).
 async function armarCadenas(ps, tc, segundos) {
   let cadenas = null, metodo = "HiGHS";
   try {
@@ -463,73 +463,6 @@ async function ubicarVuelosDia(d, segundos = 15) {
     detalle: detalle.map(x => ({ horario: x.f.horario, tipo: x.c.tipo, pagadas: x.m.pagadas / 4, grasa: x.m.grasa / 4, porque: x.f.porque })) };
 }
 
-// ─── Curva de equilibrio ───────────────────────────────────────────────────
-// Resuelve el día con varios valores de "una persona = X horas grasa" sin tocar el sorteo, para ver cuántas
-// personas y cuántas horas grasa da cada uno. Sirve para escoger X con datos en lugar de suponerlo.
-const VALORES_CURVA = [1, 2, 3, 4, 6, 8, 10, 12];
-async function curvaEquilibrio(d, alAvanzar = () => {}) {
-  const base = turnosCfg(), todas = piezasAuto(d);
-  if (!todas.length) return [];
-  const { resto } = llenarFijos(d, todas, base, true);
-  const ps = resto.map((p, i) => Object.assign({}, p, { i }));
-  const out = [];
-  for (const [i, X] of VALORES_CURVA.entries()) {
-    alAvanzar(i, VALORES_CURVA.length);
-    const tc = Object.assign({}, base, { equilibrio: Object.assign({}, base.equilibrio, { grasaPersona: X }) });
-    const { cadenas } = ps.length ? await armarCadenas(ps, tc, 6) : { cadenas: [] };
-    const ms = cadenas.map(c => medirTurno(c, tc));
-    out.push({ X, personas: cadenas.length, grasa: ms.reduce((a, m) => a + m.grasa, 0) / 4, pagadas: ms.reduce((a, m) => a + m.pagadas, 0) / 4,
-      partidos: cadenas.filter(c => c.tipo === "partido").length });
-  }
-  return out;
-}
-const coma = (v, d = 1) => v.toFixed(d).replace(".", ",");   // número con coma decimal
-// Dibuja la comparación: barras = personas necesarias; línea = horas pagadas sin vuelos. El valor actual va resaltado.
-function htmlCurva(puntos, actual) {
-  if (!puntos.length) return `<p class="nota">Este día no tiene posiciones por asignar.</p>`;
-  const W = 620, H = 230, m = { l: 20, r: 20, t: 28, b: 40 }, n = puntos.length, bw = (W - m.l - m.r) / n;
-  const maxP = Math.max(...puntos.map(p => p.personas)) || 1, maxG = Math.max(...puntos.map(p => p.grasa)) || 1;
-  const alto = H - m.t - m.b, yP = v => H - m.b - (v / maxP) * alto * 0.8, yG = v => H - m.b - (v / maxG) * alto, x = i => m.l + bw * i + bw / 2;
-  const barras = puntos.map((p, i) => `<rect x="${x(i) - bw * 0.3}" y="${yP(p.personas)}" width="${bw * 0.6}" height="${H - m.b - yP(p.personas)}" rx="3" fill="${p.X === actual ? "#1b365d" : "#b7c3d6"}"><title>${p.personas} personas</title></rect>
-    <text x="${x(i)}" y="${H - m.b - 8}" text-anchor="middle" font-size="12" font-weight="700" fill="#fff">${p.personas}</text>
-    <text x="${x(i)}" y="${H - m.b + 16}" text-anchor="middle" font-size="12" fill="#1d2229" font-weight="${p.X === actual ? 700 : 400}">${p.X} h${p.X === actual ? " (hoy)" : ""}</text>`).join("");
-  const linea = puntos.map((p, i) => `${i ? "L" : "M"}${x(i)},${yG(p.grasa)}`).join(" ");
-  const puntosG = puntos.map((p, i) => `<circle cx="${x(i)}" cy="${yG(p.grasa)}" r="4" fill="#c0581b"><title>${horasTxt(p.grasa)} sin vuelos</title></circle>`).join("");
-  return `<div class="curva-ley"><span><i style="background:#b7c3d6"></i>Personas necesarias (número dentro de la barra)</span><span><i class="ln"></i>Horas pagadas sin vuelos</span></div>
-    <svg viewBox="0 0 ${W} ${H}" width="100%" style="max-width:${W}px" role="img" aria-label="Personas y horas sin vuelos según cuántas horas se aceptan para ahorrar una persona">
-    ${barras}<path d="${linea}" fill="none" stroke="#c0581b" stroke-width="2.5"/>${puntosG}
-    <text x="${m.l}" y="${H - 6}" font-size="12" fill="#5d6673">Horas sin vuelos que se aceptan para ahorrar una persona</text></svg>
-    <table class="t-curva"><thead><tr><th>Si se aceptan hasta…</th>${puntos.map(p => `<th class="${p.X === actual ? "act" : ""}">${p.X} h</th>`).join("")}</tr></thead>
-    <tbody><tr><td>Personas</td>${puntos.map(p => `<td class="num">${p.personas}</td>`).join("")}</tr>
-    <tr><td>Horas sin vuelos</td>${puntos.map(p => `<td class="num">${horasTxt(p.grasa).replace(" min", "")}</td>`).join("")}</tr>
-    <tr><td>Turnos partidos</td>${puntos.map(p => `<td class="num">${p.partidos}</td>`).join("")}</tr></tbody></table>`;
-}
-// Lectura en palabras: dónde está hoy, qué pasa si se baja o se sube, y cuál es el valor más bajo que ya
-// consigue el menor número de personas (de ahí en adelante subirlo no ahorra a nadie).
-function lecturaCurva(pts, actual) {
-  if (!pts.length) return "";
-  const hoy = pts.find(p => p.X === actual) || pts[0];
-  const minP = Math.min(...pts.map(p => p.personas)), maxP = Math.max(...pts.map(p => p.personas));
-  if (minP === maxP) return `En este día da lo mismo el valor: siempre salen <b>${minP} personas</b>. Lo que decide el número de personas son los vuelos que coinciden a la misma hora, no este ajuste.`;
-  const punto = pts.find(p => p.personas === minP);
-  const masBajo = pts[0];
-  const partes = [`<b>Hoy (${actual} h):</b> el día queda con <b>${hoy.personas} personas</b> y ${horasTxt(hoy.grasa)} pagadas sin vuelos.`];
-  if (masBajo.personas > hoy.personas) partes.push(`Si se aceptara solo ${masBajo.X} h, harían falta <b>${masBajo.personas - hoy.personas} persona${masBajo.personas - hoy.personas > 1 ? "s" : ""} más</b> para quitar ${horasTxt(Math.max(0, hoy.grasa - masBajo.grasa))} sin vuelos.`);
-  partes.push(punto.X < actual ? `Con ${punto.X} h ya se llega al mínimo de ${minP} personas: subirlo más no ahorra a nadie y solo suma tiempo sin vuelos.`
-    : punto.X > actual ? `Subiéndolo a ${punto.X} h se bajaría a ${minP} personas, a cambio de ${horasTxt(Math.max(0, punto.grasa - hoy.grasa))} más sin vuelos.`
-    : `Es el valor más bajo que ya consigue el mínimo de ${minP} personas: un buen punto.`);
-  return partes.join(" ");
-}
-// Botón "Comparar opciones": calcula la comparación del día abierto y la muestra con una lectura en palabras.
-async function verCurvaEquilibrio(d) {
-  const actual = turnosCfg().equilibrio.grasaPersona;
-  toast("Comparando opciones para el día (tarda unos segundos)…");
-  const pts = await curvaEquilibrio(d, (i, n) => toast(`Comparando opciones: ${i + 1} de ${n}…`));
-  await dialogo(`Día ${+d}: menos personas o menos tiempo sin vuelos`, `<p>Al armar los turnos hay que escoger: <b>menos personas</b> (pero con más horas pagadas sin vuelos) o <b>más personas</b> (con turnos más justos). El ajuste dice cuántas horas sin vuelos se aceptan para ahorrar una persona. Así quedaría este día con cada valor; el sorteo no cambia.</p>
-    ${htmlCurva(pts, actual)}<p class="curva-lect">${lecturaCurva(pts, actual)}</p>
-    <p class="nota">El ajuste se cambia en Ficha de ${esc(nombreUnidad(APP.rec.clave))} → Ubicación automática.</p>`, [{ t: "Cerrar", prim: true }]);
-}
-
 // Botón "Ubicar vuelos automáticamente": pregunta qué días y ubica cada uno.
 async function ubicarVuelosAuto(dActual) {
   if (soloLectura()) return;
@@ -597,7 +530,7 @@ function htmlTurnosAuto(base) {
       <div style="grid-column:span 2"><b>¿Cuántas horas sin vuelos se aceptan para ahorrar una persona?</b><br>hasta ${n("equilibrio.grasaPersona", tc.equilibrio.grasaPersona)} horas
         <div class="sub">Al armar los turnos, la máquina puede poner menos personas con turnos más largos (con tiempo pagado sin vuelos) o más personas con turnos más justos.
           Con ${tc.equilibrio.grasaPersona} h: si para ahorrar una persona hay que pagar menos de ${tc.equilibrio.grasaPersona} h sin vuelos, la ahorra; si hay que pagar más, pone la persona.
-          <b>Número alto</b> = menos personas. <b>Número bajo</b> = turnos más justos. El botón <b>Comparar opciones</b> de cada día muestra qué pasaría con cada valor.</div></div>
+          <b>Número alto</b> = menos personas. <b>Número bajo</b> = turnos más justos.</div></div>
     </div>
     <div style="padding:0 12px 10px;display:flex;gap:10px;align-items:center;flex-wrap:wrap">
       <button class="btn ${borrador ? "prim" : "claro"}" id="bGuardarTA">Guardar turnos…</button>${borrador ? `<button class="btn claro" id="bDescTA">Descartar cambios</button><span class="aviso-am">Cambios sin guardar</span>` : ""}

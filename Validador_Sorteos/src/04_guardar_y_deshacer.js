@@ -90,6 +90,34 @@ function autoHorarios(d, dia) {
     f.horAuto = true;
   }
 }
+// Al soltar un vuelo en una fila con horario escrito a mano (o traído del día anterior o de un Excel) que no lo
+// alcanza a cubrir, el horario se amplía lo justo: entra con el margen de llegada antes del vuelo y sale en la media hora
+// siguiente a que termine. Nunca se acorta lo escrito. Devuelve el horario nuevo, o null si ya lo cubría.
+function ampliarHorario(d, f, fid, k) {
+  if (!f || f.fijo || SC.up(f.marca) === "ANTERIOR" || f.horAuto || !SC.norm(f.horario || "")) return null;
+  const h = SC.leerHorario(f.horario, false, cfg());
+  if (!h.valido || !(h.horas.length === 2 || h.horas.length === 4)) return null;
+  const fl = vuelosDia(d).find(x => x.id === fid), p = fl && SC.piezas(fl).find(x => x.k === k);
+  if (!p || p.slots.every(sl => SC.enTurno(h, sl))) return null;
+  const ini = entradaTurno(p.ini * 15), fin = Math.ceil((p.fin + 1) * 15 / 30) * 30;
+  // tramos en minutos corridos (la salida después de la entrada)
+  const tr = [];
+  for (let i = 0; i < h.horas.length; i += 2) {
+    let a = h.horas[i], b = h.horas[i + 1];
+    if (tr.length && a < tr[0][0]) a += 1440;                       // el segundo tramo empieza después de medianoche
+    if (b <= a) b += 1440;
+    tr.push([a, b]);
+  }
+  // se amplía el tramo más cercano al vuelo
+  const dist = ([a, b]) => fin < a ? a - fin : ini > b ? ini - b : 0;
+  const t = tr.reduce((m, x) => dist(x) < dist(m) ? x : m, tr[0]);
+  const na = Math.min(t[0], ini), nb = Math.max(t[1], fin);
+  if (nb - na > 16 * 60) return null;                               // no tiene sentido (p. ej. vuelo de madrugada en un turno de noche)
+  t[0] = na; t[1] = nb;
+  if (tr.length === 2 && tr[0][1] > tr[1][0]) { tr[0][1] = Math.max(tr[0][1], tr[1][1]); tr.pop(); }   // los tramos se juntaron
+  f.horario = tr.map(([a, b]) => `${SC.hhmm(a % 1440)} A ${SC.hhmm(b % 1440)}`).join(" ");
+  return f.horario;
+}
 // Deshace el último cambio guardado en APP.undo (un día del sorteo, la programación, las reglas o los charter).
 function deshacer() {
   const u = APP.undo.pop();
