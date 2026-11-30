@@ -73,9 +73,9 @@ with sync_playwright() as p:
     wsd = load_workbook(io.BytesIO(base64.b64decode(b64))).worksheets[0]
     rojas = sum(1 for r in wsd.iter_rows(min_row=2) if r[8].fill and r[8].fill.fgColor and r[8].fill.fgColor.rgb == 'FFC62828')
     print('  en el Excel del sorteo, horarios en rojo:', rojas); assert rojas == sa and sa > 0
-    enc = [c.value for c in wsd[1]][:12]; nombres = [r[7].value for r in wsd.iter_rows(min_row=2) if r[7].value]
-    print('  columna NOMBRE:', enc[7], '| con nombre:', len([n for n in nombres if n != 'SIN ASIGNAR']), '| SIN ASIGNAR:', nombres.count('SIN ASIGNAR'), '| franjas desde:', enc[11])
-    assert enc[7] == 'NOMBRE' and nombres.count('SIN ASIGNAR') == sa and len(nombres) - sa == nom and str(enc[11]).startswith('00:00')
+    enc = [c.value for c in wsd[1]][:12]; nombres = [r[9].value for r in wsd.iter_rows(min_row=2) if r[9].value]
+    print('  columnas:', enc[8:11], '| con nombre:', len([n for n in nombres if n != 'SIN ASIGNAR']), '| SIN ASIGNAR:', nombres.count('SIN ASIGNAR'), '| franjas desde:', enc[11])
+    assert enc[8:11] == ['CONCECUTIVO', 'NOMBRE', 'HORARIOS'] and nombres.count('SIN ASIGNAR') == sa and len(nombres) - sa == nom and str(enc[11]).startswith('00:00')
     pg.click('[data-dia="PROG"]'); pg.wait_for_timeout(400)
     pg.click('#bExpProg'); pg.wait_for_timeout(300); pg.click('[data-exr="1-15"]')
     with pg.expect_download(timeout=60000) as dl: pg.click('#dlgPie button.prim')
