@@ -60,6 +60,10 @@ function hojaDia(wb, d, colores = coloresTurnos([d])) {
   for (let s = 0; s < NF; s++) ws.getColumn(K.s0 + s).width = 9;
   // encabezados
   const enc = { 1: "FECHA", 2: "VUELO", 3: "PROYECTO", 4: "HORA ETD", 5: "ORIGEN", 6: "DESTINO", [K.con]: "CONCECUTIVO", [K.est]: "", [K.hor]: "HORARIOS" };
+  // Con personas en la programación, la columna vacía antes de CONCECUTIVO lleva el nombre de quien tiene el turno
+  // (las franjas no se corren de columna)
+  const conNombres = hayNombresProg();
+  if (conNombres) { enc[K.con - 1] = "NOMBRE"; ws.getColumn(K.con - 1).width = 34; }
   if (conVal) Object.assign(enc, { 9: "POSICIONES", 10: "VALIDACIÓN DEL VUELO" });
   const f1 = ws.getRow(1); f1.height = 20;
   for (const [c, t] of Object.entries(enc)) {
@@ -96,6 +100,12 @@ function hojaDia(wb, d, colores = coloresTurnos([d])) {
     row.getCell(K.est).value = f.estado || null;
     row.getCell(K.hor).value = f.horario || null;
     for (const c of [K.con, K.est, K.hor]) { const cel = row.getCell(c); cel.border = borde; cel.alignment = { horizontal: "center", vertical: "middle" }; }
+    if (conNombres) {
+      const cel = row.getCell(K.con - 1), quien = ant ? null : personaDeFila(d, f.id);
+      cel.border = borde; cel.alignment = { horizontal: "left", vertical: "middle" };
+      if (quien) { cel.value = quien.nombre; if (quien.color) cel.fill = relleno("FF" + quien.color.slice(1).toUpperCase()); }
+      else if (turnoSinPersona(d, f, null)) { cel.value = "SIN ASIGNAR"; cel.fill = relleno("FFC62828"); cel.font = { bold: true, color: { argb: C.blanco } }; }
+    }
     if (turnoSinPersona(d, f)) for (const c of [K.con, K.est, K.hor]) { const cel = row.getCell(c); cel.fill = relleno("FFC62828"); cel.font = { bold: true, color: { argb: C.blanco } }; }   // turno sin persona
     // la franja del turno se pinta: percnota y carga con su color fijo; los demás turnos, con el color de su horario
     const cc = coloresConf();
