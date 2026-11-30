@@ -22,12 +22,14 @@ async function importarSorteo(file) {
     let hc = null;
     ws.getRow(1).eachCell((cel, c) => { if (SC.up(SC.valorCelda(cel.value)) === "HORARIOS") hc = c; });
     if (!hc) continue;
+    // si la columna anterior a HORARIOS es NOMBRE (exportado con la programación), el estado va entre paréntesis al final
+    const colNombre = SC.up(SC.valorCelda(ws.getRow(1).getCell(hc - 1).value) || "") === "NOMBRE";
     const filas = [];
     let vacias = 0;
     for (let r = 2; r <= ws.rowCount && vacias < 2; r++) {
       const row = ws.getRow(r);
       const txt = c => SC.norm(SC.valorCelda(row.getCell(c).value));
-      const consec = txt(hc - 2), estado = txt(hc - 1);
+      const consec = txt(hc - 2), estado = colNombre ? ((txt(hc - 1).match(/\(([^()]*)\)\s*$/) || [])[1] || "") : txt(hc - 1);
       let horario = row.getCell(hc).value;
       horario = horario instanceof Date || typeof horario === "number" ? SC.hhmm(SC.aMinutos(horario)) : txt(hc);
       const texto = {};
