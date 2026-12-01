@@ -247,6 +247,7 @@ function abrirRegistro(rec, dia = "RES") {
   APP.dia = /^\d+$/.test(dia) && !rec.vuelos[dia] ? "RES" : dia;
   render();
   refrescarClaves();
+  avisarVentanas(true);                                    // las otras ventanas pasan a la base que se abrió
 }
 /* ---------------- varias bases: selector de la barra ---------------- */
 async function refrescarClaves() {
@@ -288,8 +289,19 @@ const diaSemana = (mes, d) => { const [y, m] = mes.split("-"); return DIAS_SEM[n
 /* ---------------- validación con caché por render ---------------- */
 let cacheVal = {};
 // Validación del día d con caché: se calcula una vez por render con SC.validarDia.
+// La validación de un día se guarda mientras no cambie nada de lo que la decide: los vuelos (APP.verVuelos sube
+// cada vez que se recalculan), las filas del día y la configuración. Así abrir la Programación o el Resumen no
+// vuelve a validar los 30 días después de cada cambio, solo el que se tocó.
+const memoVal = {};
 function val(d) {
-  if (!cacheVal[d]) cacheVal[d] = SC.validarDia(vuelosDia(d), diaDe(d), cfg());
-  return cacheVal[d];
+  if (cacheVal[d]) return cacheVal[d];
+  return medir("validar día", () => {
+    const dia = diaDe(d), vs = vuelosDia(d);
+    const firma = `${APP.rec.clave}|${APP.ver ? "H" + (APP.ver.id || APP.ver.cuando || "") : ""}|${APP.verVuelos || 0}|${vs.length}|${JSON.stringify(cfg())}|${JSON.stringify(dia)}`;
+    const m = memoVal[d];
+    cacheVal[d] = m && m.firma === firma ? m.res : SC.validarDia(vs, dia, cfg());
+    memoVal[d] = { firma, res: cacheVal[d] };
+    return cacheVal[d];
+  });
 }
 

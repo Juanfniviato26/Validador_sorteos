@@ -14,7 +14,7 @@ with sync_playwright() as p:
     pg.click('#bArchivo'); pg.click('[data-acc="carpeta"]'); pg.wait_for_timeout(300); pg.click('#dlgPie button.prim'); pg.wait_for_timeout(1500)
     # el Excel del sorteo queda "abierto en Excel": escribirlo falla, pero el permiso sigue
     pg.evaluate("""()=>{const o=FileSystemFileHandle.prototype.createWritable; window.__o=o;
-      FileSystemFileHandle.prototype.createWritable=async function(...a){ if(this.name.endsWith('_PROYECCION.xlsx')) throw new DOMException('locked','NoModificationAllowedError'); return o.apply(this,a); }}""")
+      FileSystemFileHandle.prototype.createWritable=async function(...a){ if(this.name.startsWith('SORTEO_')) throw new DOMException('locked','NoModificationAllowedError'); return o.apply(this,a); }}""")
     pg.click('[data-dia="05"]'); pg.wait_for_timeout(200)
     el = pg.locator('.fila[data-r="0"] input[data-campo="horario"]'); el.fill('05:00 A 13:00'); el.press('Enter')
     pg.wait_for_timeout(33000)

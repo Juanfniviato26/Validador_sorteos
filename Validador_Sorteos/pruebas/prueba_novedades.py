@@ -32,11 +32,14 @@ with sync_playwright() as p:
       atraso:vs.filter(v=>v.cambio).map(v=>v.codigo+' '+v.etdTxt),asig:__APP.rec.dias['05'].filas.flatMap(f=>f.asig).filter(a=>a.fid.includes(String(__APP.rec.vuelos['05'].filter(v=>v.cambio)[0].vuelo))).length}}""")
     print('  aplicado:', st)
     assert st['nuevo'] and st['canc'] and st['atraso'] and st['asig'] == 0
+    org = V("()=>{const v=__APP.rec.vuelos['05'].find(v=>v.cancelado);return [v.cancelado.archivo,!!v.cancelado.aplicado,__APP.rec.vuelos['05'].find(v=>v.cambio).cambio.archivo]}")
+    print('  archivo guardado en el vuelo:', org); assert org == ['nov_wingo.xlsx', True, 'nov_wingo.xlsx']
     nuevoPend = V("()=>{const n=__APP.rec.vuelos['05'].find(v=>v.novedad==='NUEVO');return __acciones.val('05').pendientes.filter(p=>p.fid===n.id).length}")
     print('  nuevo queda por asignar:', nuevoPend); assert nuevoPend > 0
     pg.click('[data-dia="05"]'); pg.wait_for_timeout(300)
     print('  marcas en el día:', pg.locator('#tVuelos .tag-nov').all_inner_texts()); pg.screenshot(path=os.path.join(SAL, 'nov_dia05.png'))
     assert pg.locator('tr.v-nuevo').count() == 1 and pg.locator('tr.v-cancelado').count() == 1
+    tc = pg.locator('tr.v-cancelado .tag-nov.cancelado').get_attribute('title'); print('  aviso del cancelado:', tc); assert 'nov_wingo.xlsx' in tc
     # sobrevive a recargar
     pg.reload(); pg.wait_for_timeout(2500)
     print('  tras recargar:', V("()=>__APP.rec.vuelos['05'].filter(v=>v.novedad||v.cancelado||v.cambio).length")); assert V("()=>__APP.rec.vuelos['05'].filter(v=>v.novedad||v.cancelado||v.cambio).length") == 3
@@ -108,6 +111,13 @@ with sync_playwright() as p:
     pg.select_option('#selTrCiudad', 'CLO'); pg.wait_for_timeout(400); ciu = set(pg.locator('.t-xls tbody td:nth-child(8)').all_inner_texts()); print('  filtro CLO:', ciu); assert ciu == {'CLO'}
     pg.select_option('#selTrCiudad', 'TODAS'); pg.wait_for_timeout(300)
     pg.fill('#busqTr', '4004'); pg.wait_for_timeout(700); print('  buscar 4004:', pg.locator('.t-xls tbody tr').count()); assert pg.locator('.t-xls tbody tr').count() == 1
+    pg.fill('#busqTr', ''); pg.wait_for_timeout(700); todas = pg.locator('.t-xls tbody tr').count()
+    pg.fill('#trDesde', '2026-10-06'); pg.wait_for_timeout(400)
+    fs = set(pg.locator('.t-xls tbody td:nth-child(1)').all_inner_texts()); print('  desde el 6/10:', pg.locator('.t-xls tbody tr').count(), 'de', todas, fs); assert fs == {'2026/10/06'}
+    pg.fill('#trHasta', '2026-10-06'); pg.fill('#trDesde', '2026-10-05'); pg.wait_for_timeout(400)
+    with pg.expect_download() as dl: pg.click('#bExcelTr')
+    print('  5 a 6/10:', pg.locator('.t-xls tbody tr').count(), '| excel', dl.value.suggested_filename); assert '20261005-20261006' in dl.value.suggested_filename
+    pg.click('#trSinFechas'); pg.wait_for_timeout(400); assert pg.locator('.t-xls tbody tr').count() == todas
     # itinerario con buscador
     pg.click('[data-dia="ITI"]'); pg.wait_for_timeout(500)
     tot = pg.locator('#tIti tr').count(); pg.fill('#busqI', 'wingo 5/10'); pg.wait_for_timeout(200)

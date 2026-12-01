@@ -39,6 +39,7 @@ function menus() {
       expBases: () => !sinRec() && exportarBases(),
       armar: () => !sinRec() && armarMes(),
       carpeta: () => elegirCarpeta(),
+      rendimiento: () => verRendimiento(),
       generar: () => { APP.dia = "GEN"; render(); },
     })[acc]();
   });
@@ -55,14 +56,20 @@ function menus() {
 }
 
 menus();
-$("#main").innerHTML = `<p style="padding:40px;color:var(--suave)">Abriendo lo último que trabajaste…</p>`;
-cargarReglas().then(cargarCarpeta).then(cargarCarpetaManning).then(refrescarClaves).then(abrirUltimo);
+$("#bVentana").onclick = abrirVentana;
+if (VENTANA.P) setTimeout(iniciarVentanaHija);            // otra ventana: usa los datos de la original, no arranca sola
+else {
+  window.__VS = { APP, guardar, guardarReglas, refrescarDesde, abrirVentana, origen: null, get hijas() { return VENTANA.hijas; } };
+  $("#main").innerHTML = `<p style="padding:40px;color:var(--suave)">Abriendo lo último que trabajaste…</p>`;
+  cargarReglas().then(cargarCarpeta).then(cargarCarpetaManning).then(refrescarClaves).then(abrirUltimo).then(pedirCarpetaGeneral);
+}
 // al cerrar o cambiar de pestaña, guardar lo pendiente sin esperar los 700 ms
-const guardarYa = () => { if (APP.rec && tGuardar) { clearTimeout(tGuardar); tGuardar = null; guardar(true); } if (APP.rec) respaldoCarpeta(APP.rec, true); };
+const guardarYa = () => { if (VENTANA.P) return; if (APP.rec && tGuardar) { clearTimeout(tGuardar); tGuardar = null; guardar(true); } if (APP.rec) respaldoCarpeta(APP.rec, true); };
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") guardarYa(); });
 addEventListener("pagehide", guardarYa);
+addEventListener("pagehide", cerrarVentanasHijas);
 addEventListener("beforeunload", guardarYa);
 window.__APP = APP;            // para pruebas
-window.__prog = { tiposDe, restriccionesTodas, violaRestr, editarRestriccion, datosCobertura, palabrasProg, leerCurso, libroProg, modeloOptimo, ubicarOptimo, esPercP, validarProg, ubicarPersonas, personas, celda, ponerCelda, infoCelda, columnasProg, tiempos, noCumple, evaluar, requisitos, importarProgExcel, grupoATipos, habilitacionesACursos, importarPersonal, exportarPersonal, codigoBase };
+window.__prog = { calcularDescansos, cfgDescansos, guardarCfgDescansos, tiposDe, restriccionesTodas, violaRestr, editarRestriccion, datosCobertura, palabrasProg, leerCurso, libroProg, modeloOptimo, ubicarOptimo, esPercP, validarProg, ubicarPersonas, personas, celda, ponerCelda, infoCelda, columnasProg, tiempos, noCumple, evaluar, requisitos, importarProgExcel, grupoATipos, habilitacionesACursos, importarPersonal, exportarPersonal, codigoBase };
 window.__comp = { LECTORES, calcularTransitos, compararNovedad, leerLibro };
-window.__acciones = { hojaDia, turnoSinPersona, irAFicha, marcarAvance, ampliarHorario, fijosBase, editorGrupos, gruposBase, porqueTurno, grupoATipos, juntarPartidos, tramoDe, modeloAuto, modeloColumnas, cadenasDeColumnas, turnosCfg, cadenasDeSolucion, costoCadenas, entradaTurno, leerHorario: SC.leerHorario, resolverHighs, ubicarVuelosDia, piezasAuto, puedeSeguir, generarDesdeArchivo, unidadesGen, libroManning, cargarManning, importarSorteo, exportar, exportarBases, congelar, abrirRegistro, cambio, diaDe, val, aplicarFijos, CARPETA };
+window.__acciones = { libroSorteo, exportar, autoExcel, guardarNovedadesMes, fechaCopa, ajustarPosicion, limpiarAjustes, tarjetaVuelo, posEnSorteo, hojaDia, turnoSinPersona, irAFicha, marcarAvance, ampliarHorario, fijosBase, editorGrupos, gruposBase, porqueTurno, grupoATipos, juntarPartidos, tramoDe, modeloAuto, modeloColumnas, cadenasDeColumnas, turnosCfg, cadenasDeSolucion, costoCadenas, entradaTurno, leerHorario: SC.leerHorario, resolverHighs, ubicarVuelosDia, piezasAuto, puedeSeguir, generarDesdeArchivo, unidadesGen, libroManning, cargarManning, importarSorteo, exportar, exportarBases, congelar, abrirRegistro, cambio, diaDe, val, aplicarFijos, CARPETA };

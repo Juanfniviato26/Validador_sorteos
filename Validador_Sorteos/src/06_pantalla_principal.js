@@ -12,6 +12,7 @@
 let tSesion = null, ultSesion = "";
 // Anota qué proyección y qué día están abiertos, para reabrirlos al volver a abrir el archivo.
 function recordarSesion() {
+  if (VENTANA.P) return;                                   // solo la ventana original recuerda dónde ibas
   const v = APP.rec && !APP.ver ? `${APP.rec.clave}|${APP.dia}` : "";
   if (v === ultSesion) return;
   ultSesion = v; clearTimeout(tSesion);
@@ -35,7 +36,18 @@ async function abrirUltimo() {
 }
 // Redibuja toda la pantalla según APP.dia: inicio, Generar manning, Resumen, Reglas, Programación o un día.
 function render() {
+  const t0 = performance.now();
+  try { renderInterno(); } finally { anotarMedida("pintar " + nombrePantalla(APP.dia), performance.now() - t0); }
+}
+const nombrePantalla = d => ({ RES: "Resumen del mes", REG: "Ficha de la base", PROG: "Programación", NOV: "Novedades", ITI: "Itinerario", TRA: "Tránsitos", GEN: "Generar manning" })[d] || (/^\d+$/.test(d || "") ? "un día del sorteo" : "inicio");
+function renderInterno() {
   cacheVal = {};
+  // Si se vuelve a pintar el mismo día (por un cambio), el sorteo queda donde estabas: misma hora y misma fila.
+  // Solo al cambiar de día (o cuando alguien ya guardó otra posición) se empieza desde el inicio.
+  const tPrev = $("#tablero");
+  if (!APP.scroll && tPrev && APP.dia === APP.diaPintado && APP.rec && APP.rec.clave === APP.recPintado) APP.scroll = { x: tPrev.scrollLeft, y: tPrev.scrollTop };
+  APP.diaPintado = APP.dia; APP.recPintado = APP.rec && APP.rec.clave;
+  if (/^\d+$/.test(APP.dia || "")) APP.diaSorteo = APP.dia;     // último día del sorteo abierto (para Nueva ventana)
   recordarSesion();
   const main = $("#main");
   $("#bDeshacer").disabled = !APP.undo.length || soloLectura();
@@ -56,7 +68,7 @@ function renderInicio() {
       <button class="btn prim" id="bCargarIni">Escoger archivo</button></div>
     <p style="margin:12px 0 0">¿Todavía no tienes el manning? <button class="btn claro" id="bGenIni">Generar manning desde el consolidado de vuelos</button></p>
     <h3 style="font-size:16px;margin:24px 0 6px">Proyecciones guardadas en este navegador</h3>
-    <p class="sub" style="color:var(--suave);margin:0 0 6px">Tu trabajo se guarda solo en este computador, aunque cierres el archivo o lo apagues. Ojo: se pierde si borras el historial del navegador o abres el archivo en otro navegador. Para tener una copia en OneDrive, usa Archivo → Carpeta de trabajo.</p>
+    <p class="sub" style="color:var(--suave);margin:0 0 6px">Tu trabajo se guarda solo en este computador, aunque cierres el archivo o lo apagues. Ojo: se pierde si borras el historial del navegador o abres el archivo en otro navegador. Para tener una copia en OneDrive, usa Archivo → Carpeta general.</p>
     <ul class="guardados" id="lGuardados"><li style="color:var(--suave)">Buscando…</li></ul>
   </section>`;
   $("#bCargarIni").onclick = () => $("#fManning").click();
@@ -248,8 +260,8 @@ function renderItinerario(main) {
     const v = val(d), fecha = new Date(Date.UTC(y, m - 1, +d));
     for (const x of [...(APP.rec.vuelos[d] || [])].sort((a, b) => (a.etd ?? 0) - (b.etd ?? 0))) {
       const i = v.infoV[x.id];
-      const nov = x.novedad === "NUEVO" ? `<span class="tag-nov nuevo">NUEVO</span>` : x.cancelado ? `<span class="tag-nov cancelado">CANCELADO</span>`
-        : x.cambio ? `<span class="tag-nov ${x.cambio.tipo === "ATRASO" ? "atraso" : "adelanto"}">${x.cambio.tipo} ${x.cambio.min}′</span>` : "";
+      const nov = x.novedad === "NUEVO" ? `<span class="tag-nov nuevo" title="${esc(textoOrigen(x.origenNov || { fuente: x.fuente }))}">NUEVO</span>` : x.cancelado ? `<span class="tag-nov cancelado" title="${esc(textoOrigen(x.cancelado))}">CANCELADO</span>`
+        : x.cambio ? `<span class="tag-nov ${x.cambio.tipo === "ATRASO" ? "atraso" : "adelanto"}" title="${esc(textoOrigen(x.cambio))}">${x.cambio.tipo} ${x.cambio.min}′</span>` : "";
       const tr = transitoDe(d, x);
       const buscar = [x.codigo, x.vuelo, x.proyecto, `${+d}/${m}`, `${d}/${String(m).padStart(2, "0")}`, `${d}/${String(m).padStart(2, "0")}/${y}`, `${y}-${String(m).padStart(2, "0")}-${d}`, DSEM[fecha.getUTCDay()]].join("|");
       filas.push(`<tr class="vuelo ${x.excluido ? "v-excl" : ""}" data-dia="${d}" data-fid="${esc(x.id)}" data-b="${esc("|" + SC.up(buscar).replace(/[\s-]+/g, "") + "|")}">

@@ -17,6 +17,7 @@
 // primero quita los charter que ya estaban y luego vuelve a poner los de rec.charters.
 function aplicarCharters(rec) {
   rec.charters ||= [];
+  if (!rec.conteoA) { for (const c of rec.charters) c.tramos = SC.migrarTramos(c.tramos); rec.conteoA = true; }   // esquemas de antes del 30/11/2026
   for (const d of Object.keys(rec.vuelos)) rec.vuelos[d] = rec.vuelos[d].filter(v => !v.charter);
   for (const c of rec.charters) {
     if (!rec.vuelos[c.dia]) continue;                       // día fuera del mes del manning

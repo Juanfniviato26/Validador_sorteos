@@ -1,14 +1,34 @@
 /* ══════════════════════════════════════════════════════════════════════════
-   CAPÍTULO 12 · Carpeta de trabajo
+   CAPÍTULO 12 · Carpeta general
    ──────────────────────────────────────────────────────────────────────────
    Guardar solo en una carpeta del computador (OneDrive): el respaldo .json cada 15 s y los Excel 30 s
-   después del último cambio.
+   después del último cambio. Orden de la carpeta general (desde el 30/11/2026):
+     CONFIGURACION_VALIDADOR.json · PERSONAL_TODAS_LAS_BASES.xlsx · Manning_Eficiencia/<MES>_<AÑO>/
+     <BASE>/RESPALDO_SORTEO_<UNIDAD>_<MES>.json · TRANSITOS_….xlsx
+     <BASE>/PROYECCION SORTEO <BASE>/SORTEO_<UNIDAD>_<MES>.xlsx          (uno por mes: se reescribe)
+     <BASE>/PROYECCION PROGRAMACION <BASE>/PROG_<UNIDAD>_<MES>.xlsx      (uno por mes: se reescribe)
+     <BASE>/NOVEDADES <BASE>/NOVEDADES_<UNIDAD>_<MES>.xlsx               (todas las aplicadas del mes)
+   El Excel del sorteo y el de la programación guardan el último rango de días exportado (rec.expSorteo,
+   rec.expProg) y se rehacen con ese rango después de cada cambio.
    Usa:  guardar() (4) y exportar (11).
    Deja: respaldoCarpeta(), autoExcel().
    ══════════════════════════════════════════════════════════════════════════ */
 
 /* ======================= CARPETA DE TRABAJO (OneDrive) ======================= */
 const CARPETA = { h: null, ok: false };
+// Subcarpetas de una base dentro de la carpeta general
+const carpetaSorteo = rec => `${rec.base}/PROYECCION SORTEO ${rec.base}`;
+const carpetaProg = rec => `${rec.base}/PROYECCION PROGRAMACION ${rec.base}`;
+const carpetaNov = rec => `${rec.base}/NOVEDADES ${rec.base}`;
+const nombreSorteo = rec => `SORTEO_${sufijoUnidad(rec)}_${rec.mes}.xlsx`;
+const nombreProg = rec => `PROG_${sufijoUnidad(rec)}_${rec.mes}.xlsx`;
+const nombreNov = rec => `NOVEDADES_${sufijoUnidad(rec)}_${rec.mes}.xlsx`;
+// Días del último rango exportado del sorteo (todo el mes si no hay o si ya no aplica)
+function diasExpSorteo(rec) {
+  const todos = diasDelMes(), e = rec.expSorteo && rec.expSorteo.dias;
+  const d = Array.isArray(e) ? e.filter(x => todos.includes(x)) : [];
+  return d.length ? d : todos;
+}
 // Al arrancar, recupera la carpeta de trabajo guardada y su permiso (si no hay permiso, lo pide al primer clic).
 async function cargarCarpeta() {
   try {
@@ -44,17 +64,25 @@ async function pedirPermiso() {
   if (CARPETA.ok) { toast("Carpeta reconectada: se guarda sola otra vez."); if (APP.rec) { respaldoCarpeta(APP.rec, true); autoExcel(APP.rec); } guardarReglas(); }
 }
 // Deja escoger la carpeta de trabajo (o desconectarla) y empieza a guardar ahí respaldo, Excel y configuración.
-async function elegirCarpeta() {
+async function elegirCarpeta(directo) {
   if (!window.showDirectoryPicker) {
-    await dialogo("Carpeta de trabajo", "<p>Este navegador no deja escoger una carpeta. Abre el archivo con Chrome o Edge.</p><p class=\"nota\">Mientras tanto, los Excel se descargan y puedes usar Archivo → Descargar respaldo.</p>", [{ t: "Entendido", prim: true }]);
+    await dialogo("Carpeta general", "<p>Este navegador no deja escoger una carpeta. Abre el archivo con Chrome o Edge.</p><p class=\"nota\">Mientras tanto, los Excel se descargan y puedes usar Archivo → Descargar respaldo.</p>", [{ t: "Entendido", prim: true }]);
     return;
   }
-  const html = `<p>Escoge una carpeta, por ejemplo una de OneDrive. La herramienta guarda ahí sola, en una carpeta por base:</p>
-    <ul style="margin:6px 0 10px 18px;padding:0"><li>los Excel del sorteo y de la programación,</li><li>una copia de seguridad de tu trabajo (archivo <b>RESPALDO_SORTEO…</b>) cada vez que cambias algo.</li></ul>
+  const html = `<p>Escoge una carpeta, por ejemplo una de OneDrive. La herramienta guarda ahí sola, con una carpeta por base:</p>
+    <pre class="arbol">Carpeta general
+├── CLO
+│   ├── PROYECCION SORTEO CLO        (el Excel del sorteo del mes)
+│   ├── PROYECCION PROGRAMACION CLO  (el Excel de la programación del mes)
+│   ├── NOVEDADES CLO                (las novedades aplicadas del mes)
+│   └── RESPALDO_SORTEO_….json       (copia de seguridad)
+├── BOG …
+└── Manning_Eficiencia               (Generar manning)</pre>
+    <p class="nota">Hay un solo Excel por mes de cada cosa: cuando exportas unos días, ese mismo archivo queda con esos días y se actualiza solo con cada cambio.</p>
     <p class="nota">Con esa copia puedes seguir trabajando en otro computador: Archivo → Cargar respaldo. Cada vez que abras la herramienta, haz clic en "Reconectar carpeta" para que siga guardando.</p>
     ${CARPETA.h ? `<p>Carpeta actual: <b>${esc(CARPETA.h.name)}</b></p>` : ""}`;
   const bot = [{ t: "Cancelar" }, ...(CARPETA.h ? [{ t: "Dejar de usar la carpeta" }] : []), { t: "Escoger carpeta", prim: true }];
-  const r = await dialogo("Carpeta de trabajo", html, bot);
+  const r = directo === true ? bot.length - 1 : await dialogo("Carpeta general", html, bot);
   if (r <= 0) return;
   if (CARPETA.h && r === 1) { CARPETA.h = null; CARPETA.ok = false; await DB.borrar("__carpeta__").catch(() => {}); pintarCarpeta(); toast("Los Excel se volverán a descargar."); return; }
   try {
@@ -65,7 +93,7 @@ async function elegirCarpeta() {
   pintarCarpeta();
   if (APP.rec) { respaldoCarpeta(APP.rec, true); autoExcel(APP.rec); }
   guardarReglas();
-  toast(`Carpeta de trabajo: ${CARPETA.h.name}. Desde ahora se guarda sola.`);
+  toast(`Carpeta general: ${CARPETA.h.name}. Desde ahora se guarda sola, con una carpeta por base.`);
 }
 // Escribe un archivo en la carpeta de trabajo. Si falla, distingue: sin permiso o carpeta movida -> desconecta;
 // archivo ocupado (abierto en Excel, OneDrive) -> sigue conectada, avisa y se reintenta. Devuelve true si escribió.
@@ -73,7 +101,8 @@ async function escribirEnCarpeta(sub, nombre, datos) {
   if (!CARPETA.h || !CARPETA.ok) return false;
   let w = null;
   try {
-    const dir = sub ? await CARPETA.h.getDirectoryHandle(sub, { create: true }) : CARPETA.h;
+    let dir = CARPETA.h;                                       // sub puede ser "CLO/PROYECCION SORTEO CLO"
+    for (const parte of String(sub || "").split("/").filter(Boolean)) dir = await dir.getDirectoryHandle(parte, { create: true });
     const fh = await dir.getFileHandle(nombre, { create: true });
     w = await fh.createWritable(); await w.write(datos); await w.close();
     if (CARPETA.ocupado && CARPETA.ocupado.nombre === nombre) { CARPETA.ocupado = null; pintarCarpeta(); }
@@ -109,9 +138,10 @@ function autoExcel(rec) {
     if (APP.rec !== rec || APP.ver) return;
     try {
       const hora = () => new Date().toLocaleTimeString("es-CO", { hour: "2-digit", minute: "2-digit" });
-      const ok1 = await escribirEnCarpeta(rec.base, `SORTEO_${sufijoUnidad(rec)}_${rec.mes}_PROYECCION.xlsx`, await libroSorteo(diasDelMes(), true));
+      const dias = diasExpSorteo(rec);
+      const ok1 = await escribirEnCarpeta(carpetaSorteo(rec), nombreSorteo(rec), await libroSorteo(dias, dias.length > 1));
       let ok2 = true;
-      if (rec.prog && personas(unidad(rec)).length) ok2 = await escribirEnCarpeta(rec.base, `PROG_${sufijoUnidad(rec)}_${rec.mes}.xlsx`, await libroProg());
+      if (rec.prog && personas(unidad(rec)).length) ok2 = await escribirEnCarpeta(carpetaProg(rec), nombreProg(rec), await libroProg(rec.expProg || null));
       if (ok1 && ok2) { CARPETA.ultimo = `Excel guardados en ${CARPETA.h.name}/${rec.base} a las ${hora()}`; pintarCarpeta(); }
       else if (CARPETA.ok) setTimeout(() => autoExcel(rec), 30000);   // archivo ocupado: otro intento en ~1 min
     } catch (e) { console.error(e); }
@@ -130,3 +160,13 @@ function respaldoCarpeta(rec, ya) {
   }, espera);
 }
 
+
+// Al abrir la herramienta sin carpeta general: la pide (el navegador solo abre el selector después de un clic).
+async function pedirCarpetaGeneral() {
+  if (VENTANA.P || CARPETA.h || !window.showDirectoryPicker || navigator.webdriver) return;   // (las pruebas automáticas no la piden)
+  try { if (sessionStorage.getItem("sinCarpeta")) return; } catch (e) {}
+  const r = await dialogo("Escoge tu carpeta general", `<p>La herramienta guarda sola los Excel del sorteo, de la programación, las novedades aplicadas, las copias de seguridad y los manning en una carpeta que tú escojas (por ejemplo en OneDrive), con una carpeta por base.</p>
+    <p class="nota">Si no la escoges, tu trabajo queda solo en este navegador y los Excel se descargan.</p>`, [{ t: "Ahora no" }, { t: "Escoger carpeta general", prim: true }]);
+  if (r !== 1) { try { sessionStorage.setItem("sinCarpeta", "1"); } catch (e) {} return; }
+  await elegirCarpeta(true);
+}

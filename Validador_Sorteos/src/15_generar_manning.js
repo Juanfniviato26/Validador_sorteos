@@ -58,9 +58,8 @@ async function generarDesdeArchivo(file) {
         v.mes = mes; v.base = base;
         const r = v.reglaIdx >= 0 ? rc.reglas[v.reglaIdx] : null;
         const segs = r ? SC.leerTramos(r.tramos).segs : [];
-        const lejos = segs.length ? Math.max(...segs.map(s => s.desde)) : 0;
         // la cobertura empieza antes de las 00:00: la parte del día anterior se corta y la fila va en naranja
-        v.diaAnterior = !!segs.length && v.etd !== null && Math.floor(v.etd / 15) - (Math.ceil(lejos / 15) - 1) < 0;
+        v.diaAnterior = !!segs.length && v.etd !== null && SC.primeraFranja(v.etd, segs) < 0;
         if (!r) v.need = new Array(SC.NF).fill(0);
         vuelos.push(v);
       }
@@ -165,12 +164,18 @@ async function permisoCarpetaManning() {
 }
 const sello = () => { const t = new Date(), p = n => String(n).padStart(2, "0"); return `${t.getFullYear()}-${p(t.getMonth() + 1)}-${p(t.getDate())}_${p(t.getHours())}${p(t.getMinutes())}`; };
 
+// Con carpeta general conectada, los manning van a <carpeta general>/Manning_Eficiencia (se crea si no está).
+async function carpetaManningGeneral() {
+  if (!CARPETA.h || !CARPETA.ok) return false;
+  try { CARPETA_M.h = await CARPETA.h.getDirectoryHandle("Manning_Eficiencia", { create: true }); CARPETA_M.ok = true; CARPETA_M.general = true; return true; }
+  catch (e) { console.error(e); return false; }
+}
 /* ---------- exportar ---------- */
 async function exportarManning() {
   const G = APP.gen; if (!G) return;
   const us = unidadesGen(G.vuelos).filter(u => !G.elegidos || G.elegidos.has(u.clave));
   if (!us.length) { toast("No hay libros marcados para exportar."); return; }
-  let usarCarpeta = CARPETA_M.h ? await permisoCarpetaManning() : false;
+  let usarCarpeta = (await carpetaManningGeneral()) || (CARPETA_M.h ? await permisoCarpetaManning() : false);
   if (!usarCarpeta) {
     const r = await dialogo("Carpeta de los manning", `<p>${CARPETA_M.h ? `No hay permiso para escribir en <b>${esc(CARPETA_M.h.name)}</b>.` : "Todavía no escogiste la carpeta <b>Manning_Eficiencia</b>."} Puedes escogerla ahora o descargar los ${us.length} libros uno por uno.</p>`,
       [{ t: "Cancelar" }, { t: "Descargar uno por uno" }, { t: "Escoger carpeta", prim: true }]);
@@ -261,10 +266,12 @@ function renderGen(main) {
     <span class="sub">Carga el consolidado de vuelos (FECHA, VUELO, PROYECTO, HORA ETD, ORIGEN, DESTINO). Se marcan las personas de cada vuelo con los esquemas de cada base y sale igual que con la macro.</span></div>
   <div class="gen-arriba">
     <div class="panel gen-p"><h3>1. Carpeta de los manning</h3>
-      ${CARPETA_M.h ? `<p><b>${esc(CARPETA_M.h.name)}</b>${CARPETA_M.ok ? " · conectada" : ` · <span class="malo">sin permiso: se pide al exportar</span>`}</p>
+      ${CARPETA.h ? `<p><b>${esc(CARPETA.h.name)} / Manning_Eficiencia</b>${CARPETA.ok ? " · dentro de tu carpeta general" : ` · <span class="malo">carpeta general sin conectar: haz clic en el botón rojo de arriba</span>`}</p>
+        <p class="nota">Cada exportación crea dentro la carpeta del mes (por ejemplo ${carpetaMes(new Date().toISOString().slice(0, 7))}). Si el mes ya tiene libros, los nuevos llevan _V_ con fecha y hora.</p>` :
+      CARPETA_M.h ? `<p><b>${esc(CARPETA_M.h.name)}</b>${CARPETA_M.ok ? " · conectada" : ` · <span class="malo">sin permiso: se pide al exportar</span>`}</p>
         <p class="nota">Cada exportación crea dentro la carpeta del mes (por ejemplo ${carpetaMes(new Date().toISOString().slice(0, 7))}). Si el mes ya tiene libros, los nuevos llevan _V_ con fecha y hora.</p>` :
         `<p class="nota">Escoge dónde guardar. Se crea la carpeta <b>Manning_Eficiencia</b> (o usa la que escojas si ya se llama así) y adentro una carpeta por mes.</p>`}
-      <button class="btn claro" id="bGenCarpeta">${CARPETA_M.h ? "Cambiar carpeta" : "Escoger carpeta"}</button></div>
+      ${CARPETA.h ? "" : `<button class="btn claro" id="bGenCarpeta">${CARPETA_M.h ? "Cambiar carpeta" : "Escoger carpeta"}</button>`}</div>
     <div class="panel gen-p"><h3>2. Consolidado de vuelos</h3>
       <div class="soltar" id="genSoltar"><p style="margin:0 0 8px">Arrastra aquí el Excel consolidado</p><button class="btn prim" id="bGenArchivo">Escoger archivo</button></div></div>
   </div>
@@ -281,7 +288,7 @@ function renderGen(main) {
 }
 // Conecta los botones de la pantalla Generar manning.
 function bindGen() {
-  $("#bGenCarpeta").onclick = () => elegirCarpetaManning();
+  if ($("#bGenCarpeta")) $("#bGenCarpeta").onclick = () => elegirCarpetaManning();
   $("#bGenArchivo").onclick = () => $("#fGen").click();
   const z = $("#genSoltar");
   z.ondragover = e => { e.preventDefault(); z.classList.add("sobre"); };
