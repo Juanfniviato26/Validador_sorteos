@@ -236,10 +236,12 @@ async function exportar(todos) {
   toast("Generando el Excel…");
   await new Promise(r => setTimeout(r, 30));
   const buf = await libroSorteo(dias, todos === true || dias.length > 1);
-  const tipo = APP.ver ? "HISTORIAL" : "PROYECCION";
-  const sufijo = todos === true ? "" : dias.length === 1 ? "_dia" + dias[0] : `_dias${dias[0]}-${dias[dias.length - 1]}_${dias.length}d`;
-  const nombre = `SORTEO_${sufijoUnidad()}_${APP.rec.mes}${sufijo}_${tipo}.xlsx`;
-  return entregar(buf, nombre, APP.rec.base, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+  // Proyección: un solo archivo por mes que queda con este rango de días y se rehace solo con cada cambio.
+  // Una copia del historial sale aparte, en la carpeta de la base, y no cambia el rango de la proyección.
+  if (APP.ver) return entregar(buf, `SORTEO_${sufijoUnidad()}_${APP.rec.mes}_HISTORIAL.xlsx`, APP.rec.base, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+  APP.rec.expSorteo = { dias: todos === true ? null : dias.slice() };
+  guardar();
+  return entregar(buf, nombreSorteo(APP.rec), carpetaSorteo(APP.rec), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
 }
 // Exporta solo los días que elijas (casillas, todos/ninguno o un rango). El RESUMEN incluye solo esos días.
 async function exportarDias() {
@@ -272,8 +274,11 @@ async function libroSorteo(dias, conResumen) {
   wb.creator = "Validador de sorteos";
   if (conResumen) hojaResumen(wb, dias);
   const colores = coloresTurnos(dias);
-  for (const d of dias) hojaDia(wb, d, colores);
-  return wb.xlsx.writeBuffer();
+  const t0 = performance.now();
+  for (const d of dias) { hojaDia(wb, d, colores); await new Promise(r => setTimeout(r, 0)); }   // una hoja a la vez: la pantalla no se congela
+  const buf = await wb.xlsx.writeBuffer();
+  anotarMedida("armar Excel del sorteo (" + dias.length + " días)", performance.now() - t0);
+  return buf;
 }
 // guarda en la carpeta de trabajo (BASE/archivo) o, si no hay carpeta, descarga
 async function entregar(datos, nombre, sub, tipo, silencio) {
@@ -290,7 +295,7 @@ async function exportarBases() {
   const html = `<p>Sale un Excel por cada base (o grupo) con todo ${esc(nombreMes(mes))}: un resumen y una hoja por día.</p>
     <div id="expLista" style="border:1px solid var(--linea);border-radius:4px;padding:6px 8px;max-height:260px;overflow:auto">${claves.map(k =>
       `<label class="fila-f" style="padding:2px 0"><input type="checkbox" value="${esc(k)}" checked> <b>${esc(nombreUnidad(k))}</b></label>`).join("")}</div>
-    <p class="nota">${CARPETA.ok ? `Se guardan en la carpeta <b>${esc(CARPETA.h.name)}</b>, una subcarpeta por base.` : "Se descargan uno por uno; el navegador puede pedirte permiso para descargar varios archivos. Con una carpeta de trabajo se guardan directo, una subcarpeta por base."}</p>`;
+    <p class="nota">${CARPETA.ok ? `Se guardan en la carpeta <b>${esc(CARPETA.h.name)}</b>, en PROYECCION SORTEO de cada base, y desde ahí se actualizan solos con el mes completo.` : "Se descargan uno por uno; el navegador puede pedirte permiso para descargar varios archivos. Con una carpeta general se guardan directo, en la carpeta de cada base."}</p>`;
   if (await dialogo("Exportar el mes de varias bases", html, [{ t: "Cancelar" }, { t: "Exportar", prim: true }]) !== 1) return;
   const elegidas = [...$("#expLista").querySelectorAll("input:checked")].map(c => c.value);
   if (!elegidas.length) { toast("No marcaste ninguna base."); return; }

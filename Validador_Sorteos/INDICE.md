@@ -39,6 +39,9 @@ Se carga el **manning** del mes (5); el **núcleo** convierte cada vuelo en posi
 | 20 | `20_menus_y_arranque.js` | Los menús y lo que pasa al abrir el archivo. |
 | 21 | `21_cobertura_y_descansos.js` | Pestaña Cobertura de la programación, resumen de descansos insuficientes y sus hojas del Excel. |
 | 22 | `22_restricciones.js` | Pestaña Restricciones: condiciones por persona que la asignación automática respeta y que a mano solo avisan. |
+| 23 | `23_filtros_y_copiar.js` | La plantilla como Excel: selección de varias personas y días, filtro por día, copiar/cortar/pegar (también con Excel), Supr y limpiar turnos borrados del sorteo. |
+| 24 | `24_nueva_ventana.js` | Nueva ventana: otra ventana que usa los mismos datos en memoria que la original (como Vista → Nueva ventana en Excel). |
+| 25 | `25_descansos_automaticos.js` | Descansos automáticos: ciclo por grupo (4x2 percnota, 6x1 el resto), días sin descanso por grupo, cupo desde la Cobertura, adelantar o correr, y recálculo de la fila al poner un D a mano. |
 
 ## Convenciones
 

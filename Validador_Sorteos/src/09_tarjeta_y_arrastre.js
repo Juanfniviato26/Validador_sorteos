@@ -7,6 +7,78 @@
    Deja: La interacción del sorteo.
    ══════════════════════════════════════════════════════════════════════════ */
 
+/* ------------------- cuadritos por posición ------------------- */
+// Cada posición de un vuelo se puede alargar o recortar por su cuenta, de a 15 min antes o después, solo mientras
+// esté ubicada en el sorteo. Se guarda en rec.ajustes["día|vuelo|posición"] = { antes, despues } (en cuadritos;
+// negativo = quitar). Si la posición sale del sorteo, el ajuste se borra y vuelve a su esquema.
+const claveAjuste = (d, v, k) => `${d}|${claveV(v)}|${k}`;
+// ¿Esa posición está puesta en alguna fila del día?
+const posEnSorteo = (d, fid, k) => ((APP.rec.dias[d] || {}).filas || []).some(f => (f.asig || []).some(a => a.fid === fid && a.k === k));
+// Pone los ajustes en los vuelos: guarda el esquema sin ajustar (needBase) y recalcula las personas por franja.
+function aplicarAjustesPosicion(rec) {
+  const aj = rec.ajustes || {};
+  for (const [d, lista] of Object.entries(rec.vuelos)) for (const v of lista) {
+    delete v.needBase; delete v.ajPiezas;
+    const pref = `${d}|${claveV(v)}|`, mios = Object.entries(aj).filter(([k2]) => k2.startsWith(pref));
+    if (!mios.length) continue;
+    v.ajPiezas = Object.fromEntries(mios.map(([k2, a]) => [+k2.slice(pref.length), a]));
+    v.needBase = v.need.slice();
+    v.need = SC.needDePiezas(v);
+  }
+}
+// Borra los ajustes de las posiciones del día d que ya no están en el sorteo. Devuelve true si borró alguno.
+function limpiarAjustes(d) {
+  const aj = APP.rec.ajustes; if (!aj) return false;
+  let quito = false;
+  for (const k2 of Object.keys(aj)) {
+    if (!k2.startsWith(d + "|")) continue;
+    const [, , k] = k2.split("|");
+    const v = (APP.rec.vuelos[d] || []).find(x => k2 === claveAjuste(d, x, +k));
+    if (!v || !posEnSorteo(d, v.id, +k)) { delete aj[k2]; quito = true; }
+  }
+  return quito;
+}
+const txtCuad = n => (n ? `${n > 0 ? "+" : "−"}${Math.abs(n) * 15} min` : "0");
+// Fila "Cuadritos" de la tarjeta: − / + antes y después de esta posición
+function htmlAjustePosicion(d, fl, k) {
+  if (!posEnSorteo(d, fl.id, k)) return `<dt>Cuadritos</dt><dd><small>Ubica esta posición en el sorteo para agregarle o quitarle cuadritos de 15 min.</small></dd>`;
+  const a = (APP.rec.ajustes || {})[claveAjuste(d, fl, k)] || {};
+  const b = (lado, n, t) => `<button class="btn claro mini" data-aj="${lado}|${n}" title="${t}">${n > 0 ? "+" : "−"}</button>`;
+  return `<dt>Cuadritos</dt><dd class="tv-aj">Antes ${b("antes", -1, "Quitar 15 min al inicio de esta posición")}<b class="num">${txtCuad(a.antes || 0)}</b>${b("antes", 1, "Agregar 15 min antes del inicio de esta posición")}
+    · Después ${b("despues", -1, "Quitar 15 min al final de esta posición")}<b class="num">${txtCuad(a.despues || 0)}</b>${b("despues", 1, "Agregar 15 min después del final de esta posición")}
+    ${a.antes || a.despues ? `<br><a href="#" data-aj="volver">Volver al esquema</a>` : ""}<br><small>Solo esta posición. Si la quitas del sorteo, vuelve a su esquema.</small></dd>`;
+}
+// Suma o resta un cuadrito a un lado de la posición (o la devuelve al esquema) y recalcula el turno de su fila.
+function ajustarPosicion(d, fid, k, que) {
+  if (soloLectura()) return;
+  const rec = APP.rec, v = (rec.vuelos[d] || []).find(x => x.id === fid); if (!v) return;
+  if (!posEnSorteo(d, fid, k)) { toast("Primero ubica esta posición en el sorteo."); return; }
+  rec.ajustes ||= {};
+  const key = claveAjuste(d, v, k), a = Object.assign({ antes: 0, despues: 0 }, rec.ajustes[key]);
+  if (que === "volver") { a.antes = 0; a.despues = 0; }
+  else {
+    const [lado, n] = que.split("|");
+    const base = SC.piezas(Object.assign({}, v, { ajPiezas: null })).find(p => p.k === k); if (!base) return;
+    const largo = base.fin - base.ini + 1;
+    const nuevo = (a[lado] || 0) + +n;
+    const otro = lado === "antes" ? a.despues : a.antes;
+    if (largo + nuevo + otro < 1) { toast("La posición no puede quedar sin cuadritos."); return; }
+    if (lado === "antes" && base.ini - nuevo < 0) { toast("No se puede alargar antes de las 00:00."); return; }
+    if (lado === "despues" && base.fin + nuevo > SC.NF - 1) { toast("No se puede alargar después de las 23:45."); return; }
+    a[lado] = nuevo;
+  }
+  APP.undo.push({ todo: { charters: clon(rec.charters || []), dias: clon(rec.dias), dia: APP.dia }, novedades: clon(rec.novedades || []), transitos: clon(rec.transitos || {}), ajustes: clon(rec.ajustes) });
+  if (APP.undo.length > 60) APP.undo.shift();
+  if (a.antes || a.despues) rec.ajustes[key] = a; else delete rec.ajustes[key];
+  aplicarReglas(); cacheVal = {};
+  // la fila con horario escrito a mano se amplía si la posición ahora se sale (las automáticas se recalculan solas)
+  const fila = diaDe(d, rec.dias).filas.find(f => (f.asig || []).some(x => x.fid === fid && x.k === k));
+  if (fila && fila.horario && !fila.horAuto && !fila.fijo) ampliarHorario(d, fila, fid, k);
+  autoHorarios(d, diaDe(d, rec.dias));
+  if (siguiente(d)) sincronizarAnterior(siguiente(d));
+  guardar(); render();
+}
+
 /* ---------------------------- tarjeta del vuelo ---------------------------- */
 function cerrarTarjeta() { document.querySelectorAll(".tarjeta-v").forEach(x => x.remove()); }
 // Tarjeta flotante con destino, ETD y esquema de un vuelo al hacer clic en su pieza.
@@ -30,9 +102,10 @@ function tarjetaVuelo(d, fid, k, fila, x, y) {
       <dt>Hora de salida</dt><dd class="num">${esc(fl.etdTxt || "—")}</dd>
       <dt>Esquema</dt><dd>${esquema}</dd>
       ${p ? `<dt>Esta posición</dt><dd class="num">${k} de ${info.reqMax ?? "—"} · ${SC.hhmm(p.ini * 15)}–${SC.hhmm(p.fin * 15 + 15)}${fila !== null && fila !== undefined ? ` · fila ${fila + 1}` : " · sin asignar"}</dd>` : ""}
+      ${p && !soloLectura() && !fl.cancelado ? htmlAjustePosicion(d, fl, k) : ""}
       <dt>Validación</dt><dd class="${info.ok ? "tv-ok" : "tv-mal"}">${esc(info.estado || "")}${info.reqMax ? ` <small class="num">(${info.cob}/${info.reqMax})</small>` : ""}</dd>
-      ${fl.cambio ? `<dt>Novedad</dt><dd>${esc(fl.cambio.tipo)} ${fl.cambio.min} min (antes ${esc(fl.cambio.antes)})</dd>` : fl.novedad === "NUEVO" ? `<dt>Novedad</dt><dd>Vuelo nuevo de la actualización</dd>` : fl.cancelado ? `<dt>Novedad</dt><dd class="tv-mal">Cancelado en la actualización</dd>` : ""}
-      ${tr ? `<dt>Tránsito</dt><dd>${SC.hhmm(tr.min)} desde ${esc(tr.llega)} · llega ${SC.hhmm(tr.desde)}<br>
+      ${fl.cambio ? `<dt>Novedad</dt><dd>${esc(fl.cambio.tipo)} ${fl.cambio.min} min (antes ${esc(fl.cambio.antes)})<br><small>${esc(textoOrigen(fl.cambio))}</small></dd>` : fl.novedad === "NUEVO" ? `<dt>Novedad</dt><dd>Vuelo nuevo<br><small>${esc(textoOrigen(fl.origenNov || { fuente: fl.fuente }))}</small></dd>` : fl.cancelado ? `<dt>Novedad</dt><dd class="tv-mal">Cancelado<br><small>${esc(textoOrigen(fl.cancelado))}</small></dd>` : ""}
+      ${tr ? `<dt>Tránsito</dt><dd>${SC.hhmm(tr.min)} desde ${esc(tr.llega)} · llega ${SC.hhmm(tr.desde)}${tr.archivo ? `<br><small>Archivo: ${esc(tr.archivo)}</small>` : ""}<br>
         <span class="tv-cuad">${tr.extra ? `+${tr.extra * 15} min antes` : "sin cuadritos agregados"}
         ${soloLectura() ? "" : `<button class="btn claro" data-cuad="-1" ${tr.extra ? "" : "disabled"} title="Quitar un cuadrito de 15 min">−</button><button class="btn prim" data-cuad="1" title="Agregar un cuadrito de 15 min antes, en todas las posiciones">+ cuadrito</button>`}</span></dd>` : ""}
     </dl>`;
@@ -42,6 +115,7 @@ function tarjetaVuelo(d, fid, k, fila, x, y) {
   t.style.top = Math.max(8, y + 14 + h > innerHeight ? y - h - 10 : y + 14) + "px";
   t.querySelector("button").onclick = cerrarTarjeta;
   t.querySelectorAll("[data-cuad]").forEach(b => b.onclick = () => { cerrarTarjeta(); cuadritoTransito(d, fid, +b.dataset.cuad); tarjetaVuelo(d, fid, k, fila, x, y); });
+  t.querySelectorAll("[data-aj]").forEach(b => b.onclick = ev => { ev.preventDefault(); cerrarTarjeta(); ajustarPosicion(d, fid, k, b.dataset.aj); tarjetaVuelo(d, fid, k, fila, x, y); });
   setTimeout(() => document.addEventListener("pointerdown", function fuera(ev) {
     if (!t.contains(ev.target)) { t.remove(); document.removeEventListener("pointerdown", fuera); }
   }), 0);
@@ -57,6 +131,10 @@ function bindDia(d) {
     guardarScroll(); render();
     if (fl) { const p = SC.piezas(fl)[0]; if (p) $("#tablero").scrollLeft = Math.max(0, p.ini * ANCHO_CUADRITO - 200); }
   };
+  document.querySelectorAll("[data-fidnov]").forEach(x => x.onclick = () => {    // novedades del día: resalta el vuelo
+    APP.marcado = x.dataset.fidnov; guardarScroll(); render();
+    const tr = document.querySelector(`#tVuelos tr[data-fid="${CSS.escape(x.dataset.fidnov)}"]`); if (tr) tr.scrollIntoView({ block: "nearest" });
+  });
   $("#bCharter").onclick = () => editarCharter(null, d);
   document.querySelectorAll("[data-charter]").forEach(b => b.onclick = ev => { ev.preventDefault(); editarCharter(b.dataset.charter, d); });
   $("#bMasFilas").onclick = () => cambio(d, dia => { dia.filasDia = dia.filas.length + 5; ordenarDia(dia); });
@@ -215,7 +293,7 @@ function arrastrar(e, d, fid, k, origen) {
     if (destino.r === origen) return;
     const dia = diaDe(d);
     const fjD = dia.filas[destino.r].fijo;
-    if (fjD && !SC.cubreFijo(fjD, fl.proyecto)) { toast(`La fila ${destino.r + 1} es ${fjD.etiqueta}: solo lleva posiciones de ${fjD.cubre || "ningún proyecto"}. Cámbialo en Ficha de la base → Puestos fijos.`); return; }
+    if (fjD && !SC.cubreFijo(fjD, fl.proyecto)) { toast(`La fila ${destino.r + 1} es ${fjD.etiqueta}: ${fjD.cubre === "-" ? "no recibe vuelos" : "solo lleva posiciones de " + (fjD.cubre || "ningún proyecto")}. Cámbialo en Ficha de la base → Puestos fijos.`); return; }
     if (dia.filas[destino.r].asig.some(a => a.fid === fid)) { toast(`La fila ${destino.r + 1} ya tiene una posición del ${fl.codigo}.`); return; }
     let ampliado = null;
     cambio(d, dd => {
@@ -258,7 +336,7 @@ function ubicarEscrito(d, r, t) {
   const vs = vuelosDia(d).filter(v => v.num === nums[0]);
   if (!vs.length) return false;
   const dia = diaDe(d), fila = dia.filas[r];
-  if (fila.fijo && !SC.cubreFijo(fila.fijo, vs[0].proyecto)) { toast(`La fila ${r + 1} es ${fila.fijo.etiqueta}: solo lleva posiciones de ${fila.fijo.cubre || "ningún proyecto"}.`); return true; }
+  if (fila.fijo && !SC.cubreFijo(fila.fijo, vs[0].proyecto)) { toast(`La fila ${r + 1} es ${fila.fijo.etiqueta}: ${fila.fijo.cubre === "-" ? "no recibe vuelos" : "solo lleva posiciones de " + (fila.fijo.cubre || "ningún proyecto")}.`); return true; }
   const v = val(d);
   for (const fl of vs) {
     if (fila.asig.some(x => x.fid === fl.id)) continue;

@@ -11,7 +11,10 @@
 let tGuardar = null;
 // Guarda la proyección en IndexedDB (0,7 s después del último cambio, o ya si inmediato) y programa las copias en la carpeta.
 function guardar(inmediato) {
+  if (VENTANA.P) { VENTANA.P.origen = window; return VENTANA.P.guardar(inmediato); }   // otra ventana: guarda la original
   if (!APP.rec) return;
+  recortarDeshacer();
+  avisarVentanas();
   clearTimeout(tGuardar);
   const f = async () => {
     APP.rec.actualizado = new Date().toISOString();
@@ -29,6 +32,7 @@ function cambio(d, fn) {
   APP.undo.push({ d, dia: clon(diaDe(d, APP.rec.dias)), sig: siguiente(d) ? clon(diaDe(siguiente(d), APP.rec.dias)) : null });
   if (APP.undo.length > 60) APP.undo.shift();
   fn(diaDe(d, APP.rec.dias));
+  if (limpiarAjustes(d)) { aplicarReglas(); cacheVal = {}; }   // posición que salió del sorteo: vuelve a su esquema
   autoHorarios(d, diaDe(d, APP.rec.dias));
   if (siguiente(d)) sincronizarAnterior(siguiente(d));
   guardar(); render();
@@ -124,7 +128,7 @@ function deshacer() {
   if (!u) return;
   if (u.prog) { APP.rec.prog = u.prog; APP.dia = "PROG"; guardar(); render(); return; }
   if (u.reglas) { APP.reglas = u.reglas; APP.dia = "PROG"; guardarReglas(); render(); return; }
-  if (u.todo) { APP.rec.charters = u.todo.charters; APP.rec.dias = u.todo.dias; if (u.novedades) APP.rec.novedades = u.novedades; if (u.transitos) APP.rec.transitos = u.transitos; prepararRegistro(APP.rec); APP.dia = u.todo.dia; cacheVal = {}; guardar(); render(); return; }
+  if (u.todo) { APP.rec.charters = u.todo.charters; APP.rec.dias = u.todo.dias; if (u.novedades) APP.rec.novedades = u.novedades; if (u.transitos) APP.rec.transitos = u.transitos; if (u.ajustes) APP.rec.ajustes = u.ajustes; prepararRegistro(APP.rec); APP.dia = u.todo.dia; cacheVal = {}; guardar(); render(); return; }
   APP.rec.dias[u.d] = u.dia;
   if (u.sig && siguiente(u.d)) APP.rec.dias[siguiente(u.d)] = u.sig;
   APP.dia = u.d; guardar(); render();
@@ -155,3 +159,12 @@ function descargar(datos, nombre, tipo) {
   setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 500);
 }
 
+
+// El deshacer guarda hasta 60 pasos, pero los pasos que copian todo el mes (novedades, armar el mes, ubicar
+// automático…) pesan mucho: de esos se guardan los 12 más recientes, para que la memoria no crezca sin fin.
+function recortarDeshacer() {
+  const u = APP.undo; if (!u) return;
+  while (u.length > 60) u.shift();
+  let grandes = u.filter(x => x.todo).length;
+  for (let i = 0; i < u.length && grandes > 12; i++) if (u[i].todo) { u.splice(i, 1); i--; grandes--; }
+}

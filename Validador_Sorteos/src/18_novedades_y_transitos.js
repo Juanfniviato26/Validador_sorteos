@@ -9,7 +9,8 @@
 
 /* ===================== NOVEDADES Y TRÁNSITOS =====================
    Compara una actualización de la aerolínea contra los vuelos del sorteo y aplica los cambios a la
-   proyección abierta. Tres lectores independientes, uno por archivo:
+   proyección abierta. Cuatro lectores independientes, uno por archivo:
+     COPA    FECHA · Día de la semana · No. Vuelo · Origen · Destino · Hora salida · Hora llegada
      WINGO   encabezado DÍA · VUELO · ORIGEN · DESTINO · HOS (hora de salida)
      JS_EFF  JetSMART "tránsito largo": EFFECTIVE FROM · EFFECTIVE TO · ETD · ETA · FLIGHT · DOW · DEPARTURE · ARRIVAL · AC
      JS_DIA  JetSMART diario: DATE · Route · FLT · REG · DEP · ARR · STD · STA · PAX
@@ -35,7 +36,24 @@ const FUENTES = {
   WINGO: { nombre: "Wingo", aerolinea: "WINGO", ayuda: "El archivo de cambios que envía Wingo." },
   JS_EFF: { nombre: "JetSMART · tránsito largo", aerolinea: "JETSMART", ayuda: "El archivo de tránsitos largos de JetSMART (con fechas desde y hasta).", soloSusRutas: true },
   JS_DIA: { nombre: "JetSMART · programación diaria", aerolinea: "JETSMART", ayuda: "La programación del día que envía JetSMART." },
+  COPA: { nombre: "COPA", aerolinea: "COPA", ayuda: "El archivo de itinerario de COPA (FECHA, No. Vuelo, Origen, Destino, Hora salida).", soloSusRutas: true },
 };
+const DIAS_EN = { MONDAY: 1, TUESDAY: 2, WEDNESDAY: 3, THURSDAY: 4, FRIDAY: 5, SATURDAY: 6, SUNDAY: 7, LUNES: 1, MARTES: 2, MIERCOLES: 3, JUEVES: 4, VIERNES: 5, SABADO: 6, DOMINGO: 7 };
+// Fecha del archivo de COPA. Si viene como texto 12/01/2026 puede ser 1 de diciembre (mes/día) o 12 de enero (día/mes):
+// se escoge la que cae en el día de la semana de la columna "Día de la semana" (Tuesday → martes).
+function fechaCopa(v, diaTxt) {
+  const dow = DIAS_EN[sinEspC(diaTxt || "")] || 0;
+  const cae = iso => !dow || ((new Date(iso + "T00:00:00Z").getUTCDay() + 6) % 7) + 1 === dow;
+  const s = String(SC.valorCelda(v) ?? "").trim(), m = s.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})$/);
+  if (m) {
+    const y = m[3].length === 2 ? "20" + m[3] : m[3], a = +m[1], b = +m[2];
+    const iso = (mes, dia) => `${y}-${String(mes).padStart(2, "0")}-${String(dia).padStart(2, "0")}`;
+    const opciones = [a <= 12 && b <= 31 ? iso(a, b) : null, b <= 12 && a <= 31 ? iso(b, a) : null].filter(Boolean);   // primero mes/día (inglés)
+    return opciones.find(cae) || opciones[0] || null;
+  }
+  const f = fechaNov(v);
+  return f;
+}
 const sinEspC = t => SC.up(t).normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Z0-9]/g, "");   // "DÍA" -> "DIA"
 const MESES_TXT = { JAN: 1, ENE: 1, FEB: 2, MAR: 3, APR: 4, ABR: 4, MAY: 5, JUN: 6, JUL: 7, AUG: 8, AGO: 8, SEP: 9, SET: 9, OCT: 10, NOV: 11, DEC: 12, DIC: 12 };
 // Fecha AAAA-MM-DD desde lo que traen estos archivos: fecha de Excel, dd/mm/aaaa, aaaa/mm/dd o 1-Nov-26.
@@ -118,6 +136,20 @@ const LECTORES = {
     }
     return out;
   },
+  COPA(wb) {
+    const e = encontrarEncabezado(wb, cab => {
+      const c = { fecha: idx(cab, "FECHA", "DATE", /^FECHA/), dow: idx(cab, /^DIADELASEMANA/, /^DIA$/, /^DAY/), vuelo: idx(cab, "NOVUELO", /VUELO/, /^FLIGHT/, "FLT"),
+        origen: idx(cab, "ORIGEN", /^ORIG/, /^DEP/), destino: idx(cab, "DESTINO", /^DEST/, /^ARR/), std: idx(cab, "HORASALIDA", /^HORASAL/, /^SALIDA/, "STD", "ETD"),
+        sta: idx(cab, "HORALLEGADA", /^HORALLEG/, /^LLEGADA/, "STA", "ETA") };
+      return c.fecha >= 0 && c.vuelo >= 0 && c.origen >= 0 && c.destino >= 0 && c.std >= 0 ? c : null;
+    });
+    if (!e) throw new Error("No encontré el encabezado de COPA (FECHA, No. Vuelo, Origen, Destino, Hora salida).");
+    const c = e.col;
+    return e.filas.slice(e.h + 1).map(f => f || []).map(f => ({ fecha: fechaCopa(f[c.fecha], c.dow >= 0 ? SC.valorCelda(f[c.dow]) : ""), num: numVuelo(f[c.vuelo]), clave: claveVuelo(f[c.vuelo]),
+      vuelo: SC.norm(String(SC.valorCelda(f[c.vuelo]) ?? "")), origen: SC.up(SC.valorCelda(f[c.origen]) ?? ""), destino: SC.up(SC.valorCelda(f[c.destino]) ?? ""),
+      std: SC.aMinutos(SC.valorCelda(f[c.std])), sta: c.sta >= 0 ? SC.aMinutos(SC.valorCelda(f[c.sta])) : null, reg: "" }))
+      .filter(x => x.fecha && x.num !== null);
+  },
   JS_DIA(wb) {
     const e = encontrarEncabezado(wb, cab => {
       const c = { fecha: idx(cab, "DATE", "FECHA"), vuelo: idx(cab, "FLT", "FLIGHT"), reg: idx(cab, "REG", "AC"), origen: idx(cab, "DEP", /^DEPART/), destino: idx(cab, "ARR", /^ARRIV/),
@@ -168,6 +200,14 @@ function compararNovedad(fuente, filas) {
 }
 
 /* ---------------- aplicar a la proyección ---------------- */
+// De qué archivo salió un cambio: se guarda en el vuelo (cancelado, cambio de hora o nuevo) para mostrarlo en el sorteo.
+const origenDe = nv => ({ fuente: nv.fuente, archivo: nv.archivo || "", aplicado: nv.aplicado || "" });
+// "según el archivo X de JetSMART · aplicado el 30 nov 15:10" (para avisos y la tarjeta del vuelo)
+function textoOrigen(o) {
+  if (!o) return "";
+  const f = FUENTES[o.fuente] ? FUENTES[o.fuente].nombre : (o.fuente || "");
+  return [o.archivo ? `según el archivo ${o.archivo}` : f ? `según la actualización de ${f}` : "", o.archivo && f ? `(${f})` : "", o.aplicado ? `· aplicado ${fechaHora(o.aplicado)}` : ""].filter(Boolean).join(" ");
+}
 // Vuelve a poner sobre rec.vuelos todas las novedades guardadas, en orden. Es idempotente: primero deja cada
 // vuelo como venía en el manning (etdManning) y quita los vuelos nuevos, y luego aplica rec.novedades.
 function aplicarNovedades(rec) {
@@ -187,11 +227,11 @@ function aplicarNovedades(rec) {
       let id = `${c.dia}|NV|${SC.up(c.vuelo)}|${SC.hhmm(c.etd)}`;
       if (lista.some(v => v.id === id)) continue;
       lista.push({ id, fecha: `${rec.mes}-${c.dia}`, vuelo: c.vuelo, num, codigo, proyecto: c.proyecto, etd: c.etd, etdTxt: SC.hhmm(c.etd),
-        origen: rec.base, destino: c.destino, need: new Array(SC.NF).fill(0), needArchivo: new Array(SC.NF).fill(0), novedad: "NUEVO", fuente: nv.fuente });
+        origen: rec.base, destino: c.destino, need: new Array(SC.NF).fill(0), needArchivo: new Array(SC.NF).fill(0), novedad: "NUEVO", fuente: nv.fuente, origenNov: origenDe(nv) });
       continue;
     }
     const v = lista.find(y => y.id === c.id); if (!v) continue;
-    if (c.tipo === "CANCELADO") { v.cancelado = { fuente: nv.fuente }; continue; }
+    if (c.tipo === "CANCELADO") { v.cancelado = { fuente: nv.fuente, ...origenDe(nv) }; continue; }
     if (c.tipo === "REAPARECE") delete v.cancelado;
     if (c.tipo === "ATRASO" || c.tipo === "ADELANTO" || c.tipo === "REAPARECE") {
       if (v.etdManning === undefined) { v.etdManning = v.etd; v.needArchivoManning = (v.needArchivo || v.need).slice(); }
@@ -200,7 +240,7 @@ function aplicarNovedades(rec) {
       const corr = Math.round(dm / 15), na = new Array(SC.NF).fill(0);       // las franjas del archivo se corren con la hora
       v.needArchivoManning.forEach((x, s) => { const t = s + corr; if (t >= 0 && t < SC.NF) na[t] = x; });
       v.needArchivo = na;
-      if (dm) v.cambio = { tipo: dm > 0 ? "ATRASO" : "ADELANTO", min: Math.abs(dm), antes: SC.hhmm(v.etdManning), fuente: nv.fuente };
+      if (dm) v.cambio = { tipo: dm > 0 ? "ATRASO" : "ADELANTO", min: Math.abs(dm), antes: SC.hhmm(v.etdManning), fuente: nv.fuente, ...origenDe(nv) };
     }
   }
 }
@@ -220,7 +260,7 @@ function devolverPiezas(dias, ids) {
   let n = 0;
   for (const d of dias) {
     const dia = diaDe(d, APP.rec.dias), pz = {};
-    for (const v of vuelosDia(d)) pz[v.id] = SC.piezas(v);
+    for (const v of vuelosDia(d)) pz[v.id] = v.cancelado ? [] : SC.piezas(v);   // un cancelado sale del sorteo
     for (const f of dia.filas) {
       const h = SC.leerHorario(f.horario, SC.up(f.marca) === "ANTERIOR", cfg());
       f.asig = (f.asig || []).filter(a => {
@@ -253,9 +293,16 @@ async function aplicarNovedadArchivo(lista) {
   rehacerVuelos();
   const todos = nuevas.flatMap(n => n.cambios);
   const ids = new Set(todos.filter(c => c.id).map(c => c.id));
+  const nCanc = todos.filter(c => c.tipo === "CANCELADO").length;
   const n = devolverPiezas([...new Set(todos.map(c => c.dia))], ids);
+  for (const d of new Set(todos.map(c => c.dia))) { if (limpiarAjustes(d)) aplicarReglas(); autoHorarios(d, diaDe(d, rec.dias)); }
   cacheVal = {}; guardar(); render();
-  const r = await dialogo("Cambios aplicados", `<p>${todos.length} cambio(s) aplicados al sorteo de ${esc(nombreUnidad(rec.clave))}${n ? `; ${n} posición(es) volvieron a la bandeja para reasignarlas` : ""}.</p>
+  if (await guardarNovedadesMes()) {                    // con carpeta general: el resumen del mes se rehace solo
+    await dialogo("Cambios aplicados", `<p>${todos.length} cambio(s) aplicados al sorteo de ${esc(nombreUnidad(rec.clave))}${n ? `; ${n} posición(es) salieron de sus filas (las de vuelos cancelados se quitan del sorteo; las demás vuelven a la bandeja para reasignarlas)` : ""}.${nCanc ? ` Los ${nCanc} cancelados quedan en la lista de novedades de su día, en rojo.` : ""}</p>
+      <p>El resumen de todas las novedades aplicadas del mes quedó en <b>${esc(carpetaNov(rec))}/${esc(nombreNov(rec))}</b>.</p>`, [{ t: "Entendido", prim: true }]);
+    return;
+  }
+  const r = await dialogo("Cambios aplicados", `<p>${todos.length} cambio(s) aplicados al sorteo de ${esc(nombreUnidad(rec.clave))}${n ? `; ${n} posición(es) salieron de sus filas (las de vuelos cancelados se quitan del sorteo; las demás vuelven a la bandeja para reasignarlas)` : ""}.${nCanc ? ` Los ${nCanc} cancelados quedan en la lista de novedades de su día, en rojo.` : ""}</p>
     <p>¿Quieres descargar el resumen de los cambios en Excel?</p>`, [{ t: "Ahora no" }, { t: "Descargar resumen", prim: true }]);
   if (r === 1) excelNovedades(nuevas.map(x => ({ fuente: x.fuente, archivo: x.archivo, aplicado: x.aplicado, res: { cambios: x.cambios } })), nombreResumen(nuevas.length > 1 ? "APLICADAS" : nuevas[0].fuente));
 }
@@ -272,7 +319,14 @@ function desaplicarNovedad(id) {
   for (const d of diasDelMes()) for (const f of diaDe(d, rec.dias).filas) f.asig = (f.asig || []).filter(a => !nuevos.has(a.fid) || vivos.has(a.fid));
   const n = devolverPiezas([...new Set(nv.cambios.map(c => c.dia))], ids);
   cacheVal = {}; guardar(); render();
+  guardarNovedadesMes();
   toast(`Novedad desaplicada: los vuelos volvieron a como estaban${n ? `; ${n} posición(es) volvieron a la bandeja` : ""}.`);
+}
+// Con carpeta general: rehace NOVEDADES <BASE>/NOVEDADES_<UNIDAD>_<MES>.xlsx con todas las novedades aplicadas del mes.
+async function guardarNovedadesMes() {
+  const rec = APP.rec; if (!CARPETA.ok || !rec) return false;
+  const lista = (rec.novedades || []).map(n => ({ fuente: n.fuente, archivo: n.archivo, aplicado: n.aplicado, res: { cambios: n.cambios } }));
+  return (await excelNovedades(lista, nombreNov(rec), carpetaNov(rec), true)) === "carpeta";
 }
 
 /* ---------------- tránsitos ---------------- */
@@ -334,7 +388,7 @@ function vueloDeTransito(t) {
 function aplicarTransito(t, si) {
   const rec = APP.rec, k = claveTr(t);
   APP.undo.push({ todo: { charters: clon(rec.charters || []), dias: clon(rec.dias), dia: APP.dia }, novedades: clon(rec.novedades || []), transitos: clon(rec.transitos || {}) });
-  if (si) rec.transitos[k] = { min: t.min, desde: t.desde, llega: t.llega, reg: t.reg, extra: 0, dorado: true };
+  if (si) rec.transitos[k] = { min: t.min, desde: t.desde, llega: t.llega, reg: t.reg, extra: 0, dorado: true, archivo: (TRANSITOS && TRANSITOS.archivo) || "", aplicado: new Date().toISOString() };
   else delete rec.transitos[k];
   rehacerVuelos(); autoHorarios(t.fecha.slice(8), diaDe(t.fecha.slice(8), rec.dias));
   guardar(); render();
@@ -366,7 +420,7 @@ async function cargarNovedad(fuente, file) {
   try {
     const filas = LECTORES[fuente](await leerLibro(file));
     if (!filas.length) { toast("El archivo no tiene vuelos que se puedan leer."); return; }
-    if (fuente !== "WINGO") {                // los tránsitos se suman a la tabla (sin repetir fecha + matrícula + vuelo)
+    if (fuente.startsWith("JS_")) {          // los tránsitos (solo JetSMART trae matrícula) se suman a la tabla (sin repetir fecha + matrícula + vuelo)
       const tr = calcularTransitos(filas), T = await cargarTransitos();
       if (tr.length) {
         // la llave es fecha + vuelo (+ base): si en la nueva versión cambió el avión, la fila vieja se reemplaza y no queda repetida
@@ -390,7 +444,7 @@ function filaCambio(c) {
 }
 // Excel con el detalle de los cambios: una fila por cambio (fuente, archivo, fecha, tipo, vuelo, horas, diferencia)
 // y una hoja RESUMEN con el conteo por archivo y tipo. Sirve para lo cargado sin aplicar y para lo ya aplicado.
-async function excelNovedades(lista, nombre) {
+async function excelNovedades(lista, nombre, sub, silencio) {
   const wb = new ExcelJS.Workbook(), rec = APP.rec;
   const ws = wb.addWorksheet("CAMBIOS", { views: [{ state: "frozen", ySplit: 1 }] });
   const enc = ["FUENTE", "ARCHIVO", "ESTADO", "FECHA", "TIPO", "VUELO", "DESTINO", "HORA ANTES", "HORA NUEVA", "DIFERENCIA (MIN)"];
@@ -413,7 +467,7 @@ async function excelNovedades(lista, nombre) {
   Object.entries(cuenta).forEach(([k, n], i) => { const [f, a, t] = k.split("|"); [f, a, t, n].forEach((v, j) => { wr.getRow(2 + i).getCell(j + 1).value = v; }); });
   wr.getRow(Object.keys(cuenta).length + 3).getCell(1).value = `${rec.base} · ${nombreMes(rec.mes)} · generado ${fechaHora(new Date().toISOString())}`;
   const buf = await wb.xlsx.writeBuffer();
-  return entregar(buf, nombre, rec.base, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+  return entregar(buf, nombre, sub || carpetaNov(rec), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", silencio);
 }
 const nombreResumen = sufijo => `CAMBIOS_${sufijoUnidad()}_${APP.rec.mes}_${sufijo}_${new Date().toISOString().slice(0, 16).replace(/[-:T]/g, "")}.xlsx`;
 // Pestaña Novedades: subir archivos, ver los cambios y aplicarlos.
@@ -456,7 +510,7 @@ function renderNov(main) {
   const bx = $("#bXlsTodo"); if (bx) bx.onclick = () => excelNovedades(conCambios, nombreResumen("SIN_APLICAR"));
   const comoLista = n => ({ fuente: n.fuente, archivo: n.archivo, aplicado: n.aplicado, res: { cambios: n.cambios } });
   main.querySelectorAll("[data-xlshecha]").forEach(b => b.onclick = () => { const n = rec.novedades.find(x => x.id === b.dataset.xlshecha); excelNovedades([comoLista(n)], nombreResumen(n.fuente)); });
-  const bh = $("#bXlsHechas"); if (bh) bh.onclick = e => { e.preventDefault(); excelNovedades(rec.novedades.map(comoLista), nombreResumen("APLICADAS")); };
+  const bh = $("#bXlsHechas"); if (bh) bh.onclick = e => { e.preventDefault(); excelNovedades(rec.novedades.map(comoLista), nombreNov(rec)); };
   main.querySelectorAll("[data-desnov]").forEach(b => b.onclick = async () => {
     const r = await dialogo("Desaplicar novedad", `<p>Los vuelos vuelven a la hora del manning, los nuevos se quitan del sorteo (con sus posiciones) y los cancelados vuelven a la normalidad.</p>`, [{ t: "Cancelar" }, { t: "Desaplicar", prim: true }]);
     if (r === 1) desaplicarNovedad(b.dataset.desnov);
@@ -481,13 +535,16 @@ function celdasTr(t) {
 }
 function filasTraVisibles(T) {
   const fc = APP.trCiudad || "TODAS", q = SC.up(APP.trBusca || "").replace(/\s+/g, ""), solo = APP.trSoloLargos;
-  return T.filas.filter(t => (fc === "TODAS" || t.base === fc) && (!q || SC.up(t.vuelo + "|" + t.reg).replace(/\s+/g, "").includes(q))
+  const desde = APP.trDesde || "", hasta = APP.trHasta || "";            // filtro de fechas (AAAA-MM-DD), vacío = sin límite
+  return T.filas.filter(t => (fc === "TODAS" || t.base === fc) && (!desde || t.fecha >= desde) && (!hasta || t.fecha <= hasta)
+      && (!q || SC.up(t.vuelo + "|" + t.reg).replace(/\s+/g, "").includes(q))
       && (!solo || (t.min !== null && !t.obs && t.min > umbralLargo()) || t.obs === "mas6"))
     .slice().sort((a, b) => a.reg.localeCompare(b.reg) || a.fecha.localeCompare(b.fecha) || a.std - b.std);
 }
 async function renderTra(main) {
   const T = await cargarTransitos(), rec = APP.rec;
   const ciudades = [...new Set(T.filas.map(t => t.base))].sort();
+  const fechas = T.filas.map(t => t.fecha).sort(), fMin = fechas[0] || "", fMax = fechas[fechas.length - 1] || "";
   const fc = APP.trCiudad || "TODAS";
   const filas = filasTraVisibles(T);
   const errores = filas.filter(errorTr).length, pern = filas.filter(t => t.obs === "pernocta").length;
@@ -505,6 +562,9 @@ async function renderTra(main) {
       ${T.filas.length ? `<button class="btn claro" id="bExcelTr">Descargar Excel</button><button class="btn claro" id="bBorrarTr" title="Vacía la tabla de tránsitos (lo ya aplicado al sorteo se queda)">Borrar tabla</button>` : ""}</span></div>
     ${T.filas.length ? `<div class="panel"><div class="tr-filtros">
         <label>Ciudad <select id="selTrCiudad">${["TODAS", ...ciudades].map(b => `<option value="${b}" ${b === fc ? "selected" : ""}>${b === "TODAS" ? "Todas las ciudades" : b}</option>`).join("")}</select></label>
+        <label title="Solo los vuelos entre estas dos fechas (déjalas vacías para ver todas)">Desde <input type="date" id="trDesde" value="${esc(APP.trDesde || "")}" min="${fMin}" max="${fMax}"></label>
+        <label>hasta <input type="date" id="trHasta" value="${esc(APP.trHasta || "")}" min="${fMin}" max="${fMax}"></label>
+        ${APP.trDesde || APP.trHasta ? `<a href="#" id="trSinFechas">todas las fechas</a>` : ""}
         <input type="search" id="busqTr" class="buscador" placeholder="Buscar vuelo o avión (AC)" value="${esc(APP.trBusca || "")}">
         <label><input type="checkbox" id="chkLargos" ${APP.trSoloLargos ? "checked" : ""}> Solo tránsitos de más de <input type="text" id="umbralTr" value="${durTxt(umbralLargo())}" style="width:48px" title="Formato h:mm"></label>
         <span class="sub">${filas.length} vuelos · ${pern} pernoctas${errores ? ` · <span class="tr-err-ley">${errores} con error del archivo</span>` : ""}</span></div>
@@ -521,11 +581,13 @@ async function renderTra(main) {
   };
   const ck = $("#chkLargos"); if (ck) ck.onchange = () => { APP.trSoloLargos = ck.checked; render(); };
   const s = $("#selTrCiudad"); if (s) s.onchange = () => { APP.trCiudad = s.value; render(); };
+  for (const [id, k] of [["#trDesde", "trDesde"], ["#trHasta", "trHasta"]]) { const el = $(id); if (el) el.onchange = () => { APP[k] = el.value || ""; if (APP.trDesde && APP.trHasta && APP.trDesde > APP.trHasta) [APP.trDesde, APP.trHasta] = [APP.trHasta, APP.trDesde]; render(); }; }
+  const sf = $("#trSinFechas"); if (sf) sf.onclick = e => { e.preventDefault(); APP.trDesde = APP.trHasta = ""; render(); };
   const bq = $("#busqTr"); if (bq) { bq.oninput = () => { APP.trBusca = bq.value; clearTimeout(APP.tBusca); APP.tBusca = setTimeout(() => { render(); setTimeout(() => { const x = $("#busqTr"); if (x) { x.focus(); x.setSelectionRange(x.value.length, x.value.length); } }, 30); }, 250); }; }
   main.querySelectorAll("[data-tra]").forEach(b => b.onclick = () => aplicarTransito(filas[+b.dataset.tra], true));
   main.querySelectorAll("[data-trq]").forEach(b => b.onclick = () => aplicarTransito(filas[+b.dataset.trq], false));
   const g = $("#bGuardarTr"); if (g) g.onclick = guardarCambiosTransitos;
-  const bx = $("#bExcelTr"); if (bx) bx.onclick = () => excelTransitos(filas, fc);
+  const bx = $("#bExcelTr"); if (bx) bx.onclick = () => excelTransitos(filas, fc + (APP.trDesde || APP.trHasta ? `_${(APP.trDesde || fMin).replace(/-/g, "")}-${(APP.trHasta || fMax).replace(/-/g, "")}` : ""));
   const bb = $("#bBorrarTr"); if (bb) bb.onclick = async () => {
     const r = await dialogo("Borrar tabla de tránsitos", `<p>Se vacía la tabla de tránsitos (${T.filas.length} filas, de todas las ciudades). Los tránsitos que ya aplicaste al sorteo se quedan como están.</p>`, [{ t: "Cancelar" }, { t: "Borrar", prim: true }]);
     if (r === 1) { await guardarTransitos([], ""); render(); toast("Tabla de tránsitos vacía."); }
@@ -548,5 +610,6 @@ async function excelTransitos(filas, ciudad) {
   });
   ws.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1 + filas.length, column: COLS_TRA.length } };
   const buf = await wb.xlsx.writeBuffer();
-  descargar(buf, `TRANSITOS_${ciudad === "TODAS" ? "TODAS" : ciudad}_${new Date().toISOString().slice(0, 16).replace(/[-:T]/g, "")}.xlsx`, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+  // con carpeta general va a la carpeta de la base abierta (se reescribe si es el mismo filtro); si no, se descarga
+  entregar(buf, `TRANSITOS_${ciudad === "TODAS" ? "TODAS" : ciudad}.xlsx`, APP.rec ? APP.rec.base : "", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
 }

@@ -79,11 +79,12 @@ function renderRestricciones(main) {
       <td><button class="btn claro mini" data-addr="${p.id}" ${soloLectura() ? "disabled" : ""}>+ Agregar</button></td></tr>`;
   }).join("");
   main.innerHTML = `${avisoHist()}${cabProg(V)}
+    ${htmlConfigDescansos()}
     <div class="panel"><div class="tr-filtros"><input type="search" id="busqR" class="buscador" placeholder="Buscar persona" value="${esc(APP.restBusca || "")}">
       <span class="sub">${lista.length} restricción(es) en ${new Set(lista.map(r => r.pid)).size} persona(s)${incumple ? ` · <b class="rojo-t">${incumple} turno(s) puestos a mano no las cumplen</b> (salen en amarillo en la programación)` : ""}</span></div>
       <p class="nota" style="padding:0 12px">La asignación automática nunca le pone a una persona un turno que rompa su restricción. Si tú se lo pones a mano, se permite y sale un aviso amarillo. "Otra" sirve para anotar cualquier condición; se ve aquí y en la celda, pero la asignación automática no la puede aplicar.</p>
       <div class="desliza" style="max-height:none"><table class="t-restr"><thead><tr><th>Persona</th><th>Restricciones</th><th></th></tr></thead><tbody>${filas || `<tr><td colspan="3" style="padding:12px">No hay personas en la programación.</td></tr>`}</tbody></table></div></div>`;
-  bindTabsProg();
+  bindTabsProg(); bindConfigDescansos();
   const bq = $("#busqR"); bq.oninput = () => { APP.restBusca = bq.value; clearTimeout(APP.tBusca); APP.tBusca = setTimeout(() => { render(); setTimeout(() => { const x = $("#busqR"); if (x) { x.focus(); x.setSelectionRange(x.value.length, x.value.length); } }, 30); }, 250); };
   main.querySelectorAll("[data-addr]").forEach(b => b.onclick = () => editarRestriccion(b.dataset.addr, null));
   main.querySelectorAll("[data-editr]").forEach(b => b.onclick = () => { const r = lista.find(x => x.id === b.dataset.editr); if (r) editarRestriccion(r.pid, r); });

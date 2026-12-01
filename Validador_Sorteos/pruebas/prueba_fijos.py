@@ -61,7 +61,8 @@ with sync_playwright() as p:
     el=pg.locator('.fila input[data-campo="horario"]:not([disabled])').first; el.fill('05:00 A 13:00'); el.press('Enter'); pg.wait_for_timeout(1500)
     pg.click('#bExportar'); pg.click('[data-acc="expMes"]'); pg.wait_for_timeout(9000)
     arbol=pg.evaluate("""async()=>{const r=await (await navigator.storage.getDirectory()).getDirectoryHandle('OneDrive_prueba');const out=[];
-      for await (const [n,h] of r.entries()){ if(h.kind==='directory'){ for await (const [n2,h2] of h.entries()){ const f=await h2.getFile(); out.push(n+'/'+n2+' '+f.size);} } } return out;}""")
+      for await (const [n,h] of r.entries()){ if(h.kind==='directory'){ for await (const [n2,h2] of h.entries()){ if(h2.kind==='directory'){ for await (const [n3,h3] of h2.entries()) out.push(n+'/'+n2+'/'+n3+' '+(await h3.getFile()).size); } else { const f=await h2.getFile(); out.push(n+'/'+n2+' '+f.size);} } } } return out;}""")
+    assert any('PROYECCION SORTEO' in x for x in arbol)
     print('carpeta:', arbol)
     # recarga: datos siguen
     pg.reload(); pg.wait_for_timeout(1200)

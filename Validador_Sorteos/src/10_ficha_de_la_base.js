@@ -286,8 +286,9 @@ function renderReglas(main) {
   const filasX = rc.exclusiones.map((x, i) => `<tr data-x="${i}">
       <td style="text-align:center"><input type="checkbox" data-k="activa" ${x.activa ? "checked" : ""}></td>
       <td><input data-k="base" value="${esc(x.base)}" size="4"></td>
-      <td><input data-k="proyecto" value="${esc(x.proyecto)}" size="14"></td>
-      <td><input data-k="destinos" value="${esc(x.destinos)}" size="14" placeholder="todos"></td>
+      <td><input data-k="proyecto" value="${esc(x.proyecto)}" size="14" list="dlProyX"></td>
+      <td><select data-k="modo"><option value="" ${x.modo !== "solo" ? "selected" : ""}>No cuentan estos destinos</option><option value="solo" ${x.modo === "solo" ? "selected" : ""}>Solo cuentan estos destinos</option></select></td>
+      <td class="x-dest"><input data-k="destinos" value="${esc(x.destinos)}" size="14" placeholder="${x.modo === "solo" ? "escoge al menos uno" : "todos"}"><button class="btn claro mini" data-elegirx="${i}" title="Escoger de la lista de destinos de esta aerolínea en el manning abierto">Elegir…</button></td>
       <td><input data-k="excepto" value="${esc(x.excepto)}" size="10" placeholder="ninguno"></td>
       <td><input data-k="nota" value="${esc(x.nota)}" size="38"></td>
       <td><button class="quitar-r" data-quitarx="${i}" title="Quitar exclusión">×</button></td></tr>`).join("");
@@ -306,7 +307,7 @@ function renderReglas(main) {
       <td><select data-k="tipo">${Object.entries(TIPOS_FIJO).map(([k, n]) => `<option value="${k}" ${f.tipo === k ? "selected" : ""}>${n}</option>`).join("")}</select></td>
       <td><input data-k="etiqueta" value="${esc(f.etiqueta)}" size="14" placeholder="${f.tipo === "CARGA" ? "CARGA" : f.tipo === "TERNA" ? "TERNA CM" : f.tipo === "OTRO" ? "Nombre del puesto" : "PER CM"}" ${f.tipo === "OTRO" && !f.etiqueta ? 'style="border-color:var(--rojo)"' : ""}></td>
       <td>${true
-        ? `<select data-k="cubre" title="Qué vuelos puede recibir este puesto: los de una aerolínea o los de todas"><option value="*" ${esTodas(f.cubre) ? "selected" : ""}>Todas las aerolíneas</option>${[...new Set([...proyectosBase(), esTodas(f.cubre) ? "" : SC.up(f.cubre)].filter(Boolean))].sort().map(x => `<option ${SC.up(f.cubre) === x ? "selected" : ""}>${esc(x)}</option>`).join("")}</select>`
+        ? `<select data-k="cubre" title="Qué vuelos puede recibir este puesto: los de una aerolínea o los de todas"><option value="*" ${esTodas(f.cubre) ? "selected" : ""}>Todas las aerolíneas</option>${f.tipo !== "CARGA" ? `<option value="-" ${f.cubre === "-" ? "selected" : ""}>No recibe vuelos</option>` : ""}${[...new Set([...proyectosBase(), esTodas(f.cubre) || f.cubre === "-" ? "" : SC.up(f.cubre)].filter(Boolean))].sort().map(x => `<option ${SC.up(f.cubre) === x ? "selected" : ""}>${esc(x)}</option>`).join("")}</select>`
         : `<span style="color:var(--suave)">Todas</span>`}</td>
       <td><input data-k="inicio" value="${esc(f.inicio)}" size="5" placeholder="HH:MM" inputmode="numeric"></td>
       <td><input data-k="fin" value="${esc(f.fin)}" size="5" placeholder="HH:MM" inputmode="numeric"></td>
@@ -347,17 +348,20 @@ function renderReglas(main) {
     <div class="desliza" style="max-height:none"><table class="t-reglas"><thead><tr><th>Base</th><th>Proyecto</th><th>Destino</th><th>ETD desde</th><th>ETD hasta</th>
       <th>Tramos (min antes del ETD : personas)</th><th>Qué significa</th><th>Vuelos del mes</th><th></th></tr></thead><tbody id="tReglas">${filasR}</tbody></table></div>
     <div style="padding:8px 12px"><button class="btn claro" id="bAddR">Agregar regla</button>
-      <span class="sub" style="color:var(--suave);margin-left:10px">Se escribe igual que en la macro. Ejemplo: 195-105:2|105-0:4 = 2 personas desde 3 h 15 antes de la salida, y 4 personas en la última 1 h 45. La columna "Qué significa" lo dice en palabras.</span></div></div>
+      <button class="btn claro" id="bCompR" title="Compara cómo pinta cada esquema contra lo que trae el manning de la macro, vuelo por vuelo">Comparar con el manning</button>
+      <span class="sub" style="color:var(--suave);margin-left:10px">Se escribe igual que en la macro. Ejemplo: 180-90:2|90-0:4 = 2 personas desde 3 h antes del cuadrito de la salida y 4 personas en la última 1 h 30, más el cuadrito de la salida. Con salida a las 13:08 se pinta de 10:00 a 13:00. La columna "Qué significa" lo dice en palabras.</span></div></div>
   </section>
   <section class="ficha-sec" id="f-esp">
   ${htmlEspeciales(U)}
   </section>
   <section class="ficha-sec" id="f-excl">
   <div class="arriba">
-    <div class="panel"><h3>Vuelos que no cuentan <span>aerolíneas o destinos que esta base no atiende</span></h3>
-      <div class="desliza"><table><thead><tr><th>Activa</th><th>Base</th><th>Proyecto</th><th>Hacia (destinos)</th><th>Excepto vuelos</th><th>Nota</th><th></th></tr></thead>
+    <div class="panel"><h3>Destinos por aerolínea <span>qué vuelos de cada aerolínea cuenta esta base</span></h3>
+      <p class="sub" style="padding:6px 12px 0">Por aerolínea: <b>No cuentan estos destinos</b> saca de la base los vuelos hacia esos destinos (vacío = todos los de la aerolínea). <b>Solo cuentan estos destinos</b> deja solo esos y saca los demás. "Excepto vuelos" siempre cuentan.</p>
+      <div class="desliza"><table><thead><tr><th>Activa</th><th>Base</th><th>Aerolínea</th><th>Cómo</th><th>Destinos</th><th>Excepto vuelos</th><th>Nota</th><th></th></tr></thead>
       <tbody id="tExcl">${filasX}</tbody></table></div>
-      <div style="padding:8px 12px"><button class="btn claro" id="bAddX">Agregar exclusión</button></div></div>
+      <datalist id="dlProyX">${proyectosBase().map(p => `<option value="${esc(p)}">`).join("")}</datalist>
+      <div style="padding:8px 12px"><button class="btn claro" id="bAddX">Agregar aerolínea o destino</button></div></div>
     <div class="panel"><h3>Destinos nacionales <span>los que no estén aquí cuentan como internacionales (ADZ va aparte)</span></h3>
       <div style="padding:10px 12px"><textarea id="tNac" style="width:100%;min-height:110px;border:1px solid var(--linea);border-radius:4px;padding:6px">${esc(rc.nacionales.join(", "))}</textarea></div></div>
   </div>
@@ -389,6 +393,7 @@ function renderReglas(main) {
   </section>
 `;
   const reaplicar = () => { guardarReglas(); aplicarReglas(); guardar(); render(); };
+  $("#bCompR").onclick = () => compararEsquemas(reaplicar);
   const reaplicarFijos = () => {
     guardarReglas(); aplicarFijos(); for (const d of diasDelMes()) sincronizarAnterior(d);
     APP.undo = []; guardar(); render();
@@ -409,9 +414,9 @@ function renderReglas(main) {
     if (e.target.dataset.dsem !== undefined) f.dias[+e.target.dataset.dsem] = e.target.checked;
     else if (k === "cantidad") f.cantidad = Math.max(0, Math.min(30, Math.round(+e.target.value || 0)));
     else if (k === "cubre") {             // al cambiar la aerolínea, el texto sugerido cambia con ella (PER CM, TERNA JA, PER TODAS…)
-      const pre = f.tipo === "TERNA" ? "TERNA" : f.tipo === "CARGA" ? "CARGA" : "PER", suf = c => (esTodas(c) ? (f.tipo === "CARGA" ? "" : "TODAS") : prefijoDe(c));
+      const pre = f.tipo === "TERNA" ? "TERNA" : f.tipo === "CARGA" ? "CARGA" : "PER", suf = c => (c === "-" ? "" : esTodas(c) ? (f.tipo === "CARGA" ? "" : "TODAS") : prefijoDe(c));
       const antes = `${pre} ${suf(f.cubre)}`;
-      f.cubre = esTodas(e.target.value) ? "*" : SC.up(e.target.value);
+      f.cubre = esTodas(e.target.value) ? "*" : e.target.value === "-" ? "-" : SC.up(e.target.value);
       if (f.tipo !== "OTRO" && (!f.etiqueta || SC.up(f.etiqueta) === SC.norm(antes))) f.etiqueta = SC.norm(`${pre} ${suf(f.cubre)}`);
     }
     else if (k === "tipo") {
@@ -470,7 +475,10 @@ function renderReglas(main) {
     rc.exclusiones[+tr.dataset.x][k] = k === "activa" ? e.target.checked : (["base", "proyecto"].includes(k) ? SC.up(e.target.value) : SC.norm(e.target.value));
     reaplicar();
   });
-  $("#tExcl").addEventListener("click", e => { const q = e.target.dataset.quitarx; if (q !== undefined) { rc.exclusiones.splice(+q, 1); reaplicar(); } });
+  $("#tExcl").addEventListener("click", e => {
+    const q = e.target.dataset.quitarx; if (q !== undefined) { rc.exclusiones.splice(+q, 1); reaplicar(); return; }
+    const el = e.target.dataset.elegirx; if (el !== undefined) elegirDestinos(rc.exclusiones[+el], reaplicar);
+  });
   $("#bAddX").onclick = () => { rc.exclusiones.push({ activa: true, base, proyecto: "", destinos: "", excepto: "", nota: "" }); reaplicar(); };
   $("#tNac").onchange = e => { rc.nacionales = e.target.value.split(/[,;\s]+/).map(SC.up).filter(Boolean); reaplicar(); };
   $("#bResetR").onclick = async () => {
@@ -488,6 +496,7 @@ async function importarReglas(file) {
     if (!Array.isArray(r.reglas)) throw new Error();
     const fj = APP.reglas.fijos, fjp = APP.reglas.fijosPropios;
     APP.reglas = Object.assign(clon(SC.REGLAS_DEFECTO), r);
+    if (!r.conteoA) migrarReglasA(APP.reglas);                 // archivo de reglas de antes del 30/11/2026
     if (!r.fijos) { APP.reglas.fijos = fj; APP.reglas.fijosPropios = fjp; }
     guardarReglas(); aplicarReglas();
     if (APP.rec) { aplicarFijos(); for (const d of diasDelMes()) sincronizarAnterior(d); }
@@ -495,3 +504,60 @@ async function importarReglas(file) {
   } catch (e) { toast("El archivo no tiene reglas del validador."); }
 }
 
+
+// Revisión de esquemas: para cada esquema que usa este manning, cuántos vuelos se pintan igual que en el manning
+// de la macro y, si no coinciden, qué esquema los dejaría iguales (el que más vuelos explica).
+// Los vuelos que empiezan antes de las 00:00, los charter y los de reglas especiales no se cuentan.
+async function compararEsquemas(reaplicar) {
+  const rc = APP.reglas, filas = {};
+  for (const [d, lista] of Object.entries(APP.rec.vuelos)) for (const v of lista) {
+    if (v.excluido || v.reglaIdx < 0 || v.especial || v.charter || v.etd === null || v.etd === undefined) continue;
+    const tr = transitoDe(d, v); if (tr && tr.extra) continue;
+    const mac = v.needArchivoManning || v.needArchivo; if (!mac || !mac.some(x => x > 0)) continue;
+    const r = rc.reglas[v.reglaIdx], segs = SC.leerTramos(r.tramos).segs; if (!segs.length || SC.primeraFranja(v.etd, segs) < 0) continue;
+    const f = (filas[v.reglaIdx] ||= { r, vuelos: 0, iguales: 0, sug: {}, distintos: [] });
+    f.vuelos++;
+    if (v.cambio ? false : v.need.every((x, s) => x === mac[s])) f.iguales++; else f.distintos.push(`${+d}/${+APP.rec.mes.slice(5)} ${v.codigo} ${v.etdTxt}`);
+    const t = v.cambio ? null : SC.tramosDesdeNeed(v.etd, mac); if (t) f.sug[t] = (f.sug[t] || 0) + 1;
+  }
+  const lista = Object.entries(filas).map(([i, f]) => { const [t, n] = Object.entries(f.sug).sort((a, b) => b[1] - a[1])[0] || [null, 0]; return Object.assign(f, { i: +i, mejor: t, nMejor: n }); })
+    .sort((a, b) => (a.iguales === a.vuelos) - (b.iguales === b.vuelos) || a.r.proyecto.localeCompare(b.r.proyecto));
+  if (!lista.length) { toast("Este manning no trae cuadritos de la macro para comparar, o ningún vuelo usa un esquema."); return; }
+  const malos = lista.filter(f => f.iguales < f.vuelos && f.mejor && SC.norm(f.mejor) !== SC.norm(f.r.tramos));
+  const html = `<p>Se pinta cada vuelo con el esquema de la ficha y se compara, cuadrito por cuadrito, con lo que trae el manning de la macro (${esc(nombreUnidad(APP.rec.clave))}, ${esc(nombreMes(APP.rec.mes))}). No se cuentan los vuelos con cambio de hora o cuadritos de tránsito, los charter, los de reglas especiales ni los que empiezan antes de las 00:00.</p>
+    <div class="desliza" style="max-height:52vh"><table class="t-reglas"><thead><tr><th>Proyecto</th><th>Destino</th><th>Esquema de la ficha</th><th>Vuelos</th><th>Iguales a la macro</th><th>Esquema que coincide con la macro</th><th></th></tr></thead><tbody>
+    ${lista.map(f => { const ok = f.iguales === f.vuelos, distinto = f.mejor && SC.norm(f.mejor) !== SC.norm(f.r.tramos);
+      return `<tr><td>${esc(f.r.proyecto)}</td><td>${esc(f.r.destino || "TODOS")}${f.r.etdDesde ? ` <small>${esc(f.r.etdDesde)}–${esc(f.r.etdHasta)}</small>` : ""}</td><td class="num">${esc(f.r.tramos)}</td><td class="num">${f.vuelos}</td>
+        <td class="num ${ok ? "tv-ok" : "tv-mal"}">${ok ? "✔ todos" : `${f.iguales} de ${f.vuelos}`}</td>
+        <td>${distinto ? `<b class="num">${esc(f.mejor)}</b> <small>(${f.nMejor} de ${f.vuelos} vuelos)</small><br><small>${esc(SC.explicarTramos(f.mejor).texto)}</small>` : ok ? "" : `<small>El esquema está bien; en el manning ${f.distintos.length === 1 ? "este vuelo viene distinto" : "estos vuelos vienen distintos"}: ${esc(f.distintos.slice(0, 5).join(", "))}${f.distintos.length > 5 ? "…" : ""}</small>`}</td>
+        <td>${distinto ? `<button class="btn claro mini" data-usar="${f.i}">Usar</button>` : ""}</td></tr>`; }).join("")}</tbody></table></div>`;
+  const r = await dialogo("Comparar esquemas con el manning", html, [{ t: "Cerrar" }, ...(malos.length ? [{ t: `Usar los ${malos.length} sugeridos`, prim: true }] : [])]);
+  const usar = idx => { const f = lista.find(x => x.i === idx); if (f && f.mejor) rc.reglas[idx].tramos = f.mejor; };
+  if (r === 1) { malos.forEach(f => usar(f.i)); reaplicar(); toast(`${malos.length} esquema(s) actualizados.`); }
+  else if (APP.usarEsquema !== undefined) { usar(APP.usarEsquema); APP.usarEsquema = undefined; reaplicar(); toast("Esquema actualizado."); }
+}
+document.addEventListener("click", e => {             // botón "Usar" dentro del diálogo de comparar esquemas
+  const b = e.target.closest("[data-usar]"); if (!b) return;
+  APP.usarEsquema = +b.dataset.usar; $("#dlg").close("");
+});
+
+// Lista de destinos de una aerolínea en el manning abierto (con cuántos vuelos tiene cada uno en el mes), para
+// escoger con casillas los que cuentan o no cuentan en la base.
+async function elegirDestinos(x, reaplicar) {
+  if (!x.proyecto) { toast("Primero escribe la aerolínea."); return; }
+  const cuenta = new Map(), pr = SC.up(x.proyecto).replace(/[\s\-_.]/g, "");
+  for (const lista of Object.values(APP.rec.vuelos)) for (const v of lista)
+    if (SC.up(v.proyecto).replace(/[\s\-_.]/g, "").startsWith(pr) && v.destino) cuenta.set(SC.up(v.destino), (cuenta.get(SC.up(v.destino)) || 0) + 1);
+  const ya = String(x.destinos || "").split(/[,;\s]+/).map(SC.up).filter(Boolean);
+  for (const d of ya) if (!cuenta.has(d)) cuenta.set(d, 0);
+  if (!cuenta.size) { toast(`No hay vuelos de ${x.proyecto} en el manning abierto.`); return; }
+  const nac = new Set(APP.reglas.nacionales || []);
+  const dests = [...cuenta.keys()].sort((a, b) => (nac.has(b) - nac.has(a)) || a.localeCompare(b));
+  const html = `<p>${x.modo === "solo" ? "Marca los destinos que <b>sí cuentan</b> en la base; los demás de" : "Marca los destinos que <b>no cuentan</b> en la base de"} ${esc(x.proyecto)}.</p>
+    <p class="sub">Entre paréntesis, los vuelos de ${esc(nombreMes(APP.rec.mes))} en el manning abierto. N = nacional.</p>
+    <div class="dest-lista">${dests.map(d => `<label><input type="checkbox" value="${esc(d)}" ${ya.includes(d) ? "checked" : ""}> <b>${esc(d)}</b> ${nac.has(d) ? "<small>N</small>" : ""} <small>(${cuenta.get(d)})</small></label>`).join("")}</div>`;
+  const r = await dialogo(`Destinos de ${x.proyecto}`, html, [{ t: "Cancelar" }, { t: "Aceptar", prim: true }]);
+  if (r !== 1) return;
+  x.destinos = [...document.querySelectorAll("#dlgCuerpo .dest-lista input:checked")].map(c => c.value).join(", ");
+  reaplicar();
+}

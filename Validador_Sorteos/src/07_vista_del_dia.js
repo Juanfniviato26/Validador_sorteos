@@ -23,10 +23,10 @@ function renderDia(main) {
     const h = arm.hora.find(y => y[0] === x.codigo); return h ? ` <span class="tag-arm" title="Hora en el día del que se armó: ${h[1]}">antes ${h[1]}</span>` : ""; };
   const filasV = vOrden.map(x => {
     const i = v.infoV[x.id];
-    const tr = transitoDe(d, x), nov = x.novedad === "NUEVO" ? `<span class="tag-nov nuevo" title="Nuevo: vino en la actualización y no estaba en el manning">NUEVO</span>`
-      : x.cancelado ? `<span class="tag-nov cancelado" title="No vino en la última actualización: se dejó en el sorteo">CANCELADO</span>`
-      : x.cambio ? `<span class="tag-nov ${x.cambio.tipo === "ATRASO" ? "atraso" : "adelanto"}" title="Antes ${esc(x.cambio.antes)}">${x.cambio.tipo} ${x.cambio.tipo === "ATRASO" ? "+" : "−"}${x.cambio.min}′</span>` : "";
-    const tTr = tr ? ` <span class="tag-nov ${tr.dorado ? "dorado" : "tr"}" title="Tránsito ${SC.hhmm(tr.min)} desde ${esc(tr.llega)} (${esc(tr.reg)}), llega ${SC.hhmm(tr.desde)}">TR ${SC.hhmm(tr.min)}${tr.extra ? ` +${tr.extra * 15}′` : ""}</span>` : "";
+    const tr = transitoDe(d, x), nov = x.novedad === "NUEVO" ? `<span class="tag-nov nuevo" title="${esc(`Nuevo: no estaba en el manning, ${textoOrigen(x.origenNov || { fuente: x.fuente })}`)}">NUEVO</span>`
+      : x.cancelado ? `<span class="tag-nov cancelado" title="${esc(`No vino ${textoOrigen(x.cancelado) || "en la última actualización"}. Se dejó en el sorteo.`)}">CANCELADO</span>`
+      : x.cambio ? `<span class="tag-nov ${x.cambio.tipo === "ATRASO" ? "atraso" : "adelanto"}" title="${esc(`Antes ${x.cambio.antes}, ${textoOrigen(x.cambio)}`)}">${x.cambio.tipo} ${x.cambio.tipo === "ATRASO" ? "+" : "−"}${x.cambio.min}′</span>` : "";
+    const tTr = tr ? ` <span class="tag-nov ${tr.dorado ? "dorado" : "tr"}" title="${esc(`Tránsito ${SC.hhmm(tr.min)} desde ${tr.llega} (${tr.reg}), llega ${SC.hhmm(tr.desde)}${tr.archivo ? `\nArchivo: ${tr.archivo}` : ""}`)}">TR ${SC.hhmm(tr.min)}${tr.extra ? ` +${tr.extra * 15}′` : ""}</span>` : "";
     return `<tr class="vuelo ${i.ok ? "" : "mal"} ${x.novedad === "NUEVO" ? "v-nuevo" : ""} ${x.cancelado ? "v-cancelado" : ""} ${tr && tr.dorado ? "v-dorado" : ""}" data-fid="${esc(x.id)}"><td class="marca num">${esc(x.codigo)}${tagFerry(x)}${marcaArm(x)}${x.charter ? ` <span class="tag-ch" title="Vuelo charter: no viene en el manning">CHARTER</span>` : ""} ${nov}${tTr}</td><td>${esc(x.proyecto)}</td>
       <td class="num">${esc(x.etdTxt)}</td><td>${esc(x.destino)}</td><td class="marca num" title="${esc(x.regla ? "Regla: " + x.regla : "Sin esquema: usa lo que trae el manning")}">${i.reqMax ? `${i.cob}/${i.reqMax}` : "—"}${x.origenNeed !== "regla" ? " *" : ""}</td>
       <td class="marca ${i.ok ? "est-ok" : ""}">${esc(i.estado)}</td><td class="num" style="color:var(--suave)">${pendPorV[x.id] ? pendPorV[x.id] + " sin asignar" : ""}</td></tr>`;
@@ -53,6 +53,7 @@ function renderDia(main) {
         <div><b class="num">${c.turnosPerc}</b><small>turnos de percnota</small></div>
       </div>
       ${htmlCambiosDia(d)}
+      ${htmlNovedadesDia(d)}
       <h3>Alertas y comentarios <span>${v.alertas.length}</span></h3>
       <ol class="alertas">${v.alertas.length ? v.alertas.map((a, i) => `<li><b class="num">${i + 1}</b>${esc(a)}</li>`).join("")
         : `<li class="sin" style="display:block">Sin alertas: turnos y vuelos cuadran con el manning.</li>`}</ol>
@@ -196,7 +197,7 @@ function htmlTablero(d, v, dia) {
     const roF = soloLectura() || (fj && !cargaHoy) ? "disabled" : "";
     const tFijo = !fj ? "" : cargaHoy
       ? `${TIPOS_FIJO[fj.tipo] || "Puesto fijo"} ${fj.etiqueta}${fj.horarioDia ? " (horario cambiado solo este día; bórralo para volver al configurado)" : ""}. Puedes cambiar el horario o quitarlo solo en este día. ${esTodas(fj.cubre) ? "Lleva vuelos de cualquier aerolínea." : `Solo lleva vuelos de ${fj.cubre || "su aerolínea"}.`}${fj.tipo === "OTRO" ? " La ubicación automática no le pone vuelos." : ""}`
-      : `${TIPOS_FIJO[fj.tipo] || "Puesto fijo"} ${fj.etiqueta}${esTodas(fj.cubre) ? " (todas las aerolíneas)" : ` (solo ${fj.cubre || "ninguna aerolínea"})`}: se cambia en Ficha de ${APP.rec.base} → Puestos fijos`;
+      : `${TIPOS_FIJO[fj.tipo] || "Puesto fijo"} ${fj.etiqueta}${esTodas(fj.cubre) ? " (todas las aerolíneas)" : fj.cubre === "-" ? " (no recibe vuelos)" : ` (solo ${fj.cubre || "ninguna aerolínea"})`}: se cambia en Ficha de ${APP.rec.base} → Puestos fijos`;
     filas += `<div class="fila ${ant ? "anterior" : ""} ${fj ? "fijo" : ""}" data-r="${r}"><div class="izq">
       <span class="n num">${r + 1}</span>
       ${hayNombresProg() ? (quien ? `<span class="quien" title="${esc(quien.nombre)}"${estiloColorP(quien)}>${esc(quien.nombre)}</span>`
@@ -213,3 +214,16 @@ function htmlTablero(d, v, dia) {
 }
 
 
+
+// Novedades del día en colores (no son errores): verde nuevos, rojo cancelados (salen del sorteo), azul atrasos y
+// amarillo adelantos. Clic en uno para resaltarlo en el sorteo.
+function htmlNovedadesDia(d) {
+  const vs = APP.rec.vuelos[d] || [];
+  const grupos = [["nuevo", "Nuevos", vs.filter(v => v.novedad === "NUEVO"), v => `${v.etdTxt}`, v => textoOrigen(v.origenNov || { fuente: v.fuente })],
+    ["cancelado", "Cancelados (fuera del sorteo)", vs.filter(v => v.cancelado), v => `${v.etdTxt}`, v => textoOrigen(v.cancelado)],
+    ["atraso", "Atrasos", vs.filter(v => v.cambio && v.cambio.tipo === "ATRASO"), v => `${v.cambio.antes} → ${v.etdTxt}`, v => textoOrigen(v.cambio)],
+    ["adelanto", "Adelantos", vs.filter(v => v.cambio && v.cambio.tipo === "ADELANTO"), v => `${v.cambio.antes} → ${v.etdTxt}`, v => textoOrigen(v.cambio)]].filter(g => g[2].length);
+  if (!grupos.length) return "";
+  return `<h3>Novedades del día <span>${grupos.reduce((n, g) => n + g[2].length, 0)}</span></h3><div class="nov-dia">${grupos.map(([cls, tit, l, hora, org]) =>
+    `<div class="nov-g ${cls}"><b>${tit}</b>${l.map(v => `<span class="nov-v ${cls}" data-fidnov="${esc(v.id)}" title="${esc(org(v))}">${esc(v.codigo)} <small>${esc(hora(v))}</small></span>`).join("")}</div>`).join("")}</div>`;
+}
