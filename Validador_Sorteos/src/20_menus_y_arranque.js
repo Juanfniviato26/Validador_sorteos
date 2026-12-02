@@ -41,6 +41,7 @@ function menus() {
       carpeta: () => elegirCarpeta(),
       rendimiento: () => verRendimiento(),
       generar: () => { APP.dia = "GEN"; render(); },
+      inicio: () => abrirConfigInicial(),
     })[acc]();
   });
   $("#fProg").onchange = e => { const f = e.target.files[0]; e.target.value = ""; if (f) importarProgExcel(f); };
@@ -61,7 +62,7 @@ if (VENTANA.P) setTimeout(iniciarVentanaHija);            // otra ventana: usa l
 else {
   window.__VS = { APP, guardar, guardarReglas, refrescarDesde, abrirVentana, origen: null, get hijas() { return VENTANA.hijas; } };
   $("#main").innerHTML = `<p style="padding:40px;color:var(--suave)">Abriendo lo último que trabajaste…</p>`;
-  cargarReglas().then(cargarCarpeta).then(cargarCarpetaManning).then(refrescarClaves).then(abrirUltimo).then(pedirCarpetaGeneral);
+  cargarReglas().then(cargarCarpeta).then(cargarCarpetaManning).then(refrescarClaves).then(abrirUltimo).then(pantallaInicio).then(pedirCarpetaGeneral);
 }
 // al cerrar o cambiar de pestaña, guardar lo pendiente sin esperar los 700 ms
 const guardarYa = () => { if (VENTANA.P) return; if (APP.rec && tGuardar) { clearTimeout(tGuardar); tGuardar = null; guardar(true); } if (APP.rec) respaldoCarpeta(APP.rec, true); };

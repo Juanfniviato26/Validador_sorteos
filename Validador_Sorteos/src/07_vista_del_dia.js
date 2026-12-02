@@ -37,27 +37,11 @@ function renderDia(main) {
   <div class="cab-dia"><h2>${esc(titulo[0].toUpperCase() + titulo.slice(1))}</h2>
     <span class="sub">${(dia.fijosQuitados || []).length ? `<a href="#" id="bRestCarga" title="Volver a poner las percnotas y cargas quitadas en este día">${dia.fijosQuitados.length} puesto(s) fijo(s) quitado(s) este día · restaurar</a> · ` : ""}${dia.filasDia ? `<a href="#" id="bRestFilas" title="Volver a ${cfg().filasPorDia} filas; solo se quitan las filas vacías">${dia.filas.length} filas en este día · volver a ${cfg().filasPorDia}</a> · ` : ""}${vuelos.length} vuelos · ${c.piezasPendientes} posiciones sin asignar${excluidosDia(d).length ? ` · ${excluidosDia(d).length} vuelos que no cuentan en ${esc(APP.rec.base)}` : ""}${cmpTxt}</span>${htmlAvance(d, dia)}</div>
   ${htmlChartersDia(d)}
-  <div class="arriba">
+  <div class="arriba solo">
     <div class="panel"><h3>Vuelos del manning <input type="search" id="busqV" class="buscador" placeholder="Buscar vuelo o proyecto" value="${esc(APP.busqV || "")}"> <span>clic en un vuelo para verlo en el sorteo</span></h3>
-      <div class="desliza"><table><thead><tr><th>Vuelo</th><th>Proyecto</th><th>ETD</th><th>Destino</th><th>Posiciones</th><th>Validación del vuelo</th><th></th></tr></thead>
+      <div class="desliza v-dia"><table class="t-vdia"><thead><tr><th>Vuelo</th><th>Proyecto</th><th>ETD</th><th>Destino</th><th>Posiciones</th><th>Validación del vuelo</th><th></th></tr></thead>
       <tbody id="tVuelos">${filasV}</tbody></table></div></div>
-    <div class="panel">
-      <div class="cont">
-        <div><b class="num">${c.completas}</b><small>vuelos con posiciones completas</small></div>
-        <div><b class="num">${c.unaPos}</b><small>vuelos con una sola posición</small></div>
-        <div><b class="num ${c.noAparecen ? "malo" : ""}">${c.noAparecen}</b><small>vuelos que no aparecen en el sorteo</small></div>
-        <div><b class="num">${c.horasTurno.toFixed(2)}</b><small>horas en turno</small></div>
-        <div><b class="num">${c.horasAsig.toFixed(2)}</b><small>horas asignadas</small></div>
-        <div><b class="num">${c.turnosVuelo}</b><small>turnos de vuelo</small></div>
-        <div><b class="num">${c.turnosCarga}</b><small>turnos de carga</small></div>
-        <div><b class="num">${c.turnosPerc}</b><small>turnos de percnota</small></div>
-      </div>
-      ${htmlCambiosDia(d)}
-      ${htmlNovedadesDia(d)}
-      <h3>Alertas y comentarios <span>${v.alertas.length}</span></h3>
-      <ol class="alertas">${v.alertas.length ? v.alertas.map((a, i) => `<li><b class="num">${i + 1}</b>${esc(a)}</li>`).join("")
-        : `<li class="sin" style="display:block">Sin alertas: turnos y vuelos cuadran con el manning.</li>`}</ol>
-    </div>
+    <!-- contadores, novedades, cambios y alertas del día: en el botón Resumen y en los Contadores del día (capítulos 26 y 29) -->
   </div>
   <div class="tablero-cab"><h3>Sorteo</h3>
     <span class="busca-s"><input type="search" id="busqS" class="buscador" placeholder="Buscar vuelo en el sorteo (todos los días)" autocomplete="off" value="${esc(APP.busqS || "")}"><div id="resS" class="res-busca" hidden></div></span>
@@ -68,9 +52,10 @@ function renderDia(main) {
     <button class="btn claro" id="bMasFilas" ${soloLectura() ? "disabled" : ""}>Agregar 5 filas</button>
     <button class="btn claro" id="bLimpiar" ${soloLectura() ? "disabled" : ""}>Vaciar el día</button></div>
   <div class="tablero ${hayNombresProg() ? "con-nombres" : ""}" id="tablero">${htmlTablero(d, v, dia)}</div>
-  <button class="burbuja-grasa" id="bGrasa" title="Horas grasa: tiempo de turno sin vuelos asignados">${(() => { const g = horasGrasa(d); return g.total ? `Horas grasa ${g.pct.toFixed(0)}%` : "Horas grasa"; })()}</button>
-  ${APP.verGrasa ? htmlGrasa(d) : ""}
-  ${soloLectura() ? "" : `<div class="pie-tablero"><button class="btn claro" id="bAddFila" title="Agrega una fila de turno solo en este día">+ Agregar fila</button><span class="sub">Para quitar una fila usa la × de la izquierda. ${dia.filasDia ? "Este día tiene su propio número de filas." : `Todos los días empiezan con ${cfg().filasPorDia} filas (Archivo → Configuración).`}</span></div>`}`;
+  <div class="burbujas">${htmlBotonResumen(d)}<button class="burbuja-grasa" id="bGrasa" title="Horas grasa: tiempo de turno sin vuelos asignados">${(() => { const g = horasGrasa(d); return g.total ? `Horas grasa ${g.pct.toFixed(0)}%` : "Horas grasa"; })()}</button></div>
+  ${APP.verGrasa ? htmlGrasa(d) : ""}${APP.verResumen ? htmlResumenDia(d) : ""}
+  ${soloLectura() ? "" : `<div class="pie-tablero"><button class="btn claro" id="bAddFila" title="Agrega una fila de turno solo en este día">+ Agregar fila</button><span class="sub">Para quitar una fila usa la × de la izquierda. ${dia.filasDia ? "Este día tiene su propio número de filas." : `Todos los días empiezan con ${cfg().filasPorDia} filas (Archivo → Configuración).`}</span></div>`}
+  ${htmlContadoresDia(d)}`;
   bindAvisoHist();
   bindDia(d);
   // buscador del día: filtra la lista de vuelos por número o proyecto (y resalta sus piezas si queda uno solo)
@@ -84,7 +69,7 @@ function renderDia(main) {
   $("#busqV").oninput = e => { APP.busqV = e.target.value; const vis = filtrarV(); if (vis.length === 1 && APP.marcado !== vis[0]) { APP.marcado = vis[0]; guardarScroll(); APP.foco = null; render(); setTimeout(() => { const x = $("#busqV"); if (x) { x.focus(); x.setSelectionRange(x.value.length, x.value.length); } }, 0); } };
   const bgt = $("#bGuardarTrD"); if (bgt) bgt.onclick = guardarCambiosTransitos;
   $("#bAutoV").onclick = () => ubicarVuelosAuto(d);
-  bindBuscaSorteo(); bindGrasa(d);
+  bindBuscaSorteo(); bindGrasa(d); bindResumenDia(d); bindContadoresDia(d);
   if (APP.flash) { const fid = APP.flash; APP.flash = null; setTimeout(() => irAPieza(fid), 30); }
   document.querySelectorAll("[data-avance]").forEach(b => b.onclick = () => marcarAvance(d, b.dataset.avance));
   const brc = $("#bRestCarga");
@@ -124,7 +109,10 @@ const claseNov = (d, fl) => !fl ? "" : doradoDe(d, fl) ? "nv-dorado" : fl.noveda
 // completo de quien tiene cada turno, con su color.
 // Turno del sorteo que no tiene persona en la programación (rojo con letra blanca, aquí y en el Excel)
 const turnoSinPersona = (d, f, quien = undefined) => hayNombresProg() && SC.up(f.marca) !== "ANTERIOR" && !!SC.norm(f.horario || "")
-  && !!tiempos(f.horario) && !(quien === undefined ? personaDeFila(d, f.id) : quien);
+  && !!tiempos(f.horario) && !esQuitado(d, f.id) && !(quien === undefined ? personaDeFila(d, f.id) : quien);
+// Turno que se quitó a propósito en la programación ("Borrar solo en programación"): sigue en el sorteo, sin persona, en gris oscuro
+const turnoQuitado = (d, f, quien = undefined) => hayNombresProg() && SC.up(f.marca) !== "ANTERIOR" && !!tiempos(f.horario || "")
+  && esQuitado(d, f.id) && !(quien === undefined ? personaDeFila(d, f.id) : quien);
 const hayNombresProg = () => !!(APP.rec && APP.rec.prog && personas().some(p => !p.baja));
 function htmlTablero(d, v, dia) {
   const cw = ANCHO_CUADRITO;
@@ -150,7 +138,7 @@ function htmlTablero(d, v, dia) {
       const fl = porId[p.fid];
       pool += `<div class="pieza ${APP.marcado === p.fid ? "marcada" : ""} ${claseNov(d, fl)}" data-fid="${esc(p.fid)}" data-k="${p.k}"
         style="left:${p.ini * cw + 1}px;width:${(p.fin - p.ini + 1) * cw - 2}px;background:${colorProyecto(fl.proyecto)}"
-        title="${esc(fl.codigo)} · ${esc(fl.proyecto)} · ETD ${esc(fl.etdTxt)} · posición ${p.k} · ${SC.hhmm(p.ini * 15)}–${SC.hhmm(p.fin * 15 + 15)}">${esc(fl.codigo)} · ${p.k}</div>`;
+        title="${esc(fl.codigo)} · ${esc(fl.proyecto)} · ETD ${esc(fl.etdTxt)} · posición ${p.k} · de ${SC.hhmm(p.ini * 15)} a ${SC.hhmm(p.fin * 15)}">${esc(fl.codigo)} · ${p.k}</div>`;
     }
     pool += `</div></div>`;
   });
@@ -193,7 +181,7 @@ function htmlTablero(d, v, dia) {
     const ro = soloLectura() ? "disabled" : "";
     const cargaHoy = fj && !ant;   // percnota o carga de hoy: horario y quitar solo en este día
     const quien = !ant && !APP.ver ? personaDeFila(d, f.id) : null;
-    const sinAsignar = turnoSinPersona(d, f, quien);
+    const sinAsignar = turnoSinPersona(d, f, quien), quitado = !sinAsignar && turnoQuitado(d, f, quien);
     const roF = soloLectura() || (fj && !cargaHoy) ? "disabled" : "";
     const tFijo = !fj ? "" : cargaHoy
       ? `${TIPOS_FIJO[fj.tipo] || "Puesto fijo"} ${fj.etiqueta}${fj.horarioDia ? " (horario cambiado solo este día; bórralo para volver al configurado)" : ""}. Puedes cambiar el horario o quitarlo solo en este día. ${esTodas(fj.cubre) ? "Lleva vuelos de cualquier aerolínea." : `Solo lleva vuelos de ${fj.cubre || "su aerolínea"}.`}${fj.tipo === "OTRO" ? " La ubicación automática no le pone vuelos." : ""}`
@@ -201,10 +189,11 @@ function htmlTablero(d, v, dia) {
     filas += `<div class="fila ${ant ? "anterior" : ""} ${fj ? "fijo" : ""}" data-r="${r}"><div class="izq">
       <span class="n num">${r + 1}</span>
       ${hayNombresProg() ? (quien ? `<span class="quien" title="${esc(quien.nombre)}"${estiloColorP(quien)}>${esc(quien.nombre)}</span>`
-        : sinAsignar ? `<span class="quien sin-asig" title="Este turno no tiene persona en la programación">SIN ASIGNAR</span>` : `<span class="quien"></span>`) : ""}
+        : sinAsignar ? `<span class="quien sin-asig" title="Este turno no tiene persona en la programación">SIN ASIGNAR</span>`
+        : quitado ? `<span class="quien quitado" title="Lo quitaste a propósito en la programación (Borrar solo en programación). El turno sigue aquí; vuelve a la normalidad cuando le pongas una persona.">QUITADO EN PROGRAMACIÓN</span>` : `<span class="quien"></span>`) : ""}
       <select data-campo="marca" ${fj ? "disabled" : roF} title="${fj ? esc(tFijo) : "Consecutivo"}"><option value="">${ant ? "" : nConsec}</option><option value="ANTERIOR" ${ant ? "selected" : ""}>ANTERIOR</option></select>
       ${fj ? `<span class="tag-fijo" title="${esc((vf.etiquetaFijo && vf.etiquetaFijo.startsWith("PERC-") ? vf.etiquetaFijo + "\n" : "") + tFijo)}">${fj.tipo === "PERC" ? esc(vf.etiquetaFijo && vf.etiquetaFijo.startsWith("PERC-") ? vf.etiquetaFijo : "PERC") : esc(nombreFijo(fj))}</span>` : `<input class="est" data-campo="estado" value="${esc(f.estado)}" ${ro} title="Estado" maxlength="6">`}
-      <input class="hor ${vf.kError ? "kerr" : ""} ${sinAsignar ? "sin-asig" : ""}" data-campo="horario" value="${esc(f.horario)}" ${roF} placeholder="${ant ? "ANTERIOR sin horario" : "HH:MM A HH:MM"}" title="${esc((fj ? tFijo : f.horario) + (quien ? "\nPersona: " + quien.nombre : ""))}">
+      <input class="hor ${vf.kError ? "kerr" : sinAsignar ? "sin-asig" : quitado ? "quitado" : ""}" data-campo="horario" value="${esc(f.horario)}" ${roF} placeholder="${ant ? "ANTERIOR sin horario" : "HH:MM A HH:MM"}" title="${esc((fj ? tFijo : f.horario) + (quien ? "\nPersona: " + quien.nombre : ""))}">
       ${f.porque && !fj ? `<button type="button" class="porque" data-porque="${r}" title="${esc(f.porque)}">?</button>` : ""}
       <button class="quitar" data-quitar="${r}" title="${cargaHoy ? `Quitar este puesto (${(TIPOS_FIJO[fj.tipo] || "fijo").toLowerCase()}) solo en este día` : fj ? "Los puestos fijos se quitan en la Ficha de la base" : "Quitar fila"}" ${roF}>×</button></div>
       <div style="display:flex">${celdas}</div></div>`;

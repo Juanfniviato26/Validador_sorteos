@@ -39,7 +39,7 @@ function render() {
   const t0 = performance.now();
   try { renderInterno(); } finally { anotarMedida("pintar " + nombrePantalla(APP.dia), performance.now() - t0); }
 }
-const nombrePantalla = d => ({ RES: "Resumen del mes", REG: "Ficha de la base", PROG: "Programación", NOV: "Novedades", ITI: "Itinerario", TRA: "Tránsitos", GEN: "Generar manning" })[d] || (/^\d+$/.test(d || "") ? "un día del sorteo" : "inicio");
+const nombrePantalla = d => ({ RES: "Resumen del mes", REG: "Ficha de la base", MAN: "Manning", PROG: "Programación", NOV: "Novedades", ITI: "Itinerario", TRA: "Tránsitos", GEN: "Generar manning" })[d] || (/^\d+$/.test(d || "") ? "un día del sorteo" : "inicio");
 function renderInterno() {
   cacheVal = {};
   // Si se vuelve a pintar el mismo día (por un cambio), el sorteo queda donde estabas: misma hora y misma fila.
@@ -55,7 +55,7 @@ function renderInterno() {
   if (!APP.rec) { $("#dias").classList.add("oculto"); pintarCtx(); renderInicio(); return; }
   pintarCtx();
   renderDias();
-  if (APP.dia === "RES") renderResumen(main); else if (APP.dia === "REG") renderReglas(main); else if (APP.dia === "PROG") renderProg(main); else if (APP.dia === "NOV") renderNov(main); else if (APP.dia === "ITI") renderItinerario(main); else if (APP.dia === "TRA") renderTra(main); else renderDia(main);
+  if (APP.dia === "RES") renderResumen(main); else if (APP.dia === "REG") renderReglas(main); else if (APP.dia === "MAN") renderManning(main); else if (APP.dia === "PROG") renderProg(main); else if (APP.dia === "NOV") renderNov(main); else if (APP.dia === "ITI") renderItinerario(main); else if (APP.dia === "TRA") renderTra(main); else renderDia(main);
 }
 
 // Pantalla de inicio: cargar manning, generar manning y lista de proyecciones guardadas en el navegador.
@@ -101,6 +101,7 @@ function renderDias() {
   const nav = $("#dias"); nav.classList.remove("oculto");
   const html = [`<button class="dia-t res ${APP.dia === "RES" ? "act" : ""}" data-dia="RES">Resumen del mes</button>`,
                 `<button class="dia-t res ${APP.dia === "REG" ? "act" : ""}" data-dia="REG">Ficha de ${esc(nombreUnidad(APP.rec.clave))}</button>`,
+                `<button class="dia-t res ${APP.dia === "MAN" ? "act" : ""}" data-dia="MAN" title="El manning del mes con los números pintados por las reglas (solo ver)">Manning</button>`,
                 `<button class="dia-t res ${APP.dia === "PROG" ? "act" : ""}" data-dia="PROG">Programación</button>`,
                 `<button class="dia-t res ${APP.dia === "GEN" ? "act" : ""}" data-dia="GEN" title="Crear el manning desde el consolidado de vuelos">Generar manning</button>`,
                 `<button class="dia-t res ${APP.dia === "ITI" ? "act" : ""}" data-dia="ITI" title="Todos los vuelos del mes, con buscador">Itinerario</button>`,
@@ -199,7 +200,7 @@ function htmlGrasa(d) {
 }
 // Abre y cierra la burbuja de horas grasa y guarda qué tipos se cuentan.
 function bindGrasa(d) {
-  $("#bGrasa").onclick = () => { APP.verGrasa = !APP.verGrasa; guardarScroll(); render(); };
+  $("#bGrasa").onclick = () => { APP.verGrasa = !APP.verGrasa; if (APP.verGrasa) APP.verResumen = false; guardarScroll(); render(); };
   const x = $("#bGrasaX"); if (x) x.onclick = () => { APP.verGrasa = false; guardarScroll(); render(); };
   document.querySelectorAll("[data-gt]").forEach(c => c.onchange = () => {
     APP.grasaTipos = Object.fromEntries([...document.querySelectorAll("[data-gt]")].map(e => [e.dataset.gt, e.checked])); guardarScroll(); render(); });

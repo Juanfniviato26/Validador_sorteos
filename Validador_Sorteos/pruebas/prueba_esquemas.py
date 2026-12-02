@@ -25,7 +25,7 @@ with sync_playwright() as p:
       return [r(910,'180-0:4'),r(330,'180-0:4'),r(788,'180-90:2|90-0:4'),SC.needDesdeTramos(788,SC.leerTramos('180-90:2|90-0:4').segs).slice(40,53).join('')]}""")
     print('1 cuenta:', f); assert f == ['12:00-15:00 13', '02:30-05:15 12', '10:00-13:00 13', '2222224444444']
     # 2. contra la macro
-    for archivo in ['manning_clo_nov.xlsx', 'manning_bog.xlsx']:
+    for archivo in ['manning_clo_nov.xlsx', 'manning_clo.xlsx']:
         if archivo != 'manning_clo_nov.xlsx': pg.close(); pg = nueva()
         pg.set_input_files('#fManning', os.path.join(DAT, archivo)); pg.wait_for_timeout(3500)
         if pg.locator('dialog[open]').count():
@@ -37,7 +37,7 @@ with sync_playwright() as p:
     # 3. migración de reglas guardadas con la forma anterior
     pg = nueva(); pg.evaluate(VIEJAS); pg.reload(); pg.wait_for_timeout(1200)
     m = pg.evaluate("()=>[__APP.reglas.conteoA,__APP.reglas.reglas.map(r=>r.tramos)]"); print('3 migradas:', m)
-    assert m == [True, ['180-0:4', '60-0:1', '60-0:2', '180-90:2|90-0:4', '180-60:1|60-0:3', '60-0:2', '120-30:1|30-0:2']]
+    assert m == [True, ['180-0:4', '60-0:1', '60-0:2', '180-90:2|90-0:4', '180-60:1|60-0:3', '90-0:2', '120-30:1|30-0:2']]
     # 4. comparar con el manning: un esquema mal puesto se detecta y se corrige con el sugerido
     pg.set_input_files('#fManning', os.path.join(DAT, 'manning_clo_nov.xlsx')); pg.wait_for_timeout(3500)
     pg.click('[data-dia="REG"]'); pg.wait_for_timeout(500)

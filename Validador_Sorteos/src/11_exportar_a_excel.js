@@ -7,6 +7,7 @@
    ══════════════════════════════════════════════════════════════════════════ */
 
 /* ============================ EXPORTAR A EXCEL ============================ */
+const GRIS_QUITADO = "FF4A4F57";                      // turno quitado a propósito en la programación (capítulo 26)
 const C = { fijo: "FFE2EAD0", marino: "FF1B365D", azul: "FF366092", turno: "FFBDD7EE", negro: "FF000000", blanco: "FFFFFFFF", rojo: "FFC00000" };
 const relleno = c => ({ type: "pattern", pattern: "solid", fgColor: { argb: c } });
 const borde = { top: { style: "thin" }, left: { style: "thin" }, bottom: { style: "thin" }, right: { style: "thin" } };
@@ -105,13 +106,17 @@ function hojaDia(wb, d, colores = coloresTurnos([d])) {
       cel.border = borde; cel.alignment = { horizontal: "left", vertical: "middle" }; cel.value = f.estado ? `(${f.estado})` : null;
       if (quien) { cel.value = quien.nombre + (f.estado ? ` (${f.estado})` : ""); if (quien.color) cel.fill = relleno("FF" + quien.color.slice(1).toUpperCase()); }
       else if (turnoSinPersona(d, f, null)) { cel.value = "SIN ASIGNAR"; cel.fill = relleno("FFC62828"); cel.font = { bold: true, color: { argb: C.blanco } }; }
+      else if (turnoQuitado(d, f, null)) { cel.value = "QUITADO EN PROGRAMACIÓN"; cel.fill = relleno(GRIS_QUITADO); cel.font = { bold: true, color: { argb: C.blanco } }; }
     }
-    if (turnoSinPersona(d, f)) for (const c of [K.con, K.est, K.hor]) { const cel = row.getCell(c); cel.fill = relleno("FFC62828"); cel.font = { bold: true, color: { argb: C.blanco } }; }   // turno sin persona
+    // Prioridad del color de HORARIOS: negro (horas extras o error) > rojo (sin persona) > gris oscuro (quitado en programación) > color del horario
+    const quitado = !turnoSinPersona(d, f) && turnoQuitado(d, f), sinPersona = turnoSinPersona(d, f) || quitado;
+    if (sinPersona) for (const c of [K.con, K.est, K.hor]) { const cel = row.getCell(c); cel.fill = relleno(quitado ? GRIS_QUITADO : "FFC62828"); cel.font = { bold: true, color: { argb: C.blanco } }; }   // turno sin persona o quitado
     // la franja del turno se pinta: percnota y carga con su color fijo; los demás turnos, con el color de su horario
     const cc = coloresConf();
     const colorFila = f.fijo ? aArgb({ CARGA: cc.carga, TERNA: cc.terna, OTRO: cc.otro }[f.fijo.tipo] || cc.perc) : (colores[claveHorario(f.horario)] || null);
-    if (colorFila) { row.getCell(K.hor).fill = relleno(colorFila); if (oscuro(colorFila)) row.getCell(K.hor).font = { color: { argb: C.blanco } }; }
-    if (conVal && vf.kError) { row.getCell(K.hor).fill = relleno(C.negro); row.getCell(K.hor).font = { bold: true, color: { argb: C.blanco } }; }
+    if (colorFila && !sinPersona) { row.getCell(K.hor).fill = relleno(colorFila); if (oscuro(colorFila)) row.getCell(K.hor).font = { color: { argb: C.blanco } }; }
+    // horario en negro: error de la fila (con la validación) o turno de horas extras (siempre, aunque esté sin persona)
+    if ((conVal && vf.kError) || vf.largo) { row.getCell(K.hor).fill = relleno(C.negro); row.getCell(K.hor).font = { bold: true, color: { argb: C.blanco } }; }
     for (let s = 0; s < NF; s++) {
       const c = vf.celdas[s], cel = row.getCell(K.s0 + s);
       if (c.contenido) cel.value = c.contenido;
@@ -179,7 +184,7 @@ function resumenDia(d, v = val(d)) {
   const parciales = Object.entries(pend).filter(([fid]) => !noEstan.some(x => x.id === fid));
   if (parciales.length) secciones.push([`Posiciones sin asignar de vuelos que ya están en el sorteo (${parciales.reduce((n, [, ps]) => n + ps.length, 0)})`, parciales.map(([fid, ps]) => {
     const x = vs.find(z => z.id === fid), g = {};
-    ps.forEach(p => { const k = `${SC.hhmm(p.ini * 15)}–${SC.hhmm(p.fin * 15 + 15)}`; g[k] = (g[k] || 0) + 1; });
+    ps.forEach(p => { const k = `de ${SC.hhmm(p.ini * 15)} a ${SC.hhmm(p.fin * 15)}`; g[k] = (g[k] || 0) + 1; });
     return `${x ? x.codigo : fid}: ${ps.length} posición(es) por ubicar (${Object.entries(g).map(([k, n]) => n > 1 ? `${n} × ${k}` : k).join(", ")}).`; }), true]);
   if (fuera.length) secciones.push(["Posiciones fuera de turno o de horario", fuera.map(x => { const i = info(x.id);
     return `${x.codigo} (ETD ${x.etdTxt}): ${[i.fueraTurno ? `${i.fueraTurno * 15} min fuera del turno de la persona` : "", i.fueraHor ? `asignado fuera de su horario desde las ${SC.hhmm(i.primFueraHor * 15)}` : ""].filter(Boolean).join("; ")}.`; }), true]);

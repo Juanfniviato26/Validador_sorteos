@@ -23,6 +23,8 @@ function grupoCob(p) {
 // Un valor vacío quiere decir "lo que pida el sorteo".
 function reqManual(U = unidad()) { return ((APP.reglas.cobertura ||= {})[U] ||= {}); }
 function requeridos(iso, g, delSorteo) {
+  const tb = reqTablaDia(iso).porTipo;                    // tabla de turnos requeridos de la Ficha (capítulo 29): manda si el grupo tiene filas
+  if (tb[g] !== undefined) return { n: tb[g], manual: true, tabla: true };
   const m = (reqManual()[g] || [])[dowISO(iso)];
   if (m !== undefined && m !== null && m !== "") return { n: +m, manual: true };
   return delSorteo[g] !== undefined ? { n: delSorteo[g], manual: false } : null;
@@ -51,9 +53,11 @@ function datosCobertura(V = validarProg()) {
       else if (inf.tipo === "vacio") fila[gp].vacio++;
       else fila[gp].otro++;
     }
+    const dsp = disponiblesDia(iso);                         // personas del grupo que pueden trabajar ese día (capítulo 29)
     for (const g of GRUPOS_COB) {
       const r = requeridos(iso, g, delSorteo), x = fila[g];
-      x.req = r ? r.n : null; x.reqManual = r ? r.manual : false;
+      x.disp = (dsp[g] || {}).disp || 0;
+      x.req = r ? r.n : null; x.reqManual = r ? r.manual : false; x.reqTabla = !!(r && r.tabla);
       x.dif = r ? x.turno - r.n : null;
     }
     // total de la base: todas las personas con turno contra la suma de lo requerido, sin importar el grupo
@@ -88,13 +92,14 @@ function renderCobertura(main) {
     const diasFalta = C.dias.filter(iso => C.porDia[iso][g].dif !== null && C.porDia[iso][g].dif < 0);
     const peor = diasFalta.sort((a, b) => C.porDia[a][g].dif - C.porDia[b][g].dif)[0];
     return `<tr><td><b>${esc(NOMBRE_GRUPO[g])}</b></td>
-      <td class="num" title="${x.req === null ? "Sin cantidad: escríbela abajo si la necesitas" : x.reqManual ? "Cantidad que escribiste" : "Turnos de este grupo en el sorteo del día"}">${x.req === null ? "—" : x.req}${x.reqManual ? " ✎" : ""}</td>
+      <td class="num" title="${x.req === null ? "Sin cantidad: agrégala en Ficha → Turnos requeridos" : x.reqTabla ? "Sale de la tabla de turnos requeridos" : x.reqManual ? "Cantidad escrita antes en Cobertura" : "Turnos de este grupo en el sorteo del día"}">${x.req === null ? "—" : x.req}${x.reqTabla ? " ▦" : x.reqManual ? " ✎" : ""}</td>
+      <td class="num" title="${g === "TODO" ? "Comodines: pueden cubrir cualquier grupo" : "Personas del grupo − descansos − cursos − novedades"}">${x.disp}${g === "TODO" && x.disp ? " <small>comodines</small>" : ""}</td>
       <td class="num">${x.turno}${x.cursoYTurno ? ` <small title="También tuvieron curso">(${x.cursoYTurno} con curso)</small>` : ""}</td><td class="num">${x.curso}</td><td class="num">${x.desc}</td><td class="num">${x.nov}</td><td class="num">${x.vacio}${x.otro ? ` <small title="Celdas con un texto que no es horario, D, novedad ni curso">+${x.otro} otro</small>` : ""}</td>
       <td class="cob-dif ${x.dif === null ? "" : x.dif < 0 ? "falta" : "ok"}">${txtDif(x.dif)}</td>
       <td>${diasFalta.length ? `<a href="#" data-cobir="${peor}" data-g="${g}">${diasFalta.length} día(s) · peor: ${fmtDiaCob(peor)}</a>` : `<span class="sub">ninguno</span>`}</td></tr>`;
   }).join("") + (() => {
     const x = fd.TOTAL;
-    return `<tr class="cob-total"><td><b>Total de la base</b><small>todos los grupos juntos</small></td><td class="num">${x.req === null ? "—" : x.req}</td><td class="num">${x.turno}</td><td class="num">${x.curso}</td>
+    return `<tr class="cob-total"><td><b>Total de la base</b><small>todos los grupos juntos</small></td><td class="num">${x.req === null ? "—" : x.req}</td><td class="num">${C.grupos.reduce((n, g) => n + (fd[g].disp || 0), 0)}</td><td class="num">${x.turno}</td><td class="num">${x.curso}</td>
       <td class="num">${x.desc}</td><td class="num">${x.nov}</td><td class="num">${x.vacio}</td><td class="cob-dif ${x.dif === null ? "" : x.dif < 0 ? "falta" : "ok"}">${txtDif(x.dif)}</td>
       <td class="sub">${x.dif !== null && x.dif >= 0 && faltas.length ? "Hay personas suficientes: el faltante es de grupo, no de gente." : ""}</td></tr>`;
   })();
@@ -105,10 +110,6 @@ function renderCobertura(main) {
     const cls = x.dif === null ? "nd" : x.dif < 0 ? (x.dif <= -3 ? "f3" : x.dif === -2 ? "f2" : "f1") : "ok";
     return `<td class="cobm ${cls} ${iso === dia ? "act" : ""}" data-cobir="${iso}" data-g="${g}" title="${esc(`${NOMBRE_GRUPO[g]} · ${fmtDiaCob(iso)}\nRequeridos: ${x.req ?? "—"} · con turno: ${x.turno} · descansan: ${x.desc} · novedad: ${x.nov} · en curso: ${x.curso} · sin asignar: ${x.vacio}\n${txtDif(x.dif)}\nClic: ir a la programación de ese día`)}">${x.dif === null ? "" : x.dif === 0 ? "✓" : x.dif > 0 ? "+" + x.dif : x.dif}</td>`;
   }).join("")}</tr>`).join("");
-  // cantidades requeridas (opcionales)
-  const man = reqManual();
-  const filasReq = C.grupos.map(g => `<tr><td>${esc(NOMBRE_GRUPO[g])}</td><td><input type="number" min="0" max="999" data-reqtodos="${g}" placeholder="—" title="Escribe un número para ponerlo en todos los días"></td>
-    ${DSEM_COB.map(([l, i]) => `<td><input type="number" min="0" max="999" data-reqg="${g}" data-reqd="${i}" value="${(man[g] || [])[i] ?? ""}" placeholder="auto" title="${l}"></td>`).join("")}</tr>`).join("");
   // descansos insuficientes
   const casos = [...V.casos].sort((a, b) => (APP.cobOrden === "persona" ? a.p.nombre.localeCompare(b.p.nombre) || a.iso.localeCompare(b.iso)
     : gravedad(b) - gravedad(a)));
@@ -122,18 +123,15 @@ function renderCobertura(main) {
   <div class="cob-cab panel"><div class="cob-nav"><button class="btn claro" id="cobAnt" ${C.dias.indexOf(dia) ? "" : "disabled"}>◀</button>
       <h3>${esc(DSEM_L[dowISO(dia)][0] + DSEM_L[dowISO(dia)].slice(1).toLowerCase())} ${+dia.slice(8)} de ${esc(nombreMes(APP.rec.mes))}</h3><button class="btn claro" id="cobSig" ${C.dias.indexOf(dia) < C.dias.length - 1 ? "" : "disabled"}>▶</button></div>
     <p class="cob-res ${faltas.length ? "malo" : ""}">${faltas.length ? `Te faltan ${faltas.join(" · ")}.` : "Este día no le falta personal a ningún grupo con cantidad requerida."}</p>
-    <div class="desliza"><table class="t-cob"><thead><tr><th>Grupo de personal</th><th>Requeridos</th><th>Con turno</th><th>En curso</th><th>Descansan</th><th>Novedad</th><th>Sin asignar</th><th>Diferencia</th><th>Días del mes con faltantes</th></tr></thead>
+    <div class="desliza"><table class="t-cob"><thead><tr><th>Grupo de personal</th><th>Requeridos</th><th>Disponibles</th><th>Con turno</th><th>En curso</th><th>Descansan</th><th>Novedad</th><th>Sin asignar</th><th>Diferencia</th><th>Días del mes con faltantes</th></tr></thead>
       <tbody>${filasDia}</tbody></table></div>
-    <p class="nota">Requeridos: si no escribes una cantidad, son los turnos que tiene el sorteo de ese día para el grupo (✎ = la escribiste tú). "Con turno" cuenta a la persona en el grupo del turno que hace; un horario escrito a mano que coincide con un turno del sorteo (hasta 30 min de diferencia) cuenta como ese turno. El total junta todos los grupos: si dice "Completo" pero un grupo dice "Faltan", sobra gente en otro grupo.</p></div>
+    <p class="nota">Requeridos: ▦ = sale de la tabla de turnos requeridos (Ficha → Turnos requeridos, debajo de los puestos fijos); si el grupo no está en esa tabla, son los turnos que tiene el sorteo de ese día para el grupo. Disponibles: personas del grupo menos las que descansan, están en curso o tienen novedad; las de "Sin grupo (TODO)" son comodines. "Con turno" cuenta a la persona en el grupo del turno que hace; un horario escrito a mano que coincide con un turno del sorteo (hasta 30 min de diferencia) cuenta como ese turno. El total junta todos los grupos: si dice "Completo" pero un grupo dice "Faltan", sobra gente en otro grupo.</p></div>
   <div class="panel cob-mes"><h3>Todo el mes <span>rojo = faltan · verde = completo o sobran · clic para ir a ese día de la programación</span></h3>
     <div class="desliza"><table class="t-cobm"><thead><tr><th></th>${cabMes}</tr></thead><tbody>${filasMes}</tbody></table></div></div>
   <div class="panel cob-desc"><h3>Descansos insuficientes <span>${casos.length ? `${personasCaso} persona(s) · ${casos.length} caso(s)` : "ninguno"}</span></h3>
     ${casos.length ? `<div style="padding:6px 12px" class="sub">Ordenar: <a href="#" data-cobord="gravedad" class="${APP.cobOrden === "persona" ? "" : "act"}">más grave primero</a> · <a href="#" data-cobord="persona" class="${APP.cobOrden === "persona" ? "act" : ""}">por persona</a> · clic en un caso para corregirlo</div>
       <div class="desliza"><table class="t-casos"><thead><tr><th>Persona</th><th>Días</th><th>Qué pasó</th><th>Descansó</th><th>Debía</th><th>Turnos</th></tr></thead><tbody>${casos.map(filaCaso).join("")}</tbody></table></div>`
-      : `<p style="padding:10px 12px">Todas las personas descansaron lo que deben: ${progCfg().descansoMin} h entre turnos, 24 h alrededor del descanso, máximo 8 días seguidos y máximo ${progCfg().largosMax} turnos seguidos de ${progCfg().largoHoras} h.</p>`}</div>
-  <details class="panel cob-req" ${APP.cobReqAbierto ? "open" : ""}><summary><b>Personas requeridas por día</b> <span class="sub">(opcional: si lo dejas en blanco se usa lo que pide el sorteo)</span></summary>
-    <div class="desliza"><table class="t-req"><thead><tr><th>Grupo</th><th>Todos los días</th>${DSEM_COB.map(([l]) => `<th>${l}</th>`).join("")}</tr></thead><tbody>${filasReq}</tbody></table></div>
-    <div style="padding:6px 12px 10px"><button class="btn claro" id="cobReqBorrar">Volver a lo que pide el sorteo</button></div></details>`;
+      : `<p style="padding:10px 12px">Todas las personas descansaron lo que deben: ${progCfg().descansoMin} h entre turnos, 24 h alrededor del descanso, máximo 8 días seguidos y máximo ${progCfg().largosMax} turnos seguidos de ${progCfg().largoHoras} h.</p>`}</div>`;
   bindTabsProg();
   $("#cobAnt").onclick = () => { APP.cobDia = C.dias[C.dias.indexOf(dia) - 1]; render(); };
   $("#cobSig").onclick = () => { APP.cobDia = C.dias[C.dias.indexOf(dia) + 1]; render(); };
@@ -141,16 +139,7 @@ function renderCobertura(main) {
   main.querySelectorAll("[data-cobir]").forEach(el => el.onclick = ev => { ev.preventDefault(); irADiaProg(el.dataset.cobir, el.dataset.g); });
   main.querySelectorAll("[data-cobord]").forEach(a => a.onclick = ev => { ev.preventDefault(); APP.cobOrden = a.dataset.cobord; render(); });
   main.querySelectorAll("[data-cobcaso]").forEach(tr => tr.onclick = () => { const [pid, iso] = tr.dataset.cobcaso.split("|"); irACeldaProg(pid, iso); });
-  const det = main.querySelector(".cob-req"); det.ontoggle = () => { APP.cobReqAbierto = det.open; };
-  const guardarReq = () => { guardarReglas(); render(); };
-  main.querySelectorAll("[data-reqg]").forEach(i => i.onchange = () => {
-    const g = i.dataset.reqg, arr = (man[g] ||= [null, null, null, null, null, null, null]);
-    arr[+i.dataset.reqd] = i.value === "" ? null : Math.max(0, Math.round(+i.value)); guardarReq();
-  });
-  main.querySelectorAll("[data-reqtodos]").forEach(i => i.onchange = () => {
-    if (i.value === "") return; man[i.dataset.reqtodos] = Array(7).fill(Math.max(0, Math.round(+i.value))); guardarReq();
-  });
-  $("#cobReqBorrar").onclick = () => { APP.reglas.cobertura[unidad()] = {}; guardarReq(); };
+
 }
 // Qué tan grave es un caso: horas que le faltaron (o días de más en una racha, contados como 3 h cada uno).
 const gravedad = c => c.tipo === "racha" ? (c.dias - 8) * 3 : c.tipo === "largos" ? (c.dias - progCfg().largosMax) * 4 : c.debe - c.horas;
