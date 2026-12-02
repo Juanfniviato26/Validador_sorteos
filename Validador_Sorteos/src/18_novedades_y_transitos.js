@@ -35,7 +35,7 @@ const esLargo = t => (!t.obs || t.obs === "mas6") && t.min !== null && t.min > u
 const FUENTES = {
   WINGO: { nombre: "Wingo", aerolinea: "WINGO", ayuda: "El archivo de cambios que envía Wingo." },
   JS_EFF: { nombre: "JetSMART · tránsito largo", aerolinea: "JETSMART", ayuda: "El archivo de tránsitos largos de JetSMART (con fechas desde y hasta).", soloSusRutas: true },
-  JS_DIA: { nombre: "JetSMART · programación diaria", aerolinea: "JETSMART", ayuda: "La programación del día que envía JetSMART." },
+  JS_DIA: { nombre: "JetSMART · programación diaria", aerolinea: "JETSMART", ayuda: "La programación del día que envía JetSMART.", soloSusRutas: true },
   COPA: { nombre: "COPA", aerolinea: "COPA", ayuda: "El archivo de itinerario de COPA (FECHA, No. Vuelo, Origen, Destino, Hora salida).", soloSusRutas: true },
 };
 const DIAS_EN = { MONDAY: 1, TUESDAY: 2, WEDNESDAY: 3, THURSDAY: 4, FRIDAY: 5, SATURDAY: 6, SUNDAY: 7, LUNES: 1, MARTES: 2, MIERCOLES: 3, JUEVES: 4, VIERNES: 5, SABADO: 6, DOMINGO: 7 };
@@ -481,7 +481,7 @@ function renderNov(main) {
     return `<div class="panel" style="margin-bottom:14px"><h3>${esc(FUENTES[pv.fuente].nombre)} · ${esc(pv.archivo)} <span>${pv.leidas} vuelos leídos · ${r.filasBase} de ${esc(nombreUnidad(rec.clave))} en ${esc(nombreMes(rec.mes))} · fechas ${r.fechas.length ? `${+r.fechas[0].slice(8)} a ${+r.fechas[r.fechas.length - 1].slice(8)}` : "—"}</span></h3>
       <div style="padding:8px 12px">${r.otroGrupo ? `${esc(FUENTES[pv.fuente].aerolinea)} no es de ${esc(nombreUnidad(rec.clave))}: este archivo se aplica abriendo el sorteo de ese grupo. ` : ""}${r.cambios.length
         ? `<b>${cuenta("NUEVO")}</b> nuevos · <b>${cuenta("CANCELADO")}</b> cancelados · <b>${cuenta("ATRASO")}</b> atrasos · <b>${cuenta("ADELANTO")}</b> adelantos${cuenta("REAPARECE") ? ` · <b>${cuenta("REAPARECE")}</b> vuelven a aparecer` : ""}`
-        : "Sin cambios: el sorteo ya coincide con este archivo."}${(r.fueraArchivo || []).length ? `<p class="sub" style="margin:6px 0 0">No se revisaron ${r.fueraArchivo.reduce((n, x) => n + x[1], 0)} vuelo(s) a ${esc(r.fueraArchivo.map(x => x[0]).join(", "))}: este archivo no trae esos destinos (son internacionales), así que no se marcan como cancelados.</p>` : ""}</div>
+        : "Sin cambios: el sorteo ya coincide con este archivo."}${(r.fueraArchivo || []).length ? `<p class="sub" style="margin:6px 0 0">No se revisaron ${r.fueraArchivo.reduce((n, x) => n + x[1], 0)} vuelo(s) a ${esc(r.fueraArchivo.map(x => x[0]).join(", "))}: este archivo no trae ningún vuelo a esos destinos, así que no se marcan como cancelados.</p>` : ""}</div>
       ${r.cambios.length ? `<div class="desliza"><table><thead><tr><th>Día</th><th>Cambio</th><th>Vuelo</th><th>Detalle</th></tr></thead><tbody>${r.cambios.map(filaCambio).join("")}</tbody></table></div>` : ""}
       <div style="padding:8px 12px;display:flex;gap:8px;flex-wrap:wrap">${r.cambios.length ? `<button class="btn prim" data-aplnov="${ix}" ${soloLectura() ? "disabled" : ""}>Aplicar ${r.cambios.length} cambio(s) al sorteo</button>
         <button class="btn claro" data-xlsnov="${ix}">Descargar resumen (Excel)</button>` : ""}<button class="btn claro" data-descnov="${ix}">${r.cambios.length ? "Descartar" : "Cerrar"}</button></div></div>`;

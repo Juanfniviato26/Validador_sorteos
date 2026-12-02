@@ -210,8 +210,9 @@ const SC = (() => {
   const W2F_T = "300-270:1|270-240:2|240-120:5|120-90:9|90-0:15";
   // Cases de la macro de manning, en el formato de la hoja REGLAS (TRAMOS = minutos antes del ETD : personas totales)
   const R = (base, proyecto, destino, tramos) => ({ base, proyecto, destino, etdDesde: "", etdHasta: "", tramos });
-  // Esquemas en minutos ANTES del cuadrito de la salida (ver needDesdeTramos). Revisados contra los manning de
-  // la macro (CLO oct y nov 2026, BOG oct 2026): 180 = 3 h antes + el cuadrito de la salida = 13 cuadritos.
+  // Esquemas en minutos antes de la salida (ver needDesdeTramos). Revisados vuelo por vuelo contra los manning de
+  // la macro de CLO (octubre y noviembre 2026): 180 = 3 h antes + el cuadrito de la salida = 13 cuadritos.
+  // Las demás bases no se han podido revisar contra un manning real de la macro.
   const REGLAS_MACRO = [
     R("CLO","COPA","TODOS","180-0:4"), R("CLO","WINGO","NACIONAL","60-0:1"), R("CLO","WINGO","INTERNACIONAL","180-0:3"),
     R("CLO","JETSMART","NACIONAL","60-0:2"), R("CLO","JETSMART","INTERNACIONAL","180-90:2|90-0:4"),
@@ -226,18 +227,18 @@ const SC = (() => {
     ...["PEI","CUC","SMR"].flatMap(b => [R(b,"COPA","TODOS","180-0:4"), R(b,"JETSMART","NACIONAL","60-0:2"), R(b,"LATAM","NACIONAL","60-0:1")]),
     R("SMR","WINGO","NACIONAL","60-0:1"),
     R("BGA","COPA","TODOS","180-0:4"), R("BGA","LATAM","TODOS","60-0:1"), R("BGA","JETSMART","TODOS","60-0:2"), R("BGA","WINGO","TODOS","60-0:1"),
-    R("BOG","JETSMART","NACIONAL","60-0:2"), R("BOG","JETSMART","INTERNACIONAL","180-90:2|90-0:4"), R("BOG","VOLARIS","TODOS","180-105:2|105-0:5"),
+    R("BOG","JETSMART","NACIONAL","90-0:2"), R("BOG","JETSMART","INTERNACIONAL","180-90:2|90-0:4"), R("BOG","VOLARIS","TODOS","180-105:2|105-0:5"),
     R("BOG","GOL","TODOS","180-0:3"), R("BOG","AEROLINEAS ARGENTINAS","TODOS","300-240:1|240-120:4|120-0:8"),
     R("BOG","CARGUERO AMERIJET","TODOS","270-0:3"), R("BOG","VIVA","TODOS","180-0:4"), R("BOG","EMIRATES","TODOS","250-0:13"),
     R("BOG","ARAJET","TODOS","180-90:2|90-0:4"),
-    R("MDE","JETSMART","NACIONAL","60-0:2"), R("MDE","JETSMART","INTERNACIONAL","180-90:2|90-0:4"), R("MDE","COPA","TODOS","180-0:3"),
+    R("MDE","JETSMART","NACIONAL","90-0:2"), R("MDE","JETSMART","INTERNACIONAL","180-90:2|90-0:4"), R("MDE","COPA","TODOS","180-0:3"),
     R("MDE","WINGO","NACIONAL","60-0:1"), R("MDE","WINGO","INTERNACIONAL","180-90:1|90-0:3"), R("MDE","VIVA","TODOS","180-90:2|90-0:4"),
     R("MDE","ARAJET","TODOS","180-90:2|90-0:4"), R("MDE","EUROPA","TODOS","240-180:9|180-0:13"),
   ];
   // Antes del 30/11/2026 el esquema contaba el cuadrito de la salida dentro de los minutos (180 = 12 cuadritos).
   // Estos tres no coincidían con la macro de ninguna de las dos formas: se corrigen al migrar (ver migrarTramos).
-  const CORRECCIONES_A = { "CLO|LATAM|INTERNACIONAL": ["195-105:1|105-0:3", "180-60:1|60-0:3"],
-                           "BOG|JETSMART|NACIONAL": ["90-0:2", "60-0:2"], "MDE|JETSMART|NACIONAL": ["90-0:2", "60-0:2"] };
+  // (BOG y MDE no se corrigen: el manning de BOG de las pruebas es una copia del de CLO, no sirve para revisarlos)
+  const CORRECCIONES_A = { "CLO|LATAM|INTERNACIONAL": ["195-105:1|105-0:3", "180-60:1|60-0:3"] };
   const EXCLUSIONES_MACRO = [
     { activa: true, base: "CLO", proyecto: "LATAM", destinos: "", excepto: "4460", nota: "CLO no cuenta LATAM, salvo el vuelo 4460" },
     { activa: true, base: "BAQ", proyecto: "WINGO", destinos: "MDE, BOG", excepto: "", nota: "BAQ no cuenta WINGO hacia MDE ni BOG" },
@@ -276,7 +277,8 @@ const SC = (() => {
     const partes = segs.map(s => `${s.p} persona${s.p > 1 ? "s" : ""} ${s.hasta === 0
       ? (s === segs[0] ? `desde ${durTxt(s.desde)} antes del ETD` : `en ${s === segs[segs.length - 1] ? "la última" : ""} ${durTxt(s.desde)}`.replace("  ", " "))
       : `de ${durTxt(s.desde)} a ${durTxt(s.hasta)} antes`}`);
-    return { ok: true, texto: partes.join("; ") + ` (${Math.ceil(segs[0].desde / 15)} cuadritos antes del de la salida)` + (aviso ? ` · ${aviso}` : ""), aviso };
+    const extra = segs.some(s => s.desde % 15 || s.hasta % 15) ? " (empieza en el cuadrito donde cae esa hora)" : ` (${segs[0].desde / 15} cuadritos antes del de la salida)`;
+    return { ok: true, texto: partes.join("; ") + extra + (aviso ? ` · ${aviso}` : ""), aviso };
   }
   // Personas por franja desde los tramos (igual que la macro de manning):
   //  - E es la franja que contiene el ETD (10:07 cuenta como 10:00). La última franja pintada es E; si el ETD cae
@@ -291,14 +293,16 @@ const SC = (() => {
     const E = Math.floor(etd / 15);                 // franja que contiene el ETD
     const ultima = (etd % 15) >= 2 ? E : E - 1;
     for (const g of segs) {                          // del más lejano al más cercano: en un cruce gana el más cercano
-      const ini = E - Math.ceil(g.desde / 15);
-      const fin = g.hasta === 0 ? ultima : E - Math.ceil(g.hasta / 15) - 1;
+      // empieza en el cuadrito donde cae la hora "salida − D" (con D múltiplo de 15 es lo mismo que E − D/15;
+      // con 70 min y salida 06:42, la hora es 05:32 y el cuadrito el de las 05:30)
+      const ini = Math.floor((etd - g.desde) / 15);
+      const fin = g.hasta === 0 ? ultima : Math.floor((etd - g.hasta) / 15) - 1;
       for (let s = Math.max(0, ini); s <= Math.min(NF - 1, fin); s++) need[s] = g.p;
     }
     return need;
   }
   // Primera franja que pinta un esquema (para saber si empieza el día anterior)
-  const primeraFranja = (etd, segs) => Math.floor(etd / 15) - Math.ceil(Math.max(...segs.map(s => s.desde)) / 15);
+  const primeraFranja = (etd, segs) => Math.floor((etd - Math.max(...segs.map(s => s.desde))) / 15);
   // Pasa un esquema escrito con la forma de contar anterior a la de hoy. Si tiene números terminados en 15 o 45
   // (75, 105, 195…: se escribieron sumando el cuadrito de la salida), se les resta 15 a todos y el vuelo se pinta
   // igual que antes. Si no (180, 90, 300…: se escribieron con el tiempo real), se dejan: ahora pintan los 15 min
@@ -596,7 +600,7 @@ const SC = (() => {
       });
       // alertas de la fila
       const n = i + 1, al = [];
-      let kError = false;
+      let kError = false, largo = false;              // largo: turno de horasAlerta o más (negro, aunque no tenga persona)
       if (fj) {
         if (!h.valido) { al.push(`Fila ${n} (${fj.tipo} ${fj.etiqueta}): no tiene un horario válido.`); kError = true; }
         if (enFijo) al.push(`Fila ${n} es un puesto fijo (${fj.etiqueta}): tiene ${enFijo} posición(es) de vuelos que ese puesto no puede llevar${fj.cubre ? ` (solo ${fj.cubre})` : ""}; no cuentan. Muévelas a otra fila.`);
@@ -613,14 +617,14 @@ const SC = (() => {
         if (h.valido && nFuera) al.push(`Fila ${n}: el turno dice ${h.texto} pero hay asignación a las ${hhmm(primFuera * 15)} (fuera del turno).`);
         if (h.valido && h.dur >= cfg.horasAlerta * 60) {
           const dTxt = `${Math.floor(h.dur / 60)} h${h.dur % 60 ? " " + (h.dur % 60) + " min" : ""}`;
-          al.push(`Fila ${n}: turno de ${dTxt} (${h.texto}). Agregar horas extras y revisar manualmente.`); kError = true;
+          al.push(`Fila ${n}: turno de ${dTxt} (${h.texto}). Agregar horas extras y revisar manualmente.`); kError = true; largo = true;
         }
       }
       if (huerfanas) al.push(`Fila ${n}: ${huerfanas} pieza(s) de vuelos que ya no están en el manning (se ignoran).`);
       const raros = celdas.filter(c => c.raro).length;
       if (raros) al.push(`Fila ${n}: ${raros} celda(s) con un código que no está en el manning.`);
       alertasFila.push(...al);
-      filas.push({ horario: h, celdas, kError, ant, nFuera });
+      filas.push({ horario: h, celdas, kError, ant, nFuera, largo });
     });
 
     // ---- validación por vuelo

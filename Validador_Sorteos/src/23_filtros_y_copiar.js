@@ -38,7 +38,11 @@ function valorFiltro(inf) {
   return inf.texto || "(Vacías)";
 }
 // ¿La persona pasa los filtros de todos los días filtrados? (sin contar el día `salvo`)
+// Nombre sin tildes ni mayúsculas, para buscar personas ("jose" encuentra "JOSÉ").
+const sinTildes = s => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase();
 function pasaFiltros(p, celdas, salvo) {
+  const q = sinTildes(APP.progBuscar || "").trim();
+  if (q && !q.split(/\s+/).every(t => sinTildes(`${p.nombre} ${p.cedula || ""} ${p.posicion || ""}`).includes(t))) return false;   // buscador por nombre
   const fil = APP.progFiltros || {};
   for (const [iso, valores] of Object.entries(fil)) {
     if (iso === salvo) continue;

@@ -35,7 +35,7 @@ with sync_playwright() as p:
     assert q[1] == base[1] and q[0][2] == base[0][2] - 1 and len(V("()=>Object.keys(__APP.rec.ajustes)")) == 1
     pg.click('[data-dia="06"]'); pg.wait_for_timeout(400)
     V(f"()=>__acciones.tarjetaVuelo('06','{fid}',2,null,300,300)"); pg.wait_for_timeout(200)
-    t2 = pg.locator('.tarjeta-v').inner_text(); assert 'Ubica esta posición' in t2 and pg.locator('.tarjeta-v [data-aj]').count() == 0
+    t2 = pg.locator('.tarjeta-v').inner_text(); assert 'Primero ubica la posición' in t2 and pg.locator('.tarjeta-v [data-aj]').count() == 0
     pg.screenshot(path=os.path.join(SAL, 'cuadritos.png'))
     # un cambio no devuelve el sorteo a las 00:00: queda en la misma hora
     pg.keyboard.press('Escape'); V("()=>{document.querySelector('#tablero').scrollLeft=1800}"); pg.wait_for_timeout(100)
@@ -51,6 +51,7 @@ with sync_playwright() as p:
         alertas:v.alertas.filter(a=>a.includes(can.codigo)),noAparecen:v.cont.noAparecen}}""")
     print('3 cancelado:', c); assert c['estado'] == 'CANCELADO' and not c['enSorteo'] and c['pend'] == 0 and not c['alertas']
     pg.click('[data-dia="05"]'); pg.wait_for_timeout(400)
+    pg.click('#bResumenDia'); pg.wait_for_timeout(300)
     grupos = pg.locator('.nov-dia .nov-g > b').all_inner_texts(); print('  novedades del día:', grupos, pg.locator('.nov-v').all_inner_texts())
     assert grupos == ['Nuevos', 'Cancelados (fuera del sorteo)', 'Atrasos'] and 'nov_wingo.xlsx' in pg.locator('.nov-v.cancelado').get_attribute('title')
     assert pg.locator('.tag-nov.atraso').evaluate("e=>getComputedStyle(e).backgroundColor") == 'rgb(43, 108, 176)'

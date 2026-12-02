@@ -133,7 +133,7 @@ function bindEspeciales(base, reaplicar) {
 // qué aerolíneas cuentan → cuántas personas pide cada vuelo → excepciones → puestos fijos → cómo ubica la
 // máquina → configuración general → colores del Excel.
 const SECCIONES_FICHA = [["f-aero", "Aerolíneas"], ["f-grp", "Grupos"], ["f-esq", "Esquemas"], ["f-esp", "Reglas especiales"], ["f-excl", "Exclusiones"],
-  ["f-fijos", "Puestos fijos"], ["f-auto", "Ubicación automática"], ["f-cfg", "Configuración general"], ["f-pal", "Palabras"], ["f-col", "Colores"]];
+  ["f-fijos", "Puestos fijos"], ["f-treq", "Turnos requeridos"], ["f-auto", "Ubicación automática"], ["f-cfg", "Configuración general"], ["f-pal", "Palabras"], ["f-col", "Colores"]];
 
 // Abre la ficha de la base en una sección (desde los menús o desde una tarjeta del resumen).
 function irAFicha(seccion) {
@@ -161,6 +161,7 @@ function htmlResumenFicha(base) {
     ${tarjeta("f-esp", "Reglas especiales", [esp.length ? `${esp.length} activas` : "ninguna activa", esp.length ? `${vuelos.filter(v => v.especial).length} vuelos del mes cambian` : ""])}
     ${tarjeta("f-excl", "Exclusiones", [excl.length ? `${excl.length} activas` : "ninguna activa", `${(rc.nacionales || []).length} destinos nacionales`])}
     ${tarjeta("f-fijos", "Puestos fijos", [fijosTxt, usaPropios(base) ? `solo de ${esc(nombreUnidad(B))}` : "los mismos de otras bases"])}
+    ${tarjeta("f-treq", "Turnos requeridos", turnosReq(B).length ? [`${turnosReq(B).length} turnos en la tabla`, "Cobertura y descansos usan esta tabla"] : ["Sin tabla", "Cobertura usa los turnos del sorteo"])}
     ${tarjeta("f-auto", "Ubicación automática", [`Normal ${tc.normal.min}–${tc.normal.max} h (ideal ${tc.normal.idealMin}–${tc.normal.idealMax})`,
       `Partidos: ${tc.partido.activo ? `hasta ${tc.partido.cantidad} por día` : "no"} · Part time: ${tc.partime.activo ? `hasta ${tc.partime.cantidad}` : "no"}`,
       `Llega ${tc.equilibrio.margen} min antes · acepta ${tc.equilibrio.grasaPersona} h sin vuelos por persona ahorrada`])}
@@ -379,6 +380,9 @@ function renderReglas(main) {
     <div style="padding:8px 12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button class="btn claro" id="bAddPerc">Agregar percnota</button><button class="btn claro" id="bAddCarga">Agregar carga</button><button class="btn claro" id="bAddTerna">Agregar terna</button><button class="btn claro" id="bAddOtro" title="Un puesto fijo con el nombre que quieras; los vuelos se le ponen a mano">Agregar otro puesto fijo</button>
       <span class="sub" style="color:var(--suave)">${lf.length ? `Este mes: ${totPers} turnos fijos, ${totHoras.toFixed(1)} h. ` : ""}Estos puestos aparecen solos todos los días que marques, con su horario. Cada puesto (percnota, carga o terna) recibe vuelos de la aerolínea que le escojas, o de todas. En un día puntual del sorteo les puedes cambiar el horario o quitarlas.</span></div></div>
   </section>
+  <section class="ficha-sec" id="f-treq">
+  ${htmlTurnosReq(U)}
+  </section>
   <section class="ficha-sec" id="f-auto">
   ${htmlTurnosAuto(U)}
   </section>
@@ -398,7 +402,7 @@ function renderReglas(main) {
     guardarReglas(); aplicarFijos(); for (const d of diasDelMes()) sincronizarAnterior(d);
     APP.undo = []; guardar(); render();
   };
-  bindTurnosAuto(U);
+  bindTurnosAuto(U); bindTurnosReq(U);
   // Guardar: primero cierra el campo que se está editando (eso dispara su guardado) y luego guarda todo y lo confirma.
   // Se usa pointerdown porque al salir del campo la pantalla se redibuja y el clic ya no llegaría al botón.
   $("#bGuardarR").addEventListener("pointerdown", async ev => {

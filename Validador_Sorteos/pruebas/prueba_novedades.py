@@ -50,6 +50,15 @@ with sync_playwright() as p:
     print('2 desaplicado:', back, 'original', w0['etdTxt']); assert back == [0, w0['etdTxt']]
     # JetSMART diario + tránsitos
     pg.click('[data-nov="WINGO"]'); pg.set_input_files('#fNov', os.path.join(DAT, 'nov_wingo.xlsx')); pg.wait_for_timeout(1200)
+    # un diario sin vuelos a SCL ese día: el vuelo a SCL del sorteo no se da por cancelado (como el archivo de tránsito largo)
+    import openpyxl
+    wb = openpyxl.load_workbook(os.path.join(DAT, 'nov_js_dia.xlsx')); ws = wb.active
+    for r in range(ws.max_row, 1, -1):
+        if ws.cell(r, 6).value == 'SCL': ws.delete_rows(r)
+    sinScl = os.path.join(SAL, 'nov_js_dia_sin_scl.xlsx'); wb.save(sinScl)
+    pg.click('[data-nov="JS_DIA"]'); pg.set_input_files('#fNov', sinScl); pg.wait_for_timeout(1200)
+    r0 = V("()=>{const r=__APP.novPrev.find(x=>x.fuente==='JS_DIA').res;return [r.fueraArchivo, r.cambios.filter(c=>c.tipo==='CANCELADO').map(c=>c.codigo)]}")
+    print('3a diario sin SCL: no revisados', r0[0], '| cancelados', r0[1]); assert ['SCL', 1] in r0[0] and not any('801' in c for c in r0[1]), r0
     pg.click('[data-nov="JS_DIA"]'); pg.set_input_files('#fNov', os.path.join(DAT, 'nov_js_dia.xlsx')); pg.wait_for_timeout(1200)
     tipos = V("()=>__APP.novPrev.find(x=>x.fuente==='JS_DIA').res.cambios.map(c=>c.tipo)"); print('3 jetsmart diario:', tipos); assert sorted(tipos) == ['ADELANTO', 'CANCELADO', 'NUEVO'], tipos
     print('  nuevo con letra:', V("()=>__APP.novPrev.find(x=>x.fuente==='JS_DIA').res.cambios.filter(c=>c.tipo==='NUEVO').map(c=>c.vuelo)"))

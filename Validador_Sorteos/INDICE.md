@@ -42,6 +42,10 @@ Se carga el **manning** del mes (5); el **núcleo** convierte cada vuelo en posi
 | 23 | `23_filtros_y_copiar.js` | La plantilla como Excel: selección de varias personas y días, filtro por día, copiar/cortar/pegar (también con Excel), Supr y limpiar turnos borrados del sorteo. |
 | 24 | `24_nueva_ventana.js` | Nueva ventana: otra ventana que usa los mismos datos en memoria que la original (como Vista → Nueva ventana en Excel). |
 | 25 | `25_descansos_automaticos.js` | Descansos automáticos: ciclo por grupo (4x2 percnota, 6x1 el resto), días sin descanso por grupo, cupo desde la Cobertura, adelantar o correr, y recálculo de la fila al poner un D a mano. |
+| 26 | `26_resumen_del_dia.js` | Botón Resumen junto a Horas grasa (lo pendiente del día y sus novedades) y "Borrar solo en programación": el turno sigue en el sorteo, sin persona, en gris oscuro. |
+| 27 | `27_inicio_y_configuracion.js` | Pantalla ShiftLink al abrir (torre de control con el avión volando) y configuración guiada (bases, esquemas, cargar itinerario) la primera vez o desde Archivo. |
+| 28 | `28_pestana_manning.js` | Pestaña Manning: el manning de la proyección abierta con los números pintados, filtros de fechas, origen y proyecto (solo ver). |
+| 29 | `29_turnos_requeridos_y_contadores.js` | Turnos requeridos de la Ficha (requeridos de Cobertura y cupo de descansos), disponibles y comodines, y los contadores debajo del sorteo de cada día. |
 
 ## Convenciones
 
