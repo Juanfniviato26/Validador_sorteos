@@ -53,6 +53,14 @@ with sync_playwright() as p:
     pg.locator('#panelOper [data-opir]').first.click(); pg.wait_for_timeout(1200)
     r=pg.locator('#panelOper [data-opir]').first.get_attribute('data-opir')
     assert 'destello' in (pg.locator(f'#tablero .fila[data-opfila="{r}"]').get_attribute('class') or '')
+    # sugerencia de nombre: "Sí, es" se recuerda y quita el Revisar
+    pg.evaluate("""()=>{ __APP.reglas.personas ||= {}; __APP.reglas.personas['CLO']=[{id:'z',nombre:'PEREZ GOMEZ LUIS CARLOS',tipos:['TODO']}];
+      const f=__APP.rec.operacion.sorteo.dias['05'][1]; f.nombre='PEREZ'; __APP.rec.operacion.sorteo.leido=new Date().toISOString(); }""")
+    pg.click('[data-capa="proy"]'); pg.wait_for_timeout(200); pg.click('[data-capa="oper"]'); pg.wait_for_timeout(400)
+    if not pg.locator('#panelOper').count(): pg.click('#bOpNov'); pg.wait_for_timeout(300)
+    assert pg.locator('#panelOper [data-nomsi]').count()>=1
+    pg.locator('#panelOper [data-nomsi]').first.click(); pg.wait_for_timeout(400)
+    assert pg.evaluate("()=>__APP.reglas.aliasNombres.CLO['PEREZ']")=='z' and pg.locator('#panelOper [data-nomsi]').count()==0
     # programación de la operación
     P=pg.evaluate("()=>{const X=__acciones.opProgPersonas();return X.filas.map(f=>[f.nombre,Object.fromEntries(Object.entries(f.celdas).map(([k,c])=>[k,c.tipo+(c.rev?'!':'')]))])}"); print(P)
     assert P[0][1]['2026-11-05']=='ausencia' and P[0][1]['2026-11-06']=='turno!' and P[1][1]['2026-11-05']=='ausencia' and len(P)==2
