@@ -23,6 +23,10 @@ with sync_playwright() as p:
     assert pg.locator('.t-cmp tbody tr').count() >= 2 and pg.locator('.cmp-chip.malo').count() >= 1
     with pg.expect_download() as dl: pg.click('#bExcelCmp')
     print('excel', dl.value.suggested_filename); assert dl.value.suggested_filename.startswith('COMPARACION_PROY_OPER_')
+    # el cierre del mes suma la hoja de proyección contra operación
+    pg.click('[data-dia="RES"]'); pg.wait_for_timeout(400)
+    with pg.expect_download() as dl2: pg.click('#bCierre')
+    import openpyxl; import shutil; shutil.copy(dl2.value.path(),'/tmp/cierre_cmp.xlsx'); wbx=openpyxl.load_workbook('/tmp/cierre_cmp.xlsx'); print(wbx.sheetnames); assert 'Proyección vs operación' in wbx.sheetnames
     P=pg.evaluate("()=>{const R=__acciones.compararProg();return R.filas.map(f=>[f.nombre, f.semanas.map(s=>[s.ini,s.ho,s.tope])])}"); print(P)
     sem=[s for s in P[0][1] if s[0]=='2026-11-02'][0]; assert abs(sem[1]-11)<0.01 and sem[2]==42
     pg.click('[data-dia="PROG"]'); pg.wait_for_timeout(400); pg.click('[data-capa="comp"][data-capat="prog"]'); pg.wait_for_timeout(500)

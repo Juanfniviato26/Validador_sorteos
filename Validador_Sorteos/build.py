@@ -17,7 +17,7 @@ nucleo, interfaz = capitulos[0], capitulos[1:]
 assert os.path.basename(nucleo) == '01_nucleo.js', 'el capítulo 01 debe ser el núcleo'
 
 cuerpo = '\n'.join(f'/* ───────── {os.path.basename(c)} ───────── */\n' + open(c, encoding='utf-8').read() for c in interfaz)
-ui = '/* INTERFAZ DEL VALIDADOR DE SORTEOS: capítulos 02 a 34 de src/, en orden (ver INDICE.md) */\n(() => {\n' + cuerpo + '})();\n'
+ui = '/* INTERFAZ DEL VALIDADOR DE SORTEOS: capítulos 02 a 35 de src/, en orden (ver INDICE.md) */\n(() => {\n' + cuerpo + '})();\n'
 
 html = leer('app.html')
 html = html.replace('/*__HIGHS__*/', seguro(leer('vendor/highs.js')))
