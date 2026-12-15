@@ -9,7 +9,7 @@ Para leer el código, empieza por **INDICE.md**: el código está escrito como u
 Validador_Sorteos/
 ├── INDICE.md              el índice del libro: qué hay en cada capítulo y cómo se conectan
 ├── app.html               la pantalla: estilos, barra y menús (con marcas donde build.py pone los scripts)
-├── src/                   los 20 capítulos, en orden de lectura (01 = núcleo, 02–20 = interfaz)
+├── src/                   los 30 capítulos, en orden de lectura (01 = núcleo, 02–30 = interfaz)
 ├── build.py               une todo en Validador_Sorteos.html
 ├── vendor/                exceljs.min.js, highs.js y highs.wasm: las librerías que build.py incrusta
 ├── package.json           dependencias para las pruebas en Node (exceljs)
