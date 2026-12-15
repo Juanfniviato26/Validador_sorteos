@@ -295,7 +295,9 @@ async function aplicarNovedadArchivo(lista) {
   const nCanc = todos.filter(c => c.tipo === "CANCELADO").length;
   const n = devolverPiezas([...new Set(todos.map(c => c.dia))], ids);
   for (const d of new Set(todos.map(c => c.dia))) { if (limpiarAjustes(d)) aplicarReglas(); autoHorarios(d, diaDe(d, rec.dias)); }
+  const ch = resolverChoques([...new Set(todos.map(c => c.dia))], ids);   // atrasos y adelantos no pueden quedar encima de otro vuelo (capítulo 31)
   cacheVal = {}; guardar(); render();
+  await avisoChoques(ch);
   if (await guardarNovedadesMes()) {                    // con carpeta general: el resumen del mes se rehace solo
     await dialogo("Cambios aplicados", `<p>${todos.length} cambio(s) aplicados al sorteo de ${esc(nombreUnidad(rec.clave))}${n ? `; ${n} posición(es) salieron de sus filas (las de vuelos cancelados se quitan del sorteo; las demás vuelven a la bandeja para reasignarlas)` : ""}.${nCanc ? ` Los ${nCanc} cancelados quedan en la lista de novedades de su día, en rojo.` : ""}</p>
       <p>El resumen de todas las novedades aplicadas del mes quedó en <b>${esc(carpetaNov(rec))}/${esc(nombreNov(rec))}</b>.</p>`, [{ t: "Entendido", prim: true }]);
@@ -317,7 +319,9 @@ function desaplicarNovedad(id) {
   const vivos = new Set(Object.values(rec.vuelos).flat().map(v => v.id));
   for (const d of diasDelMes()) for (const f of diaDe(d, rec.dias).filas) f.asig = (f.asig || []).filter(a => !nuevos.has(a.fid) || vivos.has(a.fid));
   const n = devolverPiezas([...new Set(nv.cambios.map(c => c.dia))], ids);
+  const ch = resolverChoques([...new Set(nv.cambios.map(c => c.dia))], ids);
   cacheVal = {}; guardar(); render();
+  avisoChoques(ch);
   guardarNovedadesMes();
   toast(`Novedad desaplicada: los vuelos volvieron a como estaban${n ? `; ${n} posición(es) volvieron a la bandeja` : ""}.`);
 }
@@ -408,7 +412,9 @@ function aplicarTransito(t, si) {
   if (si) rec.transitos[k] = { min: t.min, desde: t.desde, llega: t.llega, reg: t.reg, extra: 0, dorado: true, archivo: (TRANSITOS && TRANSITOS.archivo) || "", aplicado: new Date().toISOString() };
   else delete rec.transitos[k];
   rehacerVuelos(); autoHorarios(t.fecha.slice(8), diaDe(t.fecha.slice(8), rec.dias));
+  const v = vueloDeTransito(t), ch = v ? resolverChoques([t.fecha.slice(8)], new Set([v.id])) : null;   // no puede quedar encima de otro vuelo (capítulo 31)
   guardar(); render();
+  if (ch) avisoChoques(ch);
 }
 // + / − un cuadrito de 15 min antes del inicio de todas las posiciones del vuelo
 function cuadritoTransito(d, fid, delta) {
@@ -418,6 +424,7 @@ function cuadritoTransito(d, fid, delta) {
   t.extra = Math.max(0, (t.extra || 0) + delta);
   rehacerVuelos(); autoHorarios(d, diaDe(d, rec.dias));
   guardar(); render();
+  if (delta > 0) avisarCruceManual(d, fid);            // a mano: se permite, pero avisa
 }
 // "Guardar cambios": los vuelos dorados vuelven a su color normal; los cuadritos agregados se quedan.
 function guardarCambiosTransitos() {
