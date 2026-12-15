@@ -47,6 +47,7 @@ Se carga el **manning** del mes (5); el **núcleo** convierte cada vuelo en posi
 | 28 | `28_pestana_manning.js` | Pestaña Manning: el manning de la proyección abierta con los números pintados, filtros de fechas, origen y proyecto (solo ver). |
 | 29 | `29_plan_de_turnos.js` | Plan de turnos del día, entre los vuelos y el sorteo: propuesta desde el manning, copiar la semana anterior, − / + por horario, turno propuesto para lo que falta, gráfica manning contra plan, grasa solo de turnos de vuelos y personas del día. El plan y el sorteo son el mismo dato. |
 | 30 | `30_cierre_de_mes.js` | Análisis de cierre del mes: Excel con cada turno de vuelos Obligatorio u Opcional y el porqué, comparado por día de la semana. |
+| 31 | `31_choques_entre_vuelos.js` | Choques entre vuelos de una fila: máximo 1 cuadrito compartido. Tránsitos y novedades reubican o suben a la bandeja; a mano solo avisa. |
 
 ## Convenciones
 

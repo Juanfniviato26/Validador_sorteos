@@ -77,6 +77,7 @@ function ajustarPosicion(d, fid, k, que) {
   autoHorarios(d, diaDe(d, rec.dias));
   if (siguiente(d)) sincronizarAnterior(siguiente(d));
   guardar(); render();
+  avisarCruceManual(d, fid);                           // a mano: se permite, pero avisa (capítulo 31)
 }
 
 /* ---------------------------- tarjeta del vuelo ---------------------------- */
@@ -338,6 +339,7 @@ function arrastrar(e, d, fid, k, origen) {
     });
     APP.sel = null;
     if (ampliado) toast(`El turno de la fila ${destino.r + 1} no alcanzaba a cubrir el ${fl.codigo}: quedó ${ampliado}.`);
+    else if (!fjD) avisarCruceManual(d, fid);           // a mano: se permite, pero avisa (capítulo 31)
   };
   document.addEventListener("pointermove", mover);
   document.addEventListener("pointerup", soltar);
