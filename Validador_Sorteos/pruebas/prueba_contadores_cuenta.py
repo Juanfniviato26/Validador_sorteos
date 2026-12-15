@@ -15,10 +15,10 @@ with sync_playwright() as p:
     pg.wait_for_function("()=>/Así quedó el día/.test((document.querySelector('#dlg')||{}).textContent||'')", timeout=90000)
     pg.click('#dlgPie button.prim'); pg.wait_for_timeout(500)
     assert V("()=>__acciones.val('05').pendientes.length") == 0
-    t36 = pg.locator('#contDia [data-cds="36"]').get_attribute('title'); print(t36)
-    assert 'posiciones cubiertas 14' in t36 and 'personas en turno 10' in t36 and 'montado' in t36 and 'faltan' not in t36
-    k = pg.locator('#contDia .cd-k').nth(4).inner_text(); assert k.split('\n')[1] == '0', k
-    assert pg.locator('#contDia em.mo').count() == 96 and pg.locator('#contDia .cd-ley i.mo').count() == 1
+    t36 = pg.locator('#planDia [data-cds="36"]').get_attribute('title'); print(t36)
+    assert 'posiciones cubiertas 14' in t36 and 'personas en turno de vuelos 10' in t36 and 'montado' in t36 and 'faltan' not in t36
+    k = pg.locator('#planDia .cd-k').nth(2).inner_text(); assert k.split('\n')[1] == '0', k
+    assert pg.locator('#planDia em.mo').count() == 96 and pg.locator('#planDia .cd-ley i.mo').count() == 1
     # con una percnota de todas las aerolíneas (05:00 a 17:00), la ubicación automática le pone posiciones: siguen contando como cubiertas
     pg.click('[data-dia="REG"]'); pg.wait_for_timeout(300)
     pg.click('#bAddPerc'); pg.wait_for_timeout(200)
@@ -30,7 +30,7 @@ with sync_playwright() as p:
     pg.click('[data-dia="10"]'); pg.click('[data-dia="09"]'); pg.wait_for_timeout(500)
     n = V("()=>{const v=__acciones.val('09');let n=0;__APP.rec.dias['09'].filas.forEach((f,r)=>{if(f.fijo&&v.filas[r])n+=v.filas[r].celdas.filter(c=>c.fids.length).length});return n}"); print('cuadritos de percnota con vuelo:', n); assert n > 0
     assert V("()=>__acciones.val('09').pendientes.length") == 0
-    k2 = pg.locator('#contDia .cd-k').nth(4).inner_text(); print('con percnota:', k2.replace('\n', ' | ')); assert k2.split('\n')[1] == '0', k2
+    k2 = pg.locator('#planDia .cd-k').nth(2).inner_text(); print('con percnota:', k2.replace('\n', ' | ')); assert k2.split('\n')[1] == '0', k2
     print('errores', err); assert not err
     b.close()
 print('ok')

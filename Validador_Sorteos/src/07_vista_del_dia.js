@@ -37,12 +37,15 @@ function renderDia(main) {
   <div class="cab-dia"><h2>${esc(titulo[0].toUpperCase() + titulo.slice(1))}</h2>
     <span class="sub">${(dia.fijosQuitados || []).length ? `<a href="#" id="bRestCarga" title="Volver a poner las percnotas y cargas quitadas en este día">${dia.fijosQuitados.length} puesto(s) fijo(s) quitado(s) este día · restaurar</a> · ` : ""}${dia.filasDia ? `<a href="#" id="bRestFilas" title="Volver a ${cfg().filasPorDia} filas; solo se quitan las filas vacías">${dia.filas.length} filas en este día · volver a ${cfg().filasPorDia}</a> · ` : ""}${vuelos.length} vuelos · ${c.piezasPendientes} posiciones sin asignar${excluidosDia(d).length ? ` · ${excluidosDia(d).length} vuelos que no cuentan en ${esc(APP.rec.base)}` : ""}${cmpTxt}</span>${htmlAvance(d, dia)}</div>
   ${htmlChartersDia(d)}
+  ${pasoDia(1, "Vuelos del día", "lo que pide el manning")}
   <div class="arriba solo">
     <div class="panel"><h3>Vuelos del manning <input type="search" id="busqV" class="buscador" placeholder="Buscar vuelo o proyecto" value="${esc(APP.busqV || "")}"> <span>clic en un vuelo para verlo en el sorteo</span></h3>
       <div class="desliza v-dia"><table class="t-vdia"><thead><tr><th>Vuelo</th><th>Proyecto</th><th>ETD</th><th>Destino</th><th>Posiciones</th><th>Validación del vuelo</th><th></th></tr></thead>
       <tbody id="tVuelos">${filasV}</tbody></table></div></div>
-    <!-- contadores, novedades, cambios y alertas del día: en el botón Resumen y en los Contadores del día (capítulos 26 y 29) -->
+    <!-- novedades, cambios y alertas del día: en el botón Resumen (capítulo 26); el plan de turnos va debajo (capítulo 29) -->
   </div>
+  ${htmlPlanDia(d)}
+  ${pasoDia(3, "Sorteo", "una fila por persona: escribir el horario de una fila cambia el plan de arriba")}
   <div class="tablero-cab"><h3>Sorteo</h3>
     <span class="busca-s"><input type="search" id="busqS" class="buscador" placeholder="Buscar vuelo en el sorteo (todos los días)" autocomplete="off" value="${esc(APP.busqS || "")}"><div id="resS" class="res-busca" hidden></div></span>
     <span class="ayuda">Escribe el horario de cada fila. Arrastra cada vuelo de arriba a la fila de la persona que lo cubre: se acomoda solo en su hora, la sueltes donde la sueltes. También puedes escribir el número del vuelo en una celda.</span>
@@ -55,7 +58,7 @@ function renderDia(main) {
   <div class="burbujas">${htmlBotonResumen(d)}<button class="burbuja-grasa" id="bGrasa" title="Horas grasa: tiempo de turno sin vuelos asignados">${(() => { const g = horasGrasa(d); return g.total ? `Horas grasa ${g.pct.toFixed(0)}%` : "Horas grasa"; })()}</button></div>
   ${APP.verGrasa ? htmlGrasa(d) : ""}${APP.verResumen ? htmlResumenDia(d) : ""}
   ${soloLectura() ? "" : `<div class="pie-tablero"><button class="btn claro" id="bAddFila" title="Agrega una fila de turno solo en este día">+ Agregar fila</button><span class="sub">Para quitar una fila usa la × de la izquierda. ${dia.filasDia ? "Este día tiene su propio número de filas." : `Todos los días empiezan con ${cfg().filasPorDia} filas (Archivo → Configuración).`}</span></div>`}
-  ${htmlContadoresDia(d)}`;
+  `;
   bindAvisoHist();
   bindDia(d);
   // buscador del día: filtra la lista de vuelos por número o proyecto (y resalta sus piezas si queda uno solo)
@@ -69,7 +72,7 @@ function renderDia(main) {
   $("#busqV").oninput = e => { APP.busqV = e.target.value; const vis = filtrarV(); if (vis.length === 1 && APP.marcado !== vis[0]) { APP.marcado = vis[0]; guardarScroll(); APP.foco = null; render(); setTimeout(() => { const x = $("#busqV"); if (x) { x.focus(); x.setSelectionRange(x.value.length, x.value.length); } }, 0); } };
   const bgt = $("#bGuardarTrD"); if (bgt) bgt.onclick = guardarCambiosTransitos;
   $("#bAutoV").onclick = () => ubicarVuelosAuto(d);
-  bindBuscaSorteo(); bindGrasa(d); bindResumenDia(d); bindContadoresDia(d);
+  bindBuscaSorteo(); bindGrasa(d); bindResumenDia(d); bindPlanDia(d);
   if (APP.flash) { const fid = APP.flash; APP.flash = null; setTimeout(() => irAPieza(fid), 30); }
   document.querySelectorAll("[data-avance]").forEach(b => b.onclick = () => marcarAvance(d, b.dataset.avance));
   const brc = $("#bRestCarga");
@@ -204,15 +207,3 @@ function htmlTablero(d, v, dia) {
 
 
 
-// Novedades del día en colores (no son errores): verde nuevos, rojo cancelados (salen del sorteo), azul atrasos y
-// amarillo adelantos. Clic en uno para resaltarlo en el sorteo.
-function htmlNovedadesDia(d) {
-  const vs = APP.rec.vuelos[d] || [];
-  const grupos = [["nuevo", "Nuevos", vs.filter(v => v.novedad === "NUEVO"), v => `${v.etdTxt}`, v => textoOrigen(v.origenNov || { fuente: v.fuente })],
-    ["cancelado", "Cancelados (fuera del sorteo)", vs.filter(v => v.cancelado), v => `${v.etdTxt}`, v => textoOrigen(v.cancelado)],
-    ["atraso", "Atrasos", vs.filter(v => v.cambio && v.cambio.tipo === "ATRASO"), v => `${v.cambio.antes} → ${v.etdTxt}`, v => textoOrigen(v.cambio)],
-    ["adelanto", "Adelantos", vs.filter(v => v.cambio && v.cambio.tipo === "ADELANTO"), v => `${v.cambio.antes} → ${v.etdTxt}`, v => textoOrigen(v.cambio)]].filter(g => g[2].length);
-  if (!grupos.length) return "";
-  return `<h3>Novedades del día <span>${grupos.reduce((n, g) => n + g[2].length, 0)}</span></h3><div class="nov-dia">${grupos.map(([cls, tit, l, hora, org]) =>
-    `<div class="nov-g ${cls}"><b>${tit}</b>${l.map(v => `<span class="nov-v ${cls}" data-fidnov="${esc(v.id)}" title="${esc(org(v))}">${esc(v.codigo)} <small>${esc(hora(v))}</small></span>`).join("")}</div>`).join("")}</div>`;
-}
