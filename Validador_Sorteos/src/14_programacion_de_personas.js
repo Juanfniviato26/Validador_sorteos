@@ -13,7 +13,7 @@
 const TIPOS_P = ["AGENTE DE VUELO", "CARGA", "PERCNOTA", "TERNA", "SUPERVISOR"];
 const TIPOS_TODOS = ["TODO", ...TIPOS_P, "NO OPERATIVO", "PART TIME"];
 const ESPECIALES = ["TODO", "PART TIME", "NO OPERATIVO"];
-const PROG_DEF = { ptMax: 6, descansoMin: 12, largosMax: 4, largoHoras: 12, ausencias: ["N/A", "INC", "VACACIONES", "VAC", "SANCION", "SANCIÓN", "LICENCIA", "CALAMIDAD", "PERMISO", "SUSPENSION", "SUSPENSIÓN"] };
+const PROG_DEF = { ptMax: 6, descansoMin: 12, largosMax: 4, largoHoras: 12, topeSemana: 42, ausencias: ["N/A", "AUS", "INC", "VACACIONES", "VAC", "SANCION", "SANCIÓN", "LICENCIA", "CALAMIDAD", "PERMISO", "SUSPENSION", "SUSPENSIÓN"] };
 const progCfg = () => Object.assign({}, PROG_DEF, APP.reglas.progCfg || {});
 // Colores para marcar a las personas en la programación (fondo del nombre). El color es de la persona: se ve en
 // todos los meses, en Cobertura, en Restricciones y en el Excel.
@@ -101,6 +101,7 @@ const progRec = () => (APP.rec.prog ||= { celdas: {} });
 const celda = (pid, iso) => (progRec().celdas[pid] || {})[iso] || null;
 // Escribe (o borra si va vacía) la celda de una persona un día: { fila } turno del sorteo, { t } texto, nota, auto.
 function ponerCelda(pid, iso, v) {
+  if (soloLectura()) return;                                  // historial o proyección congelada (capítulo 32)
   const c = progRec().celdas;
   // un D escrito a mano a quien tiene descansos automáticos: su fila se recalcula al terminar el cambio (capítulo 25)
   if (v && !v.dAuto && SC.up(v.t || "") === "D" && tieneDAuto(pid)) filasARecalcular.add(pid);
@@ -461,6 +462,7 @@ function corto(texto) {
 }
 // Envuelve un cambio de la programación: guarda la copia para Deshacer, guarda y redibuja.
 function cambioProg(fn) {
+  if (soloLectura()) { toast(APP.ver ? "Estás viendo el historial: es solo lectura." : AVISO_CONGELADA); render(); return; }
   APP.undo.push({ prog: clon(progRec()) });
   if (APP.undo.length > 60) APP.undo.shift();
   fn(); recalcularFilasPendientes(); guardar(); render();
@@ -476,6 +478,8 @@ function htmlTags(p, campo) {
 function renderProg(main) {
   if (APP.progVista === "cobertura") return renderCobertura(main);
   if (APP.progVista === "restricciones") return renderRestricciones(main);
+  if (APP.capaProg === "oper" || APP.capaProg === "comp")    // Operación y Comparar (capítulos 33 y 34)
+    return APP.capaProg === "comp" && typeof renderProgComparar === "function" ? renderProgComparar(main) : renderProgOperacion(main);
   if (!APP.rec.prog) APP.rec.prog = { celdas: {} };
   const V = validarProg();
   const { cols, ps, celdas, porDia, pendientes } = V;
@@ -531,10 +535,12 @@ function renderProg(main) {
   <div class="cab-dia"><h2>Programación de ${esc(nombreMes(APP.rec.mes))}</h2>
     <span class="sub">${esc(nombreUnidad(APP.rec.clave))} · ${ps.length} personas · ${totPend ? `<b class="malo">${totPend} turnos sin persona</b>` : "todos los turnos tienen persona"}${rojos ? ` · <b class="malo">${rojos} celdas con error</b>` : ""}${amarillos ? ` · ${amarillos} avisos` : ""}${Object.keys(fil).length ? ` · <b class="filtro-on">Filtro en ${Object.keys(fil).length} día(s): ${psV.length} de ${ps.length} personas</b> <a href="#" id="bSinFiltros">Quitar filtros</a>` : ""}</span>
     <span class="acciones"><button class="btn claro" id="bAddPersona">Agregar persona</button><button class="btn claro" id="bPersonal" title="Un solo Excel con el personal de todas las bases (columna BASE)">Personal de todas las bases</button><button class="btn claro" id="bImpProg">Importar programación (Excel)</button><button class="btn claro" id="bExpProg">Exportar programación</button><button class="btn claro" id="bDescAuto" title="Pone los D del mes con el ciclo de cada grupo (Restricciones → Descansos automáticos)">Poner descansos</button><button class="btn claro" id="bDescQuitar" title="Quita los D que puso la herramienta; los escritos a mano quedan">Quitar descansos automáticos</button></span></div>
+  ${htmlBarraOper("prog")}
   <div class="tabs-p"><button data-pvista="plantilla" class="act">Programación</button><button data-pvista="cobertura">Cobertura${V.casos.length ? ` <i class="tab-n" title="Casos de descanso insuficiente">${V.casos.length}</i>` : ""}</button><button data-pvista="restricciones">Restricciones${restriccionesTodas().length ? ` <i class="tab-n gris">${restriccionesTodas().length}</i>` : ""}</button></div>
   <div class="cfg-p">Descanso mínimo entre turnos <input type="number" id="cfgDesc" min="0" max="24" step="0.5" value="${progCfg().descansoMin}"> h
     <span title="Más turnos largos seguidos que este número sale en rojo, y la asignación automática no los pone">· Máximo <input type="number" id="cfgLMax" min="1" max="14" step="1" value="${progCfg().largosMax}" style="width:46px"> turnos seguidos de <input type="number" id="cfgLH" min="6" max="16" step="0.5" value="${progCfg().largoHoras}" style="width:52px"> h o más</span>
     <span title="Horas máximas de un turno para las personas PART TIME">· Part time: máximo <input type="number" id="cfgPT" min="1" max="12" step="0.5" value="${progCfg().ptMax}"> h por turno</span>
+    <span title="Horas de turno por semana (lunes a domingo) que se pueden programar. 42 h es la jornada máxima legal en Colombia desde el 15 de julio de 2026. Las semanas partidas del mes se cuentan por días.">· Tope por semana <input type="number" id="cfgTope" min="1" max="84" step="0.5" value="${progCfg().topeSemana}" style="width:52px"> h</span>
     <label class="foco-sw" title="Marca la fila y la columna de la celda donde estás, para no perderte"><input type="checkbox" id="cfgFoco" ${APP.focoP === false ? "" : "checked"}> Celda de foco</label>
     <a href="#" id="bPasos">${APP.verPasos ? "Ocultar ayuda" : "¿Cómo funciona?"}</a></div>
   <ol class="pasos-p" ${APP.verPasos ? "" : "hidden"}>
@@ -638,7 +644,7 @@ function bindProg(V) {
   $("#bImpProg").onclick = () => $("#fProg").click();
   $("#bPersonal").onclick = menuPersonal;
   const cfgN = (k, el) => el.onchange = () => { const v = +el.value; if (!(v >= 0)) return; APP.reglas.progCfg = Object.assign({}, APP.reglas.progCfg || {}, { [k]: v }); guardarReglas(); render(); };
-  cfgN("descansoMin", $("#cfgDesc")); cfgN("ptMax", $("#cfgPT")); cfgN("largosMax", $("#cfgLMax")); cfgN("largoHoras", $("#cfgLH"));
+  cfgN("descansoMin", $("#cfgDesc")); cfgN("ptMax", $("#cfgPT")); cfgN("largosMax", $("#cfgLMax")); cfgN("largoHoras", $("#cfgLH")); cfgN("topeSemana", $("#cfgTope"));
   const sf = $("#bSinFiltros"); if (sf) sf.onclick = e => { e.preventDefault(); APP.progFiltros = {}; render(); };
   if ($("#bRotosDet")) $("#bRotosDet").onclick = () => limpiarRotos(APP.progSel.iso);
   if ($("#bPCopiar")) $("#bPCopiar").onclick = () => copiarSel(false);

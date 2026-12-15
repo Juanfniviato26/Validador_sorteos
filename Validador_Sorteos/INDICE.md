@@ -46,8 +46,12 @@ Se carga el **manning** del mes (5); el **núcleo** convierte cada vuelo en posi
 | 27 | `27_inicio_y_configuracion.js` | Pantalla ShiftLink al abrir (torre de control con el avión volando) y configuración guiada (bases, esquemas, cargar itinerario) la primera vez o desde Archivo. |
 | 28 | `28_pestana_manning.js` | Pestaña Manning: el manning de la proyección abierta con los números pintados, filtros de fechas, origen y proyecto (solo ver). |
 | 29 | `29_plan_de_turnos.js` | Plan de turnos del día, entre los vuelos y el sorteo: propuesta desde el manning, copiar la semana anterior, − / + por horario, turno propuesto para lo que falta, gráfica manning contra plan, grasa solo de turnos de vuelos y personas del día. El plan y el sorteo son el mismo dato. |
-| 30 | `30_cierre_de_mes.js` | Análisis de cierre del mes: Excel con cada turno de vuelos Obligatorio u Opcional y el porqué, comparado por día de la semana. |
+| 30 | `30_cierre_de_mes.js` | Análisis de cierre del mes: Excel con cada turno de vuelos Obligatorio u Opcional y el porqué, comparado por día de la semana. Con la copia de la operación: hojas "Proyección vs operación" y "Cambios que se repiten". |
 | 31 | `31_choques_entre_vuelos.js` | Choques entre vuelos de una fila: máximo 1 cuadrito compartido. Tránsitos y novedades reubican o suben a la bandeja; a mano solo avisa. |
+| 32 | `32_proyeccion_congelada.js` | Proyección congelada: no se edita a mano; novedades y tránsitos sí; congelar desde una copia del historial; descongelar. |
+| 33 | `33_operacion_de_la_base.js` | Operación de la base: enlazar las copias (link + archivo en el PC), escáner cada minuto (solo lee, tal cual, solo hojas con número), Revisar, pestañas Proyección/Operación del día y de la programación. |
+| 34 | `34_comparar_proyeccion_operacion.js` | Comparar: por vuelo (cuadrito por cuadrito contra lo que pide el manning), por persona (ausente, estirado, cambio de turno, otra función, OJT, apoyo), programación por semana contra el tope y Excel del mes. |
+| 35 | `35_resumen_del_mes.js` | Resumen del mes: sub-pestañas Días fuertes y flojos, Personal (horas, tope por semana, turnos de 12 h, días seguidos, descansos, franjas) y Equidad y rotación; Excel del resumen. Usa la copia de la operación cuando está leída. |
 
 ## Convenciones
 

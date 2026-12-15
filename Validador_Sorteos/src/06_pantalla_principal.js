@@ -50,8 +50,9 @@ function renderInterno() {
   if (/^\d+$/.test(APP.dia || "")) APP.diaSorteo = APP.dia;     // último día del sorteo abierto (para Nueva ventana)
   recordarSesion();
   const main = $("#main");
-  $("#bDeshacer").disabled = !APP.undo.length || soloLectura();
-  if (APP.dia === "GEN") { pintarCtx(); if (APP.rec) renderDias(); renderGen(main); return; }
+  $("#bDeshacer").disabled = !APP.undo.length || soloHistorial();
+  if (APP.dia === "GEN" && APP.rec) APP.dia = "ITI";      // con un mes abierto, Generar manning vive dentro del Itinerario
+  if (APP.dia === "GEN") { pintarCtx(); renderGen(main); return; }
   if (!APP.rec) { $("#dias").classList.add("oculto"); pintarCtx(); renderInicio(); return; }
   pintarCtx();
   renderDias();
@@ -96,17 +97,17 @@ function renderInicio() {
   }).catch(() => { $("#lGuardados").innerHTML = `<li>Este navegador no permite guardar datos locales. Usa "Descargar respaldo" para no perder el trabajo.</li>`; });
 }
 
-// Barra de pestañas: Resumen, Reglas, Programación, Generar manning y un botón por día (verde u rojo según alertas).
+// Barra de pestañas en el orden del trabajo y un botón por día (verde u rojo según alertas).
 function renderDias() {
   const nav = $("#dias"); nav.classList.remove("oculto");
-  const html = [`<button class="dia-t res ${APP.dia === "RES" ? "act" : ""}" data-dia="RES">Resumen del mes</button>`,
-                `<button class="dia-t res ${APP.dia === "REG" ? "act" : ""}" data-dia="REG">Ficha de ${esc(nombreUnidad(APP.rec.clave))}</button>`,
+  // orden del trabajo: Ficha → Itinerario (con Generar manning) → Manning → Novedades → Tránsitos → Programación → Resumen del mes → días
+  const html = [`<button class="dia-t res ${APP.dia === "REG" ? "act" : ""}" data-dia="REG">Ficha de ${esc(nombreUnidad(APP.rec.clave))}</button>`,
+                `<button class="dia-t res ${APP.dia === "ITI" ? "act" : ""}" data-dia="ITI" title="Todos los vuelos del mes; aquí se carga el consolidado y se genera el manning">Itinerario</button>`,
                 `<button class="dia-t res ${APP.dia === "MAN" ? "act" : ""}" data-dia="MAN" title="El manning del mes con los números pintados por las reglas (solo ver)">Manning</button>`,
-                `<button class="dia-t res ${APP.dia === "PROG" ? "act" : ""}" data-dia="PROG">Programación</button>`,
-                `<button class="dia-t res ${APP.dia === "GEN" ? "act" : ""}" data-dia="GEN" title="Crear el manning desde el consolidado de vuelos">Generar manning</button>`,
-                `<button class="dia-t res ${APP.dia === "ITI" ? "act" : ""}" data-dia="ITI" title="Todos los vuelos del mes, con buscador">Itinerario</button>`,
                 `<button class="dia-t res ${APP.dia === "NOV" ? "act" : ""}" data-dia="NOV" title="Comparar con la actualización de Wingo o JetSMART">Novedades${(APP.rec.novedades || []).length ? ` (${APP.rec.novedades.length})` : ""}</button>`,
-                `<button class="dia-t res ${APP.dia === "TRA" ? "act" : ""} ${Object.values(APP.rec.transitos || {}).some(t => t.dorado) ? "dorado" : ""}" data-dia="TRA" title="Tránsitos largos de JetSMART">Tránsitos</button>`];
+                `<button class="dia-t res ${APP.dia === "TRA" ? "act" : ""} ${Object.values(APP.rec.transitos || {}).some(t => t.dorado) ? "dorado" : ""}" data-dia="TRA" title="Tránsitos largos de JetSMART">Tránsitos</button>`,
+                `<button class="dia-t res ${APP.dia === "PROG" ? "act" : ""}" data-dia="PROG">Programación</button>`,
+                `<button class="dia-t res ${APP.dia === "RES" ? "act" : ""}" data-dia="RES">Resumen del mes</button>`];
   for (const d of diasDelMes()) {
     const v = val(d);
     const n = v.alertas.length;
@@ -272,11 +273,14 @@ function renderItinerario(main) {
     }
   }
   main.innerHTML = `${avisoHist()}<div class="cab-dia"><h2>Itinerario de ${esc(nombreUnidad(APP.rec.clave))} · ${esc(nombreMes(APP.rec.mes))}</h2><span class="sub">Todos los vuelos del mes, con sus novedades. Clic en un vuelo para abrir su día.</span></div>
+    <details class="panel gen-iti" id="genIti" ${APP.genIti === false ? "" : "open"}><summary><b>Cargar el consolidado y generar el manning</b> <span class="sub">antes estaba en la pestaña Generar manning</span></summary><div id="genZona"></div></details>
     ${htmlGraficaMes()}
     <div class="panel"><h3><input type="search" id="busqI" class="buscador ancho" placeholder="Buscar por número de vuelo, proyecto o fecha (ej. 5301, JETSMART, 26/11, Lun)" value="${esc(APP.busqI || "")}"> <span id="cuentaI"></span></h3>
       <div class="desliza" style="max-height:none"><table class="t-iti"><thead><tr><th>Fecha</th><th>Vuelo</th><th>Proyecto</th><th>ETD</th><th>Origen</th><th>Destino</th><th>Posiciones</th><th>Validación</th><th>Novedad</th></tr></thead>
       <tbody id="tIti">${filas.join("")}</tbody></table></div></div>`;
   bindAvisoHist(); bindGraficaMes();
+  renderGen($("#genZona"), true);
+  $("#genIti").ontoggle = () => { APP.genIti = $("#genIti").open; };
   const filtrar = () => {
     const ts = SC.up(APP.busqI || "").split(/\s+/).map(t => t.replace(/-/g, "")).filter(Boolean); let n = 0;
     // una fecha (con /) tiene que coincidir completa: 5/10 no trae el 15/10 ni el 25/10
@@ -306,7 +310,8 @@ function renderResumen(main) {
     <div class="cab-dia"><h2>Resumen de ${esc(nombreMes(APP.rec.mes))}</h2>
       <span class="sub">${esc(nombreUnidad(APP.rec.clave))} · manning: ${esc(APP.rec.manning?.archivo || "—")}</span>
       <span style="flex:1"></span><button class="btn prim" id="bCierre" title="Excel con cada turno de vuelos del mes: si fue obligatorio u opcional y por qué, comparando lunes con lunes, martes con martes…">Análisis de cierre del mes</button></div>
-    ${htmlCambiosMes()}
+    ${htmlSubRes()}
+    ${(APP.resVista || "oper") !== "oper" ? htmlResumenVista(APP.resVista) : `${htmlCambiosMes()}
     ${cmp ? `<p class="sub" style="color:var(--suave);margin:0 0 8px">Comparando con la copia del historial "${esc(cmp.nota || "sin nota")}" (${esc(fechaHora(cmp.fecha))}). <button class="btn claro" id="bQuitarCmp">Quitar comparación</button></p>` : ""}
     <div class="panel"><div class="desliza" style="max-height:none"><table class="resumen">
       <thead><tr><th>Día</th><th>Vuelos</th><th>Posiciones completas</th><th>Una sola posición</th><th>No aparecen</th>
@@ -314,8 +319,9 @@ function renderResumen(main) {
       <tbody>${filas}</tbody>
       <tfoot><tr style="font-weight:600"><td>Total</td><td class="num">${tot.v}</td><td class="num">${tot.c}</td><td class="num">${tot.u}</td>
       <td class="num">${tot.n}</td><td class="num">${tot.p}</td><td class="num">${tot.ht.toFixed(2)}</td><td class="num">${tot.ha.toFixed(2)}</td>
-      <td class="num">${tot.tv}</td><td class="num">${tot.tc}</td><td class="num">${tot.tp}</td><td class="num">${tot.a}</td>${cmp ? `<td class="num">${tot.ch}</td>` : ""}</tr></tfoot></table></div></div>`;
-  main.querySelectorAll("tbody").forEach(tb => tb.onclick = e => { const tr = e.target.closest("tr[data-dia]"); if (tr) { APP.dia = tr.dataset.dia; render(); } });
+      <td class="num">${tot.tv}</td><td class="num">${tot.tc}</td><td class="num">${tot.tp}</td><td class="num">${tot.a}</td>${cmp ? `<td class="num">${tot.ch}</td>` : ""}</tr></tfoot></table></div></div>`}`;
+  bindSubRes();
+  main.querySelectorAll("tbody").forEach(tb => tb.onclick = e => { const tr = e.target.closest("tr[data-dia]"); if (tr) { APP.dia = tr.dataset.dia; APP.capa = "proy"; render(); } });
   const bdA = $("#bDeshacerArmado"); if (bdA) bdA.onclick = deshacerArmado;
   const boC = $("#bOcultarCambios"); if (boC) boC.onclick = () => { delete APP.rec.armado; APP.antesArmado = null; guardar(); render(); };
   const q = $("#bQuitarCmp"); if (q) q.onclick = () => { APP.comparar = null; render(); };

@@ -224,10 +224,11 @@ async function llevarAlSorteo() {
 }
 
 /* ---------- pantalla ---------- */
-function renderGen(main) {
+// embebido = dentro de la pestaña Itinerario (con un mes abierto): sin título propio ni barra de inicio.
+function renderGen(main, embebido) {
   const G = APP.gen, gc = genCfg();
   const nav = $("#dias");
-  if (!APP.rec) { nav.classList.remove("oculto"); nav.innerHTML = `<button class="dia-t res" data-dia="INICIO">← Inicio</button><button class="dia-t res act" data-dia="GEN">Generar manning</button>`; }
+  if (!APP.rec && !embebido) { nav.classList.remove("oculto"); nav.innerHTML = `<button class="dia-t res" data-dia="INICIO">← Inicio</button><button class="dia-t res act" data-dia="GEN">Generar manning</button>`; }
   let cuerpo = "";
   if (G) {
     const us = unidadesGen(G.vuelos);
@@ -262,8 +263,8 @@ function renderGen(main) {
       ${G.ultimo ? `<p class="${G.ultimo.archivos.length ? "bien" : "nota"}">Exportado a las ${G.ultimo.cuando}${G.ultimo.carpeta ? ` en ${esc(G.ultimo.carpeta)}: ${G.ultimo.archivos.length} libro(s)${G.ultimo.version ? " como versión nueva (ese mes ya tenía libros)" : ""}.` : " por descarga."}</p>` : ""}
     </div>`;
   }
-  main.innerHTML = `<div class="cab-dia"><h2>Generar manning</h2>
-    <span class="sub">Carga el consolidado de vuelos (FECHA, VUELO, PROYECTO, HORA ETD, ORIGEN, DESTINO). Se marcan las personas de cada vuelo con los esquemas de cada base y sale igual que con la macro.</span></div>
+  main.innerHTML = `${embebido ? `<p class="sub" style="margin:8px 0">` : `<div class="cab-dia"><h2>Generar manning</h2>
+    <span class="sub">`}Carga el consolidado de vuelos (FECHA, VUELO, PROYECTO, HORA ETD, ORIGEN, DESTINO). Se marcan las personas de cada vuelo con los esquemas de cada base y sale igual que con la macro.${embebido ? "</p>" : "</span></div>"}
   <div class="gen-arriba">
     <div class="panel gen-p"><h3>1. Carpeta de los manning</h3>
       ${CARPETA.h ? `<p><b>${esc(CARPETA.h.name)} / Manning_Eficiencia</b>${CARPETA.ok ? " · dentro de tu carpeta general" : ` · <span class="malo">carpeta general sin conectar: haz clic en el botón rojo de arriba</span>`}</p>

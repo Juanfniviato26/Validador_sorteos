@@ -148,7 +148,32 @@ async function excelCierreMes() {
     r.getCell(7).numFmt = "0%"; r.getCell(9).fill = relleno(COL[x.clase]); r.getCell(9).font = { bold: true };
   }
   wt.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1 + detalle.length, column: 10 } };
+  hojasProyVsOper(wb, cab, fila, nomDow);
   const buf = await wb.xlsx.writeBuffer();
   const [y, m] = APP.rec.mes.split("-");
   entregar(buf, `CIERRE_TURNOS_${SC.up(APP.rec.base)}_${nombreMes(APP.rec.mes).split(" ")[0].toUpperCase()}_${y}.xlsx`, APP.rec.base, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+}
+
+// Con la copia de la operación leída (capítulos 33 y 34): proyección contra operación por día de la semana y los
+// cambios que se repiten (el mismo cambio el mismo día de la semana dos veces o más = el plan está mal ese día).
+function hojasProyVsOper(wb, cab, fila, nomDow) {
+  const dias = diasDelMes().map(d => ({ d, iso: fechaISO(APP.rec.mes, d), R: compararDia(d) })).filter(x => x.R);
+  if (!dias.length) return;
+  const porDow = {}, rep = {};
+  for (const { iso, R } of dias) {
+    const dw = dowISO(iso), a = (porDow[dw] ||= { n: 0, menos: 0, mas: 0, igual: 0, aus: 0, camb: 0, func: 0, apoyo: 0, fuera: 0 });
+    a.n++; a.menos += R.vuelos.filter(x => x.res === "menos").length; a.mas += R.vuelos.filter(x => x.res === "mas").length; a.igual += R.vuelos.filter(x => x.igual).length; a.fuera += R.fuera.length;
+    for (const x of R.personas) {
+      if (a[x.tipo] !== undefined) a[x.tipo]++;
+      if (x.tipo === "camb" || x.tipo === "func" || x.tipo === "apoyo") { const k = `${dw}|${x.tipo}|${x.proy}|${x.oper}`; (rep[k] ||= { dw, que: x.que.split(" · ")[0], proy: x.proy, oper: x.oper, veces: 0, quienes: new Set() }); rep[k].veces++; rep[k].quienes.add(x.nombre); }
+    }
+    for (const x of R.vuelos.filter(v => v.res === "menos")) { const k = `${dw}|vuelo|${x.v.codigo}`; (rep[k] ||= { dw, que: "Vuelo con posiciones de menos", proy: x.v.codigo, oper: "", veces: 0, quienes: new Set() }); rep[k].veces++; }
+  }
+  const ws = wb.addWorksheet("Proyección vs operación");
+  cab(ws, [["Día de la semana", 14], ["Días leídos", 9], ["Vuelos de menos", 10], ["Vuelos de más", 10], ["Vuelos iguales", 10], ["Fuera del manning", 10], ["Ausentes", 9], ["Horarios cambiados", 11], ["Otra función en vuelos", 11], ["Apoyo", 8]]);
+  for (const dw of [1, 2, 3, 4, 5, 6, 0]) { const a = porDow[dw]; if (a) fila(ws, [nomDow(dw), a.n, a.menos, a.mas, a.igual, a.fuera, a.aus, a.camb, a.func, a.apoyo]); }
+  const wr = wb.addWorksheet("Cambios que se repiten");
+  cab(wr, [["Día de la semana", 14], ["Qué pasó", 34], ["Proyección", 18], ["Operación", 18], ["Veces", 7], ["Quiénes", 50], ["Lectura", 50]]);
+  Object.values(rep).filter(x => x.veces >= 2).sort((a, b) => b.veces - a.veces).forEach(x => fila(wr, [nomDow(x.dw), x.que, x.proy, x.oper, x.veces, [...x.quienes].join(", "),
+    x.que.startsWith("Vuelo") ? "Revisar el plan de turnos de ese día: el vuelo se queda corto seguido" : "Se repite: considerar llevarlo al plan de ese día de la semana"]));
 }

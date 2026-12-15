@@ -141,9 +141,11 @@ const gravedad = c => c.tipo === "racha" ? (c.dias - 8) * 3 : c.tipo === "largos
 function cabProg(V) {
   const vista = ["cobertura", "restricciones"].includes(APP.progVista) ? APP.progVista : "plantilla";
   return `<div class="cab-dia"><h2>Programación de ${esc(nombreMes(APP.rec.mes))}</h2><span class="sub">${esc(nombreUnidad(APP.rec.clave))} · ${V.ps.length} personas</span></div>
+    ${htmlBarraOper("prog")}
     <div class="tabs-p"><button data-pvista="plantilla" class="${vista === "plantilla" ? "act" : ""}">Programación</button><button data-pvista="cobertura" class="${vista === "cobertura" ? "act" : ""}">Cobertura${V.casos.length ? ` <i class="tab-n" title="Casos de descanso insuficiente">${V.casos.length}</i>` : ""}</button><button data-pvista="restricciones" class="${vista === "restricciones" ? "act" : ""}">Restricciones${restriccionesTodas().length ? ` <i class="tab-n gris">${restriccionesTodas().length}</i>` : ""}</button></div>`;
 }
 function bindTabsProg() {
+  bindBarraOper();
   document.querySelectorAll("[data-pvista]").forEach(b => b.onclick = () => { APP.progVista = b.dataset.pvista; render(); window.scrollTo(0, 0); });
 }
 // Desde la cobertura: abre la programación con ese día marcado y, si viene un grupo, avisa el resumen.
