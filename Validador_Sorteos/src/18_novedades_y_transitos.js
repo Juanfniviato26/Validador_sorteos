@@ -23,7 +23,8 @@
    sobrevive a recargar el manning y se puede desaplicar.
    Tránsitos (solo JetSMART, que trae matrícula y STA): filas del mismo avión ordenadas por matrícula, fecha y STD;
    tránsito = STD de un vuelo − STA del vuelo anterior del mismo avión. Se guardan para todas las bases en
-   IndexedDB (__transitos__). "Aplicar" marca el vuelo en dorado (rec.transitos) y permite alargar su cobertura
+   IndexedDB (__transitos__). El último archivo cargado es el oficial: reemplaza toda la tabla. Si cambia o ya no trae
+   un tránsito que ya se aplicó al sorteo, solo se avisa (avisosTransitos), no se toca el sorteo. "Aplicar" marca el vuelo en dorado (rec.transitos) y permite alargar su cobertura
    de a 15 min hacia atrás en todas sus posiciones; "Guardar cambios" quita el dorado y deja lo alargado. */
 
 const TRANSITO_LARGO = 63;                               // minutos: más de 1:03 es tránsito largo (como el archivo manual); se cambia en la pestaña Tránsitos
@@ -378,6 +379,24 @@ async function guardarTransitos(filas, archivo) {
   try { await DB.put(TRANSITOS); } catch (e) {}
 }
 const claveTr = t => `${t.fecha.slice(8)}|${t.clave || claveVuelo(t.vuelo)}`;
+// Tránsitos ya aplicados al sorteo (rec.transitos) que el archivo oficial cambió o ya no trae. Solo es un aviso:
+// el sorteo no se toca; el analista decide si lo quita o lo vuelve a aplicar. d = "05" para un día, vacío = todo el mes.
+function avisosTransitos(d) {
+  const rec = APP.rec, T = TRANSITOS;
+  if (!rec || !T || !T.filas.length) return [];
+  const out = [];
+  for (const [k, ap] of Object.entries(rec.transitos || {})) {
+    const dd = k.slice(0, 2); if (d && dd !== d) continue;
+    const fecha = `${rec.mes}-${dd}`;
+    const t = T.filas.find(x => x.fecha === fecha && x.base === SC.up(rec.base) && claveTr(x) === k);
+    const vuelo = (t && t.vuelo) || k.slice(3), dia = +dd;
+    if (!t || t.min === null || t.obs === "pernocta" || errorTr(t))
+      out.push({ k, d: dd, vuelo, tipo: "falta", antes: ap.min, txt: `Día ${dia} · ${vuelo}: lo aplicaste con ${durTxt(ap.min)} en tierra y el archivo oficial ya no lo trae como tránsito.` });
+    else if (t.min !== ap.min || t.desde !== ap.desde)
+      out.push({ k, d: dd, vuelo, tipo: "cambio", antes: ap.min, ahora: t.min, txt: `Día ${dia} · ${vuelo}: lo aplicaste con ${durTxt(ap.min)} en tierra; el archivo oficial ahora dice ${durTxt(t.min)}.` });
+  }
+  return out.sort((a, b) => a.k.localeCompare(b.k));
+}
 // ¿el tránsito es de la proyección abierta y su vuelo está en el sorteo?
 function vueloDeTransito(t) {
   const rec = APP.rec;
@@ -420,12 +439,12 @@ async function cargarNovedad(fuente, file) {
   try {
     const filas = LECTORES[fuente](await leerLibro(file));
     if (!filas.length) { toast("El archivo no tiene vuelos que se puedan leer."); return; }
-    if (fuente.startsWith("JS_")) {          // los tránsitos (solo JetSMART trae matrícula) se suman a la tabla (sin repetir fecha + matrícula + vuelo)
-      const tr = calcularTransitos(filas), T = await cargarTransitos();
+    if (fuente.startsWith("JS_")) {          // los tránsitos (solo JetSMART trae matrícula): el último archivo es el oficial y reemplaza toda la tabla
+      const tr = calcularTransitos(filas), antes = (await cargarTransitos()).filas.length;
       if (tr.length) {
-        // la llave es fecha + vuelo (+ base): si en la nueva versión cambió el avión, la fila vieja se reemplaza y no queda repetida
-        const k = t => `${t.fecha}|${t.base}|${t.clave || claveVuelo(t.vuelo)}`, nuevos = new Set(tr.map(k));
-        await guardarTransitos([...T.filas.filter(t => !nuevos.has(k(t))), ...tr], [...new Set([...(T.archivo ? T.archivo.split(" + ") : []), file.name])].join(" + "));
+        await guardarTransitos(tr, file.name);
+        const av = avisosTransitos();
+        toast(`Tránsitos: la tabla quedó con ${file.name} (${tr.length} vuelos)${antes ? " y reemplazó la anterior" : ""}.${av.length ? ` ${av.length} tránsito(s) que ya aplicaste cambiaron: revísalos en la pestaña Tránsitos.` : ""}`);
       }
     }
     // se puede cargar un archivo solo o uno de Wingo y uno de JetSMART a la vez: cada uno queda en su propia comparación
@@ -533,16 +552,23 @@ function celdasTr(t) {
     t.vuelo, dowTr(t.fecha), t.base, t.destino || "", t.carrier || "", t.reg, t.material || "",
     t.obs === "pernocta" ? "PERNOCTA" : "", t.obs === "pernocta" || errorTr(t) || t.min === null ? "" : tiempoTr(t.min)];
 }
-function filasTraVisibles(T) {
+// Filtros por columna como en Excel: APP.trColF = { índice de COLS_TRA: [valores que se ven] }; sin entrada = todos.
+APP.trColF = {};
+// sinCol: columna que no se filtra (para armar la lista de valores de su propio filtro, como hace Excel)
+function filasTraVisibles(T, sinCol = -1) {
+  const cf = Object.entries(APP.trColF).filter(([k]) => +k !== sinCol).map(([k, v]) => [+k, new Set(v)]);
   const fc = APP.trCiudad || "TODAS", q = SC.up(APP.trBusca || "").replace(/\s+/g, ""), solo = APP.trSoloLargos;
   const desde = APP.trDesde || "", hasta = APP.trHasta || "";            // filtro de fechas (AAAA-MM-DD), vacío = sin límite
   return T.filas.filter(t => (fc === "TODAS" || t.base === fc) && (!desde || t.fecha >= desde) && (!hasta || t.fecha <= hasta)
       && (!q || SC.up(t.vuelo + "|" + t.reg).replace(/\s+/g, "").includes(q))
-      && (!solo || (t.min !== null && !t.obs && t.min > umbralLargo()) || t.obs === "mas6"))
+      && (!solo || (t.min !== null && !t.obs && t.min > umbralLargo()) || t.obs === "mas6")
+      && (!cf.length || (c => cf.every(([k, set]) => set.has(String(c[k]))))(celdasTr(t))))
     .slice().sort((a, b) => a.reg.localeCompare(b.reg) || a.fecha.localeCompare(b.fecha) || a.std - b.std);
 }
 async function renderTra(main) {
+  cerrarFiltroTr();
   const T = await cargarTransitos(), rec = APP.rec;
+  const av = avisosTransitos(), nColF = Object.keys(APP.trColF).length;
   const ciudades = [...new Set(T.filas.map(t => t.base))].sort();
   const fechas = T.filas.map(t => t.fecha).sort(), fMin = fechas[0] || "", fMax = fechas[fechas.length - 1] || "";
   const fc = APP.trCiudad || "TODAS";
@@ -567,10 +593,13 @@ async function renderTra(main) {
         ${APP.trDesde || APP.trHasta ? `<a href="#" id="trSinFechas">todas las fechas</a>` : ""}
         <input type="search" id="busqTr" class="buscador" placeholder="Buscar vuelo o avión (AC)" value="${esc(APP.trBusca || "")}">
         <label><input type="checkbox" id="chkLargos" ${APP.trSoloLargos ? "checked" : ""}> Solo tránsitos de más de <input type="text" id="umbralTr" value="${durTxt(umbralLargo())}" style="width:48px" title="Formato h:mm"></label>
+        ${nColF ? `<a href="#" id="trSinCol">quitar ${nColF === 1 ? "el filtro" : `los ${nColF} filtros`} de columna</a>` : ""}
         <span class="sub">${filas.length} vuelos · ${pern} pernoctas${errores ? ` · <span class="tr-err-ley">${errores} con error del archivo</span>` : ""}</span></div>
+      ${av.length ? `<div class="aviso-tr"><b>${av.length === 1 ? "Un tránsito que aplicaste cambió" : `${av.length} tránsitos que aplicaste cambiaron`} en el archivo oficial.</b> No se cambió nada en el sorteo: revisa cada uno y, si hace falta, quítalo o vuélvelo a aplicar.
+        <ul>${av.map(a => `<li><a href="#" data-avd="${a.d}">${esc(a.txt)}</a></li>`).join("")}</ul></div>` : ""}
       ${viejo ? `<p class="nota" style="padding:0 12px">Esta tabla se cargó con una versión anterior: vuelve a cargar el archivo de JetSMART en Novedades para ver ETA, CARRIERCODE y MATERIAL.</p>` : ""}
       <p class="nota" style="padding:0 12px">Pernocta: primer vuelo del avión después de pasar la noche en tierra. Transito Largo: tiempo que el avión estuvo en tierra antes de ese vuelo; tú decides cuál ubicar con <b>Aplicar</b> (el vuelo queda en dorado en el sorteo y le puedes sumar cuadritos de 15 min). Gris oscuro: el archivo tiene un error en esa fila (pasa el mouse para ver cuál).</p>
-      <div class="desliza" style="max-height:none"><table class="t-xls"><thead><tr>${COLS_TRA.map(c => `<th>${esc(c)}</th>`).join("")}<th></th></tr></thead><tbody>${filasH}</tbody></table></div></div>`
+      <div class="desliza" style="max-height:none"><table class="t-xls"><thead><tr>${COLS_TRA.map((c, i) => `<th>${esc(c)}<button type="button" class="fx-b ${APP.trColF[i] ? "act" : ""}" data-fx="${i}" title="${APP.trColF[i] ? `Filtrado: se ven ${APP.trColF[i].length} valor(es)` : "Filtrar esta columna"}">▾</button></th>`).join("")}<th></th></tr></thead><tbody>${filasH}</tbody></table></div></div>`
       : `<div class="panel"><p style="padding:12px">Todavía no hay tránsitos. Carga el archivo de JetSMART en <a href="#" id="irNov">Novedades</a>: los tránsitos se calculan solos con el avión (AC) y las horas.</p></div>`}`;
   bindAvisoHist();
   const ut = $("#umbralTr"); if (ut) ut.onchange = async () => {
@@ -593,6 +622,53 @@ async function renderTra(main) {
     if (r === 1) { await guardarTransitos([], ""); render(); toast("Tabla de tránsitos vacía."); }
   };
   const ir = $("#irNov"); if (ir) ir.onclick = e => { e.preventDefault(); APP.dia = "NOV"; render(); };
+  const sc = $("#trSinCol"); if (sc) sc.onclick = e => { e.preventDefault(); APP.trColF = {}; render(); };
+  main.querySelectorAll("[data-fx]").forEach(b => b.onclick = e => { e.stopPropagation(); abrirFiltroTr(+b.dataset.fx, b, T); });
+  main.querySelectorAll("[data-avd]").forEach(a => a.onclick = e => { e.preventDefault(); APP.dia = a.dataset.avd; render(); window.scrollTo(0, 0); });
+}
+// Ventana del filtro de una columna (como el autofiltro de Excel): buscar, (Seleccionar todo), lista de valores con
+// su cantidad, Aceptar / Cancelar / Borrar filtro. La lista sale de las filas que dejan pasar los demás filtros.
+function abrirFiltroTr(k, btn, T) {
+  cerrarFiltroTr();
+  const cuenta = new Map();
+  for (const t of filasTraVisibles(T, k)) { const v = String(celdasTr(t)[k]); cuenta.set(v, (cuenta.get(v) || 0) + 1); }
+  const vals = [...cuenta.keys()].sort((a, b) => a.localeCompare(b, "es", { numeric: true }));
+  const act = APP.trColF[k] ? new Set(APP.trColF[k]) : null;
+  const pop = document.createElement("div"); pop.className = "fx-pop"; pop.id = "fxPop";
+  pop.innerHTML = `<b>${esc(COLS_TRA[k])}</b><input type="search" class="buscador" id="fxBus" placeholder="Buscar">
+    <label class="fx-todo"><input type="checkbox" id="fxTodo"> (Seleccionar todo)</label>
+    <div class="fx-lista">${vals.map((v, i) => `<label><input type="checkbox" data-fxv="${i}" ${!act || act.has(v) ? "checked" : ""}><span>${v === "" ? "(Vacías)" : esc(v)}</span><small>${cuenta.get(v)}</small></label>`).join("") || `<p class="sub">Sin valores con los otros filtros.</p>`}</div>
+    <div class="fx-pie"><button class="btn claro" id="fxLimpiar" ${act ? "" : "disabled"}>Borrar filtro</button><span style="flex:1"></span><button class="btn claro" id="fxCancel">Cancelar</button><button class="btn prim" id="fxOk">Aceptar</button></div>`;
+  document.body.appendChild(pop);
+  const r = btn.getBoundingClientRect();
+  pop.style.left = Math.max(8, Math.min(r.left, innerWidth - 310)) + scrollX + "px"; pop.style.top = r.bottom + scrollY + 4 + "px";
+  const cajas = [...pop.querySelectorAll("[data-fxv]")], todo = pop.querySelector("#fxTodo");
+  const visibles = () => cajas.filter(c => c.parentElement.style.display !== "none");
+  const sync = () => { const v = visibles(), n = v.filter(c => c.checked).length; todo.checked = !!v.length && n === v.length; todo.indeterminate = n > 0 && n < v.length; };
+  sync();
+  todo.onchange = () => { visibles().forEach(c => { c.checked = todo.checked; }); sync(); };
+  cajas.forEach(c => { c.onchange = sync; });
+  pop.querySelector("#fxBus").oninput = e => {           // como Excel: buscar deja marcados solo los que coinciden
+    const q = SC.up(e.target.value).trim();
+    cajas.forEach((c, i) => { const ok = !q || SC.up(vals[i]).includes(q); c.parentElement.style.display = ok ? "" : "none"; c.checked = ok && (q ? true : !act || act.has(vals[i])); });
+    sync();
+  };
+  pop.querySelector("#fxCancel").onclick = cerrarFiltroTr;
+  pop.querySelector("#fxLimpiar").onclick = () => { delete APP.trColF[k]; cerrarFiltroTr(); render(); };
+  pop.querySelector("#fxOk").onclick = () => {
+    const sel = visibles().filter(c => c.checked).map(c => vals[+c.dataset.fxv]);
+    if (!sel.length) { toast("Marca al menos un valor."); return; }
+    if (sel.length === vals.length) delete APP.trColF[k]; else APP.trColF[k] = sel;
+    cerrarFiltroTr(); render();
+  };
+  pop._fuera = e => { if (!pop.contains(e.target)) cerrarFiltroTr(); };
+  pop._tecla = e => { if (e.key === "Escape") cerrarFiltroTr(); if (e.key === "Enter" && pop.contains(document.activeElement)) pop.querySelector("#fxOk").click(); };
+  setTimeout(() => { document.addEventListener("mousedown", pop._fuera); document.addEventListener("keydown", pop._tecla); });
+  pop.querySelector("#fxBus").focus();
+}
+function cerrarFiltroTr() {
+  const p = document.getElementById("fxPop"); if (!p) return;
+  document.removeEventListener("mousedown", p._fuera); document.removeEventListener("keydown", p._tecla); p.remove();
 }
 // Descarga la tabla tal como se ve (con el filtro de ciudad y búsqueda) en una hoja "Base", igual al archivo.
 async function excelTransitos(filas, ciudad) {
