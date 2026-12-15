@@ -310,7 +310,8 @@ function renderResumen(main) {
     <div class="cab-dia"><h2>Resumen de ${esc(nombreMes(APP.rec.mes))}</h2>
       <span class="sub">${esc(nombreUnidad(APP.rec.clave))} · manning: ${esc(APP.rec.manning?.archivo || "—")}</span>
       <span style="flex:1"></span><button class="btn prim" id="bCierre" title="Excel con cada turno de vuelos del mes: si fue obligatorio u opcional y por qué, comparando lunes con lunes, martes con martes…">Análisis de cierre del mes</button></div>
-    ${htmlCambiosMes()}
+    ${htmlSubRes()}
+    ${(APP.resVista || "oper") !== "oper" ? htmlResumenVista(APP.resVista) : `${htmlCambiosMes()}
     ${cmp ? `<p class="sub" style="color:var(--suave);margin:0 0 8px">Comparando con la copia del historial "${esc(cmp.nota || "sin nota")}" (${esc(fechaHora(cmp.fecha))}). <button class="btn claro" id="bQuitarCmp">Quitar comparación</button></p>` : ""}
     <div class="panel"><div class="desliza" style="max-height:none"><table class="resumen">
       <thead><tr><th>Día</th><th>Vuelos</th><th>Posiciones completas</th><th>Una sola posición</th><th>No aparecen</th>
@@ -318,8 +319,9 @@ function renderResumen(main) {
       <tbody>${filas}</tbody>
       <tfoot><tr style="font-weight:600"><td>Total</td><td class="num">${tot.v}</td><td class="num">${tot.c}</td><td class="num">${tot.u}</td>
       <td class="num">${tot.n}</td><td class="num">${tot.p}</td><td class="num">${tot.ht.toFixed(2)}</td><td class="num">${tot.ha.toFixed(2)}</td>
-      <td class="num">${tot.tv}</td><td class="num">${tot.tc}</td><td class="num">${tot.tp}</td><td class="num">${tot.a}</td>${cmp ? `<td class="num">${tot.ch}</td>` : ""}</tr></tfoot></table></div></div>`;
-  main.querySelectorAll("tbody").forEach(tb => tb.onclick = e => { const tr = e.target.closest("tr[data-dia]"); if (tr) { APP.dia = tr.dataset.dia; render(); } });
+      <td class="num">${tot.tv}</td><td class="num">${tot.tc}</td><td class="num">${tot.tp}</td><td class="num">${tot.a}</td>${cmp ? `<td class="num">${tot.ch}</td>` : ""}</tr></tfoot></table></div></div>`}`;
+  bindSubRes();
+  main.querySelectorAll("tbody").forEach(tb => tb.onclick = e => { const tr = e.target.closest("tr[data-dia]"); if (tr) { APP.dia = tr.dataset.dia; APP.capa = "proy"; render(); } });
   const bdA = $("#bDeshacerArmado"); if (bdA) bdA.onclick = deshacerArmado;
   const boC = $("#bOcultarCambios"); if (boC) boC.onclick = () => { delete APP.rec.armado; APP.antesArmado = null; guardar(); render(); };
   const q = $("#bQuitarCmp"); if (q) q.onclick = () => { APP.comparar = null; render(); };
