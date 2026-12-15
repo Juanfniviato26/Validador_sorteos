@@ -408,21 +408,38 @@ function renderDiaOperacion(main, d, titulo) {
   main.querySelectorAll("[data-opfid]").forEach(e => e.onclick = () => { APP.marcado = e.dataset.opfid; render(); setTimeout(() => irAPieza(e.dataset.opfid), 40); });
   $("#tVuelosOp").onclick = e => { const tr = e.target.closest("tr[data-fid]"); if (!tr) return; APP.marcado = APP.marcado === tr.dataset.fid ? null : tr.dataset.fid; render(); if (APP.marcado) setTimeout(() => irAPieza(APP.marcado), 40); };
 }
-// Programación de la operación: la copia de la base, tal cual, con Revisar y las ausencias en rojo.
+// Programación de la operación con el mismo diseño de la programación (tabla de personas por día), solo para ver.
+// modo "oper": la copia tal cual · modo "comp": cada celda distinta muestra la proyección tachada y la operación.
+function htmlGridProgOper(X, modo) {
+  const cols = X.cols.filter(enMes), fmt = iso => `${+iso.slice(8)}/${+iso.slice(5, 7)}`;
+  const cab = cols.map(iso => `<th class="pd" data-iso="${iso}"><span class="dd">${DSEM_L[dowISO(iso)].slice(0, 3)}</span><b>${fmt(iso)}</b></th>`).join("");
+  const cuenta = Object.fromEntries(cols.map(iso => [iso, { turno: 0, D: 0, nov: 0 }]));
+  const filas = X.filas.map((f, i) => {
+    const tds = cols.map(iso => {
+      const c = f.celdas[iso];
+      const inf = modo === "comp" && f.p ? infoCelda(f.p.id, iso) : null, tp = inf ? (inf.texto || "") : "";
+      const cambia = modo === "comp" && f.p && SC.up(tp) !== SC.up(c ? c.t : "");
+      if (c) { if (c.tipo === "turno" || c.tipo === "curso") cuenta[iso].turno++; else if (c.tipo === "D") cuenta[iso].D++; else if (c.tipo === "ausencia") cuenta[iso].nov++; }
+      const cls = ["pc", c ? ({ turno: "turno tv", D: "D", ausencia: "novedad", curso: "curso", texto: "warn" }[c.tipo] || "") : "vacio", c && c.rev ? "warn" : "", cambia ? "op-cambia" : ""].join(" ");
+      const tit = [c ? c.t : "", c && c.rev ? "Revisar: " + c.rev : "", cambia ? `Proyección: ${tp || "vacío"}` : ""].filter(Boolean).join("\n");
+      const txt = c ? (c.tipo === "turno" ? corto(c.t) : c.t) : "";
+      const contenido = cambia ? `<s class="op-proy">${esc(tp ? (inf && (inf.tipo === "turno" || inf.tipo === "manual") ? corto(tp) : tp) : "—")}</s>${esc(txt || "—")}` : esc(txt);
+      return `<td class="${cls}" data-iso="${iso}" title="${esc(tit)}">${c && c.rev ? REV_HTML : ""}${contenido}</td>`;
+    }).join("");
+    const p = f.p, sub = p ? [p.posicion, p.grupo].filter(Boolean).join(" · ") : f.sugerida ? `¿${f.sugerida.nombre}?` : "no está en el personal";
+    return `<tr><td class="pn num">${i + 1}</td><td class="pnom"${p ? estiloColorP(p) : ""}>${f.rev ? REV_HTML : ""}${esc(f.nombre || "(sin nombre)")}<small>${esc(sub)}</small></td>
+      <td class="ptipo">${p ? esc(tiposDe(p).join(", ")) : ""}</td><td class="pcur">${p ? esc(cursosDe(p).join(", ")) : ""}</td>${tds}</tr>`;
+  }).join("");
+  const fila = (t, k) => `<tr class="cont-p"><td class="pn"></td><td class="pnom" colspan="3">${t}</td>${cols.map(iso => `<td class="num">${cuenta[iso][k]}</td>`).join("")}</tr>`;
+  return `<div class="grid-p" id="gridP"><table class="prog"><thead><tr><th class="pn">#</th><th class="pnom">Persona (tal cual)</th><th class="ptipo">Grupo de personal</th><th class="pcur">Cursos</th>${cab}</tr></thead>
+    <tbody>${filas}</tbody>
+    <tbody class="conts">${fila("Personas con turno", "turno")}${fila("Descansando (D)", "D")}${fila("Con novedad", "nov")}</tbody></table></div>`;
+}
+const LEYENDA_OPER = `<div class="leyenda-p"><span class="pc turno tv">Turno</span><span class="pc D">D Descanso</span><span class="pc curso">Curso</span><span class="pc novedad">Ausencia (AUS, INC, VAC…)</span><span class="pc warn">${REV_HTML}Revisar</span></div>`;
 function renderProgOperacion(main) {
   const X = opProgPersonas();
-  const cab = `${avisoHist()}<div class="cab-dia"><h2>Programación de ${esc(nombreMes(APP.rec.mes))}</h2><span class="sub">Operación: espejo de la copia que edita la base (solo lectura)</span></div>${htmlBarraOper("prog")}`;
+  const cab = `${avisoHist()}<div class="cab-dia"><h2>Programación de ${esc(nombreMes(APP.rec.mes))}</h2><span class="sub">Operación: espejo de la copia que edita la base (solo lectura)${X ? ` · hoja ${esc(opRec().prog.hoja || "")} · ${X.filas.length} personas` : ""}</span></div>${htmlBarraOper("prog")}`;
   if (!X) { main.innerHTML = `${cab}<div class="panel" style="padding:16px"><p>Todavía no hay una copia de la programación de la base enlazada.</p><button class="btn prim" data-copias="1">Copias de la operación</button></div>`; bindBarraOper(); return; }
-  const cols = X.cols.filter(enMes);
-  const th = cols.map(iso => `<th>${DSEM_L[dowISO(iso)].slice(0, 3).toLowerCase()} ${+iso.slice(8)}</th>`).join("");
-  const n = { rev: 0, aus: 0 };
-  const filas = X.filas.map(f => `<tr><th scope="row">${f.rev ? REV_HTML : ""}${esc(f.nombre || "—")}${f.p ? "" : `<small class="sub"> · ${f.sugerida ? "¿" + esc(f.sugerida.nombre) + "?" : "no está en el personal"}</small>`}</th>${cols.map(iso => {
-    const c = f.celdas[iso]; if (!c) return "<td></td>";
-    if (c.rev) n.rev++; if (c.tipo === "ausencia") n.aus++;
-    return `<td class="op-c ${c.tipo}" title="${esc(c.rev || c.t)}">${c.rev ? REV_HTML : ""}${esc(c.t)}</td>`;
-  }).join("")}</tr>`).join("");
-  main.innerHTML = `${cab}
-  <div class="panel"><h3>Copia de la base · hoja ${esc(opRec().prog.hoja || "")} <span>${X.filas.length} personas · ${n.aus} ausencias · ${n.rev} celdas para revisar</span></h3>
-    <div class="desliza" style="max-height:none"><table class="t-opprog"><thead><tr><th>Persona</th>${th}</tr></thead><tbody>${filas}</tbody></table></div></div>`;
+  main.innerHTML = `${cab}${LEYENDA_OPER}${htmlGridProgOper(X, "oper")}`;
   bindBarraOper();
 }
