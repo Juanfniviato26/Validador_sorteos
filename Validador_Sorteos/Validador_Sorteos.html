@@ -269,7 +269,6 @@ td.pc .restr-i{position:absolute;left:1px;top:1px;width:0;height:0;border-top:7p
 .cob-desc{margin-bottom:14px}.t-casos td{padding:6px 10px;vertical-align:top}.t-casos td small{display:block;color:var(--suave)}
 .t-casos tr{cursor:pointer}.t-casos tr:hover td{background:#f3f6fb}.t-casos tr.grave td:first-child{box-shadow:inset 3px 0 0 #c62828}
 .cob-desc a.act{font-weight:700;color:var(--texto);text-decoration:none}
-.cob-req summary{padding:10px 12px;cursor:pointer}.t-req input{width:56px;padding:3px 4px}.t-req td,.t-req th{padding:4px 6px}
 .leyenda-p .pc{display:inline-block;padding:2px 8px;border:1px solid #e3e6ea;position:static}
 .leyenda-p .pc.err{box-shadow:inset 0 0 0 2px #c62828;background:#fdeaea}.leyenda-p .pc.warn{box-shadow:inset 0 0 0 2px #e0a800}
 .leyenda-p .pc.D{background:#e6f2ea;color:#1f5e3a}.leyenda-p .pc.novedad{background:#fff4d6;color:#7a5a00}.leyenda-p .pc.manual{background:#fff;color:#1b365d;outline:2px dashed #9aa3af;outline-offset:-3px}
@@ -367,25 +366,25 @@ tr.bandeja .chip-t{display:block;margin:0 0 3px;padding:3px 4px;font-size:11px;t
 .t-man tr.cancel td:not(.c){color:#9aa3af;text-decoration:line-through}
 .t-man tr.excl td:not(.c){color:#9aa3af}
 .t-man tr.tot td{background:#eef0f3;font-weight:700}.t-man tr.tot td.c{color:var(--texto)}
-.t-man .fijo-i{position:sticky;left:0;background:#fff;z-index:1}
-.tr-cuerpo{display:flex;gap:18px;flex-wrap:wrap;padding:10px 12px;align-items:flex-start}
-.t-treq{border-collapse:collapse}.t-treq th{background:var(--marino);color:#fff;padding:6px 8px;text-align:left;font-weight:600}.t-treq td{padding:5px 8px;border-bottom:1px solid #eef0f3}
-.t-treq input.mal{border-color:#c62828;background:#fdecec}
-.t-trsum{margin-top:6px;width:100%}.t-trsum td.num,.t-trsum th{text-align:center}.t-trsum tr.tot td{font-weight:700;background:#f6f7f9}
-.t-trsum td.tr-nodesc{text-decoration:underline;text-decoration-thickness:2px;text-decoration-color:#c62828}
-.tr-dias{display:inline-flex;gap:3px}.tr-d{width:26px;height:26px;border-radius:4px;border:1px solid var(--linea);background:#eef0f3;color:#9aa3af;font:inherit;font-weight:700;font-size:12px;cursor:pointer;padding:0}
-.tr-d.act{background:var(--marino);border-color:var(--marino);color:#fff}
-.cont-dia{margin:10px 0 70px}.cont-dia>summary{padding:10px 12px;cursor:pointer}.cont-dia[open]>summary{border-bottom:1px solid var(--linea)}
 .cd-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;padding:12px}
 .cd-k{border:1px solid var(--linea);border-radius:6px;padding:8px 12px;display:flex;flex-direction:column}.cd-k span{color:var(--suave);font-size:12px}.cd-k b{font-size:24px}.cd-k small{color:var(--suave);font-size:11.5px}
 .cd-mal{color:#c62828}.cd-ok{color:var(--ok)}
 .cd-cuerpo{display:flex;gap:18px;flex-wrap:wrap;padding:0 12px 12px}.cd-col{flex:1 1 300px;min-width:0}
-.cd-t{display:flex;gap:10px;align-items:baseline;padding:4px 0;border-bottom:1px solid #eef0f3}.cd-t b{width:26px;text-align:right;font-size:17px;color:var(--marino)}.cd-t span{font-weight:600;width:130px}.cd-t small{color:var(--suave)}
-.cd-t.ed input{font:inherit;padding:3px 6px;border:1px solid var(--linea);border-radius:4px}.cd-t.ed input[type=number]{width:50px;font-weight:700;color:var(--marino);text-align:center}
-.cd-t.ed input:not([type=number]){width:130px;font-weight:600}.cd-t.nuevo{border-bottom:0;padding-top:8px}
-.cd-falta{margin-top:10px;padding:8px 10px;background:#fff4d6;border-radius:6px;font-size:12.5px}.cd-falta>b{display:block;margin-bottom:4px}
 .t-cd{border-collapse:collapse;width:100%;margin-top:6px}.t-cd th{background:var(--marino);color:#fff;padding:5px 8px;text-align:left;font-weight:600}.t-cd td{padding:5px 8px;border-bottom:1px solid #eef0f3;vertical-align:top}.t-cd td small{display:block;color:var(--suave);font-size:11px}
 .t-cd tr.cd-com td{background:#f6f7f9}.t-cd td.cd-mal,.t-cd td.cd-ok{font-weight:700}
+.paso-dia{display:flex;align-items:center;gap:10px;margin:18px 0 8px}.paso-dia b{font-size:16px}
+.paso-n{width:26px;height:26px;border-radius:50%;background:var(--marino);color:#fff;display:inline-flex;align-items:center;justify-content:center;font-weight:700;font-size:14px;flex-shrink:0}
+.plan-dia{margin:0 0 6px}.pl-acc{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 12px;border-bottom:1px solid var(--linea)}
+.pl-cab,.pl-fila{display:grid;grid-template-columns:150px 120px 1fr 56px;gap:8px;align-items:center}
+.pl-cab{color:var(--suave);font-size:12px;font-weight:600;padding:0 6px 4px}
+.pl-fila{padding:5px 6px;border:1px solid var(--linea);border-radius:6px;margin-bottom:5px;background:#fff}
+.pl-fila input{font:inherit;font-weight:600;padding:3px 6px;border:1px solid var(--linea);border-radius:4px;width:130px}
+.pl-fila.fijo{border-style:dashed;background:#fbfbfc}.pl-fila.fijo>b{color:var(--suave)}
+.pl-n{display:flex;align-items:center;gap:6px}.pl-n b{min-width:18px;text-align:center;font-size:15px}
+.pl-o{padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600}.pl-o.prop{background:#e3ecf7;color:#1b365d}.pl-o.mano{background:#fff1c2;color:#6b5a12}.pl-o.fijo{background:#efe7c8;color:#6b5a12}
+.pl-nuevo{display:flex;gap:6px;align-items:center;padding:6px}.pl-nuevo input{font:inherit;padding:4px 6px;border:1px solid var(--linea);border-radius:4px}.pl-nuevo input#tdNuevoH{width:130px;font-weight:600}.pl-nuevo input[type=number]{width:52px}
+.pl-prop{margin-top:10px;border:1px solid #f0c64a;background:#fff8e1;border-radius:6px;padding:10px 12px;display:flex;flex-direction:column;gap:6px}
+.pl-prop-b{display:flex;gap:8px}.pl-ok{margin-top:10px;border:1px solid #b9dcc5;background:#eef8f1;border-radius:6px;padding:10px 12px;color:#1f5e3a}
 .cd-graf{padding:0 12px 12px}
 .cd-barras{display:flex;align-items:flex-end;gap:2px;height:156px;border-bottom:1px solid var(--suave);margin-top:8px}.cd-barras i{flex:1;display:flex;flex-direction:column;cursor:pointer;min-height:4px}
 .cd-barras i:hover{outline:2px solid #F2C230;outline-offset:1px}
@@ -503,7 +502,6 @@ tr.v-dorado td{background:#f7e7a6}
 .dia-t.dorado{box-shadow:inset 0 -3px 0 #d4af37}
 .nov-fuentes{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:14px}
 .nov-fuente p{padding:0 12px;margin:6px 0}.nov-fuente button{margin:0 12px 12px}
-.t-tra tr.tr-largo td{background:#fff6d6;font-weight:600}
 .tr-filtros{display:flex;gap:14px;align-items:center;flex-wrap:wrap;padding:10px 12px}
 .t-xls{border-collapse:collapse;font-family:Calibri,"Segoe UI",Arial,sans-serif;font-size:13px;background:#fff}
 .t-xls th{background:#e7e6e6;color:#000;font-weight:700;text-decoration:underline;border:1px solid #bfbfbf;padding:3px 6px;text-align:left;white-space:nowrap;position:sticky;top:0}
@@ -530,8 +528,6 @@ tr.v-dorado td{background:#f7e7a6}
 .colores-cf{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:4px 0 8px;font-size:13px}.colores-cf input[type=color]{width:30px;height:24px;padding:0;border:1px solid var(--linea)}
 .buscador{font:inherit;font-size:13px;font-weight:400;padding:3px 8px;border:1px solid var(--linea);border-radius:4px;margin-left:10px;width:200px}.buscador.ancho{width:min(520px,70vw);margin-left:0}
 .tag-nov.ferry{background:#0e7490}
-.t-tra tr.tr-pernocta td{background:#e8eefc;color:#1e3a8a}.t-tra tr.tr-revisar-b td.tr-nota{color:#9a3412}
-.t-tra tr.tr-revisar td{background:#fff1c2}.t-tra tr.tr-noconecta td{background:#f3f4f6;color:#6b7280}.t-tra td.tr-nota{white-space:normal;min-width:220px;font-size:12px}
 .t-iti tr{cursor:pointer}.t-iti tr:hover td{background:#f1f5fa}.t-iti tr.v-excl td{color:var(--suave)}
 .busca-s{position:relative;display:inline-block}.busca-s .buscador{width:240px}
 .res-busca{position:absolute;z-index:50;top:30px;left:10px;width:360px;max-height:340px;overflow:auto;background:#fff;border:1px solid var(--linea);border-radius:6px;box-shadow:0 6px 18px rgba(0,0,0,.15);padding:4px}
@@ -590,6 +586,7 @@ tr.v-dorado td{background:#f7e7a6}
       <button data-acc="cargar">Cargar manning (uno o varios)…</button>
       <button data-acc="generar">Generar manning desde el consolidado…</button>
       <button data-acc="armar">Armar el mes desde la semana anterior…</button>
+      <button data-acc="cierre">Análisis de cierre del mes (Excel)</button>
       <button data-acc="importar">Importar sorteo desde Excel…</button>
       <hr>
       <button data-acc="carpeta">Carpeta general…</button>
@@ -1263,12 +1260,12 @@ const SC = (() => {
       let nFuera = 0, primFuera = null, nCont = 0;
       celdas.forEach((c, s) => {
         if (fj) {
-          if (c.turno) { franjasTurno++; fijosHoras++; }
+          if (c.turno) { franjasTurno++; fijosHoras++; celdasAsignadas++; }        // un puesto fijo trabaja todo su turno: no es grasa
           if (!c.codigos.length) { c.contenido = c.texto; c.fids = []; c.raro = false; return; }   // solo la etiqueta
           // posición de un vuelo puesta sobre la percnota (ej. una posición de COPA)
           c.contenido = c.codigos.join(" // "); c.raro = false; c.texto = "";
           c.fids = c.fids.filter(fid => porId[fid]);
-          celdasAsignadas++;
+          if (!c.turno) celdasAsignadas++;
           c.fids.forEach(fid => { asg[fid][s]++; });
           if (!c.turno) { c.fuera = true; nFuera++; if (primFuera === null) primFuera = s; c.fids.forEach(fid => { fueraTurnoV[fid] = (fueraTurnoV[fid] || 0) + 1; (fueraDet[fid] ||= []).push({ r: i, s }); }); }
           return;
@@ -1417,7 +1414,7 @@ const SC = (() => {
 })();
 if (typeof module !== "undefined") module.exports = SC;
 </script>
-<script>/* INTERFAZ DEL VALIDADOR DE SORTEOS: capítulos 02 a 29 de src/, en orden (ver INDICE.md) */
+<script>/* INTERFAZ DEL VALIDADOR DE SORTEOS: capítulos 02 a 30 de src/, en orden (ver INDICE.md) */
 (() => {
 /* ───────── 02_herramientas_y_estado.js ───────── */
 /* ══════════════════════════════════════════════════════════════════════════
@@ -2417,42 +2414,42 @@ function bindBuscaSorteo() {
   document.addEventListener("pointerdown", function fuera(ev) { if (!ev.target.closest(".busca-s")) { res.hidden = true; document.removeEventListener("pointerdown", fuera); } });
 }
 
-/* ---------------- horas grasa: tiempo de turno sin vuelos asignados ---------------- */
-// Por cada fila con horario, en este día: franjas del turno, franjas con al menos un vuelo y la diferencia (grasa).
-// Las filas ANTERIOR cuentan solo su parte de este día. Se filtra por tipo de turno (vuelos, percnota, carga, terna, otros).
+/* ---------------- horas grasa: tiempo de turno de vuelos sin vuelos asignados ---------------- */
+// Por cada fila de turno de vuelos con horario, en este día: franjas del turno, franjas con al menos un vuelo y la
+// diferencia (grasa). Las filas ANTERIOR cuentan solo su parte de este día. Percnota, carga, terna y otros puestos
+// fijos cumplen una función todo su horario: nunca son grasa; sus horas salen aparte (fijosH).
 const TIPOS_GRASA = { VUELO: "Turnos de vuelos", PERC: "Percnota", CARGA: "Carga", TERNA: "Terna", OTRO: "Otros puestos fijos" };
 // Horas grasa del día d: por turno, las franjas pagadas sin vuelos asignados, y el % del día.
 function horasGrasa(d) {
-  const v = val(d), dia = diaDe(d), sel = APP.grasaTipos || Object.fromEntries(Object.keys(TIPOS_GRASA).map(k => [k, true]));
-  const filas = []; let tot = 0, cub = 0;
+  const v = val(d), dia = diaDe(d);
+  const filas = []; let tot = 0, cub = 0, fij = 0;
   dia.filas.forEach((f, r) => {
     const tipo = f.fijo ? (TIPOS_GRASA[f.fijo.tipo] ? f.fijo.tipo : "PERC") : "VUELO";
-    const vf = v.filas[r]; if (!vf || !sel[tipo]) return;
+    const vf = v.filas[r]; if (!vf) return;
     const turno = vf.celdas.filter(c => c.turno).length; if (!turno) return;
+    if (tipo !== "VUELO") { fij += turno; return; }
     const conV = vf.celdas.filter(c => c.turno && c.codigos.length).length;
     filas.push({ r, tipo, horario: f.horario, ant: SC.up(f.marca) === "ANTERIOR", h: turno / 4, hv: conV / 4, g: (turno - conV) / 4 });
     tot += turno; cub += conV;
   });
-  return { filas, total: tot / 4, conVuelos: cub / 4, grasa: (tot - cub) / 4, pct: tot ? (tot - cub) / tot * 100 : 0 };
+  return { filas, total: tot / 4, conVuelos: cub / 4, grasa: (tot - cub) / 4, pct: tot ? (tot - cub) / tot * 100 : 0, fijosH: fij / 4 };
 }
-// Burbuja de horas grasa, con el selector de qué tipos de fila se cuentan.
+// Burbuja de horas grasa: solo turnos de vuelos (los puestos fijos salen aparte, en función).
 function htmlGrasa(d) {
-  const g = horasGrasa(d), sel = APP.grasaTipos || Object.fromEntries(Object.keys(TIPOS_GRASA).map(k => [k, true]));
+  const g = horasGrasa(d);
   const hf = x => x.toFixed(2).replace(/\.?0+$/, "");
   return `<div class="panel-grasa" id="panelGrasa"><div class="pg-cab"><b>Horas grasa del día ${+d}</b><button class="btn claro" id="bGrasaX" title="Cerrar">×</button></div>
-    <div class="pg-tipos">${Object.entries(TIPOS_GRASA).map(([k, n]) => `<label><input type="checkbox" data-gt="${k}" ${sel[k] ? "checked" : ""}> ${n}</label>`).join("")}</div>
+    <div class="pg-tipos sub">Solo turnos de vuelos. Percnota, carga y terna cumplen una función todo su horario: ${hf(g.fijosH)} h en función, no son grasa.</div>
     <div class="pg-total"><span class="pg-pct ${g.pct > 40 ? "malo" : ""}">${g.pct.toFixed(1)}%</span> de grasa · ${hf(g.grasa)} h sin vuelos de ${hf(g.total)} h de turno (${hf(g.conVuelos)} h con vuelos)</div>
     <div class="pg-lista"><table><thead><tr><th>Fila</th><th>Turno</th><th>Tipo</th><th>Horas</th><th>Con vuelos</th><th>Grasa</th></tr></thead><tbody>
     ${g.filas.map(x => `<tr data-gr="${x.r}"><td class="num">${x.r + 1}</td><td class="num">${esc(x.horario)}${x.ant ? " <small>(anterior)</small>" : ""}</td><td>${esc(TIPOS_GRASA[x.tipo])}</td><td class="num">${hf(x.h)}</td><td class="num">${hf(x.hv)}</td>
-      <td class="num ${x.h && x.g / x.h > 0.5 ? "malo" : ""}"><b>${hf(x.g)} h</b> <small>${x.h ? (x.g / x.h * 100).toFixed(0) : 0}%</small></td></tr>`).join("") || `<tr><td colspan="6" class="sub">No hay turnos de los tipos marcados.</td></tr>`}
+      <td class="num ${x.h && x.g / x.h > 0.5 ? "malo" : ""}"><b>${hf(x.g)} h</b> <small>${x.h ? (x.g / x.h * 100).toFixed(0) : 0}%</small></td></tr>`).join("") || `<tr><td colspan="6" class="sub">No hay turnos de vuelos.</td></tr>`}
     </tbody></table></div></div>`;
 }
-// Abre y cierra la burbuja de horas grasa y guarda qué tipos se cuentan.
+// Abre y cierra la burbuja de horas grasa.
 function bindGrasa(d) {
   $("#bGrasa").onclick = () => { APP.verGrasa = !APP.verGrasa; if (APP.verGrasa) APP.verResumen = false; guardarScroll(); render(); };
   const x = $("#bGrasaX"); if (x) x.onclick = () => { APP.verGrasa = false; guardarScroll(); render(); };
-  document.querySelectorAll("[data-gt]").forEach(c => c.onchange = () => {
-    APP.grasaTipos = Object.fromEntries([...document.querySelectorAll("[data-gt]")].map(e => [e.dataset.gt, e.checked])); guardarScroll(); render(); });
   document.querySelectorAll("[data-gr]").forEach(tr => tr.onclick = () => { const f = document.querySelector(`#tablero .fila[data-r="${tr.dataset.gr}"]`); if (f) { f.scrollIntoView({ block: "center", behavior: "smooth" }); f.classList.remove("destello"); void f.offsetWidth; f.classList.add("destello"); } });
 }
 // Pantalla Itinerario: todos los vuelos del mes en una tabla, con buscador por número de vuelo, proyecto o fecha.
@@ -2553,7 +2550,8 @@ function renderResumen(main) {
   }
   main.innerHTML = `${avisoHist()}
     <div class="cab-dia"><h2>Resumen de ${esc(nombreMes(APP.rec.mes))}</h2>
-      <span class="sub">${esc(nombreUnidad(APP.rec.clave))} · manning: ${esc(APP.rec.manning?.archivo || "—")}</span></div>
+      <span class="sub">${esc(nombreUnidad(APP.rec.clave))} · manning: ${esc(APP.rec.manning?.archivo || "—")}</span>
+      <span style="flex:1"></span><button class="btn prim" id="bCierre" title="Excel con cada turno de vuelos del mes: si fue obligatorio u opcional y por qué, comparando lunes con lunes, martes con martes…">Análisis de cierre del mes</button></div>
     ${htmlCambiosMes()}
     ${cmp ? `<p class="sub" style="color:var(--suave);margin:0 0 8px">Comparando con la copia del historial "${esc(cmp.nota || "sin nota")}" (${esc(fechaHora(cmp.fecha))}). <button class="btn claro" id="bQuitarCmp">Quitar comparación</button></p>` : ""}
     <div class="panel"><div class="desliza" style="max-height:none"><table class="resumen">
@@ -2567,6 +2565,7 @@ function renderResumen(main) {
   const bdA = $("#bDeshacerArmado"); if (bdA) bdA.onclick = deshacerArmado;
   const boC = $("#bOcultarCambios"); if (boC) boC.onclick = () => { delete APP.rec.armado; APP.antesArmado = null; guardar(); render(); };
   const q = $("#bQuitarCmp"); if (q) q.onclick = () => { APP.comparar = null; render(); };
+  const bci = $("#bCierre"); if (bci) bci.onclick = excelCierreMes;
   bindAvisoHist();
 }
 // Franja de aviso cuando se está viendo una copia del historial (solo lectura).
@@ -2619,12 +2618,15 @@ function renderDia(main) {
   <div class="cab-dia"><h2>${esc(titulo[0].toUpperCase() + titulo.slice(1))}</h2>
     <span class="sub">${(dia.fijosQuitados || []).length ? `<a href="#" id="bRestCarga" title="Volver a poner las percnotas y cargas quitadas en este día">${dia.fijosQuitados.length} puesto(s) fijo(s) quitado(s) este día · restaurar</a> · ` : ""}${dia.filasDia ? `<a href="#" id="bRestFilas" title="Volver a ${cfg().filasPorDia} filas; solo se quitan las filas vacías">${dia.filas.length} filas en este día · volver a ${cfg().filasPorDia}</a> · ` : ""}${vuelos.length} vuelos · ${c.piezasPendientes} posiciones sin asignar${excluidosDia(d).length ? ` · ${excluidosDia(d).length} vuelos que no cuentan en ${esc(APP.rec.base)}` : ""}${cmpTxt}</span>${htmlAvance(d, dia)}</div>
   ${htmlChartersDia(d)}
+  ${pasoDia(1, "Vuelos del día", "lo que pide el manning")}
   <div class="arriba solo">
     <div class="panel"><h3>Vuelos del manning <input type="search" id="busqV" class="buscador" placeholder="Buscar vuelo o proyecto" value="${esc(APP.busqV || "")}"> <span>clic en un vuelo para verlo en el sorteo</span></h3>
       <div class="desliza v-dia"><table class="t-vdia"><thead><tr><th>Vuelo</th><th>Proyecto</th><th>ETD</th><th>Destino</th><th>Posiciones</th><th>Validación del vuelo</th><th></th></tr></thead>
       <tbody id="tVuelos">${filasV}</tbody></table></div></div>
-    <!-- contadores, novedades, cambios y alertas del día: en el botón Resumen y en los Contadores del día (capítulos 26 y 29) -->
+    <!-- novedades, cambios y alertas del día: en el botón Resumen (capítulo 26); el plan de turnos va debajo (capítulo 29) -->
   </div>
+  ${htmlPlanDia(d)}
+  ${pasoDia(3, "Sorteo", "una fila por persona: escribir el horario de una fila cambia el plan de arriba")}
   <div class="tablero-cab"><h3>Sorteo</h3>
     <span class="busca-s"><input type="search" id="busqS" class="buscador" placeholder="Buscar vuelo en el sorteo (todos los días)" autocomplete="off" value="${esc(APP.busqS || "")}"><div id="resS" class="res-busca" hidden></div></span>
     <span class="ayuda">Escribe el horario de cada fila. Arrastra cada vuelo de arriba a la fila de la persona que lo cubre: se acomoda solo en su hora, la sueltes donde la sueltes. También puedes escribir el número del vuelo en una celda.</span>
@@ -2637,7 +2639,7 @@ function renderDia(main) {
   <div class="burbujas">${htmlBotonResumen(d)}<button class="burbuja-grasa" id="bGrasa" title="Horas grasa: tiempo de turno sin vuelos asignados">${(() => { const g = horasGrasa(d); return g.total ? `Horas grasa ${g.pct.toFixed(0)}%` : "Horas grasa"; })()}</button></div>
   ${APP.verGrasa ? htmlGrasa(d) : ""}${APP.verResumen ? htmlResumenDia(d) : ""}
   ${soloLectura() ? "" : `<div class="pie-tablero"><button class="btn claro" id="bAddFila" title="Agrega una fila de turno solo en este día">+ Agregar fila</button><span class="sub">Para quitar una fila usa la × de la izquierda. ${dia.filasDia ? "Este día tiene su propio número de filas." : `Todos los días empiezan con ${cfg().filasPorDia} filas (Archivo → Configuración).`}</span></div>`}
-  ${htmlContadoresDia(d)}`;
+  `;
   bindAvisoHist();
   bindDia(d);
   // buscador del día: filtra la lista de vuelos por número o proyecto (y resalta sus piezas si queda uno solo)
@@ -2651,7 +2653,7 @@ function renderDia(main) {
   $("#busqV").oninput = e => { APP.busqV = e.target.value; const vis = filtrarV(); if (vis.length === 1 && APP.marcado !== vis[0]) { APP.marcado = vis[0]; guardarScroll(); APP.foco = null; render(); setTimeout(() => { const x = $("#busqV"); if (x) { x.focus(); x.setSelectionRange(x.value.length, x.value.length); } }, 0); } };
   const bgt = $("#bGuardarTrD"); if (bgt) bgt.onclick = guardarCambiosTransitos;
   $("#bAutoV").onclick = () => ubicarVuelosAuto(d);
-  bindBuscaSorteo(); bindGrasa(d); bindResumenDia(d); bindContadoresDia(d);
+  bindBuscaSorteo(); bindGrasa(d); bindResumenDia(d); bindPlanDia(d);
   if (APP.flash) { const fid = APP.flash; APP.flash = null; setTimeout(() => irAPieza(fid), 30); }
   document.querySelectorAll("[data-avance]").forEach(b => b.onclick = () => marcarAvance(d, b.dataset.avance));
   const brc = $("#bRestCarga");
@@ -2786,18 +2788,6 @@ function htmlTablero(d, v, dia) {
 
 
 
-// Novedades del día en colores (no son errores): verde nuevos, rojo cancelados (salen del sorteo), azul atrasos y
-// amarillo adelantos. Clic en uno para resaltarlo en el sorteo.
-function htmlNovedadesDia(d) {
-  const vs = APP.rec.vuelos[d] || [];
-  const grupos = [["nuevo", "Nuevos", vs.filter(v => v.novedad === "NUEVO"), v => `${v.etdTxt}`, v => textoOrigen(v.origenNov || { fuente: v.fuente })],
-    ["cancelado", "Cancelados (fuera del sorteo)", vs.filter(v => v.cancelado), v => `${v.etdTxt}`, v => textoOrigen(v.cancelado)],
-    ["atraso", "Atrasos", vs.filter(v => v.cambio && v.cambio.tipo === "ATRASO"), v => `${v.cambio.antes} → ${v.etdTxt}`, v => textoOrigen(v.cambio)],
-    ["adelanto", "Adelantos", vs.filter(v => v.cambio && v.cambio.tipo === "ADELANTO"), v => `${v.cambio.antes} → ${v.etdTxt}`, v => textoOrigen(v.cambio)]].filter(g => g[2].length);
-  if (!grupos.length) return "";
-  return `<h3>Novedades del día <span>${grupos.reduce((n, g) => n + g[2].length, 0)}</span></h3><div class="nov-dia">${grupos.map(([cls, tit, l, hora, org]) =>
-    `<div class="nov-g ${cls}"><b>${tit}</b>${l.map(v => `<span class="nov-v ${cls}" data-fidnov="${esc(v.id)}" title="${esc(org(v))}">${esc(v.codigo)} <small>${esc(hora(v))}</small></span>`).join("")}</div>`).join("")}</div>`;
-}
 
 /* ───────── 08_armar_el_mes.js ───────── */
 /* ══════════════════════════════════════════════════════════════════════════
@@ -3624,7 +3614,7 @@ function bindEspeciales(base, reaplicar) {
 // qué aerolíneas cuentan → cuántas personas pide cada vuelo → excepciones → puestos fijos → cómo ubica la
 // máquina → configuración general → colores del Excel.
 const SECCIONES_FICHA = [["f-aero", "Aerolíneas"], ["f-grp", "Grupos"], ["f-esq", "Esquemas"], ["f-esp", "Reglas especiales"], ["f-excl", "Exclusiones"],
-  ["f-fijos", "Puestos fijos"], ["f-treq", "Turnos requeridos"], ["f-auto", "Ubicación automática"], ["f-cfg", "Configuración general"], ["f-pal", "Palabras"], ["f-col", "Colores"]];
+  ["f-fijos", "Puestos fijos"], ["f-auto", "Ubicación automática"], ["f-cfg", "Configuración general"], ["f-pal", "Palabras"], ["f-col", "Colores"]];
 
 // Abre la ficha de la base en una sección (desde los menús o desde una tarjeta del resumen).
 function irAFicha(seccion) {
@@ -3652,7 +3642,6 @@ function htmlResumenFicha(base) {
     ${tarjeta("f-esp", "Reglas especiales", [esp.length ? `${esp.length} activas` : "ninguna activa", esp.length ? `${vuelos.filter(v => v.especial).length} vuelos del mes cambian` : ""])}
     ${tarjeta("f-excl", "Exclusiones", [excl.length ? `${excl.length} activas` : "ninguna activa", `${(rc.nacionales || []).length} destinos nacionales`])}
     ${tarjeta("f-fijos", "Puestos fijos", [fijosTxt, usaPropios(base) ? `solo de ${esc(nombreUnidad(B))}` : "los mismos de otras bases"])}
-    ${tarjeta("f-treq", "Turnos requeridos", turnosReq(B).length ? [`${turnosReq(B).length} turnos en la tabla`, "Cobertura y descansos usan esta tabla"] : ["Sin tabla", "Cobertura usa los turnos del sorteo"])}
     ${tarjeta("f-auto", "Ubicación automática", [`Normal ${tc.normal.min}–${tc.normal.max} h (ideal ${tc.normal.idealMin}–${tc.normal.idealMax})`,
       `Partidos: ${tc.partido.activo ? `hasta ${tc.partido.cantidad} por día` : "no"} · Part time: ${tc.partime.activo ? `hasta ${tc.partime.cantidad}` : "no"}`,
       `Llega ${tc.equilibrio.margen} min antes · acepta ${tc.equilibrio.grasaPersona} h sin vuelos por persona ahorrada`])}
@@ -3871,9 +3860,6 @@ function renderReglas(main) {
     <div style="padding:8px 12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button class="btn claro" id="bAddPerc">Agregar percnota</button><button class="btn claro" id="bAddCarga">Agregar carga</button><button class="btn claro" id="bAddTerna">Agregar terna</button><button class="btn claro" id="bAddOtro" title="Un puesto fijo con el nombre que quieras; los vuelos se le ponen a mano">Agregar otro puesto fijo</button>
       <span class="sub" style="color:var(--suave)">${lf.length ? `Este mes: ${totPers} turnos fijos, ${totHoras.toFixed(1)} h. ` : ""}Estos puestos aparecen solos todos los días que marques, con su horario. Cada puesto (percnota, carga o terna) recibe vuelos de la aerolínea que le escojas, o de todas. En un día puntual del sorteo les puedes cambiar el horario o quitarlas.</span></div></div>
   </section>
-  <section class="ficha-sec" id="f-treq">
-  ${htmlTurnosReq(U)}
-  </section>
   <section class="ficha-sec" id="f-auto">
   ${htmlTurnosAuto(U)}
   </section>
@@ -3893,7 +3879,7 @@ function renderReglas(main) {
     guardarReglas(); aplicarFijos(); for (const d of diasDelMes()) sincronizarAnterior(d);
     APP.undo = []; guardar(); render();
   };
-  bindTurnosAuto(U); bindTurnosReq(U);
+  bindTurnosAuto(U);
   // Guardar: primero cierra el campo que se está editando (eso dispara su guardado) y luego guarda todo y lo confirma.
   // Se usa pointerdown porque al salir del campo la pantalla se redibuja y el clic ya no llegaría al botón.
   $("#bGuardarR").addEventListener("pointerdown", async ev => {
@@ -6476,8 +6462,6 @@ const TRANSITO_LARGO = 63;                               // minutos: más de 1:0
 const TRANSITO_MAX = 360;                                // más de 6 h en tierra: sigue siendo tránsito largo, con nota "revisar manualmente"
 const PERNOCTA_MIN = 180;                                // el avión cambia de día y pasa más de 3 h en tierra: PERNOCTA (no es tránsito)
 const umbralLargo = () => { const u = APP.reglas && APP.reglas.transitoLargo; return u >= 0 && u !== null && u !== "" ? +u : TRANSITO_LARGO; };
-// ¿la fila es un tránsito largo? (los que no conectan, se cruzan o son pernocta no cuentan)
-const esLargo = t => (!t.obs || t.obs === "mas6") && t.min !== null && t.min > umbralLargo();
 const FUENTES = {
   WINGO: { nombre: "Wingo", aerolinea: "WINGO", ayuda: "El archivo de cambios que envía Wingo." },
   JS_EFF: { nombre: "JetSMART · tránsito largo", aerolinea: "JETSMART", ayuda: "El archivo de tránsitos largos de JetSMART (con fechas desde y hasta).", soloSusRutas: true },
@@ -7748,6 +7732,7 @@ function menus() {
       expDias: () => !sinRec() && exportarDias(),
       expBases: () => !sinRec() && exportarBases(),
       armar: () => !sinRec() && armarMes(),
+      cierre: () => !sinRec() && excelCierreMes(),
       carpeta: () => elegirCarpeta(),
       rendimiento: () => verRendimiento(),
       generar: () => { APP.dia = "GEN"; render(); },
@@ -7807,14 +7792,8 @@ function grupoCob(p) {
   const t = tiposDe(p);
   return GRUPOS_COB.find(g => g !== "TODO" && t.includes(g)) || "TODO";
 }
-// Personas requeridas que escribió el usuario (APP.reglas.cobertura[unidad][grupo] = [7 valores, por dowISO: 0 = domingo]).
-// Un valor vacío quiere decir "lo que pida el sorteo".
-function reqManual(U = unidad()) { return ((APP.reglas.cobertura ||= {})[U] ||= {}); }
+// Personas requeridas de un grupo un día: los turnos que tiene el sorteo de ese día (el plan de turnos, capítulo 29).
 function requeridos(iso, g, delSorteo) {
-  const tb = reqTablaDia(iso).porTipo;                    // tabla de turnos requeridos de la Ficha (capítulo 29): manda si el grupo tiene filas
-  if (tb[g] !== undefined) return { n: tb[g], manual: true, tabla: true };
-  const m = (reqManual()[g] || [])[dowISO(iso)];
-  if (m !== undefined && m !== null && m !== "") return { n: +m, manual: true };
   return delSorteo[g] !== undefined ? { n: delSorteo[g], manual: false } : null;
 }
 
@@ -7845,7 +7824,7 @@ function datosCobertura(V = validarProg()) {
     for (const g of GRUPOS_COB) {
       const r = requeridos(iso, g, delSorteo), x = fila[g];
       x.disp = (dsp[g] || {}).disp || 0;
-      x.req = r ? r.n : null; x.reqManual = r ? r.manual : false; x.reqTabla = !!(r && r.tabla);
+      x.req = r ? r.n : null;
       x.dif = r ? x.turno - r.n : null;
     }
     // total de la base: todas las personas con turno contra la suma de lo requerido, sin importar el grupo
@@ -7853,7 +7832,6 @@ function datosCobertura(V = validarProg()) {
     const T = { turno: 0, curso: 0, desc: 0, nov: 0, vacio: 0, otro: 0, cursoYTurno: 0 };
     for (const g of GRUPOS_COB) for (const k of Object.keys(T)) T[k] += fila[g][k];
     T.req = conReq.length ? conReq.reduce((n, g) => n + fila[g].req, 0) : null;
-    T.reqManual = conReq.some(g => fila[g].reqManual);
     T.dif = T.req === null ? null : T.turno - T.req;
     fila.TOTAL = T;
     out[iso] = fila;
@@ -7880,7 +7858,7 @@ function renderCobertura(main) {
     const diasFalta = C.dias.filter(iso => C.porDia[iso][g].dif !== null && C.porDia[iso][g].dif < 0);
     const peor = diasFalta.sort((a, b) => C.porDia[a][g].dif - C.porDia[b][g].dif)[0];
     return `<tr><td><b>${esc(NOMBRE_GRUPO[g])}</b></td>
-      <td class="num" title="${x.req === null ? "Sin cantidad: agrégala en Ficha → Turnos requeridos" : x.reqTabla ? "Sale de la tabla de turnos requeridos" : x.reqManual ? "Cantidad escrita antes en Cobertura" : "Turnos de este grupo en el sorteo del día"}">${x.req === null ? "—" : x.req}${x.reqTabla ? " ▦" : x.reqManual ? " ✎" : ""}</td>
+      <td class="num" title="${x.req === null ? "Este día el sorteo no tiene turnos de este grupo" : "Turnos de este grupo en el plan de turnos (sorteo) del día"}">${x.req === null ? "—" : x.req}</td>
       <td class="num" title="${g === "TODO" ? "Comodines: pueden cubrir cualquier grupo" : "Personas del grupo − descansos − cursos − novedades"}">${x.disp}${g === "TODO" && x.disp ? " <small>comodines</small>" : ""}</td>
       <td class="num">${x.turno}${x.cursoYTurno ? ` <small title="También tuvieron curso">(${x.cursoYTurno} con curso)</small>` : ""}</td><td class="num">${x.curso}</td><td class="num">${x.desc}</td><td class="num">${x.nov}</td><td class="num">${x.vacio}${x.otro ? ` <small title="Celdas con un texto que no es horario, D, novedad ni curso">+${x.otro} otro</small>` : ""}</td>
       <td class="cob-dif ${x.dif === null ? "" : x.dif < 0 ? "falta" : "ok"}">${txtDif(x.dif)}</td>
@@ -7913,7 +7891,7 @@ function renderCobertura(main) {
     <p class="cob-res ${faltas.length ? "malo" : ""}">${faltas.length ? `Te faltan ${faltas.join(" · ")}.` : "Este día no le falta personal a ningún grupo con cantidad requerida."}</p>
     <div class="desliza"><table class="t-cob"><thead><tr><th>Grupo de personal</th><th>Requeridos</th><th>Disponibles</th><th>Con turno</th><th>En curso</th><th>Descansan</th><th>Novedad</th><th>Sin asignar</th><th>Diferencia</th><th>Días del mes con faltantes</th></tr></thead>
       <tbody>${filasDia}</tbody></table></div>
-    <p class="nota">Requeridos: ▦ = sale de la tabla de turnos requeridos (Ficha → Turnos requeridos, debajo de los puestos fijos); si el grupo no está en esa tabla, son los turnos que tiene el sorteo de ese día para el grupo. Disponibles: personas del grupo menos las que descansan, están en curso o tienen novedad; las de "Sin grupo (TODO)" son comodines. "Con turno" cuenta a la persona en el grupo del turno que hace; un horario escrito a mano que coincide con un turno del sorteo (hasta 30 min de diferencia) cuenta como ese turno. El total junta todos los grupos: si dice "Completo" pero un grupo dice "Faltan", sobra gente en otro grupo.</p></div>
+    <p class="nota">Requeridos: los turnos que tiene el plan de turnos (el sorteo) de ese día para el grupo. Disponibles: personas del grupo menos las que descansan, están en curso o tienen novedad; las de "Sin grupo (TODO)" son comodines. "Con turno" cuenta a la persona en el grupo del turno que hace; un horario escrito a mano que coincide con un turno del sorteo (hasta 30 min de diferencia) cuenta como ese turno. El total junta todos los grupos: si dice "Completo" pero un grupo dice "Faltan", sobra gente en otro grupo.</p></div>
   <div class="panel cob-mes"><h3>Todo el mes <span>rojo = faltan · verde = completo o sobran · clic para ir a ese día de la programación</span></h3>
     <div class="desliza"><table class="t-cobm"><thead><tr><th></th>${cabMes}</tr></thead><tbody>${filasMes}</tbody></table></div></div>
   <div class="panel cob-desc"><h3>Descansos insuficientes <span>${casos.length ? `${personasCaso} persona(s) · ${casos.length} caso(s)` : "ninguno"}</span></h3>
@@ -8792,10 +8770,9 @@ function datosResumen(d) {
   const nov = { nuevo: vs.filter(x => x.novedad === "NUEVO"), cancelado: vs.filter(x => x.cancelado),
     atraso: vs.filter(x => x.cambio && x.cambio.tipo === "ATRASO"), adelanto: vs.filter(x => x.cambio && x.cambio.tipo === "ADELANTO") };
   const nNov = Object.values(nov).reduce((n, l) => n + l.length, 0);
-  const sinArmar = faltanArmar(d);                         // turnos requeridos que faltan en el sorteo (capítulo 29)
   const trAv = avisosTransitos(d);                           // tránsitos aplicados que el archivo oficial cambió (capítulo 18)
-  return { fuera, incompletos, completos, sinPersona, quitados, alertas, nov, nNov, v, sinArmar, trAv,
-    pendientes: fuera.length + incompletos.length + sinPersona.length + alertas.length + sinArmar.length + trAv.length };
+  return { fuera, incompletos, completos, sinPersona, quitados, alertas, nov, nNov, v, trAv,
+    pendientes: fuera.length + incompletos.length + sinPersona.length + alertas.length + trAv.length };
 }
 // Botón junto a Horas grasa: amarillo con el número de pendientes, verde si no hay ninguno.
 function htmlBotonResumen(d) {
@@ -8813,7 +8790,7 @@ function htmlResumenDia(d) {
   const NOV = [["nuevo", "Nuevos", x => ""], ["cancelado", "Cancelados (fuera del sorteo)", x => ""],
     ["atraso", "Atrasos", x => `${x.cambio.antes} → ${x.etdTxt}`], ["adelanto", "Adelantos", x => `${x.cambio.antes} → ${x.etdTxt}`]];
   return `<div class="panel-res" id="panelResumen"><div class="pg-cab"><b>Resumen del día ${+d}</b><button class="btn claro" id="bResumenX" title="Cerrar">×</button></div>
-    <div class="pr-chips">${chip(r.fuera.length, ["vuelo sin meter", "vuelos sin meter"], "malo")}${chip(r.incompletos.length, ["vuelo con posiciones incompletas", "vuelos con posiciones incompletas"], "malo")}${chip(r.sinPersona.length, ["turno sin persona", "turnos sin persona"], "malo")}${chip(r.alertas.length, ["turno con alerta", "turnos con alerta"], "malo")}${chip(r.sinArmar.length, ["turno requerido sin armar", "turnos requeridos sin armar"], "malo")}${chip(r.quitados.length, ["quitado en programación", "quitados en programación"], "gris")}${chip(r.nNov, ["novedad", "novedades"], "info")}${chip(r.completos, ["vuelo completo", "vuelos completos"], "bien")}</div>
+    <div class="pr-chips">${chip(r.fuera.length, ["vuelo sin meter", "vuelos sin meter"], "malo")}${chip(r.incompletos.length, ["vuelo con posiciones incompletas", "vuelos con posiciones incompletas"], "malo")}${chip(r.sinPersona.length, ["turno sin persona", "turnos sin persona"], "malo")}${chip(r.alertas.length, ["turno con alerta", "turnos con alerta"], "malo")}${chip(r.trAv.length, ["tránsito cambiado", "tránsitos cambiados"], "malo")}${chip(r.quitados.length, ["quitado en programación", "quitados en programación"], "gris")}${chip(r.nNov, ["novedad", "novedades"], "info")}${chip(r.completos, ["vuelo completo", "vuelos completos"], "bien")}</div>
     <div class="pr-cuerpo">
       ${r.nNov ? `<h4>Novedades del día</h4><div class="nov-dia">${NOV.filter(([k]) => r.nov[k].length).map(([k, t, ex]) => `<div class="nov-g ${k}" style="margin:4px 0"><b>${t}</b>${r.nov[k].map(x => `<span class="nov-v ${k}" data-rfid="${esc(x.id)}" title="${esc(textoOrigen(k === "nuevo" ? (x.origenNov || { fuente: x.fuente }) : k === "cancelado" ? x.cancelado : x.cambio))}">${esc(x.codigo)} <small>${esc(ex(x) || x.etdTxt)}</small></span>`).join("")}</div>`).join("")}</div>` : ""}
       ${r.trAv.length ? `<h4>Tránsitos que cambiaron en el archivo oficial <small>${r.trAv.length}</small></h4>${r.trAv.map(a => `<div class="pr-item"><b>${esc(a.vuelo)}</b><span>${a.tipo === "falta" ? `aplicado con ${esc(durTxt(a.antes))}; ya no es tránsito` : `aplicado con ${esc(durTxt(a.antes))}; ahora ${esc(durTxt(a.ahora))}`} · revísalo en Tránsitos</span></div>`).join("")}` : ""}
@@ -8821,7 +8798,6 @@ function htmlResumenDia(d) {
       <h4>Posiciones incompletas <small>${r.incompletos.length}</small></h4>${r.incompletos.map(x => vuelo(x, r.v.infoV[x.id].estado.replace(/^✖\s*/, ""))).join("") || vacio("Ninguna.")}
       ${hayNombresProg() ? `<h4>Turnos sin persona en la programación <small>${r.sinPersona.length}</small></h4>${r.sinPersona.map(x => fila(x, "nadie lo tiene en la programación")).join("") || vacio("Todos los turnos tienen persona.")}` : ""}
       ${r.quitados.length ? `<h4>Quitados a propósito en la programación <small>${r.quitados.length}</small></h4>${r.quitados.map(x => fila(x, "sin persona a propósito")).join("")}` : ""}
-      ${turnosReq().length ? `<h4>Turnos requeridos sin armar <small>${r.sinArmar.length}</small></h4>${r.sinArmar.map(x => `<div class="pr-item"><b>${esc(x.horario)}</b><span>${esc((NOMBRE_GRUPO[x.tipo] || x.tipo).toLowerCase())} · pides ${x.pide}, armaste ${x.hay} · falta${x.pide - x.hay > 1 ? "n" : ""} ${x.pide - x.hay}</span></div>`).join("") || vacio("Todos los turnos requeridos están armados.")}` : ""}
       <h4>Turnos con alerta <small>${r.alertas.length}</small></h4>${r.alertas.map(x => fila(x, x.largo ? "12 h o más: agregar horas extras" : "revisar el horario o lo asignado")).join("") || vacio("Ninguno.")}
       ${htmlCambiosDia(d) ? `<h4>Cambios al armar el día</h4><div class="pr-cambios">${htmlCambiosDia(d)}</div>` : ""}
       <h4>Alertas y comentarios <small>${r.v.alertas.length}</small></h4><ol class="alertas pr-alertas">${r.v.alertas.map((a, i) => `<li><b class="num">${i + 1}</b>${esc(a)}</li>`).join("") || `<li class="sin" style="display:block">Sin alertas: turnos y vuelos cuadran con el manning.</li>`}</ol>
@@ -9024,43 +9000,30 @@ function renderManning(main) {
   const mas = $("#manMas"); if (mas) mas.onclick = () => { f.max += 400; re(); };
 }
 
-/* ───────── 29_turnos_requeridos_y_contadores.js ───────── */
+/* ───────── 29_plan_de_turnos.js ───────── */
 /* ══════════════════════════════════════════════════════════════════════════
-   CAPÍTULO 29 · Turnos requeridos y contadores del día
+   CAPÍTULO 29 · Plan de turnos del día
    ──────────────────────────────────────────────────────────────────────────
-   Turnos requeridos (Ficha de la base → Turnos requeridos, por base o por grupo como el resto de la ficha):
-   "05:00 A 13:00 · lunes a viernes · 4 personas · agente de vuelo". Con la tabla:
-   - Los requeridos de Cobertura de cada grupo y día son la suma de sus turnos de ese día. Un grupo sin filas en
-     la tabla sigue como antes (cantidad escrita a mano en Cobertura o, si no hay, los turnos del sorteo).
-   - Los descansos automáticos toman el cupo de esa misma cuenta (capítulo 25: disponibles − requeridos).
-   Contadores del día (debajo de cada sorteo), con la lógica de Headcount_Manning pero con las personas reales:
-   - Personas en turno por tipo (vuelos, carga, percnota, terna, otros): carga y percnota suman personas, no cubren vuelos.
-   - Horas que pide el manning, horas en turno y horas grasa (el mismo cálculo de la burbuja de Horas grasa).
-   - Cuadritos sin cubrir: donde los turnos de vuelos que hay son menos que las personas que pide el manning.
-   - Por grupo: requeridos, disponibles (personas del grupo − descansos − cursos − novedades) y cuántos pueden
-     descansar; si el grupo no descansa ese día (Restricciones → Descansos automáticos), lo dice. Las personas
-     sin grupo (TODO) salen aparte como comodines, para no contarlas dos veces.
-   - Turnos del día agrupados por horario (cuántas personas entran) contra los turnos requeridos.
-   Usa:  requeridos(), datosCobertura(), grupoCob(), NOMBRE_GRUPO (capítulo 21), cfgDescansos() (capítulo 25),
-         infoCelda(), filasSorteo(), requisitos(), tiempos() (capítulo 14), horasGrasa() (capítulo 6), val().
-   La lista "Turnos del día" también arma el sorteo: cambiar el número de un turno escribe o vacía filas, cambiar el
-   horario cambia todas sus filas, y "Traer la plantilla de este día" escribe los turnos requeridos que faltan.
-   Deja: turnosReq(), reqTablaDia(), disponiblesDia(), faltanArmar(), htmlTurnosReq(), bindTurnosReq(),
-         htmlContadoresDia(), bindContadoresDia(), cambiarCantidad(), cambiarHorarioGrupo(), traerPlantilla().
+   El día se trabaja en orden: 1 vuelos del manning → 2 plan de turnos → 3 sorteo. El plan dice cuántas personas
+   entran en cada horario; el sorteo es la representación de ese plan (una fila por persona) y no cambia en nada.
+   El plan y el sorteo son el mismo dato: el plan es la lista de filas de vuelos del sorteo agrupadas por horario.
+   - Cambiar las personas de un horario (− / +) escribe o vacía filas del sorteo (pregunta si la fila tiene persona).
+   - Escribir el horario de una fila en el sorteo cambia el plan solo.
+   - "Proponer plan desde el manning": la ubicación automática (capítulo 19) arma los turnos de lo que falta.
+   - "Copiar del <día> anterior": arma el día desde el mismo día de la semana anterior (capítulo 8).
+   - "Empezar en blanco": vacía los turnos del día (las percnotas y la carga vuelven solas).
+   - Si quedan posiciones sin poner, propone un turno que las cubre (entrada en punto o :30) o lo creas tú.
+   Indicadores: lo que pide el manning, horas de turnos de vuelos, cuadritos sin cubrir, horas grasa (solo turnos de
+   vuelos: percnota, carga y terna cumplen una función todo su horario y nunca son grasa) y puestos fijos.
+   Personas del día: por grupo, requeridos (los turnos del sorteo de ese día), disponibles y cuántos pueden descansar.
+   Usa:  datosCobertura(), grupoCob(), NOMBRE_GRUPO, requeridos() (capítulo 21), cfgDescansos() (capítulo 25),
+         infoCelda(), filasSorteo(), requisitos(), tiempos() (capítulo 14), horasGrasa() (capítulo 6),
+         ubicarVuelosAuto() (capítulo 19), armarDia() (capítulo 8), autoHorarios() (capítulo 4), val().
+   Deja: disponiblesDia(), datosPlan(), htmlPlanDia(), bindPlanDia(), cambiarCantidad(), cambiarHorarioGrupo(),
+         propuestaTurno(), irAColumna().
    ══════════════════════════════════════════════════════════════════════════ */
 
-const TIPOS_REQ = ["AGENTE DE VUELO", "CARGA", "PERCNOTA", "TERNA", "SUPERVISOR"];
-const DSEM_REQ = [["L", 1], ["M", 2], ["X", 3], ["J", 4], ["V", 5], ["S", 6], ["D", 0]];
-// Tabla de turnos requeridos de la unidad (base o grupo).
-const turnosReq = (U = unidad()) => (APP.reglas.turnosReq || {})[U] || [];             // solo leer
-const turnosReqEditar = (U = unidad()) => (((APP.reglas.turnosReq ||= {})[U]) ||= []);  // para cambiarla
 const tiemposReq = h => { const t = tiempos(h || ""); return t ? `${t.ini}|${t.fin}` : null; };
-// Requeridos de la tabla para un día: { porTipo: { tipo: n } (solo los tipos con filas en la tabla), filas: [...] }
-function reqTablaDia(iso, U = unidad()) {
-  const l = turnosReq(U), dw = dowISO(iso), porTipo = {}, filas = [];
-  for (const t of l) { if (!tiemposReq(t.horario)) continue; porTipo[t.tipo] ??= 0; if ((t.dias || []).includes(dw)) { porTipo[t.tipo] += +t.n || 0; filas.push(t); } }
-  return { porTipo, filas };
-}
 // Personas de cada grupo un día: total, descansan, en curso (solo curso), con novedad y disponibles.
 function disponiblesDia(iso) {
   const out = {};
@@ -9072,60 +9035,11 @@ function disponiblesDia(iso) {
   }
   return out;
 }
-// Turnos requeridos del día que faltan por armar en el sorteo: [{ horario, tipo, pide, hay }]
-function faltanArmar(d) {
-  const iso = fechaISO(APP.rec.mes, d), { filas } = reqTablaDia(iso); if (!filas.length) return [];
-  const hay = {};
-  for (const f of (diaDe(d).filas || [])) { if (SC.up(f.marca) === "ANTERIOR") continue; const k = tiemposReq(f.horario); if (!k) continue; const t = requisitos(d, f).tipo; hay[`${k}|${t}`] = (hay[`${k}|${t}`] || 0) + 1; }
-  const pide = {};
-  for (const t of filas) { const k = `${tiemposReq(t.horario)}|${t.tipo}`; (pide[k] ||= { horario: SC.norm(t.horario).toUpperCase(), tipo: t.tipo, pide: 0 }).pide += +t.n || 0; }
-  return Object.entries(pide).map(([k, x]) => Object.assign(x, { hay: hay[k] || 0 })).filter(x => x.hay < x.pide);
-}
 
-/* ---------------- Ficha: tabla de turnos requeridos ---------------- */
-function htmlTurnosReq(U) {
-  const l = turnosReq(U), nU = nombreUnidad(U);
-  const filas = l.map((t, i) => `<tr data-tri="${i}"><td><input data-trk="horario" value="${esc(t.horario)}" placeholder="05:00 A 13:00" size="13" class="${t.horario && !tiemposReq(t.horario) ? "mal" : ""}"></td>
-    <td><span class="tr-dias">${DSEM_REQ.map(([l2, dw]) => `<button type="button" class="tr-d ${(t.dias || []).includes(dw) ? "act" : ""}" data-trd="${dw}" aria-pressed="${(t.dias || []).includes(dw)}" title="${DSEM_L[dw].toLowerCase()}">${l2}</button>`).join("")}</span></td>
-    <td><input data-trk="n" type="number" min="0" max="99" value="${t.n ?? ""}" style="width:56px"></td>
-    <td><select data-trk="tipo">${TIPOS_REQ.map(x => `<option value="${x}" ${t.tipo === x ? "selected" : ""}>${esc(NOMBRE_GRUPO[x] || x)}</option>`).join("")}</select></td>
-    <td><button class="quitar-r" data-trq="${i}" title="Quitar este turno">×</button></td></tr>`).join("");
-  const tipos = TIPOS_REQ.filter(x => l.some(t => t.tipo === x && tiemposReq(t.horario)));
-  const suma = (x, dw) => l.filter(t => t.tipo === x && tiemposReq(t.horario) && (t.dias || []).includes(dw)).reduce((n, t) => n + (+t.n || 0), 0);
-  const C = cfgDescansos(U);
-  return `<div class="panel" style="margin-bottom:14px"><h3>Turnos requeridos de ${esc(nU)} <span>van con los puestos fijos de arriba: los fijos se ponen solos cada día; estos los pones con "Traer la plantilla de este día" debajo del sorteo. Con esta tabla salen los requeridos de Cobertura, el cupo de los descansos automáticos y los contadores</span></h3>
-    <div class="tr-cuerpo"><div class="desliza" style="max-height:none;flex:1 1 520px"><table class="t-treq"><thead><tr><th>Horario</th><th>Días de la semana</th><th>Personas</th><th>Tipo de personal</th><th></th></tr></thead>
-      <tbody>${filas || `<tr><td colspan="5" class="sub" style="padding:10px">Sin turnos requeridos: Cobertura usa lo que escribas allá o, si no, los turnos del sorteo.</td></tr>`}</tbody></table>
-      <div style="padding:8px 0;display:flex;gap:8px;flex-wrap:wrap"><button class="btn claro" id="bTrAdd">+ Agregar turno</button>${l.length ? `<button class="btn claro" id="bTrBorrar">Borrar la tabla</button>` : ""}</div></div>
-    ${tipos.length ? `<div style="flex:0 1 420px"><b>Así suma cada día</b><table class="t-treq t-trsum"><thead><tr><th>Tipo</th>${DSEM_REQ.map(([x]) => `<th>${x}</th>`).join("")}</tr></thead><tbody>
-      ${tipos.map(x => `<tr><td>${esc(NOMBRE_GRUPO[x] || x)}</td>${DSEM_REQ.map(([, dw]) => `<td class="num ${(C.prohibidos[x] || []).includes(dw) ? "tr-nodesc" : ""}" title="${(C.prohibidos[x] || []).includes(dw) ? "Este grupo no descansa ese día" : ""}">${suma(x, dw)}</td>`).join("")}</tr>`).join("")}
-      <tr class="tot"><td>Total</td>${DSEM_REQ.map(([, dw]) => `<td class="num">${tipos.reduce((n, x) => n + suma(x, dw), 0)}</td>`).join("")}</tr></tbody></table>
-      <p class="sub" style="margin:6px 0 0">Subrayado: días en que ese grupo no descansa (Restricciones → Descansos automáticos). Ese día tienes que tener disponibles a todos los que pides.</p></div>` : ""}</div></div>`;
-}
-function bindTurnosReq(U) {
-  const l = turnosReqEditar(U), listo = () => { guardarReglas(); render(); };
-  document.querySelectorAll("[data-tri]").forEach(tr => {
-    const t = l[+tr.dataset.tri];
-    tr.querySelectorAll("[data-trk]").forEach(inp => inp.onchange = () => {
-      const k = inp.dataset.trk;
-      if (k === "horario") { const h = SC.norm(inp.value).toUpperCase(); if (h && !tiemposReq(h)) { toast("Ese horario no se entiende: escríbelo como 05:00 A 13:00."); } t.horario = h; }
-      else if (k === "n") t.n = Math.max(0, Math.round(+inp.value || 0)); else t.tipo = inp.value;
-      listo();
-    });
-    tr.querySelectorAll("[data-trd]").forEach(b => b.onclick = () => { const dw = +b.dataset.trd; t.dias = (t.dias || []).includes(dw) ? t.dias.filter(x => x !== dw) : [...(t.dias || []), dw]; listo(); });
-  });
-  document.querySelectorAll("[data-trq]").forEach(b => b.onclick = () => { l.splice(+b.dataset.trq, 1); listo(); });
-  const a = $("#bTrAdd"); if (a) a.onclick = () => { l.push({ horario: "", dias: [1, 2, 3, 4, 5, 6, 0], n: 1, tipo: "AGENTE DE VUELO" }); listo(); };
-  const bb = $("#bTrBorrar"); if (bb) bb.onclick = async () => {
-    const r = await dialogo("Borrar la tabla de turnos requeridos", `<p>Se borran los ${l.length} turnos requeridos de ${esc(nombreUnidad(U))}. Cobertura vuelve a usar las cantidades escritas allá o los turnos del sorteo.</p>`, [{ t: "Cancelar" }, { t: "Borrar", prim: true }]);
-    if (r === 1) { l.length = 0; listo(); }
-  };
-}
-
-/* ---------------- contadores debajo del sorteo ---------------- */
+/* ---------------- datos del plan ---------------- */
 const TIPO_FILA = f => !f.fijo ? "VUELO" : ({ CARGA: "CARGA", PERC: "PERC", TERNA: "TERNA" }[f.fijo.tipo] || "OTRO");
 const NOMBRE_TF = { VUELO: "vuelos", CARGA: "carga", PERC: "percnota", TERNA: "terna", OTRO: "otros puestos" };
-function datosContadores(d) {
+function datosPlan(d) {
   const v = val(d), dia = diaDe(d), vs = APP.rec.vuelos[d] || [], iso = fechaISO(APP.rec.mes, d);
   // personas en turno por tipo (cada fila de hoy con horario es una persona)
   const porTipo = {}; let personas = 0;
@@ -9161,57 +9075,141 @@ function datosContadores(d) {
     });
     if (disp.TODO) grupos2.push({ g: "TODO", comodin: true, disp: disp.TODO.disp, personas: disp.TODO.personas, desc: disp.TODO.desc, nov: disp.TODO.nov, curso: disp.TODO.curso });
   }
-  return { porTipo, personas, need, cov, mont, pers, libre, montados, falta, prim, grasa: g, demanda: need.reduce((a, b) => a + b, 0) / 4, grupos: gl, personasG: grupos2, faltanArmar: faltanArmar(d), iso };
+  return { porTipo, personas, need, cov, mont, pers, libre, montados, falta, prim, grasa: g, demanda: need.reduce((a, b) => a + b, 0) / 4, grupos: gl, personasG: grupos2, iso };
 }
-function htmlContadoresDia(d) {
-  const x = datosContadores(d), hf = n => n.toFixed(2).replace(/\.?0+$/, "");
-  const det = ["VUELO", "CARGA", "PERC", "TERNA", "OTRO"].filter(t => x.porTipo[t]).map(t => `${x.porTipo[t]} ${NOMBRE_TF[t]}`).join(" + ") || "ningún turno escrito";
-  const kpi = (t, v, s, cls = "") => `<div class="cd-k"><span>${t}</span><b class="${cls}">${v}</b><small>${s}</small></div>`;
+
+// Turno propuesto para las posiciones que quedaron sin poner: toma la primera y le suma, en orden, las que no se
+// cruzan mientras el turno no pase del máximo de un turno normal. El horario sale como el de la ubicación automática:
+// entra con el margen de llegada en punto o a las :30 y sale en la media hora siguiente, con el mínimo de horas.
+function propuestaTurno(d) {
+  const v = val(d), pend = [...v.pendientes].sort((a, b) => a.ini - b.ini || b.fin - a.fin);
+  if (!pend.length) return null;
+  const tc = turnosCfg(), maxMin = (+tc.normal.max || 10) * 60, minimo = (cfg().minHorasTurno ?? 7) * 60;
+  const elegidas = [pend[0]]; let fin = pend[0].fin;
+  for (const p of pend.slice(1)) { if (p.ini <= fin) continue; if ((p.fin + 1) * 15 - entradaTurno(pend[0].ini * 15) > maxMin) break; elegidas.push(p); fin = p.fin; }
+  let ini = entradaTurno(pend[0].ini * 15), sal = Math.ceil((fin + 1) * 15 / 30) * 30;
+  if (sal - ini < minimo) { if (ini + minimo <= 1440) sal = ini + minimo; else { sal = Math.max(sal, 1440); ini = Math.max(0, sal - minimo); } }
+  const cod = id => ((APP.rec.vuelos[d] || []).find(x => x.id === id) || {}).codigo || "";
+  return { piezas: elegidas, horario: `${SC.hhmm(ini)} A ${SC.hhmm(sal % 1440)}`, vuelos: [...new Set(elegidas.map(p => cod(p.fid)))], quedan: pend.length - elegidas.length };
+}
+// Pone el turno propuesto en una fila libre (o nueva) con sus posiciones; el horario lo calcula autoHorarios.
+function aceptarPropuesta(d) {
+  const pr = propuestaTurno(d); if (!pr) return;
+  guardarScroll();
+  cambio(d, dd => {
+    let f = dd.filas.find(filaLibre);
+    if (!f) { f = filaVacia(); const k = dd.filas.findIndex(x => x.fijo && !esAnt(x)); dd.filas.splice(k < 0 ? dd.filas.length : k, 0, f); }
+    f.asig = pr.piezas.map(p => ({ fid: p.fid, k: p.k })); f.horario = ""; f.horAuto = true; f.horMin = true;
+    ordenarDia(dd);
+  });
+  toast(`Turno agregado con ${pr.vuelos.join(", ")}.`);
+}
+
+/* ---------------- pantalla: plan de turnos (entre los vuelos y el sorteo) ---------------- */
+// Encabezado de cada paso del día (1 vuelos, 2 plan de turnos, 3 sorteo)
+const pasoDia = (n, t, sub) => `<div class="paso-dia"><span class="paso-n">${n}</span><b>${t}</b><span class="sub">${sub}</span></div>`;
+function htmlPlanDia(d) {
+  const x = datosPlan(d), v = val(d), dia = diaDe(d), hf = n => n.toFixed(2).replace(/\.?0+$/, ""), ro = soloLectura();
+  const kpi = (t, val_, s, cls = "") => `<div class="cd-k"><span>${t}</span><b class="${cls}">${val_}</b><small>${s}</small></div>`;
   const seg = x.need.map((n, s) => { const c = x.cov[s], cub = Math.min(n, c), mo = Math.min(x.mont[s], cub); return { n, c, cu: cub - mo, mo, fa: Math.max(0, n - c), so: x.libre[s], p: x.pers[s] }; });
   const mx = Math.max(1, ...seg.map(b => b.cu + b.mo + b.fa + b.so));
   const barras = seg.map((b, s) => { const u = 150 / mx;
-    const t = [`${SC.hhmm(s * 15)}: pide ${b.n}`, `posiciones cubiertas ${Math.min(b.n, b.c)}`, `personas en turno ${b.p}`];
+    const t = [`${SC.hhmm(s * 15)}: pide ${b.n}`, `posiciones cubiertas ${Math.min(b.n, b.c)}`, `personas en turno de vuelos ${b.p}`];
     if (b.mo) t.push(`${b.mo} cubierta${b.mo > 1 ? "s" : ""} por alguien montado 15 min entre dos vuelos`);
     if (b.fa) t.push(`faltan ${b.fa}`); if (b.so) t.push(`${b.so} en turno sin vuelos`);
     return `<i data-cds="${s}" title="${t.join(" · ")} · clic para ir a esta columna del sorteo"><em class="so" style="height:${b.so * u}px"></em><em class="fa" style="height:${b.fa * u}px"></em><em class="mo" style="height:${b.mo * u}px"></em><em class="cu" style="height:${b.cu * u}px"></em></i>`; }).join("");
-  const vc = val(d).cont;
-  const filaG = g => g.comodin
-    ? `<tr class="cd-com"><td><b>Comodines</b> <small>sin grupo (TODO)</small></td><td>—</td><td class="num">${g.disp}</td><td>Pueden cubrir cualquier grupo</td></tr>`
-    : `<tr><td><b>${esc(NOMBRE_GRUPO[g.g] || g.g)}</b><small>${g.personas} personas − ${g.desc} descansan − ${g.curso} en curso − ${g.nov} con novedad</small></td><td class="num">${g.req ?? "—"}</td><td class="num">${g.disp}</td>
-      <td class="${g.dif === null ? "" : g.dif < 0 ? "cd-mal" : "cd-ok"}">${g.dif === null ? "—" : g.dif < 0 ? `Faltan ${-g.dif}` : g.noDesc ? `Completo · hoy este grupo no descansa${g.dif ? ` (sobran ${g.dif})` : ""}` : g.dif ? `Pueden descansar ${g.dif}` : "Completo"}</td></tr>`;
-  return `<details class="panel cont-dia" id="contDia" ${APP.contDiaCerrado ? "" : "open"}><summary><b>Contadores del día</b> <span class="sub">con los turnos que escribes arriba · percnota y carga cuentan como cubierto solo donde tienen una posición de vuelo puesta</span></summary>
-    <div class="cd-kpis">${kpi("Personas en turno", x.personas, det)}${kpi("Horas que pide el manning", hf(x.demanda) + " h", "suma de las posiciones de los vuelos")}
-      ${kpi("Horas en turno", hf(x.grasa.total) + " h", `${hf(x.grasa.conVuelos)} h con vuelos asignados`)}${kpi("Horas grasa", x.grasa.pct.toFixed(0) + "%", "igual que la burbuja de Horas grasa", x.grasa.pct > 40 ? "cd-mal" : "")}
+  // turnos de vuelos agrupados por horario, con su origen y su grasa
+  const grupos = {};
+  dia.filas.forEach((f, r) => {
+    if (f.fijo || esAnt(f) || !tiempos(f.horario || "")) return;
+    const h = SC.norm(f.horario).toUpperCase(), g = (grupos[tiemposReq(h)] ||= { h, n: 0, auto: 0, turno: 0, conV: 0, o: tiempos(h).ini });
+    g.n++; if (f.horAuto) g.auto++;
+    const vf = v.filas[r]; if (vf) for (const c of vf.celdas) if (c.turno) { g.turno++; if (c.codigos.length) g.conV++; }
+  });
+  const gl = Object.values(grupos).sort((a, b) => a.o - b.o);
+  const fijos = {};
+  dia.filas.forEach(f => { if (!f.fijo || esAnt(f) || !tiempos(f.horario || "")) return; const k = `${SC.norm(f.horario).toUpperCase()}|${TIPO_FILA(f)}`; (fijos[k] ||= { h: SC.norm(f.horario).toUpperCase(), t: TIPO_FILA(f), n: 0, o: tiempos(f.horario).ini }).n++; });
+  const fl = Object.values(fijos).sort((a, b) => a.o - b.o);
+  const g = x.grasa, nVuelos = gl.reduce((n, y) => n + y.n, 0), nFijos = fl.reduce((n, y) => n + y.n, 0);
+  const pr = propuestaTurno(d);
+  const dSem = DSEM_L[dowISO(fechaISO(APP.rec.mes, d))].toLowerCase();
+  const filaG = gg => gg.comodin
+    ? `<tr class="cd-com"><td><b>Comodines</b> <small>sin grupo (TODO)</small></td><td>—</td><td class="num">${gg.disp}</td><td>Pueden cubrir cualquier grupo</td></tr>`
+    : `<tr><td><b>${esc(NOMBRE_GRUPO[gg.g] || gg.g)}</b><small>${gg.personas} personas − ${gg.desc} descansan − ${gg.curso} en curso − ${gg.nov} con novedad</small></td><td class="num">${gg.req ?? "—"}</td><td class="num">${gg.disp}</td>
+      <td class="${gg.dif === null ? "" : gg.dif < 0 ? "cd-mal" : "cd-ok"}">${gg.dif === null ? "—" : gg.dif < 0 ? `Faltan ${-gg.dif}` : gg.noDesc ? `Completo · hoy este grupo no descansa${gg.dif ? ` (sobran ${gg.dif})` : ""}` : gg.dif ? `Pueden descansar ${gg.dif}` : "Completo"}</td></tr>`;
+  return `${pasoDia(2, "Plan de turnos", "cuántas personas y en qué horarios para cubrir los vuelos · lo que cambies aquí arma el sorteo de abajo")}
+  <div class="panel plan-dia" id="planDia">
+    ${ro ? "" : `<div class="pl-acc"><span class="sub">Empieza con una propuesta, cópiala o arma el plan tú mismo:</span><span style="flex:1"></span>
+      <button class="btn prim" id="plProponer" ${v.pendientes.length ? "" : "disabled"} title="${v.pendientes.length ? "La herramienta arma los turnos para las posiciones que faltan (lo que ya está puesto no se toca)" : "Todas las posiciones ya tienen turno"}">Proponer plan desde el manning</button>
+      <button class="btn claro" id="plCopiar" title="Arma este día desde el ${esc(dSem)} de la semana anterior (reemplaza los turnos de hoy)">Copiar del ${esc(dSem)} anterior</button>
+      <button class="btn claro" id="plBlanco" title="Vacía los turnos de vuelos de hoy (las percnotas y la carga vuelven solas)">Empezar en blanco</button></div>`}
+    <div class="cd-kpis">
+      ${kpi("Pide el manning", hf(x.demanda) + " h", "suma de las posiciones de los vuelos")}
+      ${kpi("Turnos de vuelos", hf(g.total) + " h", `${nVuelos} ${nVuelos === 1 ? "persona" : "personas"} en ${gl.length} ${gl.length === 1 ? "horario" : "horarios"}`)}
       ${kpi("Cuadritos sin cubrir", x.falta, (x.falta ? `el primero a las ${SC.hhmm(x.prim * 15)}` : "todas las posiciones del manning tienen a alguien") + (x.montados ? ` · ${x.montados} con alguien montado 15 min entre dos vuelos` : ""), x.falta ? "cd-mal" : "cd-ok")}
-      ${kpi("Vuelos", `${vc.completas} de ${vc.vuelos}`, `con posiciones completas · ${vc.unaPos} de una sola posición · ${vc.noAparecen} no aparecen en el sorteo`, vc.noAparecen ? "cd-mal" : "")}</div>
+      ${kpi("Horas grasa", g.pct.toFixed(0) + "%", `${hf(g.grasa)} h de turnos de vuelos sin vuelo`, g.pct > 40 ? "cd-mal" : "")}
+      ${kpi("Puestos fijos en función", nFijos, `${hf(g.fijosH)} h de percnota, carga y terna · no son grasa`)}
+    </div>
     <div class="cd-cuerpo">
-      <div class="cd-col"><b>Turnos del día</b> <small class="sub">el número es cuántas personas entran; cámbialo o cambia el horario y el sorteo se arma solo</small>
-        ${x.grupos.map(g => g.t === "VUELO" && !soloLectura()
-          ? `<div class="cd-t ed"><input type="number" min="0" max="60" value="${g.n}" data-tdn="${esc(g.h)}" aria-label="Personas en ${esc(g.h)}"><input value="${esc(g.h)}" data-tdh="${esc(g.h)}" aria-label="Horario"><small>vuelos</small></div>`
-          : `<div class="cd-t"><b>${g.n}</b><span>${esc(g.h)}</span><small>${NOMBRE_TF[g.t]}${g.t === "VUELO" ? "" : " · se cambia en su fila o en la Ficha"}</small></div>`).join("") || `<p class="sub">Todavía no hay turnos escritos.</p>`}
-        ${soloLectura() ? "" : `<div class="cd-t ed nuevo"><input type="number" min="1" max="60" value="1" id="tdNuevoN" aria-label="Personas del turno nuevo"><input id="tdNuevoH" placeholder="05:00 A 13:00" aria-label="Horario del turno nuevo"><button class="btn claro mini" id="tdAgregar">Agregar</button></div>
-        ${turnosReq().length ? `<button class="btn claro" id="tdPlantilla" style="margin-top:8px" title="Escribe en el sorteo los turnos de la tabla de turnos requeridos que faltan este día">Traer la plantilla de este día</button>` : ""}`}
-        ${x.faltanArmar.length ? `<div class="cd-falta"><b>Turnos requeridos sin armar</b>${x.faltanArmar.map(f => `<div>${esc(f.horario)} · ${esc((NOMBRE_GRUPO[f.tipo] || f.tipo).toLowerCase())}: pides ${f.pide}, armaste ${f.hay} · <b>falta${f.pide - f.hay > 1 ? "n" : ""} ${f.pide - f.hay}</b></div>`).join("")}</div>` : ""}</div>
+      <div class="cd-col pl-lista">
+        <div class="pl-cab"><span>Horario</span><span>Personas</span><span>Origen</span><span>Grasa</span></div>
+        ${gl.map(y => `<div class="pl-fila">${ro ? `<b>${esc(y.h)}</b>` : `<input value="${esc(y.h)}" data-tdh="${esc(y.h)}" aria-label="Horario">`}
+          <span class="pl-n">${ro ? `<b>${y.n}</b>` : `<button class="btn claro mini" data-tdm="${esc(y.h)}" aria-label="Una persona menos">−</button><b>${y.n}</b><button class="btn claro mini" data-tdp="${esc(y.h)}" aria-label="Una persona más">+</button>`}</span>
+          <span><span class="pl-o ${y.auto === y.n ? "prop" : "mano"}">${y.auto === y.n ? "propuesto" : y.auto ? "propuesto y a mano" : "a mano"}</span></span>
+          <span class="num sub">${y.turno ? Math.round((y.turno - y.conV) / y.turno * 100) + "%" : "—"}</span></div>`).join("") || `<p class="sub" style="padding:6px 0">Todavía no hay turnos de vuelos. Pide una propuesta o crea el primer turno.</p>`}
+        ${fl.map(y => `<div class="pl-fila fijo"><b>${esc(y.h)}</b><span class="pl-n"><b>${y.n}</b></span><span><span class="pl-o fijo">${esc(NOMBRE_TF[y.t])}</span> <small class="sub">viene de la Ficha · en función todo el turno</small></span><span class="num sub">—</span></div>`).join("")}
+        ${ro ? "" : `<div class="pl-nuevo"><input id="tdNuevoH" placeholder="05:00 A 13:00" aria-label="Horario del turno nuevo"><input type="number" min="1" max="60" value="1" id="tdNuevoN" aria-label="Personas del turno nuevo"><button class="btn claro" id="tdAgregar">+ Crear turno</button></div>`}
+      </div>
       <div class="cd-col" style="flex:2 1 520px">
-        ${x.personasG ? `<b>Personas del día</b><table class="t-cd"><thead><tr><th>Grupo</th><th>Requeridos</th><th>Disponibles</th><th>Resultado</th></tr></thead><tbody>${x.personasG.map(filaG).join("")}</tbody></table>` : `<p class="sub">Cuando cargues las personas en la Programación, aquí sale cuántas tienes disponibles y cuántas pueden descansar.</p>`}
+        <div class="cd-graf"><b>Manning contra el plan, cuarto de hora por cuarto de hora</b> <span class="sub">clic en una barra para ir a esa columna del sorteo</span>
+          <div class="cd-barras">${barras}</div><div class="cd-eje">${[0, 3, 6, 9, 12, 15, 18, 21].map(h => `<span>${String(h).padStart(2, "0")}:00</span>`).join("")}<span>23:45</span></div>
+          <div class="cd-ley"><span><i class="cu"></i>cubierto</span><span><i class="mo"></i>cubierto montándose 15 min entre dos vuelos</span><span><i class="fa"></i>falta gente</span><span><i class="so"></i>turno de vuelos sin vuelo (grasa)</span></div></div>
+        ${pr ? `<div class="pl-prop"><b>${v.pendientes.length} ${v.pendientes.length === 1 ? "posición sin turno" : "posiciones sin turno"}</b>
+          <span>La herramienta propone 1 persona de <b>${esc(pr.horario)}</b> para ${esc(pr.vuelos.join(", "))}${pr.quedan ? ` (después quedan ${pr.quedan} por poner)` : ""}.</span>
+          ${ro ? "" : `<span class="pl-prop-b"><button class="btn prim" id="plAceptar">Agregar ${esc(pr.horario)}</button><button class="btn claro" id="plLoCreo" data-h="${esc(pr.horario)}">Lo creo yo</button></span>`}</div>`
+          : x.falta ? `<div class="pl-prop"><b>Todas las posiciones tienen turno.</b><span>Los ${x.falta} cuadritos sin cubrir son de posiciones recortadas (cuadritos antes o después) o dentro de la tolerancia.</span></div>`
+          : `<div class="pl-ok"><b>El plan cubre todo el manning.</b> Ya puedes revisar el sorteo o programar a las personas.</div>`}
+        ${x.personasG ? `<b style="display:block;margin-top:12px">Personas del día</b><table class="t-cd"><thead><tr><th>Grupo</th><th>Requeridos</th><th>Disponibles</th><th>Resultado</th></tr></thead><tbody>${x.personasG.map(filaG).join("")}</tbody></table>` : ""}
       </div>
     </div>
-    <div class="cd-graf"><b>Manning contra sorteo, hora por hora</b> <span class="sub">una barra por cuadrito de 15 min · clic en una barra para ir a esa columna del sorteo</span>
-      <div class="cd-barras">${barras}</div><div class="cd-eje">${[0, 3, 6, 9, 12, 15, 18, 21].map(h => `<span>${String(h).padStart(2, "0")}:00</span>`).join("")}<span>23:45</span></div>
-      <div class="cd-ley"><span><i class="cu"></i>cubierto</span><span><i class="mo"></i>cubierto montándose 15 min entre dos vuelos</span><span><i class="fa"></i>falta gente</span><span><i class="so"></i>en turno sin vuelos (grasa)</span></div></div>
-    </details>`;
+  </div>`;
 }
-function bindContadoresDia(d) {
-  const dt = $("#contDia"); if (dt) dt.ontoggle = () => { APP.contDiaCerrado = !dt.open; };
-  document.querySelectorAll("#contDia [data-tdn]").forEach(i => i.onchange = () => cambiarCantidad(d, i.dataset.tdn, Math.max(0, Math.round(+i.value || 0))));
-  document.querySelectorAll("#contDia [data-tdh]").forEach(i => i.onchange = () => cambiarHorarioGrupo(d, i.dataset.tdh, i.value));
+function bindPlanDia(d) {
+  const root = $("#planDia"); if (!root) return;
+  root.querySelectorAll("[data-tdp]").forEach(b => b.onclick = () => cambiarCantidad(d, b.dataset.tdp, filasGrupo(diaDe(d), b.dataset.tdp).length + 1));
+  root.querySelectorAll("[data-tdm]").forEach(b => b.onclick = () => cambiarCantidad(d, b.dataset.tdm, Math.max(0, filasGrupo(diaDe(d), b.dataset.tdm).length - 1)));
+  root.querySelectorAll("[data-tdh]").forEach(i => i.onchange = () => cambiarHorarioGrupo(d, i.dataset.tdh, i.value));
   const ag = $("#tdAgregar"); if (ag) ag.onclick = () => {
     const h = SC.norm($("#tdNuevoH").value).toUpperCase(), n = Math.max(1, Math.round(+$("#tdNuevoN").value || 1));
     if (!tiemposReq(h)) { toast("Escribe el horario como 05:00 A 13:00."); return; }
     cambiarCantidad(d, h, filasGrupo(diaDe(d), h).length + n);
   };
-  const tp = $("#tdPlantilla"); if (tp) tp.onclick = () => traerPlantilla(d);
-  document.querySelectorAll("#contDia [data-cds]").forEach(b => b.onclick = () => irAColumna(+b.dataset.cds));
+  const pp = $("#plProponer"); if (pp) pp.onclick = () => ubicarVuelosAuto(d);
+  const pa = $("#plAceptar"); if (pa) pa.onclick = () => aceptarPropuesta(d);
+  const pl = $("#plLoCreo"); if (pl) pl.onclick = () => { const i = $("#tdNuevoH"); if (i) { i.value = pl.dataset.h; i.focus(); i.select(); } };
+  const pb = $("#plBlanco"); if (pb) pb.onclick = () => { const b = $("#bLimpiar"); if (b) b.click(); };
+  const pc = $("#plCopiar"); if (pc) pc.onclick = () => copiarSemanaAnterior(d);
+  root.querySelectorAll("[data-cds]").forEach(b => b.onclick = () => irAColumna(+b.dataset.cds));
+}
+// "Copiar del <día> anterior": arma este día desde el mismo día de la semana anterior (como Armar el mes, solo este día).
+async function copiarSemanaAnterior(d) {
+  if (soloLectura()) return;
+  const iso = fechaISO(APP.rec.mes, d), isoSrc = sumarDias(iso, -7), dSem = DSEM_L[dowISO(iso)].toLowerCase();
+  let fuente = {};
+  if (isoSrc.slice(0, 7) !== APP.rec.mes) {
+    const prev = await DB.get(`${unidad()}|${isoSrc.slice(0, 7)}`);
+    if (!prev) { toast(`No hay proyección guardada de ${nombreMes(isoSrc.slice(0, 7))} para copiar el ${dSem} ${+isoSrc.slice(8)}.`); return; }
+    prepararFuenteRegistro(prev, fuente);
+  }
+  const vacio = diaSinTrabajo(diaDe(d));
+  if (!vacio && await dialogo(`Copiar del ${dSem} anterior`, `<p>Los turnos de hoy se reemplazan por los del ${dSem} ${+isoSrc.slice(8)}. Los vuelos que cambiaron de hora se corren; los nuevos quedan por poner. Si te equivocas, usa Deshacer.</p>`, [{ t: "Cancelar" }, { t: "Copiar", prim: true }]) !== 1) return;
+  APP.undo.push({ todo: { charters: clon(APP.rec.charters || []), dias: clon(APP.rec.dias), dia: APP.dia } });
+  const inf = armarDia(d, fuente);
+  aplicarFijos(); sincronizarAnterior(d); if (siguiente(d)) sincronizarAnterior(siguiente(d));
+  APP.rec.armado ||= { fuente: "semana anterior", fecha: new Date().toISOString(), dias: {} };
+  (APP.rec.armado.dias ||= {})[d] = inf;
+  cacheVal = {}; guardar(); render();
+  toast(`Día copiado del ${dSem} ${+isoSrc.slice(8)}: ${inf.nuevos.length} vuelo(s) nuevo(s), ${inf.noCaben.length} sin caber.`);
 }
 // Lleva el sorteo hasta la columna del cuadrito s (y la hace destellar).
 function irAColumna(s) {
@@ -9223,7 +9221,8 @@ function irAColumna(s) {
   t.querySelectorAll(`[data-s="${s}"]`).forEach(c => { c.classList.remove("col-destello"); void c.offsetWidth; c.classList.add("col-destello"); });
 }
 
-/* ---------------- armar turnos desde la lista "Turnos del día" ---------------- */
+
+/* ---------------- cambiar el plan: escribe o vacía filas del sorteo ---------------- */
 const esAnt = f => SC.up(f.marca) === "ANTERIOR";
 // Filas de vuelos de hoy (no fijas, no ANTERIOR) con ese horario
 const filasGrupo = (dia, h) => { const k = tiemposReq(h); return k ? dia.filas.filter(f => !f.fijo && !esAnt(f) && tiemposReq(f.horario) === k) : []; };
@@ -9272,20 +9271,161 @@ function cambiarHorarioGrupo(d, hViejo, hNuevo) {
   cambio(d, dd => { for (const f of dd.filas) if (ids.has(f.id)) { f.horario = h; delete f.horAuto; delete f.horMin; delete f.horPartido; delete f.porque; delete f.porqueFirma; } ordenarDia(dd); });
   toast(`${ids.size} turno(s) pasaron a ${h}.`);
 }
-// Botón "Traer la plantilla de este día": escribe en filas vacías los turnos de vuelos de la tabla de turnos
-// requeridos que faltan este día. Nunca borra ni cambia lo que ya está. Carga, percnota y terna vienen de los puestos fijos.
-async function traerPlantilla(d) {
-  const faltan = faltanArmar(d), deVuelo = faltan.filter(x => x.tipo === "AGENTE DE VUELO" || x.tipo === "SUPERVISOR"), otros = faltan.filter(x => !deVuelo.includes(x));
-  const { filas } = reqTablaDia(fechaISO(APP.rec.mes, d));
-  if (!filas.length) { toast("La tabla de turnos requeridos no tiene turnos para este día de la semana."); return; }
-  if (!deVuelo.length) { toast(otros.length ? "Los turnos de vuelos ya están; lo que falta es de carga, percnota o terna (se ponen en Ficha → Puestos fijos)." : "Ya están todos los turnos de la plantilla de este día."); return; }
-  const r = await dialogo("Traer la plantilla de este día", `<p>Se van a escribir en filas vacías:</p><ul>${deVuelo.map(x => `<li><b>${x.pide - x.hay} × ${esc(x.horario)}</b> <span class="sub">(pides ${x.pide}, ya hay ${x.hay})</span></li>`).join("")}</ul>
-    ${otros.length ? `<p class="nota">No se crean aquí: ${otros.map(x => `${x.pide - x.hay} × ${esc(x.horario)} de ${esc((NOMBRE_GRUPO[x.tipo] || x.tipo).toLowerCase())}`).join(", ")}. Esos turnos salen de Ficha → Puestos fijos.</p>` : ""}
-    <p class="sub">No se borra ni se cambia nada de lo que ya tienes.</p>`, [{ t: "Cancelar" }, { t: "Escribir los turnos", prim: true }]);
-  if (r !== 1) return;
-  guardarScroll();
-  cambio(d, dd => { for (const x of deVuelo) ponerFilas(dd, x.horario, x.pide - x.hay); });
-  toast(`Listo: ${deVuelo.reduce((n, x) => n + x.pide - x.hay, 0)} turno(s) escritos desde la plantilla.`);
+
+/* ───────── 30_cierre_de_mes.js ───────── */
+/* ══════════════════════════════════════════════════════════════════════════
+   CAPÍTULO 30 · Análisis de cierre del mes
+   ──────────────────────────────────────────────────────────────────────────
+   Al terminar el mes, un Excel para decidir qué turnos de vuelos conviene mantener el mes siguiente.
+   Por cada turno de vuelos de cada día (una fila del sorteo = una persona):
+   - Obligatorio: sus vuelos no caben en el tiempo libre de los demás turnos de ese día. Si se quita, quedan
+     posiciones sin cubrir (dice cuál vuelo y de qué hora a qué hora).
+   - Opcional: no tuvo vuelos, o todos sus vuelos caben en el tiempo libre de otros turnos del día (dice en cuáles).
+     Se evalúa paso a paso: se quita primero el turno con menos trabajo; sus vuelos pasan a ocupar el tiempo libre de
+     los otros y se vuelve a evaluar. Así los opcionales de un día se pueden quitar todos juntos sin dejar huecos.
+   Los puestos fijos (percnota, carga, terna) no entran: cumplen una función todo su horario.
+   Hojas del Excel: Resumen, Por día de la semana (lunes con lunes, martes con martes…) y Detalle (turno por turno).
+   Usa:  val(), diaDe(), tiempos() (capítulo 14), entregar(), relleno(), borde (capítulo 11), DSEM_L, esAnt.
+   Deja: analizarDiaCierre(), datosCierre(), excelCierreMes().
+   ══════════════════════════════════════════════════════════════════════════ */
+
+const REVISAR_GRASA = 50;                               // % de tiempo sin vuelos desde el que un turno se marca "Revisar"
+// Analiza los turnos de vuelos de un día. Devuelve una fila por turno con su clase y su motivo.
+function analizarDiaCierre(d) {
+  const v = val(d), dia = diaDe(d), vs = APP.rec.vuelos[d] || [];
+  const porId = Object.fromEntries(vs.map(x => [x.id, x])), activos = new Set(vs.filter(x => !x.cancelado && !x.excluido).map(x => x.id));
+  const hh = s => SC.hhmm(s * 15), rango = sl => `${hh(sl[0])} a ${hh(sl[sl.length - 1] + 1)}`;
+  const turnos = [];
+  dia.filas.forEach((f, r) => {
+    if (f.fijo || esAnt(f) || !tiempos(f.horario || "")) return;
+    const vf = v.filas[r]; if (!vf) return;
+    const enTurno = new Set(), porFid = {};
+    vf.celdas.forEach((c, s) => {
+      if (c.turno) enTurno.add(s);
+      for (const id of new Set((c.fids || []).filter(x => activos.has(x)))) (porFid[id] ||= []).push(s);
+    });
+    // cada vuelo de la fila es un bloque de cuadritos que hay que poder pasar a otra persona
+    const piezas = Object.entries(porFid).map(([fid, sl]) => ({ fid, codigo: (porId[fid] || {}).codigo || fid, slots: sl.sort((a, b) => a - b) })).sort((a, b) => a.slots[0] - b.slots[0]);
+    const ocup = new Set(piezas.flatMap(p => p.slots));
+    const conV = [...enTurno].filter(s => ocup.has(s)).length;
+    turnos.push({ r, fila: r + 1, horario: SC.norm(f.horario).toUpperCase(), enTurno, ocup, piezas, horas: enTurno.size / 4, horasV: conV / 4,
+      grasa: enTurno.size ? Math.round((enTurno.size - conV) / enTurno.size * 100) : 0, vuelos: [...new Set(piezas.map(p => p.codigo))] });
+  });
+  // paso a paso: primero los turnos con menos trabajo (y más grasa)
+  const orden = turnos.slice().sort((a, b) => a.horasV - b.horasV || b.grasa - a.grasa);
+  const quitados = new Set();
+  for (const t of orden) {
+    if (!t.piezas.length) { t.clase = "Opcional"; t.motivo = "No tuvo vuelos: todo su tiempo fue grasa."; quitados.add(t); continue; }
+    const otros = turnos.filter(o => o !== t && !quitados.has(o));
+    const tent = new Map(otros.map(o => [o, new Set(o.ocup)])), destino = [];
+    let falla = null;
+    for (const p of t.piezas) {
+      const o = otros.find(o => p.slots.every(s => o.enTurno.has(s) && !tent.get(o).has(s)));
+      if (!o) { falla = p; break; }
+      p.slots.forEach(s => tent.get(o).add(s)); destino.push(`${p.codigo} → fila ${o.fila}`);
+    }
+    if (falla) {
+      t.clase = "Obligatorio";
+      t.motivo = `Si se quita, el ${falla.codigo} queda sin cubrir de ${rango(falla.slots)}: ningún otro turno está libre a esa hora.`;
+    } else {
+      t.clase = "Opcional";
+      t.motivo = `Sus vuelos caben en el tiempo libre de otros turnos (${destino.join("; ")}).${t.grasa >= REVISAR_GRASA ? ` ${t.grasa}% de su tiempo fue sin vuelos.` : ""}`;
+      for (const [o, set] of tent) o.ocup = set;                // sus vuelos pasan a esos turnos
+      quitados.add(t);
+    }
+  }
+  return turnos.map(t => ({ d, iso: fechaISO(APP.rec.mes, d), dow: dowISO(fechaISO(APP.rec.mes, d)), fila: t.fila, horario: t.horario, horas: t.horas, horasV: t.horasV,
+    grasa: t.grasa, vuelos: t.vuelos, clase: t.clase, motivo: t.motivo })).sort((a, b) => a.fila - b.fila);
+}
+// Todo el mes: detalle y la comparación por día de la semana.
+function datosCierre() {
+  const dias = diasDelMes(), detalle = [];
+  const diasPorDow = {};
+  for (const d of dias) {
+    const filas = analizarDiaCierre(d); if (!filas.length) continue;
+    (diasPorDow[dowISO(fechaISO(APP.rec.mes, d))] ||= []).push(d);
+    detalle.push(...filas);
+  }
+  const grupos = {};
+  for (const x of detalle) {
+    const k = `${x.dow}|${x.horario}`, g = (grupos[k] ||= { dow: x.dow, horario: x.horario, ini: tiempos(x.horario).ini, porDia: {}, oblPorDia: {}, n: 0, obl: 0, opc: 0, grasa: 0, horas: 0, vuelos: {} });
+    g.n++; g.grasa += x.grasa; g.horas += x.horas;
+    g.porDia[x.d] = (g.porDia[x.d] || 0) + 1;
+    if (x.clase === "Obligatorio") { g.obl++; g.oblPorDia[x.d] = (g.oblPorDia[x.d] || 0) + 1; } else g.opc++;
+    for (const c of x.vuelos) g.vuelos[c] = (g.vuelos[c] || 0) + 1;
+  }
+  const mediana = l => { const s = l.slice().sort((a, b) => a - b), m = s.length >> 1; return s.length ? (s.length % 2 ? s[m] : Math.round((s[m - 1] + s[m]) / 2)) : 0; };
+  const porDow = Object.values(grupos).map(g => {
+    const ds = diasPorDow[g.dow] || [], grasa = Math.round(g.grasa / g.n), pObl = g.obl / g.n;
+    const mantener = mediana(ds.map(d => g.oblPorDia[d] || 0)), max = Math.max(...Object.values(g.porDia));
+    let rec, porque;
+    if (pObl >= 0.75 && grasa < REVISAR_GRASA) { rec = "Mantener"; porque = `Fue obligatorio ${g.obl} de ${g.n} veces.`; }
+    else if (pObl <= 0.25) { rec = "Candidato a eliminar"; porque = `Fue opcional ${g.opc} de ${g.n} veces: sus vuelos cupieron en otros turnos.`; }
+    else { rec = "Revisar"; porque = pObl >= 0.75 ? `Fue obligatorio ${g.obl} de ${g.n} veces, pero ${grasa}% de su tiempo fue sin vuelos: mira si se puede acortar.` : `Obligatorio ${g.obl} y opcional ${g.opc} de ${g.n} veces.`; }
+    const top = Object.entries(g.vuelos).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([c, n]) => `${c} ×${n}`).join(", ");
+    return { dow: g.dow, horario: g.horario, ini: g.ini, dias: Object.keys(g.porDia).length, de: ds.length, max, n: g.n, obl: g.obl, opc: g.opc, mantener, grasa, top, rec, porque };
+  }).sort((a, b) => ((a.dow + 6) % 7) - ((b.dow + 6) % 7) || a.ini - b.ini);
+  return { detalle, porDow, diasPorDow };
+}
+// Descarga (o guarda en la carpeta de la base) el Excel del análisis de cierre.
+async function excelCierreMes() {
+  if (!APP.rec) return;
+  toast("Analizando los turnos del mes…");
+  await new Promise(r => setTimeout(r, 30));
+  const { detalle, porDow, diasPorDow } = datosCierre();
+  if (!detalle.length) { toast("Este mes todavía no tiene turnos de vuelos para analizar."); return; }
+  const wb = new ExcelJS.Workbook();
+  const cab = (ws, cols) => {
+    ws.columns = cols.map(([h, w]) => ({ header: h, width: w }));
+    ws.getRow(1).eachCell(c => { c.font = { bold: true, color: { argb: "FFFFFFFF" } }; c.fill = relleno("FF1B365D"); c.alignment = { vertical: "middle", wrapText: true }; c.border = borde; });
+    ws.getRow(1).height = 30; ws.views = [{ state: "frozen", ySplit: 1 }];
+  };
+  const fila = (ws, vals) => { const r = ws.addRow(vals); r.eachCell({ includeEmpty: true }, c => { c.border = borde; c.alignment = { vertical: "top", wrapText: true }; }); return r; };
+  const COL = { "Obligatorio": "FFE5F4E4", "Opcional": "FFFFF1C2", "Mantener": "FFE5F4E4", "Revisar": "FFFFF1C2", "Candidato a eliminar": "FFFBEBEB" };
+  const nomDow = dw => DSEM_L[dw][0] + DSEM_L[dw].slice(1).toLowerCase();
+  const fecha = iso => `${iso.slice(8)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
+  // Resumen
+  const nObl = detalle.filter(x => x.clase === "Obligatorio").length, nOpc = detalle.length - nObl;
+  const hT = detalle.reduce((n, x) => n + x.horas, 0), hV = detalle.reduce((n, x) => n + x.horasV, 0), hOpc = detalle.filter(x => x.clase === "Opcional").reduce((n, x) => n + x.horas, 0);
+  const wr = wb.addWorksheet("Resumen");
+  wr.columns = [{ width: 44 }, { width: 70 }];
+  const titulo = wr.addRow([`Análisis de cierre · ${nombreUnidad(APP.rec.clave)} · ${nombreMes(APP.rec.mes)}`]); titulo.font = { bold: true, size: 14 };
+  wr.addRow([]);
+  [["Días con turnos de vuelos", Object.values(diasPorDow).reduce((n, l) => n + l.length, 0)],
+   ["Turnos de vuelos en el mes (una persona = un turno)", detalle.length],
+   ["Obligatorios", nObl], ["Opcionales", nOpc],
+   ["Horas en turnos de vuelos", +hT.toFixed(2)], ["Horas con vuelos", +hV.toFixed(2)],
+   ["Horas grasa de turnos de vuelos", `${+(hT - hV).toFixed(2)} (${hT ? Math.round((hT - hV) / hT * 100) : 0}%)`],
+   ["Horas de los turnos opcionales (lo que se podría ahorrar)", +hOpc.toFixed(2)]].forEach(([a, b]) => { const r = wr.addRow([a, b]); r.getCell(1).font = { bold: true }; });
+  wr.addRow([]);
+  [["Cómo se lee", ""],
+   ["Obligatorio", "Sus vuelos no caben en el tiempo libre de ningún otro turno de ese día: si se quita, quedan posiciones sin cubrir."],
+   ["Opcional", "No tuvo vuelos, o todos sus vuelos caben en el tiempo libre de otros turnos del mismo día. Se evalúa paso a paso (primero el de menos trabajo), así que los opcionales de un día se pueden quitar todos juntos."],
+   ["Mantener", "En ese día de la semana fue obligatorio al menos el 75% de las veces y con menos de 50% de grasa."],
+   ["Revisar", "A veces obligatorio y a veces opcional, o siempre obligatorio pero con 50% o más de su tiempo sin vuelos (se podría acortar)."],
+   ["Candidato a eliminar", "En ese día de la semana fue opcional al menos el 75% de las veces."],
+   ["Personas a mantener", "La mediana de personas obligatorias en ese horario, contando todos los días de esa semana del mes."],
+   ["No incluye", "Percnota, carga y terna: cumplen una función todo su horario y no son grasa."]].forEach(([a, b], i) => { const r = wr.addRow([a, b]); r.getCell(1).font = { bold: true }; r.getCell(2).alignment = { wrapText: true, vertical: "top" }; if (i === 0) r.getCell(1).font = { bold: true, size: 12 }; });
+  // Por día de la semana
+  const wd = wb.addWorksheet("Por día de la semana");
+  cab(wd, [["Día", 12], ["Horario", 16], ["Días con este turno", 12], ["Personas (máx. en un día)", 12], ["Veces que se usó", 10], ["Obligatorio", 11], ["Opcional", 10],
+    ["Personas a mantener", 11], ["Grasa promedio", 10], ["Vuelos que cubrió", 46], ["Recomendación", 18], ["Por qué", 52]]);
+  for (const x of porDow) {
+    const r = fila(wd, [nomDow(x.dow), x.horario, `${x.dias} de ${x.de}`, x.max, x.n, x.obl, x.opc, x.mantener, x.grasa / 100, x.top, x.rec, x.porque]);
+    r.getCell(9).numFmt = "0%"; r.getCell(11).fill = relleno(COL[x.rec]); r.getCell(11).font = { bold: true };
+  }
+  wd.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1 + porDow.length, column: 12 } };
+  // Detalle
+  const wt = wb.addWorksheet("Detalle");
+  cab(wt, [["Fecha", 11], ["Día", 11], ["Fila", 6], ["Horario", 16], ["Horas", 7], ["Horas con vuelos", 9], ["Grasa", 8], ["Vuelos que cubrió", 40], ["Clasificación", 13], ["Por qué", 70]]);
+  for (const x of detalle.slice().sort((a, b) => a.iso.localeCompare(b.iso) || a.fila - b.fila)) {
+    const r = fila(wt, [fecha(x.iso), nomDow(x.dow), x.fila, x.horario, x.horas, x.horasV, x.grasa / 100, x.vuelos.join(", "), x.clase, x.motivo]);
+    r.getCell(7).numFmt = "0%"; r.getCell(9).fill = relleno(COL[x.clase]); r.getCell(9).font = { bold: true };
+  }
+  wt.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1 + detalle.length, column: 10 } };
+  const buf = await wb.xlsx.writeBuffer();
+  const [y, m] = APP.rec.mes.split("-");
+  entregar(buf, `CIERRE_TURNOS_${SC.up(APP.rec.base)}_${nombreMes(APP.rec.mes).split(" ")[0].toUpperCase()}_${y}.xlsx`, APP.rec.base, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
 }
 })();
 </script>

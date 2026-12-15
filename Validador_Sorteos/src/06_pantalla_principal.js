@@ -168,42 +168,42 @@ function bindBuscaSorteo() {
   document.addEventListener("pointerdown", function fuera(ev) { if (!ev.target.closest(".busca-s")) { res.hidden = true; document.removeEventListener("pointerdown", fuera); } });
 }
 
-/* ---------------- horas grasa: tiempo de turno sin vuelos asignados ---------------- */
-// Por cada fila con horario, en este día: franjas del turno, franjas con al menos un vuelo y la diferencia (grasa).
-// Las filas ANTERIOR cuentan solo su parte de este día. Se filtra por tipo de turno (vuelos, percnota, carga, terna, otros).
+/* ---------------- horas grasa: tiempo de turno de vuelos sin vuelos asignados ---------------- */
+// Por cada fila de turno de vuelos con horario, en este día: franjas del turno, franjas con al menos un vuelo y la
+// diferencia (grasa). Las filas ANTERIOR cuentan solo su parte de este día. Percnota, carga, terna y otros puestos
+// fijos cumplen una función todo su horario: nunca son grasa; sus horas salen aparte (fijosH).
 const TIPOS_GRASA = { VUELO: "Turnos de vuelos", PERC: "Percnota", CARGA: "Carga", TERNA: "Terna", OTRO: "Otros puestos fijos" };
 // Horas grasa del día d: por turno, las franjas pagadas sin vuelos asignados, y el % del día.
 function horasGrasa(d) {
-  const v = val(d), dia = diaDe(d), sel = APP.grasaTipos || Object.fromEntries(Object.keys(TIPOS_GRASA).map(k => [k, true]));
-  const filas = []; let tot = 0, cub = 0;
+  const v = val(d), dia = diaDe(d);
+  const filas = []; let tot = 0, cub = 0, fij = 0;
   dia.filas.forEach((f, r) => {
     const tipo = f.fijo ? (TIPOS_GRASA[f.fijo.tipo] ? f.fijo.tipo : "PERC") : "VUELO";
-    const vf = v.filas[r]; if (!vf || !sel[tipo]) return;
+    const vf = v.filas[r]; if (!vf) return;
     const turno = vf.celdas.filter(c => c.turno).length; if (!turno) return;
+    if (tipo !== "VUELO") { fij += turno; return; }
     const conV = vf.celdas.filter(c => c.turno && c.codigos.length).length;
     filas.push({ r, tipo, horario: f.horario, ant: SC.up(f.marca) === "ANTERIOR", h: turno / 4, hv: conV / 4, g: (turno - conV) / 4 });
     tot += turno; cub += conV;
   });
-  return { filas, total: tot / 4, conVuelos: cub / 4, grasa: (tot - cub) / 4, pct: tot ? (tot - cub) / tot * 100 : 0 };
+  return { filas, total: tot / 4, conVuelos: cub / 4, grasa: (tot - cub) / 4, pct: tot ? (tot - cub) / tot * 100 : 0, fijosH: fij / 4 };
 }
-// Burbuja de horas grasa, con el selector de qué tipos de fila se cuentan.
+// Burbuja de horas grasa: solo turnos de vuelos (los puestos fijos salen aparte, en función).
 function htmlGrasa(d) {
-  const g = horasGrasa(d), sel = APP.grasaTipos || Object.fromEntries(Object.keys(TIPOS_GRASA).map(k => [k, true]));
+  const g = horasGrasa(d);
   const hf = x => x.toFixed(2).replace(/\.?0+$/, "");
   return `<div class="panel-grasa" id="panelGrasa"><div class="pg-cab"><b>Horas grasa del día ${+d}</b><button class="btn claro" id="bGrasaX" title="Cerrar">×</button></div>
-    <div class="pg-tipos">${Object.entries(TIPOS_GRASA).map(([k, n]) => `<label><input type="checkbox" data-gt="${k}" ${sel[k] ? "checked" : ""}> ${n}</label>`).join("")}</div>
+    <div class="pg-tipos sub">Solo turnos de vuelos. Percnota, carga y terna cumplen una función todo su horario: ${hf(g.fijosH)} h en función, no son grasa.</div>
     <div class="pg-total"><span class="pg-pct ${g.pct > 40 ? "malo" : ""}">${g.pct.toFixed(1)}%</span> de grasa · ${hf(g.grasa)} h sin vuelos de ${hf(g.total)} h de turno (${hf(g.conVuelos)} h con vuelos)</div>
     <div class="pg-lista"><table><thead><tr><th>Fila</th><th>Turno</th><th>Tipo</th><th>Horas</th><th>Con vuelos</th><th>Grasa</th></tr></thead><tbody>
     ${g.filas.map(x => `<tr data-gr="${x.r}"><td class="num">${x.r + 1}</td><td class="num">${esc(x.horario)}${x.ant ? " <small>(anterior)</small>" : ""}</td><td>${esc(TIPOS_GRASA[x.tipo])}</td><td class="num">${hf(x.h)}</td><td class="num">${hf(x.hv)}</td>
-      <td class="num ${x.h && x.g / x.h > 0.5 ? "malo" : ""}"><b>${hf(x.g)} h</b> <small>${x.h ? (x.g / x.h * 100).toFixed(0) : 0}%</small></td></tr>`).join("") || `<tr><td colspan="6" class="sub">No hay turnos de los tipos marcados.</td></tr>`}
+      <td class="num ${x.h && x.g / x.h > 0.5 ? "malo" : ""}"><b>${hf(x.g)} h</b> <small>${x.h ? (x.g / x.h * 100).toFixed(0) : 0}%</small></td></tr>`).join("") || `<tr><td colspan="6" class="sub">No hay turnos de vuelos.</td></tr>`}
     </tbody></table></div></div>`;
 }
-// Abre y cierra la burbuja de horas grasa y guarda qué tipos se cuentan.
+// Abre y cierra la burbuja de horas grasa.
 function bindGrasa(d) {
   $("#bGrasa").onclick = () => { APP.verGrasa = !APP.verGrasa; if (APP.verGrasa) APP.verResumen = false; guardarScroll(); render(); };
   const x = $("#bGrasaX"); if (x) x.onclick = () => { APP.verGrasa = false; guardarScroll(); render(); };
-  document.querySelectorAll("[data-gt]").forEach(c => c.onchange = () => {
-    APP.grasaTipos = Object.fromEntries([...document.querySelectorAll("[data-gt]")].map(e => [e.dataset.gt, e.checked])); guardarScroll(); render(); });
   document.querySelectorAll("[data-gr]").forEach(tr => tr.onclick = () => { const f = document.querySelector(`#tablero .fila[data-r="${tr.dataset.gr}"]`); if (f) { f.scrollIntoView({ block: "center", behavior: "smooth" }); f.classList.remove("destello"); void f.offsetWidth; f.classList.add("destello"); } });
 }
 // Pantalla Itinerario: todos los vuelos del mes en una tabla, con buscador por número de vuelo, proyecto o fecha.
@@ -304,7 +304,8 @@ function renderResumen(main) {
   }
   main.innerHTML = `${avisoHist()}
     <div class="cab-dia"><h2>Resumen de ${esc(nombreMes(APP.rec.mes))}</h2>
-      <span class="sub">${esc(nombreUnidad(APP.rec.clave))} · manning: ${esc(APP.rec.manning?.archivo || "—")}</span></div>
+      <span class="sub">${esc(nombreUnidad(APP.rec.clave))} · manning: ${esc(APP.rec.manning?.archivo || "—")}</span>
+      <span style="flex:1"></span><button class="btn prim" id="bCierre" title="Excel con cada turno de vuelos del mes: si fue obligatorio u opcional y por qué, comparando lunes con lunes, martes con martes…">Análisis de cierre del mes</button></div>
     ${htmlCambiosMes()}
     ${cmp ? `<p class="sub" style="color:var(--suave);margin:0 0 8px">Comparando con la copia del historial "${esc(cmp.nota || "sin nota")}" (${esc(fechaHora(cmp.fecha))}). <button class="btn claro" id="bQuitarCmp">Quitar comparación</button></p>` : ""}
     <div class="panel"><div class="desliza" style="max-height:none"><table class="resumen">
@@ -318,6 +319,7 @@ function renderResumen(main) {
   const bdA = $("#bDeshacerArmado"); if (bdA) bdA.onclick = deshacerArmado;
   const boC = $("#bOcultarCambios"); if (boC) boC.onclick = () => { delete APP.rec.armado; APP.antesArmado = null; guardar(); render(); };
   const q = $("#bQuitarCmp"); if (q) q.onclick = () => { APP.comparar = null; render(); };
+  const bci = $("#bCierre"); if (bci) bci.onclick = excelCierreMes;
   bindAvisoHist();
 }
 // Franja de aviso cuando se está viendo una copia del historial (solo lectura).

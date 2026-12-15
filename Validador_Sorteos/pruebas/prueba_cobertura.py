@@ -41,11 +41,11 @@ with sync_playwright() as p:
     assert dc['todo']['nov'] == 1          # p5 quedó con INC 3 DIAS
     assert dc['vuelo']['turno'] == 1 and dc['todo']['turno'] == 0   # p7 (TODO) con horario a mano cuenta como vuelo
     pg.screenshot(path=os.path.join(SAL, 'cobertura.png'), full_page=True)
-    # requeridos desde la tabla de turnos requeridos de la Ficha: carga 4 todos los días
+    # los requeridos salen siempre del sorteo del día (ya no hay tabla de turnos requeridos ni número suelto)
     assert pg.locator('.cob-req').count() == 0, 'el número suelto de Cobertura ya no está'
     V("()=>{__APP.reglas.turnosReq={[__APP.rec.base]:[{horario:'06:00 A 14:00',dias:[0,1,2,3,4,5,6],n:4,tipo:'CARGA'}]}}")
-    c2 = V("()=>__prog.datosCobertura().porDia['2026-11-03'].CARGA"); print('  carga con 4 requeridos:', c2)
-    assert c2['req'] == 4 and c2['reqManual'] and c2['dif'] == c2['turno'] - 4
+    c2 = V("()=>__prog.datosCobertura().porDia['2026-11-03'].CARGA"); print('  carga (una tabla vieja guardada no cuenta):', c2)
+    assert 'reqManual' not in c2 and 'reqTabla' not in c2 and c2['req'] != 4
     # clic en un caso → programación con la celda seleccionada
     n = pg.locator('.t-casos tbody tr').count(); print('  casos en pantalla:', n); assert n == len(casos)
     pg.locator('.t-casos tbody tr[data-cobcaso="p6|2026-11-05"]').click(); pg.wait_for_timeout(500)

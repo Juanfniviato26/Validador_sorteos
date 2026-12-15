@@ -578,12 +578,12 @@ const SC = (() => {
       let nFuera = 0, primFuera = null, nCont = 0;
       celdas.forEach((c, s) => {
         if (fj) {
-          if (c.turno) { franjasTurno++; fijosHoras++; }
+          if (c.turno) { franjasTurno++; fijosHoras++; celdasAsignadas++; }        // un puesto fijo trabaja todo su turno: no es grasa
           if (!c.codigos.length) { c.contenido = c.texto; c.fids = []; c.raro = false; return; }   // solo la etiqueta
           // posición de un vuelo puesta sobre la percnota (ej. una posición de COPA)
           c.contenido = c.codigos.join(" // "); c.raro = false; c.texto = "";
           c.fids = c.fids.filter(fid => porId[fid]);
-          celdasAsignadas++;
+          if (!c.turno) celdasAsignadas++;
           c.fids.forEach(fid => { asg[fid][s]++; });
           if (!c.turno) { c.fuera = true; nFuera++; if (primFuera === null) primFuera = s; c.fids.forEach(fid => { fueraTurnoV[fid] = (fueraTurnoV[fid] || 0) + 1; (fueraDet[fid] ||= []).push({ r: i, s }); }); }
           return;

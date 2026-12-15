@@ -31,8 +31,6 @@ const TRANSITO_LARGO = 63;                               // minutos: más de 1:0
 const TRANSITO_MAX = 360;                                // más de 6 h en tierra: sigue siendo tránsito largo, con nota "revisar manualmente"
 const PERNOCTA_MIN = 180;                                // el avión cambia de día y pasa más de 3 h en tierra: PERNOCTA (no es tránsito)
 const umbralLargo = () => { const u = APP.reglas && APP.reglas.transitoLargo; return u >= 0 && u !== null && u !== "" ? +u : TRANSITO_LARGO; };
-// ¿la fila es un tránsito largo? (los que no conectan, se cruzan o son pernocta no cuentan)
-const esLargo = t => (!t.obs || t.obs === "mas6") && t.min !== null && t.min > umbralLargo();
 const FUENTES = {
   WINGO: { nombre: "Wingo", aerolinea: "WINGO", ayuda: "El archivo de cambios que envía Wingo." },
   JS_EFF: { nombre: "JetSMART · tránsito largo", aerolinea: "JETSMART", ayuda: "El archivo de tránsitos largos de JetSMART (con fechas desde y hasta).", soloSusRutas: true },

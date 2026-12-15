@@ -57,10 +57,9 @@ function datosResumen(d) {
   const nov = { nuevo: vs.filter(x => x.novedad === "NUEVO"), cancelado: vs.filter(x => x.cancelado),
     atraso: vs.filter(x => x.cambio && x.cambio.tipo === "ATRASO"), adelanto: vs.filter(x => x.cambio && x.cambio.tipo === "ADELANTO") };
   const nNov = Object.values(nov).reduce((n, l) => n + l.length, 0);
-  const sinArmar = faltanArmar(d);                         // turnos requeridos que faltan en el sorteo (capítulo 29)
   const trAv = avisosTransitos(d);                           // tránsitos aplicados que el archivo oficial cambió (capítulo 18)
-  return { fuera, incompletos, completos, sinPersona, quitados, alertas, nov, nNov, v, sinArmar, trAv,
-    pendientes: fuera.length + incompletos.length + sinPersona.length + alertas.length + sinArmar.length + trAv.length };
+  return { fuera, incompletos, completos, sinPersona, quitados, alertas, nov, nNov, v, trAv,
+    pendientes: fuera.length + incompletos.length + sinPersona.length + alertas.length + trAv.length };
 }
 // Botón junto a Horas grasa: amarillo con el número de pendientes, verde si no hay ninguno.
 function htmlBotonResumen(d) {
@@ -78,7 +77,7 @@ function htmlResumenDia(d) {
   const NOV = [["nuevo", "Nuevos", x => ""], ["cancelado", "Cancelados (fuera del sorteo)", x => ""],
     ["atraso", "Atrasos", x => `${x.cambio.antes} → ${x.etdTxt}`], ["adelanto", "Adelantos", x => `${x.cambio.antes} → ${x.etdTxt}`]];
   return `<div class="panel-res" id="panelResumen"><div class="pg-cab"><b>Resumen del día ${+d}</b><button class="btn claro" id="bResumenX" title="Cerrar">×</button></div>
-    <div class="pr-chips">${chip(r.fuera.length, ["vuelo sin meter", "vuelos sin meter"], "malo")}${chip(r.incompletos.length, ["vuelo con posiciones incompletas", "vuelos con posiciones incompletas"], "malo")}${chip(r.sinPersona.length, ["turno sin persona", "turnos sin persona"], "malo")}${chip(r.alertas.length, ["turno con alerta", "turnos con alerta"], "malo")}${chip(r.sinArmar.length, ["turno requerido sin armar", "turnos requeridos sin armar"], "malo")}${chip(r.quitados.length, ["quitado en programación", "quitados en programación"], "gris")}${chip(r.nNov, ["novedad", "novedades"], "info")}${chip(r.completos, ["vuelo completo", "vuelos completos"], "bien")}</div>
+    <div class="pr-chips">${chip(r.fuera.length, ["vuelo sin meter", "vuelos sin meter"], "malo")}${chip(r.incompletos.length, ["vuelo con posiciones incompletas", "vuelos con posiciones incompletas"], "malo")}${chip(r.sinPersona.length, ["turno sin persona", "turnos sin persona"], "malo")}${chip(r.alertas.length, ["turno con alerta", "turnos con alerta"], "malo")}${chip(r.trAv.length, ["tránsito cambiado", "tránsitos cambiados"], "malo")}${chip(r.quitados.length, ["quitado en programación", "quitados en programación"], "gris")}${chip(r.nNov, ["novedad", "novedades"], "info")}${chip(r.completos, ["vuelo completo", "vuelos completos"], "bien")}</div>
     <div class="pr-cuerpo">
       ${r.nNov ? `<h4>Novedades del día</h4><div class="nov-dia">${NOV.filter(([k]) => r.nov[k].length).map(([k, t, ex]) => `<div class="nov-g ${k}" style="margin:4px 0"><b>${t}</b>${r.nov[k].map(x => `<span class="nov-v ${k}" data-rfid="${esc(x.id)}" title="${esc(textoOrigen(k === "nuevo" ? (x.origenNov || { fuente: x.fuente }) : k === "cancelado" ? x.cancelado : x.cambio))}">${esc(x.codigo)} <small>${esc(ex(x) || x.etdTxt)}</small></span>`).join("")}</div>`).join("")}</div>` : ""}
       ${r.trAv.length ? `<h4>Tránsitos que cambiaron en el archivo oficial <small>${r.trAv.length}</small></h4>${r.trAv.map(a => `<div class="pr-item"><b>${esc(a.vuelo)}</b><span>${a.tipo === "falta" ? `aplicado con ${esc(durTxt(a.antes))}; ya no es tránsito` : `aplicado con ${esc(durTxt(a.antes))}; ahora ${esc(durTxt(a.ahora))}`} · revísalo en Tránsitos</span></div>`).join("")}` : ""}
@@ -86,7 +85,6 @@ function htmlResumenDia(d) {
       <h4>Posiciones incompletas <small>${r.incompletos.length}</small></h4>${r.incompletos.map(x => vuelo(x, r.v.infoV[x.id].estado.replace(/^✖\s*/, ""))).join("") || vacio("Ninguna.")}
       ${hayNombresProg() ? `<h4>Turnos sin persona en la programación <small>${r.sinPersona.length}</small></h4>${r.sinPersona.map(x => fila(x, "nadie lo tiene en la programación")).join("") || vacio("Todos los turnos tienen persona.")}` : ""}
       ${r.quitados.length ? `<h4>Quitados a propósito en la programación <small>${r.quitados.length}</small></h4>${r.quitados.map(x => fila(x, "sin persona a propósito")).join("")}` : ""}
-      ${turnosReq().length ? `<h4>Turnos requeridos sin armar <small>${r.sinArmar.length}</small></h4>${r.sinArmar.map(x => `<div class="pr-item"><b>${esc(x.horario)}</b><span>${esc((NOMBRE_GRUPO[x.tipo] || x.tipo).toLowerCase())} · pides ${x.pide}, armaste ${x.hay} · falta${x.pide - x.hay > 1 ? "n" : ""} ${x.pide - x.hay}</span></div>`).join("") || vacio("Todos los turnos requeridos están armados.")}` : ""}
       <h4>Turnos con alerta <small>${r.alertas.length}</small></h4>${r.alertas.map(x => fila(x, x.largo ? "12 h o más: agregar horas extras" : "revisar el horario o lo asignado")).join("") || vacio("Ninguno.")}
       ${htmlCambiosDia(d) ? `<h4>Cambios al armar el día</h4><div class="pr-cambios">${htmlCambiosDia(d)}</div>` : ""}
       <h4>Alertas y comentarios <small>${r.v.alertas.length}</small></h4><ol class="alertas pr-alertas">${r.v.alertas.map((a, i) => `<li><b class="num">${i + 1}</b>${esc(a)}</li>`).join("") || `<li class="sin" style="display:block">Sin alertas: turnos y vuelos cuadran con el manning.</li>`}</ol>

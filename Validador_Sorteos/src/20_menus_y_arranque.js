@@ -38,6 +38,7 @@ function menus() {
       expDias: () => !sinRec() && exportarDias(),
       expBases: () => !sinRec() && exportarBases(),
       armar: () => !sinRec() && armarMes(),
+      cierre: () => !sinRec() && excelCierreMes(),
       carpeta: () => elegirCarpeta(),
       rendimiento: () => verRendimiento(),
       generar: () => { APP.dia = "GEN"; render(); },
