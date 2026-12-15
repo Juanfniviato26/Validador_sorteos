@@ -30,8 +30,8 @@ with sync_playwright() as p:
     txt = pg.locator('.pg-total').inner_text(); print('2 horas grasa:', txt, '| filas:', pg.locator('.pg-lista tr[data-gr]').count())
     assert '%' in txt and pg.locator('.pg-lista tr[data-gr]').count() >= 1
     g = V("()=>{const x=document.querySelector('.pg-lista tr[data-gr]').children;return [x[3].textContent,x[4].textContent,x[5].textContent]}"); print('  primera fila:', g)
-    pg.uncheck('[data-gt="VUELO"]'); pg.wait_for_timeout(300)
-    print('  sin turnos de vuelo:', pg.locator('.pg-lista tr[data-gr]').count(), pg.locator('.pg-total').inner_text())
+    tipos = set(V("()=>[...document.querySelectorAll('.pg-lista tr[data-gr]')].map(t=>t.children[2].textContent)")); print('  tipos en la grasa:', tipos)
+    assert tipos == {'Turnos de vuelos'} and pg.locator('[data-gt]').count() == 0     # percnota, carga y terna no son grasa
     pg.screenshot(path=os.path.join(SAL, 'horas_grasa.png'))
     pg.click('#bGrasaX'); pg.wait_for_timeout(200)
     # puestos fijos nuevos

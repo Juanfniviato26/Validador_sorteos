@@ -6,7 +6,7 @@ Los capítulos se leen como un libro: cada uno empieza con un recuadro que dice 
 
 ## La historia en una frase
 
-Se carga el **manning** del mes (5); el **núcleo** convierte cada vuelo en posiciones de 15 minutos según las reglas de la base (1); el analista arma el **sorteo** día por día, arrastrando posiciones a filas de turnos (7, 9), o deja que la **máquina** lo haga (19); la herramienta **valida** que todo quede cubierto (1, 5) y lo **exporta** a Excel (11). Alrededor: la **ficha de la base** con su configuración (10), la **programación** de personas (14, 17), las **novedades** de las aerolíneas y los **tránsitos** (18).
+Se carga el **manning** del mes (5); el **núcleo** convierte cada vuelo en posiciones de 15 minutos según las reglas de la base (1); el analista decide el **plan de turnos** de cada día (29) y el **sorteo** lo muestra, una fila por persona, para acomodar las posiciones arrastrándolas (7, 9) o dejando que la **máquina** lo haga (19); la herramienta **valida** que todo quede cubierto (1, 5) y lo **exporta** a Excel (11). Alrededor: la **ficha de la base** con su configuración (10), la **programación** de personas (14, 17), las **novedades** de las aerolíneas y los **tránsitos** (18), y al final del mes el **análisis de cierre** (30).
 
 ## Índice
 
@@ -45,7 +45,8 @@ Se carga el **manning** del mes (5); el **núcleo** convierte cada vuelo en posi
 | 26 | `26_resumen_del_dia.js` | Botón Resumen junto a Horas grasa (lo pendiente del día y sus novedades) y "Borrar solo en programación": el turno sigue en el sorteo, sin persona, en gris oscuro. |
 | 27 | `27_inicio_y_configuracion.js` | Pantalla ShiftLink al abrir (torre de control con el avión volando) y configuración guiada (bases, esquemas, cargar itinerario) la primera vez o desde Archivo. |
 | 28 | `28_pestana_manning.js` | Pestaña Manning: el manning de la proyección abierta con los números pintados, filtros de fechas, origen y proyecto (solo ver). |
-| 29 | `29_turnos_requeridos_y_contadores.js` | Turnos requeridos de la Ficha (requeridos de Cobertura y cupo de descansos), disponibles y comodines, y los contadores debajo del sorteo de cada día. |
+| 29 | `29_plan_de_turnos.js` | Plan de turnos del día, entre los vuelos y el sorteo: propuesta desde el manning, copiar la semana anterior, − / + por horario, turno propuesto para lo que falta, gráfica manning contra plan, grasa solo de turnos de vuelos y personas del día. El plan y el sorteo son el mismo dato. |
+| 30 | `30_cierre_de_mes.js` | Análisis de cierre del mes: Excel con cada turno de vuelos Obligatorio u Opcional y el porqué, comparado por día de la semana. |
 
 ## Convenciones
 

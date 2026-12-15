@@ -19,14 +19,8 @@ function grupoCob(p) {
   const t = tiposDe(p);
   return GRUPOS_COB.find(g => g !== "TODO" && t.includes(g)) || "TODO";
 }
-// Personas requeridas que escribió el usuario (APP.reglas.cobertura[unidad][grupo] = [7 valores, por dowISO: 0 = domingo]).
-// Un valor vacío quiere decir "lo que pida el sorteo".
-function reqManual(U = unidad()) { return ((APP.reglas.cobertura ||= {})[U] ||= {}); }
+// Personas requeridas de un grupo un día: los turnos que tiene el sorteo de ese día (el plan de turnos, capítulo 29).
 function requeridos(iso, g, delSorteo) {
-  const tb = reqTablaDia(iso).porTipo;                    // tabla de turnos requeridos de la Ficha (capítulo 29): manda si el grupo tiene filas
-  if (tb[g] !== undefined) return { n: tb[g], manual: true, tabla: true };
-  const m = (reqManual()[g] || [])[dowISO(iso)];
-  if (m !== undefined && m !== null && m !== "") return { n: +m, manual: true };
   return delSorteo[g] !== undefined ? { n: delSorteo[g], manual: false } : null;
 }
 
@@ -57,7 +51,7 @@ function datosCobertura(V = validarProg()) {
     for (const g of GRUPOS_COB) {
       const r = requeridos(iso, g, delSorteo), x = fila[g];
       x.disp = (dsp[g] || {}).disp || 0;
-      x.req = r ? r.n : null; x.reqManual = r ? r.manual : false; x.reqTabla = !!(r && r.tabla);
+      x.req = r ? r.n : null;
       x.dif = r ? x.turno - r.n : null;
     }
     // total de la base: todas las personas con turno contra la suma de lo requerido, sin importar el grupo
@@ -65,7 +59,6 @@ function datosCobertura(V = validarProg()) {
     const T = { turno: 0, curso: 0, desc: 0, nov: 0, vacio: 0, otro: 0, cursoYTurno: 0 };
     for (const g of GRUPOS_COB) for (const k of Object.keys(T)) T[k] += fila[g][k];
     T.req = conReq.length ? conReq.reduce((n, g) => n + fila[g].req, 0) : null;
-    T.reqManual = conReq.some(g => fila[g].reqManual);
     T.dif = T.req === null ? null : T.turno - T.req;
     fila.TOTAL = T;
     out[iso] = fila;
@@ -92,7 +85,7 @@ function renderCobertura(main) {
     const diasFalta = C.dias.filter(iso => C.porDia[iso][g].dif !== null && C.porDia[iso][g].dif < 0);
     const peor = diasFalta.sort((a, b) => C.porDia[a][g].dif - C.porDia[b][g].dif)[0];
     return `<tr><td><b>${esc(NOMBRE_GRUPO[g])}</b></td>
-      <td class="num" title="${x.req === null ? "Sin cantidad: agrégala en Ficha → Turnos requeridos" : x.reqTabla ? "Sale de la tabla de turnos requeridos" : x.reqManual ? "Cantidad escrita antes en Cobertura" : "Turnos de este grupo en el sorteo del día"}">${x.req === null ? "—" : x.req}${x.reqTabla ? " ▦" : x.reqManual ? " ✎" : ""}</td>
+      <td class="num" title="${x.req === null ? "Este día el sorteo no tiene turnos de este grupo" : "Turnos de este grupo en el plan de turnos (sorteo) del día"}">${x.req === null ? "—" : x.req}</td>
       <td class="num" title="${g === "TODO" ? "Comodines: pueden cubrir cualquier grupo" : "Personas del grupo − descansos − cursos − novedades"}">${x.disp}${g === "TODO" && x.disp ? " <small>comodines</small>" : ""}</td>
       <td class="num">${x.turno}${x.cursoYTurno ? ` <small title="También tuvieron curso">(${x.cursoYTurno} con curso)</small>` : ""}</td><td class="num">${x.curso}</td><td class="num">${x.desc}</td><td class="num">${x.nov}</td><td class="num">${x.vacio}${x.otro ? ` <small title="Celdas con un texto que no es horario, D, novedad ni curso">+${x.otro} otro</small>` : ""}</td>
       <td class="cob-dif ${x.dif === null ? "" : x.dif < 0 ? "falta" : "ok"}">${txtDif(x.dif)}</td>
@@ -125,7 +118,7 @@ function renderCobertura(main) {
     <p class="cob-res ${faltas.length ? "malo" : ""}">${faltas.length ? `Te faltan ${faltas.join(" · ")}.` : "Este día no le falta personal a ningún grupo con cantidad requerida."}</p>
     <div class="desliza"><table class="t-cob"><thead><tr><th>Grupo de personal</th><th>Requeridos</th><th>Disponibles</th><th>Con turno</th><th>En curso</th><th>Descansan</th><th>Novedad</th><th>Sin asignar</th><th>Diferencia</th><th>Días del mes con faltantes</th></tr></thead>
       <tbody>${filasDia}</tbody></table></div>
-    <p class="nota">Requeridos: ▦ = sale de la tabla de turnos requeridos (Ficha → Turnos requeridos, debajo de los puestos fijos); si el grupo no está en esa tabla, son los turnos que tiene el sorteo de ese día para el grupo. Disponibles: personas del grupo menos las que descansan, están en curso o tienen novedad; las de "Sin grupo (TODO)" son comodines. "Con turno" cuenta a la persona en el grupo del turno que hace; un horario escrito a mano que coincide con un turno del sorteo (hasta 30 min de diferencia) cuenta como ese turno. El total junta todos los grupos: si dice "Completo" pero un grupo dice "Faltan", sobra gente en otro grupo.</p></div>
+    <p class="nota">Requeridos: los turnos que tiene el plan de turnos (el sorteo) de ese día para el grupo. Disponibles: personas del grupo menos las que descansan, están en curso o tienen novedad; las de "Sin grupo (TODO)" son comodines. "Con turno" cuenta a la persona en el grupo del turno que hace; un horario escrito a mano que coincide con un turno del sorteo (hasta 30 min de diferencia) cuenta como ese turno. El total junta todos los grupos: si dice "Completo" pero un grupo dice "Faltan", sobra gente en otro grupo.</p></div>
   <div class="panel cob-mes"><h3>Todo el mes <span>rojo = faltan · verde = completo o sobran · clic para ir a ese día de la programación</span></h3>
     <div class="desliza"><table class="t-cobm"><thead><tr><th></th>${cabMes}</tr></thead><tbody>${filasMes}</tbody></table></div></div>
   <div class="panel cob-desc"><h3>Descansos insuficientes <span>${casos.length ? `${personasCaso} persona(s) · ${casos.length} caso(s)` : "ninguno"}</span></h3>
