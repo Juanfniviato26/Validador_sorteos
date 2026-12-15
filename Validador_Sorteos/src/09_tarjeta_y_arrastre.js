@@ -165,7 +165,8 @@ function bindDia(d) {
     APP.marcado = APP.marcado === tr.dataset.fid ? null : tr.dataset.fid;
     const fl = vuelosDia(d).find(x => x.id === APP.marcado);
     guardarScroll(); render();
-    if (fl) { const p = SC.piezas(fl)[0]; if (p) $("#tablero").scrollLeft = Math.max(0, p.ini * ANCHO_CUADRITO - 200); }
+    // lleva hasta el vuelo en el sorteo (ahora el plan de turnos queda entre la tabla y el sorteo) y lo hace destellar
+    if (fl) setTimeout(() => irAPieza(fl.id), 30);
   };
   document.querySelectorAll("[data-fidnov]").forEach(x => x.onclick = () => {    // novedades del día: resalta el vuelo
     APP.marcado = x.dataset.fidnov; guardarScroll(); render();
