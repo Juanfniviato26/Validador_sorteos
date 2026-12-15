@@ -2297,7 +2297,8 @@ function renderInterno() {
   recordarSesion();
   const main = $("#main");
   $("#bDeshacer").disabled = !APP.undo.length || soloLectura();
-  if (APP.dia === "GEN") { pintarCtx(); if (APP.rec) renderDias(); renderGen(main); return; }
+  if (APP.dia === "GEN" && APP.rec) APP.dia = "ITI";      // con un mes abierto, Generar manning vive dentro del Itinerario
+  if (APP.dia === "GEN") { pintarCtx(); renderGen(main); return; }
   if (!APP.rec) { $("#dias").classList.add("oculto"); pintarCtx(); renderInicio(); return; }
   pintarCtx();
   renderDias();
@@ -2342,17 +2343,17 @@ function renderInicio() {
   }).catch(() => { $("#lGuardados").innerHTML = `<li>Este navegador no permite guardar datos locales. Usa "Descargar respaldo" para no perder el trabajo.</li>`; });
 }
 
-// Barra de pestañas: Resumen, Reglas, Programación, Generar manning y un botón por día (verde u rojo según alertas).
+// Barra de pestañas en el orden del trabajo y un botón por día (verde u rojo según alertas).
 function renderDias() {
   const nav = $("#dias"); nav.classList.remove("oculto");
-  const html = [`<button class="dia-t res ${APP.dia === "RES" ? "act" : ""}" data-dia="RES">Resumen del mes</button>`,
-                `<button class="dia-t res ${APP.dia === "REG" ? "act" : ""}" data-dia="REG">Ficha de ${esc(nombreUnidad(APP.rec.clave))}</button>`,
+  // orden del trabajo: Ficha → Itinerario (con Generar manning) → Manning → Novedades → Tránsitos → Programación → Resumen del mes → días
+  const html = [`<button class="dia-t res ${APP.dia === "REG" ? "act" : ""}" data-dia="REG">Ficha de ${esc(nombreUnidad(APP.rec.clave))}</button>`,
+                `<button class="dia-t res ${APP.dia === "ITI" ? "act" : ""}" data-dia="ITI" title="Todos los vuelos del mes; aquí se carga el consolidado y se genera el manning">Itinerario</button>`,
                 `<button class="dia-t res ${APP.dia === "MAN" ? "act" : ""}" data-dia="MAN" title="El manning del mes con los números pintados por las reglas (solo ver)">Manning</button>`,
-                `<button class="dia-t res ${APP.dia === "PROG" ? "act" : ""}" data-dia="PROG">Programación</button>`,
-                `<button class="dia-t res ${APP.dia === "GEN" ? "act" : ""}" data-dia="GEN" title="Crear el manning desde el consolidado de vuelos">Generar manning</button>`,
-                `<button class="dia-t res ${APP.dia === "ITI" ? "act" : ""}" data-dia="ITI" title="Todos los vuelos del mes, con buscador">Itinerario</button>`,
                 `<button class="dia-t res ${APP.dia === "NOV" ? "act" : ""}" data-dia="NOV" title="Comparar con la actualización de Wingo o JetSMART">Novedades${(APP.rec.novedades || []).length ? ` (${APP.rec.novedades.length})` : ""}</button>`,
-                `<button class="dia-t res ${APP.dia === "TRA" ? "act" : ""} ${Object.values(APP.rec.transitos || {}).some(t => t.dorado) ? "dorado" : ""}" data-dia="TRA" title="Tránsitos largos de JetSMART">Tránsitos</button>`];
+                `<button class="dia-t res ${APP.dia === "TRA" ? "act" : ""} ${Object.values(APP.rec.transitos || {}).some(t => t.dorado) ? "dorado" : ""}" data-dia="TRA" title="Tránsitos largos de JetSMART">Tránsitos</button>`,
+                `<button class="dia-t res ${APP.dia === "PROG" ? "act" : ""}" data-dia="PROG">Programación</button>`,
+                `<button class="dia-t res ${APP.dia === "RES" ? "act" : ""}" data-dia="RES">Resumen del mes</button>`];
   for (const d of diasDelMes()) {
     const v = val(d);
     const n = v.alertas.length;
@@ -2518,11 +2519,14 @@ function renderItinerario(main) {
     }
   }
   main.innerHTML = `${avisoHist()}<div class="cab-dia"><h2>Itinerario de ${esc(nombreUnidad(APP.rec.clave))} · ${esc(nombreMes(APP.rec.mes))}</h2><span class="sub">Todos los vuelos del mes, con sus novedades. Clic en un vuelo para abrir su día.</span></div>
+    <details class="panel gen-iti" id="genIti" ${APP.genIti === false ? "" : "open"}><summary><b>Cargar el consolidado y generar el manning</b> <span class="sub">antes estaba en la pestaña Generar manning</span></summary><div id="genZona"></div></details>
     ${htmlGraficaMes()}
     <div class="panel"><h3><input type="search" id="busqI" class="buscador ancho" placeholder="Buscar por número de vuelo, proyecto o fecha (ej. 5301, JETSMART, 26/11, Lun)" value="${esc(APP.busqI || "")}"> <span id="cuentaI"></span></h3>
       <div class="desliza" style="max-height:none"><table class="t-iti"><thead><tr><th>Fecha</th><th>Vuelo</th><th>Proyecto</th><th>ETD</th><th>Origen</th><th>Destino</th><th>Posiciones</th><th>Validación</th><th>Novedad</th></tr></thead>
       <tbody id="tIti">${filas.join("")}</tbody></table></div></div>`;
   bindAvisoHist(); bindGraficaMes();
+  renderGen($("#genZona"), true);
+  $("#genIti").ontoggle = () => { APP.genIti = $("#genIti").open; };
   const filtrar = () => {
     const ts = SC.up(APP.busqI || "").split(/\s+/).map(t => t.replace(/-/g, "")).filter(Boolean); let n = 0;
     // una fecha (con /) tiene que coincidir completa: 5/10 no trae el 15/10 ni el 25/10
@@ -4695,7 +4699,7 @@ async function restaurar(file) {
 const TIPOS_P = ["AGENTE DE VUELO", "CARGA", "PERCNOTA", "TERNA", "SUPERVISOR"];
 const TIPOS_TODOS = ["TODO", ...TIPOS_P, "NO OPERATIVO", "PART TIME"];
 const ESPECIALES = ["TODO", "PART TIME", "NO OPERATIVO"];
-const PROG_DEF = { ptMax: 6, descansoMin: 12, largosMax: 4, largoHoras: 12, ausencias: ["N/A", "INC", "VACACIONES", "VAC", "SANCION", "SANCIÓN", "LICENCIA", "CALAMIDAD", "PERMISO", "SUSPENSION", "SUSPENSIÓN"] };
+const PROG_DEF = { ptMax: 6, descansoMin: 12, largosMax: 4, largoHoras: 12, topeSemana: 42, ausencias: ["N/A", "AUS", "INC", "VACACIONES", "VAC", "SANCION", "SANCIÓN", "LICENCIA", "CALAMIDAD", "PERMISO", "SUSPENSION", "SUSPENSIÓN"] };
 const progCfg = () => Object.assign({}, PROG_DEF, APP.reglas.progCfg || {});
 // Colores para marcar a las personas en la programación (fondo del nombre). El color es de la persona: se ve en
 // todos los meses, en Cobertura, en Restricciones y en el Excel.
@@ -5217,6 +5221,7 @@ function renderProg(main) {
   <div class="cfg-p">Descanso mínimo entre turnos <input type="number" id="cfgDesc" min="0" max="24" step="0.5" value="${progCfg().descansoMin}"> h
     <span title="Más turnos largos seguidos que este número sale en rojo, y la asignación automática no los pone">· Máximo <input type="number" id="cfgLMax" min="1" max="14" step="1" value="${progCfg().largosMax}" style="width:46px"> turnos seguidos de <input type="number" id="cfgLH" min="6" max="16" step="0.5" value="${progCfg().largoHoras}" style="width:52px"> h o más</span>
     <span title="Horas máximas de un turno para las personas PART TIME">· Part time: máximo <input type="number" id="cfgPT" min="1" max="12" step="0.5" value="${progCfg().ptMax}"> h por turno</span>
+    <span title="Horas de turno por semana (lunes a domingo) que se pueden programar. 42 h es la jornada máxima legal en Colombia desde el 15 de julio de 2026. Las semanas partidas del mes se cuentan por días.">· Tope por semana <input type="number" id="cfgTope" min="1" max="84" step="0.5" value="${progCfg().topeSemana}" style="width:52px"> h</span>
     <label class="foco-sw" title="Marca la fila y la columna de la celda donde estás, para no perderte"><input type="checkbox" id="cfgFoco" ${APP.focoP === false ? "" : "checked"}> Celda de foco</label>
     <a href="#" id="bPasos">${APP.verPasos ? "Ocultar ayuda" : "¿Cómo funciona?"}</a></div>
   <ol class="pasos-p" ${APP.verPasos ? "" : "hidden"}>
@@ -5320,7 +5325,7 @@ function bindProg(V) {
   $("#bImpProg").onclick = () => $("#fProg").click();
   $("#bPersonal").onclick = menuPersonal;
   const cfgN = (k, el) => el.onchange = () => { const v = +el.value; if (!(v >= 0)) return; APP.reglas.progCfg = Object.assign({}, APP.reglas.progCfg || {}, { [k]: v }); guardarReglas(); render(); };
-  cfgN("descansoMin", $("#cfgDesc")); cfgN("ptMax", $("#cfgPT")); cfgN("largosMax", $("#cfgLMax")); cfgN("largoHoras", $("#cfgLH"));
+  cfgN("descansoMin", $("#cfgDesc")); cfgN("ptMax", $("#cfgPT")); cfgN("largosMax", $("#cfgLMax")); cfgN("largoHoras", $("#cfgLH")); cfgN("topeSemana", $("#cfgTope"));
   const sf = $("#bSinFiltros"); if (sf) sf.onclick = e => { e.preventDefault(); APP.progFiltros = {}; render(); };
   if ($("#bRotosDet")) $("#bRotosDet").onclick = () => limpiarRotos(APP.progSel.iso);
   if ($("#bPCopiar")) $("#bPCopiar").onclick = () => copiarSel(false);
@@ -5971,10 +5976,11 @@ async function llevarAlSorteo() {
 }
 
 /* ---------- pantalla ---------- */
-function renderGen(main) {
+// embebido = dentro de la pestaña Itinerario (con un mes abierto): sin título propio ni barra de inicio.
+function renderGen(main, embebido) {
   const G = APP.gen, gc = genCfg();
   const nav = $("#dias");
-  if (!APP.rec) { nav.classList.remove("oculto"); nav.innerHTML = `<button class="dia-t res" data-dia="INICIO">← Inicio</button><button class="dia-t res act" data-dia="GEN">Generar manning</button>`; }
+  if (!APP.rec && !embebido) { nav.classList.remove("oculto"); nav.innerHTML = `<button class="dia-t res" data-dia="INICIO">← Inicio</button><button class="dia-t res act" data-dia="GEN">Generar manning</button>`; }
   let cuerpo = "";
   if (G) {
     const us = unidadesGen(G.vuelos);
@@ -6009,8 +6015,8 @@ function renderGen(main) {
       ${G.ultimo ? `<p class="${G.ultimo.archivos.length ? "bien" : "nota"}">Exportado a las ${G.ultimo.cuando}${G.ultimo.carpeta ? ` en ${esc(G.ultimo.carpeta)}: ${G.ultimo.archivos.length} libro(s)${G.ultimo.version ? " como versión nueva (ese mes ya tenía libros)" : ""}.` : " por descarga."}</p>` : ""}
     </div>`;
   }
-  main.innerHTML = `<div class="cab-dia"><h2>Generar manning</h2>
-    <span class="sub">Carga el consolidado de vuelos (FECHA, VUELO, PROYECTO, HORA ETD, ORIGEN, DESTINO). Se marcan las personas de cada vuelo con los esquemas de cada base y sale igual que con la macro.</span></div>
+  main.innerHTML = `${embebido ? `<p class="sub" style="margin:8px 0">` : `<div class="cab-dia"><h2>Generar manning</h2>
+    <span class="sub">`}Carga el consolidado de vuelos (FECHA, VUELO, PROYECTO, HORA ETD, ORIGEN, DESTINO). Se marcan las personas de cada vuelo con los esquemas de cada base y sale igual que con la macro.${embebido ? "</p>" : "</span></div>"}
   <div class="gen-arriba">
     <div class="panel gen-p"><h3>1. Carpeta de los manning</h3>
       ${CARPETA.h ? `<p><b>${esc(CARPETA.h.name)} / Manning_Eficiencia</b>${CARPETA.ok ? " · dentro de tu carpeta general" : ` · <span class="malo">carpeta general sin conectar: haz clic en el botón rojo de arriba</span>`}</p>
@@ -7745,7 +7751,7 @@ function menus() {
       cierre: () => !sinRec() && excelCierreMes(),
       carpeta: () => elegirCarpeta(),
       rendimiento: () => verRendimiento(),
-      generar: () => { APP.dia = "GEN"; render(); },
+      generar: () => { APP.dia = APP.rec ? "ITI" : "GEN"; APP.genIti = true; render(); },
       inicio: () => abrirConfigInicial(),
     })[acc]();
   });

@@ -56,9 +56,8 @@ with sync_playwright() as p:
     print('5 diálogo:', ' '.join(pg.locator('#dlgCuerpo').inner_text().split())[-90:]); pg.click('#dlgPie button.prim')
     arbol = V(ARBOL); assert 'CLO/NOVEDADES CLO/NOVEDADES_CLO_2026-10.xlsx' in arbol
     # Manning_Eficiencia dentro de la carpeta general
-    pg.click('[data-dia="GEN"]') if pg.locator('[data-dia="GEN"]').count() else V("()=>{__APP.dia='GEN';__acciones.render&&0}")
-    pg.wait_for_timeout(400)
-    if not pg.locator('#fGen').count(): V("()=>{document.querySelector('#bArchivo').click()}"); pg.click('[data-acc="generar"]'); pg.wait_for_timeout(400)
+    # Generar manning vive dentro de la pestaña Itinerario
+    pg.click('[data-dia="ITI"]'); pg.wait_for_timeout(600)
     panel = ' '.join(pg.locator('.gen-p').first.inner_text().split()); print('6 panel manning:', panel[:120]); assert 'General / Manning_Eficiencia' in panel and pg.locator('#bGenCarpeta').count() == 0
     pg.set_input_files('#fGen', CONS); pg.wait_for_timeout(4000)
     pg.click('#bGenExp'); pg.wait_for_timeout(25000)

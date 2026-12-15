@@ -41,7 +41,7 @@ function menus() {
       cierre: () => !sinRec() && excelCierreMes(),
       carpeta: () => elegirCarpeta(),
       rendimiento: () => verRendimiento(),
-      generar: () => { APP.dia = "GEN"; render(); },
+      generar: () => { APP.dia = APP.rec ? "ITI" : "GEN"; APP.genIti = true; render(); },
       inicio: () => abrirConfigInicial(),
     })[acc]();
   });
