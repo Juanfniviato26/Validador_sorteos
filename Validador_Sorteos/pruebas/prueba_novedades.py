@@ -66,7 +66,7 @@ with sync_playwright() as p:
     print('  aplicados juntos:', V("()=>__APP.rec.novedades.map(n=>n.fuente+':'+n.cambios.length)")); assert len(V("()=>__APP.rec.novedades")) == 2
     pg.click('[data-dia="TRA"]'); pg.wait_for_timeout(500)
     filas = pg.locator('.t-xls tbody tr').count()
-    cab = pg.locator('.t-xls thead th').all_inner_texts()[:14]
+    cab = [x.replace('▾', '').strip() for x in pg.locator('.t-xls thead th').all_inner_texts()[:14]]
     tiempos = [x for x in pg.locator('.t-xls tbody td:nth-child(14)').all_inner_texts() if x]
     pern = [x for x in pg.locator('.t-xls tbody td:nth-child(13)').all_inner_texts() if x]
     print('4 tránsitos:', filas, '| columnas:', cab[0], '…', cab[-2:], '| tiempos:', tiempos[:5], '| pernoctas:', set(pern))
