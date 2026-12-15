@@ -45,7 +45,14 @@ with sync_playwright() as p:
     assert any('no tiene la A' in t for t in I['rev']) and any('"5477" no está en el manning' in t for t in I['rev']) and any('"XYZ" no se reconoce' in t for t in I['rev'])
     # pestaña Operación del día
     pg.click('[data-capa="oper"]'); pg.wait_for_timeout(500)
-    assert pg.locator('.op-fila').count()>5 and pg.locator('.op-lista .op-rev').count()>=3
+    # mismo diseño del sorteo: tablero con filas y cuadritos; lo de revisar va en la burbuja
+    assert pg.locator('#tablero .fila').count()>5 and pg.locator('#tablero .c.b').count()>20 and pg.locator('#tVuelosOp tr').count()>5
+    assert 'Novedades de la operación' in pg.locator('#bOpNov').inner_text()
+    pg.click('#bOpNov'); pg.wait_for_timeout(300)
+    assert pg.locator('#panelOper [data-opir]').count()>=3
+    pg.locator('#panelOper [data-opir]').first.click(); pg.wait_for_timeout(1200)
+    r=pg.locator('#panelOper [data-opir]').first.get_attribute('data-opir')
+    assert 'destello' in (pg.locator(f'#tablero .fila[data-opfila="{r}"]').get_attribute('class') or '')
     # programación de la operación
     P=pg.evaluate("()=>{const X=__acciones.opProgPersonas();return X.filas.map(f=>[f.nombre,Object.fromEntries(Object.entries(f.celdas).map(([k,c])=>[k,c.tipo+(c.rev?'!':'')]))])}"); print(P)
     assert P[0][1]['2026-11-05']=='ausencia' and P[0][1]['2026-11-06']=='turno!' and P[1][1]['2026-11-05']=='ausencia' and len(P)==2

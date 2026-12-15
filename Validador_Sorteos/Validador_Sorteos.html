@@ -526,21 +526,8 @@ tr.v-dorado td{background:#f7e7a6}
 .op-capas button+button{border-left:1px solid #cfd5dd}
 .op-capas button.act{background:#1b365d;color:#fff;font-weight:700}
 .op-rev{display:inline-flex;align-items:center;justify-content:center;width:14px;height:14px;border-radius:3px;background:#f5d000;border:1px solid #b89c00;color:#3d3300;font-size:10px;font-weight:800;margin-right:4px;flex-shrink:0;vertical-align:-2px}
-.op-paneles{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px}
-.op-lista{list-style:none;margin:0;padding:8px 12px;display:flex;flex-direction:column;gap:6px;font-size:13px}
-.op-lista li{display:flex;gap:6px;align-items:flex-start;padding:6px 8px;border:1px solid #efe08a;background:#fffbe0;border-radius:6px}
-.op-lista li.sin{border-color:#d9e8d4;background:#f3f9f1;color:#1d5b17}
-.op-grid{overflow-x:auto}
-.op-fila{display:grid;grid-template-columns:52px 240px 130px 864px;min-height:28px;align-items:center;border-bottom:1px solid #eceef1;font-size:11px}
-.op-fila.vacia{background:#fdf3f3}
-.op-enc{background:#f1f2f4;font-weight:700;color:#3a4048;position:sticky;top:0;z-index:1}
-.op-n{text-align:center;color:#5d6673}.op-nom{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-right:6px;display:flex;align-items:center}
-.op-hor{display:flex;align-items:center}
-.op-t{position:relative;height:28px;background:repeating-linear-gradient(90deg,transparent 0 35px,#eef0f2 35px 36px)}
-.op-horas{display:flex;background:none;font-weight:500;color:#5d6673;align-items:center}
-.op-bar{position:absolute;top:4px;height:20px;border-radius:3px;font-size:10px;font-weight:700;display:flex;align-items:center;padding:0 3px;box-sizing:border-box;overflow:hidden;white-space:nowrap;background:#e6e8eb;color:#3a4048}
-.op-bar.ojt{background:#fff;border:1.5px dashed #9aa1ab;color:#5d6673}
-.op-bar.rev{background:#fffbe0;border:1px solid #b89c00;color:#3d3300}
+.c.op-ojt{outline:1.5px dashed #9aa1ab;outline-offset:-2px;background:#fff}
+.fila.op-con-rev .quien{background:#fffbe0}
 .op-cards{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .op-card{border:1px solid #d9dde3;border-radius:6px;padding:12px;display:flex;flex-direction:column;gap:8px}
 .op-card input{font:inherit;padding:6px 8px;border:1px solid #cfd5dd;border-radius:4px}
@@ -10052,25 +10039,80 @@ async function abrirCopias() {
 }
 
 /* ---------------- pantallas ---------------- */
-const ANCHO_OP = 9;   // px por cuadrito en la vista de operación
-// Barras de una fila: celdas seguidas con el mismo texto forman una barra.
-function barrasFila(f) {
-  const out = []; let cur = null;
-  for (let s = 0; s < SC.NF; s++) {
-    const t = f.celdas[s] || "";
-    if (cur && cur.t === t && t) { cur.b = s; continue; }
-    if (cur) out.push(cur);
-    cur = t ? { a: s, b: s, t } : null;
-  }
-  if (cur) out.push(cur);
-  return out;
+// Tablero de la operación con el mismo diseño del sorteo (eje de horas, filas, cuadritos de colores), solo para ver.
+function htmlTableroOperacion(d, I) {
+  const porId = Object.fromEntries(vuelosDia(d).map(x => [x.id, x]));
+  const conNombres = I.filas.some(f => !f.ant && f.nombre);     // la copia trae la columna NOMBRE con algo
+  let eje = `<div class="eje"><div class="izq"><span style="width:34px">#</span>${conNombres ? `<span style="width:236px">Persona</span>` : ""}<span style="width:72px">Consec.</span><span style="width:44px">Est.</span><span>Horario</span></div>`;
+  for (let s = 0; s < SC.NF; s++) eje += `<div class="h num">${SC.hhmm(s * 15)}</div>`;
+  eje += `</div>`;
+  let filas = "";
+  I.filas.forEach((f, r) => {
+    const porS = {};
+    f.piezas.forEach(p => (porS[p.s] ||= []).push(p));
+    let celdas = "", prev = null;
+    for (let s = 0; s < SC.NF; s++) {
+      const ps = porS[s] || [], txt = f.celdas[s] || "", cls = ["c"];
+      let estilo = "", datos = "";
+      if (f.h.valido && SC.enTurno(f.h, s)) cls.push("t");
+      const pv = ps.find(p => p.tipo === "vuelo");
+      if (pv) {
+        const fl = porId[pv.fid]; cls.push("b"); estilo = `background:${colorProyecto(fl.proyecto)}`; datos = ` data-fid="${esc(pv.fid)}"`;
+        if (APP.marcado === pv.fid) cls.push("marcada");
+      } else if (ps.some(p => p.tipo === "ojt")) cls.push("x", "op-ojt");
+      else if (ps.some(p => p.tipo === "etiqueta")) cls.push("fj");
+      else if (txt) cls.push("x");
+      if (ps.some(p => p.tipo === "nomanning" || p.tipo === "raro") || (pv && !f.ant && f.h.valido && !SC.enTurno(f.h, s))) cls.push("err");
+      const etiqueta = txt && txt !== prev ? `<span>${esc(txt)}</span>` : "";
+      prev = txt;
+      celdas += `<div class="${cls.join(" ")}" data-s="${s}"${datos}${estilo ? ` style="${estilo}"` : ""}${txt ? ` title="${esc(txt)}"` : ""}>${etiqueta}</div>`;
+    }
+    const nom = f.ant ? "" : f.nombre || "";
+    const sinA = SC.up(nom) === "SIN ASIGNAR" || (conNombres && !f.ant && !nom && f.horario);
+    const revNom = f.per && (f.per.sugerida || f.per.noEsta), revHor = f.rev.some(t => t.startsWith("El horario"));
+    filas += `<div class="fila ${f.ant ? "anterior" : ""} ${f.rev.length ? "op-con-rev" : ""}" data-r="${r}" data-opfila="${r}"><div class="izq">
+      <span class="n num">${r + 1}</span>
+      ${conNombres ? `<span class="quien ${sinA ? "sin-asig" : ""}" title="${esc(nom || (f.ant ? "Turno del día anterior" : "Sin nombre en la copia"))}">${revNom ? REV_HTML : ""}${esc(sinA && !nom ? "SIN ASIGNAR" : nom)}</span>` : ""}
+      <select disabled title="Consecutivo (tal cual)"><option>${esc(f.consec || "")}</option></select>
+      <input class="est" value="" disabled title="Estado">
+      <input class="hor ${revHor ? "kerr" : sinA ? "sin-asig" : ""}" value="${esc(f.horario || "")}" disabled title="${esc(f.horario || "")}">${revHor ? REV_HTML : ""}</div>
+      <div style="display:flex">${celdas}</div></div>`;
+  });
+  return `<div class="cab-t">${eje}</div>${filas}`;
 }
-function claseBarra(f, bar) {
-  const ps = f.piezas.filter(p => p.s >= bar.a && p.s <= bar.b);
-  if (ps.some(p => p.tipo === "nomanning" || p.tipo === "raro")) return "rev";
-  if (ps.some(p => p.tipo === "ojt")) return "ojt";
-  if (ps.some(p => p.tipo === "vuelo")) { const v = vuelosDia(APP.dia).find(x => x.id === ps.find(p => p.fid).fid); return v ? "v" : ""; }
-  return "et";
+// Vuelos del día contra lo que cubrió la operación (misma tabla que en la proyección).
+function htmlVuelosOperacion(d, I) {
+  const filas = vuelosDia(d).filter(x => !x.excluido).sort((a, b) => (a.etd ?? 0) - (b.etd ?? 0)).map(x => {
+    if (x.cancelado) return `<tr class="vuelo v-cancelado" data-fid="${esc(x.id)}"><td class="marca num">${esc(x.codigo)}</td><td>${esc(x.proyecto)}</td><td class="num">${esc(x.etdTxt)}</td><td>${esc(x.destino)}</td><td class="marca num">—</td><td class="marca">CANCELADO</td></tr>`;
+    const need = x.need || [], op = I.conteo[x.id] || [], req = Math.max(0, ...need);
+    const menos = []; let a = null;
+    for (let s = 0; s <= SC.NF; s++) { const f = s < SC.NF && (op[s] || 0) < (need[s] || 0); if (f && a === null) a = s; if (!f && a !== null) { menos.push([a, s - 1]); a = null; } }
+    const cob = need.reduce((m, n, s) => (n ? Math.min(m, Math.min(op[s] || 0, n)) : m), req);
+    const ok = !menos.length;
+    const est = ok ? "✓ OK" : `✖ Faltan posiciones de ${menos.map(([i, j]) => `${SC.hhmm(i * 15)} a ${SC.hhmm(((j + 1) * 15) % 1440)}`).join(", ")}`;
+    return `<tr class="vuelo ${ok ? "" : "mal"}" data-fid="${esc(x.id)}"><td class="marca num">${esc(x.codigo)}${x.cambio ? ` <span class="tag-nov ${x.cambio.tipo === "ATRASO" ? "atraso" : "adelanto"}">${x.cambio.tipo} ${x.cambio.min}′</span>` : ""}</td><td>${esc(x.proyecto)}</td><td class="num">${esc(x.etdTxt)}</td><td>${esc(x.destino)}</td><td class="marca num">${req ? `${cob}/${req}` : "—"}</td><td class="marca ${ok ? "est-ok" : ""}">${esc(est)}</td></tr>`;
+  }).join("");
+  return `<div class="arriba solo"><div class="panel"><h3>Vuelos del manning <span>lo que cubrió la operación (sin OJT) · clic en un vuelo para verlo en el sorteo</span></h3>
+    <div class="desliza v-dia"><table class="t-vdia"><thead><tr><th>Vuelo</th><th>Proyecto</th><th>ETD</th><th>Destino</th><th>Posiciones</th><th>Validación del vuelo</th></tr></thead><tbody id="tVuelosOp">${filas}</tbody></table></div></div></div>`;
+}
+// Burbuja de novedades de la operación: lo que hay que revisar y las novedades que la base aún no aplica.
+function htmlBurbujaOper(I) {
+  const n = I.revisar.length + I.desfase.length;
+  return `<div class="burbujas"><button class="burbuja-res ${n ? "" : "ok"}" id="bOpNov" title="Lo que el escáner no entiende y las novedades que la base aún no aplica">${n ? `Novedades de la operación · ${n}` : "Operación · todo claro"}</button></div>`;
+}
+function htmlPanelOper(I) {
+  const rev = I.revisar.map(x => `<div class="pr-item" data-opir="${x.fila}">${REV_HTML}<b>${esc(x.quien)}</b><span>${esc(x.txt)}</span></div>`).join("") || `<div class="pr-vacio">Nada para revisar: todo lo de la copia se entiende.</div>`;
+  const des = I.desfase.map(x => `<div class="pr-item" data-opfid="${esc(x.v.id)}"><b>${esc(x.v.codigo)}</b><span>${esc(x.que)}: en la copia sigue con el horario anterior en ${x.filas.length === 1 ? "la fila" : "las filas"} ${esc(x.filas.join(", "))}</span></div>`).join("") || `<div class="pr-vacio">La copia ya tiene todas las novedades y tránsitos de este día.</div>`;
+  return `<div class="panel-res" id="panelOper"><div class="pg-cab"><b>Novedades de la operación</b><button class="btn claro" id="bOpNovX" title="Cerrar">×</button></div>
+    <div class="pr-cuerpo">
+      <h4>Para revisar <small>${I.revisar.length} · lo que el escáner copió pero no entiende</small></h4>${rev}
+      <h4>Novedades y tránsitos que la base aún no aplica <small>${I.desfase.length} · en Proyección la app mueve los vuelos; aquí solo avisa</small></h4>${des}
+      <p class="sub" style="margin:12px 0 0">Clic en una línea para ir a esa fila del sorteo.</p>
+    </div></div>`;
+}
+function irAFilaOper(r) {
+  const f = document.querySelector(`#tablero .fila[data-opfila="${r}"]`);
+  if (f) { f.scrollIntoView({ block: "center", behavior: "smooth" }); f.classList.remove("destello"); void f.offsetWidth; f.classList.add("destello"); }
 }
 function renderDiaOperacion(main, d, titulo) {
   const I = interpretarDia(d);
@@ -10079,29 +10121,17 @@ function renderDiaOperacion(main, d, titulo) {
     main.innerHTML = `${cab}<div class="panel" style="padding:16px"><p>${opRec().sorteo && opRec().sorteo.leido ? `La copia de la base no tiene la hoja del día ${+d}.` : "Todavía no hay una copia de la base enlazada."}</p><button class="btn prim" data-copias="1">Copias de la operación</button></div>`;
     bindBarraOper(); return;
   }
-  const horas = Array.from({ length: 24 }, (_, h) => `<span style="width:${ANCHO_OP * 4}px">${String(h).padStart(2, "0")}</span>`).join("");
-  const filas = I.filas.map((f, i) => {
-    const bars = barrasFila(f).map(bar => {
-      const cl = claseBarra(f, bar), v = (f.piezas.find(p => p.s >= bar.a && p.s <= bar.b && p.fid) || {}).fid;
-      const fl = v ? vuelosDia(d).find(x => x.id === v) : null;
-      const st = cl === "v" && fl ? `background:${colorProyecto(fl.proyecto)};color:#fff` : "";
-      return `<span class="op-bar ${cl}" style="left:${bar.a * ANCHO_OP}px;width:${(bar.b - bar.a + 1) * ANCHO_OP - 2}px;${st}" title="${esc(bar.t)} · ${SC.hhmm(bar.a * 15)} a ${SC.hhmm((bar.b + 1) * 15)}">${cl === "rev" ? REV_HTML : ""}${esc(bar.t)}</span>`;
-    }).join("");
-    const nom = f.ant ? `<i class="sub">(día anterior)</i>` : !f.nombre ? `<i class="sub">sin nombre</i>` : SC.up(f.nombre) === "SIN ASIGNAR" ? `<span class="malo">SIN ASIGNAR</span>` : esc(f.nombre);
-    const revNom = f.per && (f.per.sugerida || f.per.noEsta) ? REV_HTML : "";
-    const revHor = f.rev.some(t => t.startsWith("El horario")) ? REV_HTML : "";
-    return `<div class="op-fila ${SC.up(f.nombre) === "SIN ASIGNAR" ? "vacia" : ""}"><span class="op-n">${esc(f.consec || "")}</span><span class="op-nom">${revNom}${nom}</span><span class="op-hor">${revHor}${esc(f.horario || "—")}</span><div class="op-t">${bars}</div></div>`;
-  }).join("");
-  const rev = I.revisar.length ? I.revisar.map(x => `<li>${REV_HTML}<span><b>${esc(x.quien)}.</b> ${esc(x.txt)}</span></li>`).join("") : `<li class="sin">Nada para revisar: todo lo de la copia se entiende.</li>`;
-  const des = I.desfase.length ? I.desfase.map(x => `<li><b>${esc(x.v.codigo)}</b> ${esc(x.que)}: en la copia de la base sigue con el horario anterior en ${x.filas.length === 1 ? "la fila" : "las filas"} ${esc(x.filas.join(", "))}.</li>`).join("") : `<li class="sin">La copia de la base ya tiene todas las novedades y tránsitos de este día.</li>`;
   main.innerHTML = `${cab}
-  <div class="op-paneles">
-    <div class="panel"><h3>Para revisar <span>${I.revisar.length} · lo que el escáner copió pero no entiende</span></h3><ul class="op-lista">${rev}</ul></div>
-    <div class="panel"><h3>Novedades y tránsitos que la base aún no aplica <span>en Proyección la app mueve los vuelos; aquí solo avisa</span></h3><ul class="op-lista">${des}</ul></div>
-  </div>
-  <div class="panel op-grid"><div class="op-fila op-enc"><span class="op-n">Fila</span><span class="op-nom">Nombre (tal cual)</span><span class="op-hor">Horario (tal cual)</span><div class="op-t op-horas">${horas}</div></div>${filas}
-    <p class="nota" style="margin:8px 12px">Borde punteado = OJT (acompaña, no cuenta como posición). ${REV_HTML} = Revisar.</p></div>`;
+  ${htmlVuelosOperacion(d, I)}
+  <div class="tablero-cab"><h3>Sorteo de la operación</h3><span class="ayuda">Tal cual está en la copia de la base. Se cambia en el Excel (botón "Abrir en Excel en línea"). ${REV_HTML} = Revisar · borde punteado = OJT (acompaña, no cuenta).</span></div>
+  <div class="tablero ${I.filas.some(f => !f.ant && f.nombre) ? "con-nombres" : ""}" id="tablero">${htmlTableroOperacion(d, I)}</div>
+  ${htmlBurbujaOper(I)}${APP.verOpNov ? htmlPanelOper(I) : ""}`;
   bindBarraOper();
+  $("#bOpNov").onclick = () => { APP.verOpNov = !APP.verOpNov; render(); };
+  const x = $("#bOpNovX"); if (x) x.onclick = () => { APP.verOpNov = false; render(); };
+  main.querySelectorAll("[data-opir]").forEach(e => e.onclick = () => irAFilaOper(e.dataset.opir));
+  main.querySelectorAll("[data-opfid]").forEach(e => e.onclick = () => { APP.marcado = e.dataset.opfid; render(); setTimeout(() => irAPieza(e.dataset.opfid), 40); });
+  $("#tVuelosOp").onclick = e => { const tr = e.target.closest("tr[data-fid]"); if (!tr) return; APP.marcado = APP.marcado === tr.dataset.fid ? null : tr.dataset.fid; render(); if (APP.marcado) setTimeout(() => irAPieza(APP.marcado), 40); };
 }
 // Programación de la operación: la copia de la base, tal cual, con Revisar y las ausencias en rojo.
 function renderProgOperacion(main) {
