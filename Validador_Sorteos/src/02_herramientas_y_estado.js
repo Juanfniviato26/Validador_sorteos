@@ -125,7 +125,7 @@ function aplicarReglas() {
   aplicarAjustesPosicion(APP.rec);                             // cuadritos agregados o quitados a una posición (capítulo 9)
 }
 const fuenteDias = () => (APP.ver ? APP.ver.dias : APP.rec.dias);
-const soloLectura = () => !!APP.ver;
+const soloLectura = () => !!APP.ver || !!(APP.rec && APP.rec.congelada);   // historial o proyección congelada (capítulo 32)
 const diasDelMes = () => Object.keys(APP.rec.vuelos).sort();
 const vuelosDia = d => (APP.rec.vuelos[d] || []).filter(v => !v.excluido);
 const excluidosDia = d => (APP.rec.vuelos[d] || []).filter(v => v.excluido);

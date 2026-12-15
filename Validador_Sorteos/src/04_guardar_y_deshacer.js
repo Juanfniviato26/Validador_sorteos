@@ -28,7 +28,7 @@ function guardar(inmediato) {
 
 /* ---------------- cambios con deshacer ---------------- */
 function cambio(d, fn) {
-  if (soloLectura()) { toast("Estás viendo el historial: es solo lectura."); return; }
+  if (soloLectura()) { toast(APP.ver ? "Estás viendo el historial: es solo lectura." : AVISO_CONGELADA); return; }
   APP.undo.push({ d, dia: clon(diaDe(d, APP.rec.dias)), sig: siguiente(d) ? clon(diaDe(siguiente(d), APP.rec.dias)) : null });
   if (APP.undo.length > 60) APP.undo.shift();
   fn(diaDe(d, APP.rec.dias));
