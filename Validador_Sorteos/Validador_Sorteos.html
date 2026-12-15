@@ -545,7 +545,7 @@ tr.v-dorado td{background:#f7e7a6}
 .op-card{border:1px solid #d9dde3;border-radius:6px;padding:12px;display:flex;flex-direction:column;gap:8px}
 .op-card input{font:inherit;padding:6px 8px;border:1px solid #cfd5dd;border-radius:4px}
 .t-opprog{border-collapse:collapse;font-size:12px}.t-opprog th,.t-opprog td{border:1px solid #e3e6ea;padding:4px 6px;white-space:nowrap}
-.t-opprog thead th{background:#f1f2f4;position:sticky;top:0}
+.t-opprog thead th{background:#f1f2f4;position:sticky;top:0}.t-opprog tbody th{background:#fff;color:#1d2229;text-align:left}
 .op-c.ausencia{background:#fde2e1;color:#9b1c1c;font-weight:700}.op-c.D{color:#9aa1ab}.op-c.texto{background:#fffbe0}
 .cmp-kps{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px}
 .cmp-kg{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:8px 12px}
@@ -556,7 +556,7 @@ tr.v-dorado td{background:#f7e7a6}
 .cmp-chip.malo{background:#fde2e1;color:#9b1c1c}.cmp-chip.bien{background:#e7f4e4;color:#1d5b17}.cmp-chip.mas{background:#e3eefc;color:#1b4f9c}
 .cmp-chip.camb{background:#fff3d6;color:#7a5300}.cmp-chip.func{background:#ece6f7;color:#4b2a86}.cmp-chip.rev{background:#fff59d;color:#5c4a00}
 .t-cmp{width:100%;border-collapse:collapse;font-size:13px}.t-cmp th,.t-cmp td{padding:6px 10px;border-bottom:1px solid #eceef1;text-align:left;vertical-align:middle}
-.t-cmp thead th{background:#f1f2f4;font-size:12px;color:#3a4048}.t-cmp tbody tr[data-rfid]{cursor:pointer}.t-cmp tbody tr[data-rfid]:hover{background:#f6f8fb}
+.t-cmp thead th{background:#f1f2f4;font-size:12px;color:#3a4048}.t-cmp tbody th{background:none;color:#1d2229;font-weight:700;position:static}.t-cmp tbody tr[data-rfid]{cursor:pointer}.t-cmp tbody tr[data-rfid]:hover{background:#f6f8fb}
 .cmp-c{font-size:12px}.cmp-c.camb{background:#fff3d6}.cmp-c.camb s{color:#9a8a6a}.cmp-c.aus{background:#fde2e1;color:#9b1c1c;font-weight:700}.cmp-c.rev{background:#fffbe0}
 .btn.mini.act{background:#1b365d;color:#fff}
 .res-sub{display:flex;align-items:center;gap:2px;border-bottom:1px solid #d9dde3;margin:4px 0 12px}
@@ -9791,6 +9791,10 @@ function leerSorteoOperacion(wb) {
     const filas = [];
     for (let r = 2; r <= ws.rowCount; r++) {
       const row = ws.getRow(r), tx = c => textoOp(row.getCell(c).value);
+      // el bloque "RESUMEN DEL DÍA" del final de la hoja no son filas de personas
+      if (/^RESUMEN DEL D[IÍ]A/.test(SC.up(tx(1)))) break;
+      // celdas combinadas que vienen de las columnas del manning (A:F) tampoco
+      const c0 = row.getCell(hc - 2); if (c0.isMerged && c0.master && c0.master.col < hc - 2) continue;
       const consec = tx(hc - 2), nombreP = tx(hc - 1), horario = tx(hc), celdas = {};
       for (let s = 0; s < SC.NF; s++) { const t = tx(hc + 1 + s); if (t) celdas[s] = t; }
       if (!consec && !nombreP && !horario && !Object.keys(celdas).length) continue;
@@ -10086,7 +10090,7 @@ function renderDiaOperacion(main, d, titulo) {
     const nom = f.ant ? `<i class="sub">(día anterior)</i>` : !f.nombre ? `<i class="sub">sin nombre</i>` : SC.up(f.nombre) === "SIN ASIGNAR" ? `<span class="malo">SIN ASIGNAR</span>` : esc(f.nombre);
     const revNom = f.per && (f.per.sugerida || f.per.noEsta) ? REV_HTML : "";
     const revHor = f.rev.some(t => t.startsWith("El horario")) ? REV_HTML : "";
-    return `<div class="op-fila ${f.per && f.per.vacio && !f.ant ? "vacia" : ""}"><span class="op-n">${esc(f.consec || "")}</span><span class="op-nom">${revNom}${nom}</span><span class="op-hor">${revHor}${esc(f.horario || "—")}</span><div class="op-t">${bars}</div></div>`;
+    return `<div class="op-fila ${SC.up(f.nombre) === "SIN ASIGNAR" ? "vacia" : ""}"><span class="op-n">${esc(f.consec || "")}</span><span class="op-nom">${revNom}${nom}</span><span class="op-hor">${revHor}${esc(f.horario || "—")}</span><div class="op-t">${bars}</div></div>`;
   }).join("");
   const rev = I.revisar.length ? I.revisar.map(x => `<li>${REV_HTML}<span><b>${esc(x.quien)}.</b> ${esc(x.txt)}</span></li>`).join("") : `<li class="sin">Nada para revisar: todo lo de la copia se entiende.</li>`;
   const des = I.desfase.length ? I.desfase.map(x => `<li><b>${esc(x.v.codigo)}</b> ${esc(x.que)}: en la copia de la base sigue con el horario anterior en ${x.filas.length === 1 ? "la fila" : "las filas"} ${esc(x.filas.join(", "))}.</li>`).join("") : `<li class="sin">La copia de la base ya tiene todas las novedades y tránsitos de este día.</li>`;
@@ -10298,7 +10302,7 @@ function renderProgComparar(main) {
   }).join("");
   main.innerHTML = `${cab}
   <div class="cmp-kg" style="margin-bottom:12px">${`<div class="cmp-kp"><span>Pasan el tope alguna semana</span><b class="malo">${sobre}</b><small>personas</small></div><div class="cmp-kp"><span>Celdas cambiadas</span><b class="camb">${camb}</b><small>en el mes</small></div><div class="cmp-kp"><span>Ausencias</span><b class="malo">${aus}</b><small>se leen del texto (AUS, INC, VAC…)</small></div><div class="cmp-kp"><span>Para revisar</span><b class="rev">${rev}</b><small>celdas que no se entienden</small></div>`}</div>
-  <div class="panel"><h3>Semana del ${+S.dias[0].slice(8)} al ${+S.dias[S.dias.length - 1].slice(8)} <span>tachado = proyección · abajo = operación · tope de la semana ${S.tope} h${S.dias.length < 7 ? ` (${S.dias.length} días del mes)` : ""}</span>
+  <div class="panel"><h3>Semana del ${+S.dias[0].slice(8)} al ${+S.dias[S.dias.length - 1].slice(8)}&nbsp; <span>tachado = proyección · abajo = operación · tope de la semana ${S.tope} h${S.dias.length < 7 ? ` (${S.dias.length} días del mes)` : ""}</span>
       <span style="margin-left:auto">${sem.map((s, i) => `<button class="btn claro mini ${i === si ? "act" : ""}" data-semcmp="${i}">${+s.dias[0].slice(8)}–${+s.dias[s.dias.length - 1].slice(8)}</button>`).join(" ")}</span></h3>
     <div class="desliza" style="max-height:none"><table class="t-cmp t-cmpp"><thead><tr><th>Persona</th>${th}<th>Horas proy.</th><th>Horas oper.</th></tr></thead><tbody>${filas}</tbody></table></div>
     ${R.faltan.length ? `<p class="nota" style="margin:8px 12px">No están en la copia de la base: ${esc(R.faltan.join(", "))}.</p>` : ""}</div>

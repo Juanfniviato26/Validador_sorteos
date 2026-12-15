@@ -177,7 +177,7 @@ function renderProgComparar(main) {
   }).join("");
   main.innerHTML = `${cab}
   <div class="cmp-kg" style="margin-bottom:12px">${`<div class="cmp-kp"><span>Pasan el tope alguna semana</span><b class="malo">${sobre}</b><small>personas</small></div><div class="cmp-kp"><span>Celdas cambiadas</span><b class="camb">${camb}</b><small>en el mes</small></div><div class="cmp-kp"><span>Ausencias</span><b class="malo">${aus}</b><small>se leen del texto (AUS, INC, VAC…)</small></div><div class="cmp-kp"><span>Para revisar</span><b class="rev">${rev}</b><small>celdas que no se entienden</small></div>`}</div>
-  <div class="panel"><h3>Semana del ${+S.dias[0].slice(8)} al ${+S.dias[S.dias.length - 1].slice(8)} <span>tachado = proyección · abajo = operación · tope de la semana ${S.tope} h${S.dias.length < 7 ? ` (${S.dias.length} días del mes)` : ""}</span>
+  <div class="panel"><h3>Semana del ${+S.dias[0].slice(8)} al ${+S.dias[S.dias.length - 1].slice(8)}&nbsp; <span>tachado = proyección · abajo = operación · tope de la semana ${S.tope} h${S.dias.length < 7 ? ` (${S.dias.length} días del mes)` : ""}</span>
       <span style="margin-left:auto">${sem.map((s, i) => `<button class="btn claro mini ${i === si ? "act" : ""}" data-semcmp="${i}">${+s.dias[0].slice(8)}–${+s.dias[s.dias.length - 1].slice(8)}</button>`).join(" ")}</span></h3>
     <div class="desliza" style="max-height:none"><table class="t-cmp t-cmpp"><thead><tr><th>Persona</th>${th}<th>Horas proy.</th><th>Horas oper.</th></tr></thead><tbody>${filas}</tbody></table></div>
     ${R.faltan.length ? `<p class="nota" style="margin:8px 12px">No están en la copia de la base: ${esc(R.faltan.join(", "))}.</p>` : ""}</div>

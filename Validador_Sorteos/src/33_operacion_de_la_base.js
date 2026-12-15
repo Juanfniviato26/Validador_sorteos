@@ -53,6 +53,10 @@ function leerSorteoOperacion(wb) {
     const filas = [];
     for (let r = 2; r <= ws.rowCount; r++) {
       const row = ws.getRow(r), tx = c => textoOp(row.getCell(c).value);
+      // el bloque "RESUMEN DEL DÍA" del final de la hoja no son filas de personas
+      if (/^RESUMEN DEL D[IÍ]A/.test(SC.up(tx(1)))) break;
+      // celdas combinadas que vienen de las columnas del manning (A:F) tampoco
+      const c0 = row.getCell(hc - 2); if (c0.isMerged && c0.master && c0.master.col < hc - 2) continue;
       const consec = tx(hc - 2), nombreP = tx(hc - 1), horario = tx(hc), celdas = {};
       for (let s = 0; s < SC.NF; s++) { const t = tx(hc + 1 + s); if (t) celdas[s] = t; }
       if (!consec && !nombreP && !horario && !Object.keys(celdas).length) continue;
@@ -348,7 +352,7 @@ function renderDiaOperacion(main, d, titulo) {
     const nom = f.ant ? `<i class="sub">(día anterior)</i>` : !f.nombre ? `<i class="sub">sin nombre</i>` : SC.up(f.nombre) === "SIN ASIGNAR" ? `<span class="malo">SIN ASIGNAR</span>` : esc(f.nombre);
     const revNom = f.per && (f.per.sugerida || f.per.noEsta) ? REV_HTML : "";
     const revHor = f.rev.some(t => t.startsWith("El horario")) ? REV_HTML : "";
-    return `<div class="op-fila ${f.per && f.per.vacio && !f.ant ? "vacia" : ""}"><span class="op-n">${esc(f.consec || "")}</span><span class="op-nom">${revNom}${nom}</span><span class="op-hor">${revHor}${esc(f.horario || "—")}</span><div class="op-t">${bars}</div></div>`;
+    return `<div class="op-fila ${SC.up(f.nombre) === "SIN ASIGNAR" ? "vacia" : ""}"><span class="op-n">${esc(f.consec || "")}</span><span class="op-nom">${revNom}${nom}</span><span class="op-hor">${revHor}${esc(f.horario || "—")}</span><div class="op-t">${bars}</div></div>`;
   }).join("");
   const rev = I.revisar.length ? I.revisar.map(x => `<li>${REV_HTML}<span><b>${esc(x.quien)}.</b> ${esc(x.txt)}</span></li>`).join("") : `<li class="sin">Nada para revisar: todo lo de la copia se entiende.</li>`;
   const des = I.desfase.length ? I.desfase.map(x => `<li><b>${esc(x.v.codigo)}</b> ${esc(x.que)}: en la copia de la base sigue con el horario anterior en ${x.filas.length === 1 ? "la fila" : "las filas"} ${esc(x.filas.join(", "))}.</li>`).join("") : `<li class="sin">La copia de la base ya tiene todas las novedades y tránsitos de este día.</li>`;

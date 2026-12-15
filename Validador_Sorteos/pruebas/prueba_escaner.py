@@ -41,6 +41,7 @@ with sync_playwright() as p:
     again=pg.evaluate("async()=>await __acciones.leerCopia('sorteo',false,true)"); assert again is False   # no cambió: no relee
     op=pg.evaluate("()=>Object.keys(__APP.rec.operacion.sorteo.dias)"); print('días leídos', op); assert op==['05']
     I=pg.evaluate("()=>{const I=__acciones.interpretarDia('05');return {n:I.filas.length, rev:I.revisar.map(r=>r.txt)}}"); print(I)
+    assert not any('RESUMEN' in t.upper() for t in I['rev']), 'leyó el resumen como filas'
     assert any('no tiene la A' in t for t in I['rev']) and any('"5477" no está en el manning' in t for t in I['rev']) and any('"XYZ" no se reconoce' in t for t in I['rev'])
     # pestaña Operación del día
     pg.click('[data-capa="oper"]'); pg.wait_for_timeout(500)
