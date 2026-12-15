@@ -50,7 +50,7 @@ function renderInterno() {
   if (/^\d+$/.test(APP.dia || "")) APP.diaSorteo = APP.dia;     // último día del sorteo abierto (para Nueva ventana)
   recordarSesion();
   const main = $("#main");
-  $("#bDeshacer").disabled = !APP.undo.length || soloLectura();
+  $("#bDeshacer").disabled = !APP.undo.length || soloHistorial();
   if (APP.dia === "GEN" && APP.rec) APP.dia = "ITI";      // con un mes abierto, Generar manning vive dentro del Itinerario
   if (APP.dia === "GEN") { pintarCtx(); renderGen(main); return; }
   if (!APP.rec) { $("#dias").classList.add("oculto"); pintarCtx(); renderInicio(); return; }

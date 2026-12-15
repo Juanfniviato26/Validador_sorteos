@@ -507,16 +507,16 @@ function renderNov(main) {
         ? `<b>${cuenta("NUEVO")}</b> nuevos · <b>${cuenta("CANCELADO")}</b> cancelados · <b>${cuenta("ATRASO")}</b> atrasos · <b>${cuenta("ADELANTO")}</b> adelantos${cuenta("REAPARECE") ? ` · <b>${cuenta("REAPARECE")}</b> vuelven a aparecer` : ""}`
         : "Sin cambios: el sorteo ya coincide con este archivo."}${(r.fueraArchivo || []).length ? `<p class="sub" style="margin:6px 0 0">No se revisaron ${r.fueraArchivo.reduce((n, x) => n + x[1], 0)} vuelo(s) a ${esc(r.fueraArchivo.map(x => x[0]).join(", "))}: este archivo no trae ningún vuelo a esos destinos, así que no se marcan como cancelados.</p>` : ""}</div>
       ${r.cambios.length ? `<div class="desliza"><table><thead><tr><th>Día</th><th>Cambio</th><th>Vuelo</th><th>Detalle</th></tr></thead><tbody>${r.cambios.map(filaCambio).join("")}</tbody></table></div>` : ""}
-      <div style="padding:8px 12px;display:flex;gap:8px;flex-wrap:wrap">${r.cambios.length ? `<button class="btn prim" data-aplnov="${ix}" ${soloLectura() ? "disabled" : ""}>Aplicar ${r.cambios.length} cambio(s) al sorteo</button>
+      <div style="padding:8px 12px;display:flex;gap:8px;flex-wrap:wrap">${r.cambios.length ? `<button class="btn prim" data-aplnov="${ix}" ${soloHistorial() ? "disabled" : ""}>Aplicar ${r.cambios.length} cambio(s) al sorteo</button>
         <button class="btn claro" data-xlsnov="${ix}">Descargar resumen (Excel)</button>` : ""}<button class="btn claro" data-descnov="${ix}">${r.cambios.length ? "Descartar" : "Cerrar"}</button></div></div>`;
   }).join("");
   const conCambios = pvs.filter(p => p.res.cambios.length);
   const todos = conCambios.length > 1 ? `<div class="panel" style="margin-bottom:14px;padding:10px 12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-      <b>${conCambios.length} archivos cargados</b> <button class="btn prim" id="bAplTodo" ${soloLectura() ? "disabled" : ""}>Aplicar todo (${conCambios.reduce((n, p) => n + p.res.cambios.length, 0)} cambios)</button>
+      <b>${conCambios.length} archivos cargados</b> <button class="btn prim" id="bAplTodo" ${soloHistorial() ? "disabled" : ""}>Aplicar todo (${conCambios.reduce((n, p) => n + p.res.cambios.length, 0)} cambios)</button>
       <button class="btn claro" id="bXlsTodo">Descargar resumen de todo (Excel)</button></div>` : "";
   const ayudaPrev = pvs.length ? `<p class="sub" style="margin:0 0 10px">Al aplicar: los vuelos nuevos salen en verde y quedan por poner; los cancelados salen en rojo (no se borran); si un vuelo cambió de hora y ya no cabe en su turno, vuelve a la bandeja de arriba para ubicarlo otra vez.</p>` : "";
   const hechas = (rec.novedades || []).slice().reverse().map(n => `<tr><td>${esc(fechaHora(n.aplicado))}</td><td>${esc(FUENTES[n.fuente] ? FUENTES[n.fuente].nombre : n.fuente)}</td><td>${esc(n.archivo)}</td>
-    <td class="num">${n.cambios.length}</td><td><button class="btn claro" data-xlshecha="${esc(n.id)}">Excel</button> <button class="btn claro" data-desnov="${esc(n.id)}" ${soloLectura() ? "disabled" : ""}>Desaplicar</button></td></tr>`).join("");
+    <td class="num">${n.cambios.length}</td><td><button class="btn claro" data-xlshecha="${esc(n.id)}">Excel</button> <button class="btn claro" data-desnov="${esc(n.id)}" ${soloHistorial() ? "disabled" : ""}>Desaplicar</button></td></tr>`).join("");
   main.innerHTML = `${avisoHist()}<div class="cab-dia"><h2>Novedades de ${esc(nombreUnidad(rec.clave))}</h2><span class="sub">Carga la actualización de la aerolínea (un archivo, o uno de Wingo y uno de JetSMART) para ver qué se atrasó, adelantó, canceló o es nuevo, y aplícalo al sorteo.</span></div>
     <div class="nov-fuentes">${tarjetas}</div>${ayudaPrev}${todos}${prev}
     <div class="panel"><h3>Novedades aplicadas a esta proyección <span>${(rec.novedades || []).length}${(rec.novedades || []).length ? ` · <a href="#" id="bXlsHechas">descargar resumen de todas (Excel)</a>` : ""}</span></h3>
@@ -585,7 +585,7 @@ async function renderTra(main) {
     const v = vueloDeTransito(t), ap = (rec.transitos || {})[claveTr(t)];
     const accion = errorTr(t) || t.min === null || t.obs === "pernocta" || !v ? ""
       : ap ? `<button class="btn claro mini" data-trq="${i}">Quitar</button>${ap.dorado ? ` <span class="tag-nov dorado">dorado</span>` : ""}${ap.extra ? ` <span class="sub">+${ap.extra * 15} min</span>` : ""}`
-      : `<button class="btn claro mini" data-tra="${i}" ${soloLectura() ? "disabled" : ""} title="Ubicar este tránsito en el sorteo de ${esc(t.base)}">Aplicar</button>`;
+      : `<button class="btn claro mini" data-tra="${i}" ${soloHistorial() ? "disabled" : ""} title="Ubicar este tránsito en el sorteo de ${esc(t.base)}">Aplicar</button>`;
     return `<tr class="${errorTr(t) ? "tr-error" : ""}" ${t.nota && t.obs !== "pernocta" ? `title="${esc(t.nota)}"` : ""}>${celdasTr(t).map((x, k) => `<td class="${k === 12 || k === 13 ? "tr-calc" : ""}">${esc(String(x))}</td>`).join("")}<td class="tr-acc">${accion}</td></tr>`;
   }).join("");
   main.innerHTML = `${avisoHist()}<div class="cab-dia"><h2>Tránsitos</h2><span class="sub">${T.filas.length ? `De ${esc(T.archivo || "")} · cargado ${esc(fechaHora(T.cargado))}.` : ""}</span>
