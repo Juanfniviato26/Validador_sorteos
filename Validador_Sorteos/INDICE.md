@@ -50,6 +50,7 @@ Se carga el **manning** del mes (5); el **núcleo** convierte cada vuelo en posi
 | 31 | `31_choques_entre_vuelos.js` | Choques entre vuelos de una fila: máximo 1 cuadrito compartido. Tránsitos y novedades reubican o suben a la bandeja; a mano solo avisa. |
 | 32 | `32_proyeccion_congelada.js` | Proyección congelada: no se edita a mano; novedades y tránsitos sí; congelar desde una copia del historial; descongelar. |
 | 33 | `33_operacion_de_la_base.js` | Operación de la base: enlazar las copias (link + archivo en el PC), escáner cada minuto (solo lee, tal cual, solo hojas con número), Revisar, pestañas Proyección/Operación del día y de la programación. |
+| 34 | `34_comparar_proyeccion_operacion.js` | Comparar: por vuelo (cuadrito por cuadrito contra lo que pide el manning), por persona (ausente, estirado, cambio de turno, otra función, OJT, apoyo), programación por semana contra el tope y Excel del mes. |
 
 ## Convenciones
 
