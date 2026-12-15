@@ -12,6 +12,10 @@ function renderDia(main) {
   const d = APP.dia, vuelos = vuelosDia(d), v = val(d), dia = diaDe(d);
   const fecha = new Date(Date.UTC(+APP.rec.mes.slice(0, 4), +APP.rec.mes.slice(5) - 1, +d));
   const titulo = fecha.toLocaleDateString("es-CO", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
+  if (APP.capa === "oper" || APP.capa === "comp") {         // Operación y Comparar (capítulos 33 y 34)
+    const tt = titulo[0].toUpperCase() + titulo.slice(1);
+    return APP.capa === "comp" && typeof renderDiaComparar === "function" ? renderDiaComparar(main, d, tt) : renderDiaOperacion(main, d, tt);
+  }
   const cmpTxt = APP.comparar ? ` · ${SC.compararDias(dia, APP.comparar.dias[d])} fila(s) distintas a la copia del historial` : "";
 
   const vOrden = [...vuelos].sort((a, b) => (a.etd ?? 0) - (b.etd ?? 0));
@@ -36,7 +40,7 @@ function renderDia(main) {
   main.innerHTML = `${avisoHist()}
   <div class="cab-dia"><h2>${esc(titulo[0].toUpperCase() + titulo.slice(1))}</h2>
     <span class="sub">${(dia.fijosQuitados || []).length ? `<a href="#" id="bRestCarga" title="Volver a poner las percnotas y cargas quitadas en este día">${dia.fijosQuitados.length} puesto(s) fijo(s) quitado(s) este día · restaurar</a> · ` : ""}${dia.filasDia ? `<a href="#" id="bRestFilas" title="Volver a ${cfg().filasPorDia} filas; solo se quitan las filas vacías">${dia.filas.length} filas en este día · volver a ${cfg().filasPorDia}</a> · ` : ""}${vuelos.length} vuelos · ${c.piezasPendientes} posiciones sin asignar${excluidosDia(d).length ? ` · ${excluidosDia(d).length} vuelos que no cuentan en ${esc(APP.rec.base)}` : ""}${cmpTxt}</span>${htmlAvance(d, dia)}</div>
-  ${htmlCongelar()}
+  ${htmlBarraOper("dia")}
   ${htmlChartersDia(d)}
   ${pasoDia(1, "Vuelos del día", "lo que pide el manning")}
   <div class="arriba solo">
@@ -73,7 +77,7 @@ function renderDia(main) {
   $("#busqV").oninput = e => { APP.busqV = e.target.value; const vis = filtrarV(); if (vis.length === 1 && APP.marcado !== vis[0]) { APP.marcado = vis[0]; guardarScroll(); APP.foco = null; render(); setTimeout(() => { const x = $("#busqV"); if (x) { x.focus(); x.setSelectionRange(x.value.length, x.value.length); } }, 0); } };
   const bgt = $("#bGuardarTrD"); if (bgt) bgt.onclick = guardarCambiosTransitos;
   $("#bAutoV").onclick = () => ubicarVuelosAuto(d);
-  bindBuscaSorteo(); bindGrasa(d); bindResumenDia(d); bindPlanDia(d); bindCongelar();
+  bindBuscaSorteo(); bindGrasa(d); bindResumenDia(d); bindPlanDia(d); bindBarraOper();
   if (APP.flash) { const fid = APP.flash; APP.flash = null; setTimeout(() => irAPieza(fid), 30); }
   document.querySelectorAll("[data-avance]").forEach(b => b.onclick = () => marcarAvance(d, b.dataset.avance));
   const brc = $("#bRestCarga");

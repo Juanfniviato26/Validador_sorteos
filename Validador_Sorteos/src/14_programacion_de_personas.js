@@ -478,6 +478,8 @@ function htmlTags(p, campo) {
 function renderProg(main) {
   if (APP.progVista === "cobertura") return renderCobertura(main);
   if (APP.progVista === "restricciones") return renderRestricciones(main);
+  if (APP.capaProg === "oper" || APP.capaProg === "comp")    // Operación y Comparar (capítulos 33 y 34)
+    return APP.capaProg === "comp" && typeof renderProgComparar === "function" ? renderProgComparar(main) : renderProgOperacion(main);
   if (!APP.rec.prog) APP.rec.prog = { celdas: {} };
   const V = validarProg();
   const { cols, ps, celdas, porDia, pendientes } = V;
@@ -533,7 +535,7 @@ function renderProg(main) {
   <div class="cab-dia"><h2>Programación de ${esc(nombreMes(APP.rec.mes))}</h2>
     <span class="sub">${esc(nombreUnidad(APP.rec.clave))} · ${ps.length} personas · ${totPend ? `<b class="malo">${totPend} turnos sin persona</b>` : "todos los turnos tienen persona"}${rojos ? ` · <b class="malo">${rojos} celdas con error</b>` : ""}${amarillos ? ` · ${amarillos} avisos` : ""}${Object.keys(fil).length ? ` · <b class="filtro-on">Filtro en ${Object.keys(fil).length} día(s): ${psV.length} de ${ps.length} personas</b> <a href="#" id="bSinFiltros">Quitar filtros</a>` : ""}</span>
     <span class="acciones"><button class="btn claro" id="bAddPersona">Agregar persona</button><button class="btn claro" id="bPersonal" title="Un solo Excel con el personal de todas las bases (columna BASE)">Personal de todas las bases</button><button class="btn claro" id="bImpProg">Importar programación (Excel)</button><button class="btn claro" id="bExpProg">Exportar programación</button><button class="btn claro" id="bDescAuto" title="Pone los D del mes con el ciclo de cada grupo (Restricciones → Descansos automáticos)">Poner descansos</button><button class="btn claro" id="bDescQuitar" title="Quita los D que puso la herramienta; los escritos a mano quedan">Quitar descansos automáticos</button></span></div>
-  ${htmlCongelar()}
+  ${htmlBarraOper("prog")}
   <div class="tabs-p"><button data-pvista="plantilla" class="act">Programación</button><button data-pvista="cobertura">Cobertura${V.casos.length ? ` <i class="tab-n" title="Casos de descanso insuficiente">${V.casos.length}</i>` : ""}</button><button data-pvista="restricciones">Restricciones${restriccionesTodas().length ? ` <i class="tab-n gris">${restriccionesTodas().length}</i>` : ""}</button></div>
   <div class="cfg-p">Descanso mínimo entre turnos <input type="number" id="cfgDesc" min="0" max="24" step="0.5" value="${progCfg().descansoMin}"> h
     <span title="Más turnos largos seguidos que este número sale en rojo, y la asignación automática no los pone">· Máximo <input type="number" id="cfgLMax" min="1" max="14" step="1" value="${progCfg().largosMax}" style="width:46px"> turnos seguidos de <input type="number" id="cfgLH" min="6" max="16" step="0.5" value="${progCfg().largoHoras}" style="width:52px"> h o más</span>
