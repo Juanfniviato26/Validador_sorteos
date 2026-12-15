@@ -156,34 +156,22 @@ function renderDiaComparar(main, d, titulo) {
   $("#bExcelCmp").onclick = excelComparacion;
 }
 function renderProgComparar(main) {
-  const R = compararProg();
+  const R = compararProg(), X = opProgPersonas();
   const cab = `${avisoHist()}<div class="cab-dia"><h2>Programación de ${esc(nombreMes(APP.rec.mes))}</h2><span class="sub">Comparar: la proyección contra la copia de la base · tope ${progCfg().topeSemana} h por semana</span></div>${htmlBarraOper("prog")}`;
-  if (!R) { main.innerHTML = `${cab}<div class="panel" style="padding:16px"><p>Todavía no hay una copia de la programación de la base enlazada.</p><button class="btn prim" data-copias="1">Copias de la operación</button></div>`; bindBarraOper(); return; }
-  const sem = R.sem, si = Math.min(Math.max(0, APP.semCmp ?? sem.findIndex(s => s.dias.includes(new Date().toISOString().slice(0, 10)))), sem.length - 1), S = sem[si < 0 ? 0 : si];
+  if (!R || !X) { main.innerHTML = `${cab}<div class="panel" style="padding:16px"><p>Todavía no hay una copia de la programación de la base enlazada.</p><button class="btn prim" data-copias="1">Copias de la operación</button></div>`; bindBarraOper(); return; }
   const sobre = R.filas.filter(f => f.semanas.some(s => s.sobre)).length, camb = R.filas.reduce((n, f) => n + f.cambios, 0);
   const aus = R.filas.reduce((n, f) => n + Object.values(f.dias).filter(x => x.tipo === "ausencia").length, 0), rev = R.filas.reduce((n, f) => n + Object.values(f.dias).filter(x => x.rev).length, 0);
-  const th = S.dias.map(iso => `<th>${DSEM_L[dowISO(iso)].slice(0, 3).toLowerCase()} ${+iso.slice(8)}</th>`).join("");
-  const filas = R.filas.map(f => {
-    const sw = f.semanas.find(x => x.ini === S.ini);
-    const celdas = S.dias.map(iso => {
-      const x = f.dias[iso];
-      if (!x.proy && !x.oper) return "<td></td>";
-      if (x.rev) return `<td class="cmp-c rev">${REV_HTML}<b>${esc(x.oper)}</b></td>`;
-      if (x.tipo === "ausencia") return `<td class="cmp-c aus">${esc(x.oper)}</td>`;
-      if (x.cambia) return `<td class="cmp-c camb"><s>${esc(x.proy || "—")}</s><br><b>${esc(x.oper || "—")}</b></td>`;
-      return `<td class="cmp-c">${esc(x.oper)}</td>`;
-    }).join("");
-    return `<tr><th scope="row">${f.rev ? REV_HTML : ""}${esc(f.nombre)}${f.p ? "" : `<small class="sub"> · ${f.sugerida ? "¿" + esc(f.sugerida.nombre) + "?" : "no está en el personal"}</small>`}</th>${celdas}<td class="num">${sw.hp.toFixed(1)}</td><td class="num ${sw.sobre ? "malo" : ""}"><b>${sw.ho.toFixed(1)}${sw.sobre ? " ▲" : ""}</b></td></tr>`;
-  }).join("");
+  const thS = R.sem.map(s => `<th class="num">${+s.dias[0].slice(8)}–${+s.dias[s.dias.length - 1].slice(8)}<br><small class="sub">tope ${s.tope} h</small></th>`).join("");
+  const filasS = R.filas.map(f => `<tr><th scope="row">${esc(f.nombre)}</th>${f.semanas.map(s => `<td class="num ${s.sobre ? "malo" : ""}" title="Proyección ${s.hp.toFixed(1)} h · operación ${s.ho.toFixed(1)} h">${s.ho.toFixed(1)}${s.sobre ? " ▲" : ""}<small class="sub"> / ${s.hp.toFixed(1)}</small></td>`).join("")}</tr>`).join("");
   main.innerHTML = `${cab}
-  <div class="cmp-kg" style="margin-bottom:12px">${`<div class="cmp-kp"><span>Pasan el tope alguna semana</span><b class="malo">${sobre}</b><small>personas</small></div><div class="cmp-kp"><span>Celdas cambiadas</span><b class="camb">${camb}</b><small>en el mes</small></div><div class="cmp-kp"><span>Ausencias</span><b class="malo">${aus}</b><small>se leen del texto (AUS, INC, VAC…)</small></div><div class="cmp-kp"><span>Para revisar</span><b class="rev">${rev}</b><small>celdas que no se entienden</small></div>`}</div>
-  <div class="panel"><h3>Semana del ${+S.dias[0].slice(8)} al ${+S.dias[S.dias.length - 1].slice(8)}&nbsp; <span>tachado = proyección · abajo = operación · tope de la semana ${S.tope} h${S.dias.length < 7 ? ` (${S.dias.length} días del mes)` : ""}</span>
-      <span style="margin-left:auto">${sem.map((s, i) => `<button class="btn claro mini ${i === si ? "act" : ""}" data-semcmp="${i}">${+s.dias[0].slice(8)}–${+s.dias[s.dias.length - 1].slice(8)}</button>`).join(" ")}</span></h3>
-    <div class="desliza" style="max-height:none"><table class="t-cmp t-cmpp"><thead><tr><th>Persona</th>${th}<th>Horas proy.</th><th>Horas oper.</th></tr></thead><tbody>${filas}</tbody></table></div>
+  <div class="cmp-kg" style="padding:0;margin-bottom:12px"><div class="cmp-kp"><span>Pasan el tope alguna semana</span><b class="malo">${sobre}</b><small>personas</small></div><div class="cmp-kp"><span>Celdas cambiadas</span><b class="camb">${camb}</b><small>en el mes</small></div><div class="cmp-kp"><span>Ausencias</span><b class="malo">${aus}</b><small>se leen del texto (AUS, INC, VAC…)</small></div><div class="cmp-kp"><span>Para revisar</span><b class="rev">${rev}</b><small>celdas que no se entienden</small></div></div>
+  ${LEYENDA_OPER.replace("</div>", `<span class="pc op-cambia"><s class="op-proy">proyección</s>operación</span></div>`)}
+  ${htmlGridProgOper(X, "comp")}
+  <div class="panel" style="margin-top:12px"><h3>Horas por semana <span>operación / proyección · lunes a domingo · ▲ pasa el tope (las semanas partidas se cuentan por días)</span></h3>
+    <div class="desliza" style="max-height:none"><table class="t-cmp"><thead><tr><th>Persona</th>${thS}</tr></thead><tbody>${filasS}</tbody></table></div>
     ${R.faltan.length ? `<p class="nota" style="margin:8px 12px">No están en la copia de la base: ${esc(R.faltan.join(", "))}.</p>` : ""}</div>
   <p><button class="btn claro" id="bExcelCmp">Descargar comparación del mes (Excel)</button></p>`;
   bindBarraOper();
-  main.querySelectorAll("[data-semcmp]").forEach(b => b.onclick = () => { APP.semCmp = +b.dataset.semcmp; render(); });
   $("#bExcelCmp").onclick = excelComparacion;
 }
 
