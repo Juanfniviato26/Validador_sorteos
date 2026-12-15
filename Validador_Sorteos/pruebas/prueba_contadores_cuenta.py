@@ -16,7 +16,7 @@ with sync_playwright() as p:
     pg.click('#dlgPie button.prim'); pg.wait_for_timeout(500)
     assert V("()=>__acciones.val('05').pendientes.length") == 0
     t36 = pg.locator('#planDia [data-cds="36"]').get_attribute('title'); print(t36)
-    assert 'posiciones cubiertas 14' in t36 and 'personas en turno 10' in t36 and 'montado' in t36 and 'faltan' not in t36
+    assert 'posiciones cubiertas 14' in t36 and 'personas en turno de vuelos 10' in t36 and 'montado' in t36 and 'faltan' not in t36
     k = pg.locator('#planDia .cd-k').nth(2).inner_text(); assert k.split('\n')[1] == '0', k
     assert pg.locator('#planDia em.mo').count() == 96 and pg.locator('#planDia .cd-ley i.mo').count() == 1
     # con una percnota de todas las aerolíneas (05:00 a 17:00), la ubicación automática le pone posiciones: siguen contando como cubiertas

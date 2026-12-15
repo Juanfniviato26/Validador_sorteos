@@ -26,10 +26,13 @@ with sync_playwright() as p:
       put('a4','2026-11-18','INC');
       // carga AEROMEXICO: no trabaja los martes
       (__APP.reglas.restricciones||={}).CLO=[{id:'r1',pid:'am',tipo:'noTrabaja',cuando:{modo:'semana',dias:[2]}}];
-      // cobertura de carga: lun-mar 4, mié-vie 5, sáb-dom 3 (con las 5 personas de carga)
-      ((__APP.reglas.cobertura||={}).CLO||={}).CARGA={1:4,2:4,3:5,4:5,5:5,6:3,0:3};
     }""")
+    # la carga que pide cada día sale de los turnos del sorteo: dos puestos fijos de carga todos los días
+    pg.click('[data-dia="REG"]'); pg.wait_for_timeout(400)
+    pg.click('#bAddCarga'); pg.wait_for_timeout(200); pg.click('#bAddCarga'); pg.wait_for_timeout(300)
     pg.click('[data-dia="PROG"]'); pg.wait_for_timeout(500)
+    REQ = V("()=>{const c=__prog.datosCobertura().porDia,o={};for(const i of Object.keys(c))o[i]=(c[i].CARGA||{}).req;return o}")
+    print('carga requerida por día (del sorteo):', sorted(set(REQ.values()), key=str))
     pg.click('#bDescAuto'); pg.wait_for_timeout(300); pg.click('#dlgPie button.prim'); pg.wait_for_timeout(1500)
     print('resultado:', ' '.join(pg.locator('#dlgCuerpo').inner_text().split())[:600])
     pg.click('#dlgPie button.prim'); pg.wait_for_timeout(300)
@@ -66,7 +69,7 @@ with sync_playwright() as p:
         if DOW[iso] == 2: assert F['am'][cols.index(iso)] in 'dD', iso
     for iso in mes:
         n = sum(1 for k in ['c0', 'c1', 'c2', 'c3', 'am'] if F[k][cols.index(iso)] in 'dD')
-        cap = {1: 1, 2: 1, 3: 0, 4: 0, 5: 0, 6: 2, 0: 2}[DOW[iso]]
+        cap = 5 - (REQ.get(iso) or 0) if DOW[iso] not in (3, 4) else 0      # carga nunca descansa miércoles ni jueves
         assert n <= cap or any(f'{k}|{iso}' in avisos for k in ['c0', 'c1', 'c2', 'c3', 'am']), (iso, n, cap)
     # 5. sin descanso la semana anterior: c3 descansa el día 1 (domingo: carga sí puede) y a7 (agente) el lunes 2
     print('  c3 día 1:', F['c3'][7], '| a7 días 1-2:', F['a7'][7:9])
