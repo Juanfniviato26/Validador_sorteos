@@ -141,24 +141,62 @@ setInterval(() => {
 
 /* ---------------- interpretar ---------------- */
 const ETIQUETAS_OP = /^(PER|PERC|CARGA|RELEVO|TERNA|DESCANSO|ALMUERZO|BREAK)\b/;
-const normNombre = s => SC.up(s || "").replace(/\([^)]*\)\s*$/, "").replace(/[^A-ZÑ ]/g, " ").replace(/\s+/g, " ").trim();
-// Busca a la persona por nombre: igual, mismas palabras, o parecida (2 palabras o más en común → sugerencia).
+// Nombre normalizado: mayúsculas, sin tildes (la Ñ se conserva), sin el estado entre paréntesis ni signos.
+const normNombre = s => SC.up(s || "").replace(/\([^)]*\)\s*$/, "").replace(/Ñ/g, "\u0001").normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+  .replace(/\u0001/g, "Ñ").replace(/[^A-ZÑ ]/g, " ").replace(/\s+/g, " ").trim();
+// Distancia de edición (para "JENNIFER" ≈ "JENIFER").
+function distEdicion(a, b) {
+  if (Math.abs(a.length - b.length) > 2) return 9;
+  const d = Array.from({ length: a.length + 1 }, (_, i) => [i]);
+  for (let j = 1; j <= b.length; j++) d[0][j] = j;
+  for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+  return d[a.length][b.length];
+}
+// Una palabra escrita corresponde a una del nombre completo: igual, una letra de diferencia (palabras de 5+ letras) o una inicial.
+const palabraIgual = (w, x) => w === x || (w.length >= 5 && x.length >= 5 && distEdicion(w, x) <= 1) || (w.length === 1 && x.startsWith(w));
+// ¿Todas las palabras escritas están en el nombre completo (cada una en una palabra distinta)?
+function contenidoEn(ws, xs) {
+  const usadas = new Set();
+  return ws.every(w => { const i = xs.findIndex((x, k) => !usadas.has(k) && palabraIgual(w, x)); if (i < 0) return false; usadas.add(i); return true; });
+}
+// Lo que decidió la persona sobre un nombre escrito corto: { "<NOMBRE ESCRITO>": id de la persona | "-" (no es nadie) }.
+const aliasBase = () => ((APP.reglas.aliasNombres ||= {})[SC.up(unidad())] ||= {});
+function decidirNombre(escrito, pid) {
+  const k = normNombre(escrito); if (!k) return;
+  aliasBase()[k] = pid || "-";
+  guardarReglas(); cacheOper = {}; render();
+  toast(pid ? `Listo: "${escrito}" es ${(personas().find(p => p.id === pid) || {}).nombre || ""}. Se recuerda para los demás días.` : `Listo: no se vuelve a preguntar por "${escrito}".`);
+}
+// Busca a la persona por el nombre escrito en la copia:
+// 1) lo que ya decidiste (Aceptar / Rechazar); 2) igual; 3) nombre corto: todas sus palabras (2 o más) están en el
+//    nombre de UNA sola persona, aceptando una letra de diferencia o una inicial → se toma solo (auto);
+// 4) parecido (2+ palabras en común, o una sola palabra que solo está en una persona) → sugerencia para Aceptar / Rechazar.
 function buscarPersonaOp(nombre) {
   const n = normNombre(nombre); if (!n || n === "SIN ASIGNAR") return { vacio: true };
   const ps = personas(); if (!ps.length) return { sinPersonal: true };
-  const w = new Set(n.split(" "));
-  let mejor = null, comunMax = 0;
-  for (const p of ps) {
-    const pn = normNombre(p.nombre); if (!pn) continue;
-    if (pn === n) return { p };
-    const pw = pn.split(" "), comun = pw.filter(x => w.has(x)).length;
-    if (comun === w.size && comun === pw.length) return { p };
-    if (comun > comunMax) { comunMax = comun; mejor = p; }
-  }
-  return comunMax >= 2 ? { sugerida: mejor } : { noEsta: true };
+  const dec = aliasBase()[n];
+  if (dec === "-") return { noEsta: true, rechazada: true };
+  if (dec) { const p = ps.find(x => x.id === dec); if (p) return { p, alias: true }; }
+  const ws = n.split(" "), lista = ps.map(p => ({ p, xs: normNombre(p.nombre).split(" ").filter(Boolean) })).filter(x => x.xs.length);
+  const exacto = lista.find(x => x.xs.join(" ") === n || (x.xs.length === ws.length && contenidoEn(ws, x.xs) && ws.every(w => x.xs.includes(w))));
+  if (exacto) return { p: exacto.p };
+  const cont = lista.filter(x => contenidoEn(ws, x.xs));
+  if (ws.length >= 2 && cont.length === 1) return { p: cont[0].p, auto: true };
+  if (ws.length === 1 && cont.length === 1) return { sugerida: cont[0].p };
+  if (cont.length > 1) return { sugerida: cont[0].p, varias: cont.length };
+  let mejor = null, max = 0;
+  for (const x of lista) { const c = ws.filter(w => x.xs.some(y => palabraIgual(w, y))).length; if (c > max) { max = c; mejor = x.p; } }
+  return max >= 2 ? { sugerida: mejor } : { noEsta: true };
 }
 // Un día de la copia, interpretado: piezas por fila, conteo por vuelo y cuadrito, y lo que hay que revisar.
+// La lectura guardada vale mientras no cambie la copia, el personal, los nombres decididos, las novedades o los tránsitos.
+function firmaOper() {
+  const o = APP.rec.operacion || {};
+  return [o.sorteo && o.sorteo.leido, o.prog && o.prog.leido, personas().length, JSON.stringify(aliasBase()).length, (APP.rec.novedades || []).length, Object.keys(APP.rec.transitos || {}).length, APP.rec.mes].join("|");
+}
+function cacheVigente() { const f = firmaOper(); if (cacheOper.__firma !== f) cacheOper = { __firma: f }; }
 function interpretarDia(d) {
+  cacheVigente();
   const k = "d" + d; if (cacheOper[k]) return cacheOper[k];
   const op = opRec().sorteo, filasOp = op && op.dias && op.dias[d];
   if (!filasOp) return null;
@@ -174,8 +212,8 @@ function interpretarDia(d) {
     if (f.horario && !h.valido && !h.estado) rev.push(`El horario "${f.horario}" no se entiende.`);
     else if (h.valido && !ant && !/\d\s*A\s*\d/.test(horTxt)) rev.push(`El horario "${f.horario}" no tiene la A entre las horas.`);
     const per = ant ? { vacio: true } : buscarPersonaOp(f.nombre);
-    if (per.sugerida) rev.push(`"${f.nombre}" no está así en el personal. ¿Es ${per.sugerida.nombre}?`);
-    else if (per.noEsta) rev.push(`"${f.nombre}" no está en el personal de ${nombreUnidad(APP.rec.clave)}.`);
+    if (per.sugerida) rev.push({ txt: `"${f.nombre}" no está así en el personal. ¿Es ${per.sugerida.nombre}?${per.varias ? ` (hay ${per.varias} parecidas)` : ""}`, escrito: f.nombre, pid: per.sugerida.id });
+    else if (per.noEsta && !per.rechazada) rev.push({ txt: `"${f.nombre}" no está en el personal de ${nombreUnidad(APP.rec.clave)}.`, escrito: f.nombre, ignorar: true });
     const piezas = [], fueraV = new Set(), raros = new Set(), noManning = new Set();
     for (const [sk, txt] of Object.entries(f.celdas)) {
       const s = +sk;
@@ -197,8 +235,8 @@ function interpretarDia(d) {
     raros.forEach(t => rev.push(`"${t}" no se reconoce como vuelo ni como función.`));
     fueraV.forEach(c => rev.push(`Tiene el ${c} fuera de su horario (${f.horario}).`));
     const nombreFila = ant ? "Fila del día anterior" : (f.nombre ? `Fila ${f.consec || i + 1} (${f.nombre})` : `Fila ${f.consec || i + 1}`);
-    rev.forEach(t => revisar.push({ fila: i, quien: nombreFila, txt: t }));
-    filas.push(Object.assign({}, f, { ant, h, per, piezas, rev }));
+    rev.forEach(t => revisar.push(typeof t === "string" ? { fila: i, quien: nombreFila, txt: t } : Object.assign({ fila: i, quien: nombreFila }, t)));
+    filas.push(Object.assign({}, f, { ant, h, per, piezas, rev: rev.map(t => (typeof t === "string" ? t : t.txt)) }));
   });
   // novedades y tránsitos que la copia de la base todavía no tiene: el vuelo aparece fuera de su ventana actual
   const desfase = [];
@@ -223,6 +261,7 @@ function diasConCambios() {
 }
 // Programación de la operación: filas con su persona y lo que hay que revisar en cada celda.
 function opProgPersonas() {
+  cacheVigente();
   if (cacheOper.prog) return cacheOper.prog;
   const op = opRec().prog; if (!op || !op.filas) return null;
   const ps = personas(), P = palabrasProg();
@@ -245,8 +284,8 @@ function opProgPersonas() {
       }
       celdas[iso] = { t, tipo, rev, ti: tipo === "turno" ? tiempos(t) : null };
     }
-    const rev = b.sugerida ? `"${f.nombre}" no está así en el personal. ¿Es ${b.sugerida.nombre}?` : b.noEsta ? `"${f.nombre}" no está en el personal.` : "";
-    return Object.assign({}, f, { p: b.p || null, sugerida: b.sugerida || null, rev, celdas });
+    const rev = b.sugerida ? `"${f.nombre}" no está así en el personal. ¿Es ${b.sugerida.nombre}?` : b.noEsta && !b.rechazada ? `"${f.nombre}" no está en el personal.` : "";
+    return Object.assign({}, f, { p: b.p || null, auto: !!(b.auto || b.alias), sugerida: b.sugerida || null, rev, celdas });
   });
   return (cacheOper.prog = { filas, cols: op.cols || [] });
 }
@@ -347,7 +386,7 @@ function htmlTableroOperacion(d, I) {
     const revNom = f.per && (f.per.sugerida || f.per.noEsta), revHor = f.rev.some(t => t.startsWith("El horario"));
     filas += `<div class="fila ${f.ant ? "anterior" : ""} ${f.rev.length ? "op-con-rev" : ""}" data-r="${r}" data-opfila="${r}"><div class="izq">
       <span class="n num">${r + 1}</span>
-      ${conNombres ? `<span class="quien ${sinA ? "sin-asig" : ""}" title="${esc(nom || (f.ant ? "Turno del día anterior" : "Sin nombre en la copia"))}">${revNom ? REV_HTML : ""}${esc(sinA && !nom ? "SIN ASIGNAR" : nom)}</span>` : ""}
+      ${conNombres ? `<span class="quien ${sinA ? "sin-asig" : ""}" title="${esc((nom || (f.ant ? "Turno del día anterior" : "Sin nombre en la copia")) + (f.per && f.per.p && SC.up(f.per.p.nombre) !== SC.up(nom) ? `\nSe tomó como ${f.per.p.nombre}` : ""))}">${revNom ? REV_HTML : ""}${esc(sinA && !nom ? "SIN ASIGNAR" : nom)}</span>` : ""}
       <select disabled title="Consecutivo (tal cual)"><option>${esc(f.consec || "")}</option></select>
       <input class="est" value="" disabled title="Estado">
       <input class="hor ${revHor ? "kerr" : sinA ? "sin-asig" : ""}" value="${esc(f.horario || "")}" disabled title="${esc(f.horario || "")}">${revHor ? REV_HTML : ""}</div>
@@ -376,7 +415,7 @@ function htmlBurbujaOper(I) {
   return `<div class="burbujas"><button class="burbuja-res ${n ? "" : "ok"}" id="bOpNov" title="Lo que el escáner no entiende y las novedades que la base aún no aplica">${n ? `Novedades de la operación · ${n}` : "Operación · todo claro"}</button></div>`;
 }
 function htmlPanelOper(I) {
-  const rev = I.revisar.map(x => `<div class="pr-item" data-opir="${x.fila}">${REV_HTML}<b>${esc(x.quien)}</b><span>${esc(x.txt)}</span></div>`).join("") || `<div class="pr-vacio">Nada para revisar: todo lo de la copia se entiende.</div>`;
+  const rev = I.revisar.map(x => `<div class="pr-item" data-opir="${x.fila}">${REV_HTML}<b>${esc(x.quien)}</b><span>${esc(x.txt)}</span>${x.pid ? botonesNombre(x.escrito, x.pid) : x.ignorar ? botonIgnorar(x.escrito) : ""}</div>`).join("") || `<div class="pr-vacio">Nada para revisar: todo lo de la copia se entiende.</div>`;
   const des = I.desfase.map(x => `<div class="pr-item" data-opfid="${esc(x.v.id)}"><b>${esc(x.v.codigo)}</b><span>${esc(x.que)}: en la copia sigue con el horario anterior en ${x.filas.length === 1 ? "la fila" : "las filas"} ${esc(x.filas.join(", "))}</span></div>`).join("") || `<div class="pr-vacio">La copia ya tiene todas las novedades y tránsitos de este día.</div>`;
   return `<div class="panel-res" id="panelOper"><div class="pg-cab"><b>Novedades de la operación</b><button class="btn claro" id="bOpNovX" title="Cerrar">×</button></div>
     <div class="pr-cuerpo">
@@ -384,6 +423,13 @@ function htmlPanelOper(I) {
       <h4>Novedades y tránsitos que la base aún no aplica <small>${I.desfase.length} · en Proyección la app mueve los vuelos; aquí solo avisa</small></h4>${des}
       <p class="sub" style="margin:12px 0 0">Clic en una línea para ir a esa fila del sorteo.</p>
     </div></div>`;
+}
+// Aceptar / Rechazar una sugerencia de nombre (se recuerda por base para todos los días y meses).
+const botonesNombre = (escrito, pid) => `<span class="op-sino"><button class="btn claro mini" data-nomsi="${esc(escrito)}" data-pid="${esc(pid)}">Sí, es</button><button class="btn claro mini" data-nomno="${esc(escrito)}">No</button></span>`;
+const botonIgnorar = escrito => `<span class="op-sino"><button class="btn claro mini" data-nomno="${esc(escrito)}" title="Por ejemplo, personal de apoyo que no está en la lista. No se vuelve a preguntar.">No preguntar más</button></span>`;
+function bindBotonesNombre(raiz) {
+  raiz.querySelectorAll("[data-nomsi]").forEach(b => b.onclick = e => { e.stopPropagation(); decidirNombre(b.dataset.nomsi, b.dataset.pid); });
+  raiz.querySelectorAll("[data-nomno]").forEach(b => b.onclick = e => { e.stopPropagation(); decidirNombre(b.dataset.nomno, null); });
 }
 function irAFilaOper(r) {
   const f = document.querySelector(`#tablero .fila[data-opfila="${r}"]`);
@@ -405,6 +451,7 @@ function renderDiaOperacion(main, d, titulo) {
   $("#bOpNov").onclick = () => { APP.verOpNov = !APP.verOpNov; render(); };
   const x = $("#bOpNovX"); if (x) x.onclick = () => { APP.verOpNov = false; render(); };
   main.querySelectorAll("[data-opir]").forEach(e => e.onclick = () => irAFilaOper(e.dataset.opir));
+  bindBotonesNombre(main);
   main.querySelectorAll("[data-opfid]").forEach(e => e.onclick = () => { APP.marcado = e.dataset.opfid; render(); setTimeout(() => irAPieza(e.dataset.opfid), 40); });
   $("#tVuelosOp").onclick = e => { const tr = e.target.closest("tr[data-fid]"); if (!tr) return; APP.marcado = APP.marcado === tr.dataset.fid ? null : tr.dataset.fid; render(); if (APP.marcado) setTimeout(() => irAPieza(APP.marcado), 40); };
 }
@@ -440,6 +487,33 @@ function renderProgOperacion(main) {
   const X = opProgPersonas();
   const cab = `${avisoHist()}<div class="cab-dia"><h2>Programación de ${esc(nombreMes(APP.rec.mes))}</h2><span class="sub">Operación: espejo de la copia que edita la base (solo lectura)${X ? ` · hoja ${esc(opRec().prog.hoja || "")} · ${X.filas.length} personas` : ""}</span></div>${htmlBarraOper("prog")}`;
   if (!X) { main.innerHTML = `${cab}<div class="panel" style="padding:16px"><p>Todavía no hay una copia de la programación de la base enlazada.</p><button class="btn prim" data-copias="1">Copias de la operación</button></div>`; bindBarraOper(); return; }
-  main.innerHTML = `${cab}${LEYENDA_OPER}${htmlGridProgOper(X, "oper")}`;
-  bindBarraOper();
+  main.innerHTML = `${cab}${LEYENDA_OPER}${htmlGridProgOper(X, "oper")}${htmlBurbujaProgOper(X)}`;
+  bindBarraOper(); bindBurbujaProgOper(main);
+}
+// Burbuja de la programación de la operación: nombres por confirmar (Sí / No) y celdas que no se entienden.
+function revisarProg(X) {
+  const out = [];
+  X.filas.forEach((f, i) => {
+    if (f.rev) out.push({ fila: i, quien: f.nombre, txt: f.rev, escrito: f.nombre, pid: f.sugerida ? f.sugerida.id : "", ignorar: !f.sugerida && !f.p });
+    for (const [iso, c] of Object.entries(f.celdas)) if (c.rev && enMes(iso)) out.push({ fila: i, quien: `${f.nombre} · ${+iso.slice(8)}/${+iso.slice(5, 7)}`, txt: c.rev, iso });
+  });
+  return out;
+}
+function htmlBurbujaProgOper(X) {
+  const R = revisarProg(X), n = R.length;
+  const items = R.map(x => `<div class="pr-item" data-opirp="${x.fila}"${x.iso ? ` data-iso="${x.iso}"` : ""}>${REV_HTML}<b>${esc(x.quien)}</b><span>${esc(x.txt)}</span>${x.pid ? botonesNombre(x.escrito, x.pid) : x.ignorar ? botonIgnorar(x.escrito) : ""}</div>`).join("") || `<div class="pr-vacio">Nada para revisar: todo lo de la copia se entiende.</div>`;
+  return `<div class="burbujas"><button class="burbuja-res ${n ? "" : "ok"}" id="bOpNovP">${n ? `Novedades de la operación · ${n}` : "Operación · todo claro"}</button></div>
+    ${APP.verOpNov ? `<div class="panel-res" id="panelOperP"><div class="pg-cab"><b>Novedades de la operación · programación</b><button class="btn claro" id="bOpNovPX" title="Cerrar">×</button></div>
+      <div class="pr-cuerpo"><h4>Para revisar <small>${n} · nombres por confirmar y celdas que no se entienden</small></h4>${items}
+      <p class="sub" style="margin:12px 0 0">"Sí, es" y "No" se recuerdan para los demás días y meses de la base. Clic en una línea para ir a esa persona.</p></div></div>` : ""}`;
+}
+function bindBurbujaProgOper(main) {
+  const b = $("#bOpNovP"); if (b) b.onclick = () => { APP.verOpNov = !APP.verOpNov; render(); };
+  const x = $("#bOpNovPX"); if (x) x.onclick = () => { APP.verOpNov = false; render(); };
+  bindBotonesNombre(main);
+  main.querySelectorAll("[data-opirp]").forEach(e => e.onclick = () => {
+    const tr = document.querySelectorAll("#gridP tbody:first-of-type tr")[+e.dataset.opirp]; if (!tr) return;
+    const c = e.dataset.iso ? tr.querySelector(`td[data-iso="${e.dataset.iso}"]`) : tr;
+    (c || tr).scrollIntoView({ block: "center", inline: "center", behavior: "smooth" }); (c || tr).classList.remove("destello"); void (c || tr).offsetWidth; (c || tr).classList.add("destello");
+  });
 }

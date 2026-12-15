@@ -170,8 +170,8 @@ function renderProgComparar(main) {
   <div class="panel" style="margin-top:12px"><h3>Horas por semana <span>operación / proyección · lunes a domingo · ▲ pasa el tope (las semanas partidas se cuentan por días)</span></h3>
     <div class="desliza" style="max-height:none"><table class="t-cmp"><thead><tr><th>Persona</th>${thS}</tr></thead><tbody>${filasS}</tbody></table></div>
     ${R.faltan.length ? `<p class="nota" style="margin:8px 12px">No están en la copia de la base: ${esc(R.faltan.join(", "))}.</p>` : ""}</div>
-  <p><button class="btn claro" id="bExcelCmp">Descargar comparación del mes (Excel)</button></p>`;
-  bindBarraOper();
+  <p><button class="btn claro" id="bExcelCmp">Descargar comparación del mes (Excel)</button></p>${htmlBurbujaProgOper(X)}`;
+  bindBarraOper(); bindBurbujaProgOper(main);
   $("#bExcelCmp").onclick = excelComparacion;
 }
 
