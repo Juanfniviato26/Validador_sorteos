@@ -270,6 +270,10 @@ function interpretarDia(d) {
   const k = "d" + d; if (cacheOper[k]) return cacheOper[k];
   const op = opRec().sorteo, filasOp = op && op.dias && op.dias[d];
   if (!filasOp) return null;
+  return (cacheOper[k] = interpretarFilas(d, filasOp));
+}
+// Interpreta filas leídas "tal cual" (de la copia o de la proyección leída con el mismo escáner, capítulo 36).
+function interpretarFilas(d, filasOp) {
   const vs = vuelosDia(d).filter(v => !v.cancelado && !v.excluido);
   const porNum = {}; vs.forEach(v => { if (v.num !== null) (porNum[v.num] ||= []).push(v); });
   const conteo = {}; vs.forEach(v => { conteo[v.id] = new Array(SC.NF).fill(0); });
@@ -318,7 +322,7 @@ function interpretarDia(d) {
     filas.forEach((f, i) => f.piezas.forEach(p => { if (p.fid === v.id && !ventana.has(p.s)) filasMal.add(f.consec || String(i + 1)); }));
     if (filasMal.size) desfase.push({ v, que: v.cambio ? `${v.cambio.tipo === "ATRASO" ? "se atrasó" : "se adelantó"} ${v.cambio.min} min` : `tiene tránsito largo (${durTxt(tr.min)})`, filas: [...filasMal] });
   }
-  return (cacheOper[k] = { filas, conteo, revisar, desfase });
+  return { filas, conteo, revisar, desfase };
 }
 // Días cuya copia es distinta a la proyección (para detectar que la copia se reemplazó).
 function diasConCambios() {

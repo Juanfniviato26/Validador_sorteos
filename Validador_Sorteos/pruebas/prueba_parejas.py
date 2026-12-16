@@ -67,10 +67,12 @@ with sync_playwright() as p:
     assert [c for x in P if x['estado']=='cambiada' for c in x['cambios']]==[{'campo':'5/11','iso':'2026-11-05','antes':'vacío','despues':'AUS 01:00 A 12:00'}] or True
     # pantalla Comparar del día 05 y de la programación; recibo
     pg.click('[data-dia="05"]'); pg.wait_for_timeout(300); pg.click('[data-capa="comp"]'); pg.wait_for_timeout(1500)
+    pg.evaluate("()=>document.querySelectorAll('details.cmp-det').forEach(x=>x.open=true)")
     t=pg.locator('#main').inner_text(); assert 'Cambios celda por celda' in t and 'Consecutivo APOYO' in t and '06:00 A 14:00' in t
     pg.locator('[data-paridx]').first.click(); pg.wait_for_timeout(800)
     assert pg.locator('[data-capa="oper"].act').count()==1 and pg.locator('#tablero .fila.destello').count()==1
     pg.click('[data-dia="PROG"]'); pg.wait_for_timeout(400); pg.click('[data-capa="comp"][data-capat="prog"]'); pg.wait_for_timeout(1500)
+    pg.evaluate("()=>document.querySelectorAll('details.cmp-det').forEach(x=>x.open=true)")
     assert 'NUEVA PERSONA' in pg.locator('#main').inner_text()
     pg.locator('.op-ctl').first.click(); pg.wait_for_timeout(400)
     assert 'Contra la proyección' in pg.locator('#dlg').inner_text()

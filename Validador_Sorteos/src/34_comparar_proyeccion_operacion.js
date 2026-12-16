@@ -142,8 +142,10 @@ function renderDiaComparar(main, d, titulo) {
   const n = k => R.vuelos.filter(x => x.res === k).length, nIg = R.vuelos.filter(x => x.igual).length;
   const nP = k => R.personas.filter(x => x.tipo === k).length;
   const kp = (t, v, s, cl) => `<div class="cmp-kp"><span>${t}</span><b class="${cl || ""}">${v}</b><small>${s}</small></div>`;
+  const QP = quienesProy(d);                                   // capítulo 37: quiénes lo tenían en la proyección
+  const quienTxt = x => QP ? `<span class="sub">Proyección:</span> ${esc((QP[x.v.id] || ["nadie"]).join(", "))}<br><span class="sub">Operación:</span> ${esc(x.quien.join(", ") || "nadie")}` : esc(x.quien.join(", "));
   const filasV = R.vuelos.filter(x => x.res !== "completo" || !x.igual).sort((a, b) => ({ menos: 0, mas: 1, completo: 2 }[a.res] - { menos: 0, mas: 1, completo: 2 }[b.res])).map(x =>
-    `<tr data-rfid="${esc(x.v.id)}"><th scope="row">${esc(x.v.codigo)}</th><td>${esc(x.v.etdTxt)}</td><td class="num">${x.req}</td><td>${chipC(x.res)}${x.igual ? "" : ` <small class="sub">distinto a la proyección</small>`}</td><td>${esc(x.det)}</td><td class="sub">${esc(x.quien.join(", "))}</td></tr>`).join("");
+    `<tr data-rfid="${esc(x.v.id)}"><th scope="row">${esc(x.v.codigo)}</th><td>${esc(x.v.etdTxt)}</td><td class="num">${x.req}</td><td>${chipC(x.res)}${x.igual ? "" : ` <small class="sub">distinto a la proyección</small>`}</td><td>${esc(x.det)}</td><td>${quienTxt(x)}</td></tr>`).join("");
   const iguales = R.vuelos.filter(x => x.res === "completo" && x.igual).map(x => x.v.codigo);
   const filasF = R.fuera.map(x => `<tr><th scope="row">${esc(String(x.num))}</th><td>—</td><td class="num">0</td><td>${chipC("rev", "No está en el manning")}</td><td></td><td class="sub">${esc([...x.filas].join(", "))}</td></tr>`).join("");
   const filasP = R.personas.map(x => `<tr><th scope="row">${esc(x.nombre)}</th><td class="sub">${esc(x.proy)}</td><td>${esc(x.oper)}</td><td>${chipC(x.tipo === "aus" ? "aus" : x.tipo, x.que)}</td><td class="sub">${esc(x.cubre)}</td></tr>`).join("");
@@ -153,16 +155,18 @@ function renderDiaComparar(main, d, titulo) {
     <div class="panel"><h3>Vuelos <span>${R.vuelos.length} del manning${R.fuera.length ? ` y ${R.fuera.length} por fuera` : ""}</span></h3><div class="cmp-kg">${kp("Iguales a la proyección", nIg, "cada cuadrito igual", "bien")}${kp("Con posiciones de menos", n("menos"), "contra lo que pide el manning", "malo")}${kp("Con posiciones de más", n("mas"), "o fuera de su horario", "mas")}${kp("Fuera del manning", R.fuera.length, "vuelos que no están", "rev")}</div></div>
     <div class="panel"><h3>Personas <span>${R.conNombres ? "según los nombres" : "la proyección no tiene nombres: se compara por fila"}</span></h3><div class="cmp-kg">${kp("Ausentes", nP("aus"), "en la proyección y no en la operación", "malo")}${kp("Horario cambiado", nP("camb"), "estirado, acortado o de turno", "camb")}${kp("Otra función en vuelos", nP("func"), "carga, percnota u OJT", "func")}${kp("Apoyo", nP("apoyo"), "no estaban en la proyección", "mas")}</div></div>
   </div>
+  ${htmlContadoDia(d)}
   <div class="panel"><h3>Por vuelo <span>cuadrito por cuadrito: lo que pide el manning contra lo que se cubrió en la operación (sin OJT)</span></h3>
     <div class="desliza" style="max-height:none"><table class="t-cmp"><thead><tr><th>Vuelo</th><th>ETD</th><th>Pide</th><th>Resultado</th><th>Detalle</th><th>Lo cubrieron</th></tr></thead><tbody>${filasV}${filasF}</tbody></table></div>
     ${iguales.length ? `<p class="nota" style="margin:8px 12px">${chipC("completo", "Iguales")} ${esc(iguales.join(" · "))}</p>` : ""}</div>
-  <div class="panel"><h3>Por persona <span>solo las que cambiaron; las demás hicieron su turno proyectado</span></h3>
+  <details class="cmp-det"><summary>Tabla por persona</summary><div class="panel"><h3>Por persona <span>solo las que cambiaron; las demás hicieron su turno proyectado</span></h3>
     <div class="desliza" style="max-height:none"><table class="t-cmp"><thead><tr><th>Persona</th><th>Proyección</th><th>Operación</th><th>Qué pasó</th><th>Cubrió</th></tr></thead><tbody>${filasP || filasFila || `<tr><td colspan="5" class="sub">Nadie cambió.</td></tr>`}</tbody></table></div></div>
-  ${htmlCambiosCelda("sorteo", d)}
+  </details>
+  <details class="cmp-det"><summary>Cambios celda por celda</summary>${htmlCambiosCelda("sorteo", d)}</details>
   <p><button class="btn claro" id="bExcelCmp">Descargar comparación del mes (Excel)</button></p>`;
   bindBarraOper();
   main.querySelectorAll("[data-rfid]").forEach(tr => tr.onclick = () => { APP.capa = "proy"; irAVuelo(d, tr.dataset.rfid); });
-  bindCambiosCelda(main, "sorteo");
+  bindCambiosCelda(main, "sorteo"); bindContado(main, "sorteo");
   $("#bExcelCmp").onclick = excelComparacion;
 }
 function renderProgComparar(main) {
@@ -175,14 +179,15 @@ function renderProgComparar(main) {
   const filasS = R.filas.map(f => `<tr><th scope="row">${esc(f.nombre)}</th>${f.semanas.map(s => `<td class="num ${s.sobre ? "malo" : ""}" title="Proyección ${s.hp.toFixed(1)} h · operación ${s.ho.toFixed(1)} h">${s.ho.toFixed(1)}${s.sobre ? " ▲" : ""}<small class="sub"> / ${s.hp.toFixed(1)}</small></td>`).join("")}</tr>`).join("");
   main.innerHTML = `${cab}
   <div class="cmp-kg" style="padding:0;margin-bottom:12px"><div class="cmp-kp"><span>Pasan el tope alguna semana</span><b class="malo">${sobre}</b><small>personas</small></div><div class="cmp-kp"><span>Celdas cambiadas</span><b class="camb">${camb}</b><small>en el mes</small></div><div class="cmp-kp"><span>Ausencias</span><b class="malo">${aus}</b><small>se leen del texto (AUS, INC, VAC…)</small></div><div class="cmp-kp"><span>Para revisar</span><b class="rev">${rev}</b><small>celdas que no se entienden</small></div></div>
+  ${htmlContadoProg()}
   ${LEYENDA_OPER.replace("</div>", `<span class="pc op-cambia"><s class="op-proy">proyección</s>operación</span></div>`)}
   ${htmlGridProgOper(X, "comp")}
   <div class="panel" style="margin-top:12px"><h3>Horas por semana <span>operación / proyección · lunes a domingo · ▲ pasa el tope (las semanas partidas se cuentan por días)</span></h3>
     <div class="desliza" style="max-height:none"><table class="t-cmp"><thead><tr><th>Persona</th>${thS}</tr></thead><tbody>${filasS}</tbody></table></div>
     ${R.faltan.length ? `<p class="nota" style="margin:8px 12px">No están en la copia de la base: ${esc(R.faltan.join(", "))}.</p>` : ""}</div>
-  ${htmlCambiosCelda("prog")}
+  <details class="cmp-det"><summary>Cambios celda por celda</summary>${htmlCambiosCelda("prog")}</details>
   <p><button class="btn claro" id="bExcelCmp">Descargar comparación del mes (Excel)</button></p>${htmlBurbujaProgOper(X)}`;
-  bindBarraOper(); bindBurbujaProgOper(main); bindCambiosCelda(main, "prog");
+  bindBarraOper(); bindBurbujaProgOper(main); bindCambiosCelda(main, "prog"); bindContado(main, "prog");
   $("#bExcelCmp").onclick = excelComparacion;
 }
 
@@ -209,6 +214,7 @@ async function excelComparacion() {
     P.filas.forEach(f => f.semanas.forEach((s, i) => ws.addRow([f.nombre, s.ini, P.sem[i].dias.length, Math.round(s.hp * 100) / 100, Math.round(s.ho * 100) / 100, s.tope, s.sobre ? "Sí" : "", i === 0 ? f.cambios : ""])));
   }
   const hayParejas = await hojaCambiosCelda(wb, hoja);                       // capítulo 36
+  if (hayParejas) hojaContado(wb, hoja);                                      // capítulo 37
   if (wv.rowCount < 2 && !P && !hayParejas) { toast("Todavía no hay copia de la base leída para comparar."); return; }
   const buf = await wb.xlsx.writeBuffer();
   entregar(buf, `COMPARACION_PROY_OPER_${SC.up(APP.rec.base)}_${APP.rec.mes}.xlsx`, APP.rec.base, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
