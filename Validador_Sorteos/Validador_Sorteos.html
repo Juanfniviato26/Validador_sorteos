@@ -532,6 +532,11 @@ tr.v-dorado td{background:#f7e7a6}
 .op-cards{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .op-card{border:1px solid #d9dde3;border-radius:6px;padding:12px;display:flex;flex-direction:column;gap:8px}
 .op-card input{font:inherit;padding:6px 8px;border:1px solid #cfd5dd;border-radius:4px}
+.op-ctl{font:inherit;font-size:12px;font-weight:600;border-radius:12px;padding:3px 10px;cursor:pointer;border:1px solid transparent}
+.op-ctl.ok{background:#e7f4e4;color:#1d5b17;border-color:#b9dcb1}.op-ctl.aviso{background:#fff5d6;color:#6b4e00;border-color:#ecd27a}.op-ctl.error{background:#fde2e1;color:#9b1c1c;border-color:#f0aaa6}
+.op-ctl-caja{border-radius:6px;padding:8px 10px;font-size:12.5px}.op-ctl-caja.ok{background:#f1f8ef}.op-ctl-caja.aviso{background:#fffaeb}.op-ctl-caja.error{background:#fdf0ef}
+.op-recibo{margin:6px 0 0;padding-left:18px;display:flex;flex-direction:column;gap:3px}
+.op-recibo li.ok::marker{content:"✓  ";color:#2e7d4f}.op-recibo li.aviso::marker{content:"!  ";color:#a87a00;font-weight:700}.op-recibo li.error{color:#9b1c1c}.op-recibo li.error::marker{content:"✖  ";color:#9b1c1c}.op-recibo li.sub{color:var(--suave)}
 .prog td.op-cambia,.leyenda-p .op-cambia{background:#fff3d6;box-shadow:inset 0 0 0 2px #e0a800}.op-proy{display:block;color:#9a8a6a;font-size:10px;font-weight:400}
 .cmp-kps{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px}
 .cmp-kg{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:8px 12px}
@@ -7833,7 +7838,7 @@ addEventListener("beforeunload", guardarYa);
 window.__APP = APP;            // para pruebas
 window.__prog = { calcularDescansos, cfgDescansos, guardarCfgDescansos, tiposDe, restriccionesTodas, violaRestr, editarRestriccion, datosCobertura, palabrasProg, leerCurso, libroProg, modeloOptimo, ubicarOptimo, esPercP, validarProg, ubicarPersonas, personas, celda, ponerCelda, infoCelda, columnasProg, tiempos, noCumple, evaluar, requisitos, importarProgExcel, grupoATipos, habilitacionesACursos, importarPersonal, exportarPersonal, codigoBase };
 window.__comp = { LECTORES, calcularTransitos, compararNovedad, leerLibro };
-window.__acciones = { libroSorteo, exportar, autoExcel, guardarNovedadesMes, fechaCopa, ajustarPosicion, limpiarAjustes, tarjetaVuelo, posEnSorteo, hojaDia, turnoSinPersona, irAFicha, marcarAvance, ampliarHorario, fijosBase, editorGrupos, gruposBase, porqueTurno, grupoATipos, juntarPartidos, tramoDe, modeloAuto, modeloColumnas, cadenasDeColumnas, turnosCfg, cadenasDeSolucion, costoCadenas, entradaTurno, leerHorario: SC.leerHorario, resolverHighs, ubicarVuelosDia, piezasAuto, puedeSeguir, generarDesdeArchivo, unidadesGen, libroManning, cargarManning, importarSorteo, exportar, exportarBases, congelar, abrirRegistro, cambio, diaDe, val, aplicarFijos, resolverChoques, choquesDia, cruceMaximo, datosResumen, get OPER() { return OPER; }, leerCopia, interpretarDia, opProgPersonas, compararDia, compararProg, buscarPersonaOp, decidirNombre, CARPETA };
+window.__acciones = { libroSorteo, exportar, autoExcel, guardarNovedadesMes, fechaCopa, ajustarPosicion, limpiarAjustes, tarjetaVuelo, posEnSorteo, hojaDia, turnoSinPersona, irAFicha, marcarAvance, ampliarHorario, fijosBase, editorGrupos, gruposBase, porqueTurno, grupoATipos, juntarPartidos, tramoDe, modeloAuto, modeloColumnas, cadenasDeColumnas, turnosCfg, cadenasDeSolucion, costoCadenas, entradaTurno, leerHorario: SC.leerHorario, resolverHighs, ubicarVuelosDia, piezasAuto, puedeSeguir, generarDesdeArchivo, unidadesGen, libroManning, cargarManning, importarSorteo, exportar, exportarBases, congelar, abrirRegistro, cambio, diaDe, val, aplicarFijos, resolverChoques, choquesDia, cruceMaximo, datosResumen, get OPER() { return OPER; }, leerCopia, interpretarDia, opProgPersonas, compararDia, compararProg, buscarPersonaOp, decidirNombre, reciboLectura, colLetra, CARPETA };
 
 /* ───────── 21_cobertura_y_descansos.js ───────── */
 /* ══════════════════════════════════════════════════════════════════════════
@@ -9762,51 +9767,104 @@ async function guardarOper() {
 const horaOp = iso => iso ? new Date(iso).toLocaleTimeString("es-CO", { hour: "2-digit", minute: "2-digit" }) : "";
 const textoOp = v => (v instanceof Date ? SC.hhmm(SC.aMinutos(v)) : SC.norm(SC.valorCelda(v)));
 
-/* ---------------- lectores (tal cual) ---------------- */
+/* ---------------- lectores (tal cual) con control de lectura ---------------- */
+// Cada lector devuelve también un "control": qué leyó, qué dejó por fuera y por qué. Lo que no se puede leer
+// con seguridad (columnas de horas borradas, fechas que faltan) NO se lee y queda en rojo, en vez de leerse corrido.
+function colLetra(n) { let s = ""; for (; n > 0; n = Math.floor((n - 1) / 26)) s = String.fromCharCode(65 + (n - 1) % 26) + s; return s; }
+// Hora de un encabezado de franja (00:00, 00:15…): número de Excel entre 0 y 1, hora de Excel o texto "hh:mm".
+function minutosEnc(v) {
+  if (v && typeof v === "object" && !(v instanceof Date) && v.result !== undefined) v = v.result;
+  if (v instanceof Date) return SC.aMinutos(v);
+  if (typeof v === "number") return v >= 0 && v < 1 ? Math.round(v * 1440) % 1440 : null;
+  const m = String(SC.valorCelda(v) ?? "").trim().match(/^(\d{1,2}):(\d{2})(:\d{2})?$/);
+  return m && +m[1] < 24 ? +m[1] * 60 + +m[2] : null;
+}
+const nuevoControl = () => ({ errores: [], avisos: [], ignoradas: [], filas: 0, celdas: 0 });
+
 // Libro del sorteo: hojas con nombre de número; columnas CONCECUTIVO · NOMBRE · HORARIOS · 96 franjas.
+// Las franjas se ubican por la HORA escrita en la fila 1 (no por la posición): si la base inserta una columna
+// la lectura no se corre; si falta una hora, la hoja no se lee.
 function leerSorteoOperacion(wb) {
-  const dias = {}, mes = diasDelMes();
+  const dias = {}, mapa = {}, mes = diasDelMes(), K = nuevoControl();
   for (const ws of wb.worksheets) {
     const nombre = String(ws.name).trim();
-    if (!/^\d{1,2}$/.test(nombre)) continue;
+    if (!/^\d{1,2}$/.test(nombre)) { if (SC.up(nombre) !== "RESUMEN") K.ignoradas.push({ hoja: nombre, motivo: "su nombre no es un número de día" }); continue; }
     const d = nombre.padStart(2, "0");
-    if (!mes.includes(d)) continue;
-    let hc = null;
-    ws.getRow(1).eachCell((c, i) => { if (SC.up(SC.valorCelda(c.value)) === "HORARIOS") hc = i; });
-    if (!hc) continue;
-    const filas = [];
+    if (!mes.includes(d)) { K.ignoradas.push({ hoja: nombre, motivo: `el mes no tiene día ${+d}` }); continue; }
+    if (dias[d] || K.errores.some(e => e.dia === d)) { K.ignoradas.push({ hoja: nombre, motivo: `ya se leyó otra hoja del día ${+d}` }); continue; }
+    const err = txt => K.errores.push({ dia: d, hoja: nombre, txt });
+    const f1 = ws.getRow(1); let hc = null, cCon = null, cNom = null;
+    f1.eachCell((c, i) => { if (!hc && SC.up(SC.valorCelda(c.value)) === "HORARIOS") hc = i; });
+    if (!hc) { err("no tiene la columna HORARIOS en la fila 1. La hoja no se leyó."); continue; }
+    f1.eachCell((c, i) => {
+      const u = SC.up(SC.valorCelda(c.value));
+      if (i < hc && /^CON[CS]ECUTIVO$/.test(u)) cCon = i;
+      if (i < hc && u === "NOMBRE") cNom = i;
+    });
+    if (!cCon) { err("no tiene la columna CONCECUTIVO antes de HORARIOS. La hoja no se leyó."); continue; }
+    if (cNom && cNom < cCon) cNom = null;
+    if (!cNom && hc - cCon === 2) cNom = cCon + 1;
+    if (!cNom && hc - cCon > 2) K.avisos.push({ dia: d, hoja: nombre, txt: `hay ${hc - cCon - 1} columnas entre CONCECUTIVO y HORARIOS y ninguna se llama NOMBRE: no se leyeron nombres.` });
+    // franjas por la hora del encabezado
+    const cS = new Array(SC.NF).fill(null), dup = new Set(), sinHora = [];
+    for (let c = hc + 1; c <= hc + SC.NF + 30; c++) {
+      const v = f1.getCell(c).value, m = minutosEnc(v);
+      if (m !== null && m % 15 === 0) { const s = m / 15; if (cS[s] !== null) dup.add(SC.hhmm(m)); else cS[s] = c; }
+      else sinHora.push(c);
+    }
+    const faltan = cS.map((c, s) => (c === null ? SC.hhmm(s * 15) : null)).filter(Boolean);
+    if (faltan.length) { err(`en la fila 1 faltan ${faltan.length === SC.NF ? "todas las horas" : `las horas ${faltan.slice(0, 6).join(", ")}${faltan.length > 6 ? "…" : ""}`} (¿se borró una columna?). La hoja no se leyó para no correr los vuelos.`); continue; }
+    if (dup.size) { err(`la hora ${[...dup].slice(0, 3).join(", ")} está dos veces en la fila 1. La hoja no se leyó.`); continue; }
+    const ultima = Math.max(...cS), extra = sinHora.filter(c => c < ultima);
+    const enOrden = cS.every((c, s) => c === hc + 1 + s);
+    const filas = [], extraConDatos = new Set();
     for (let r = 2; r <= ws.rowCount; r++) {
       const row = ws.getRow(r), tx = c => textoOp(row.getCell(c).value);
       // el bloque "RESUMEN DEL DÍA" del final de la hoja no son filas de personas
       if (/^RESUMEN DEL D[IÍ]A/.test(SC.up(tx(1)))) break;
       // celdas combinadas que vienen de las columnas del manning (A:F) tampoco
-      const c0 = row.getCell(hc - 2); if (c0.isMerged && c0.master && c0.master.col < hc - 2) continue;
-      const consec = tx(hc - 2), nombreP = tx(hc - 1), horario = tx(hc), celdas = {};
-      for (let s = 0; s < SC.NF; s++) { const t = tx(hc + 1 + s); if (t) celdas[s] = t; }
+      const c0 = row.getCell(cCon); if (c0.isMerged && c0.master && c0.master.col < cCon) continue;
+      const consec = tx(cCon), nombreP = cNom ? tx(cNom) : "", horario = tx(hc), celdas = {};
+      for (let s = 0; s < SC.NF; s++) { const t = tx(cS[s]); if (t) celdas[s] = t; }
       if (!consec && !nombreP && !horario && !Object.keys(celdas).length) continue;
+      extra.forEach(c => { if (tx(c)) extraConDatos.add(colLetra(c)); });
       filas.push({ r, consec, nombre: nombreP, horario, celdas });
+      K.filas++; K.celdas += Object.keys(celdas).length;
     }
+    if (!enOrden) K.avisos.push({ dia: d, hoja: nombre, txt: extra.length
+      ? `tiene ${extra.length === 1 ? "una columna agregada" : `${extra.length} columnas agregadas`} entre las horas (${extra.map(colLetra).join(", ")}). Se leyó por la hora de la fila 1, así que los vuelos quedan en su hora.${extraConDatos.size ? ` Lo escrito en ${[...extraConDatos].join(", ")} no se leyó.` : ""}`
+      : "las columnas de horas están en otro orden. Se leyó por la hora de la fila 1." });
     dias[d] = filas;
+    mapa[d] = { hoja: nombre, cS, cCon, cNom, cHor: hc };
   }
-  return Object.keys(dias).length ? { dias } : null;
+  const sinHoja = mes.filter(d => !dias[d] && !K.errores.some(e => e.dia === d));
+  if (sinHoja.length && sinHoja.length < mes.length) K.avisos.push({ txt: `no hay hoja para ${sinHoja.length === 1 ? "el día" : "los días"} ${sinHoja.map(Number).join(", ")}.` });
+  return Object.keys(dias).length || K.errores.length ? { dias, mapa, control: K } : null;
 }
 // Libro de la programación: la hoja con "APELLIDOS Y NOMBRE" en la fila 2 y las fechas en la fila 1.
+// La persona se ubica por cédula (luego código, luego nombre) y el día por la FECHA de la fila 1, no por la posición.
 const FIN_PROG = ["TURNOS DISPONIBLES", "DESCANSOS DEL DÍA", "PERSONAS CON TURNO", "CON NOVEDAD", "TURNOS DEL SORTEO SIN PERSONA"];
 function leerProgOperacion(wb) {
+  let out = null;
+  const K = nuevoControl();
   for (const ws of wb.worksheets) {
     const enc = {};
     ws.getRow(2).eachCell((c, i) => { enc[SC.up(SC.valorCelda(c.value))] = i; });
     const cNom = enc["APELLIDOS Y NOMBRE"]; if (!cNom) continue;
-    const cols = {};
+    const cols = {}, porIso = {}, dupF = new Set();
     ws.getRow(1).eachCell((c, i) => {
       const v = c.value; let iso = null;
       if (v instanceof Date) iso = v.toISOString().slice(0, 10);
       else { const m = String(SC.valorCelda(v) || "").match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/); if (m) iso = `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`; }
-      if (iso) cols[i] = iso;
+      if (!iso) return;
+      if (porIso[iso]) { dupF.add(iso); return; }
+      porIso[iso] = i; cols[i] = iso;
     });
     if (!Object.keys(cols).length) continue;
+    if (out) { K.avisos.push({ txt: `la hoja "${ws.name}" también parece una programación; se leyó solo "${out.hoja}".` }); continue; }
     const filas = [];
-    for (let r = 3; r <= ws.rowCount; r++) {
+    let r = 3;
+    for (; r <= ws.rowCount; r++) {
       const row = ws.getRow(r), tx = c => textoOp(row.getCell(c).value);
       const nombre = tx(cNom);
       if (FIN_PROG.includes(SC.up(nombre))) break;
@@ -9814,10 +9872,25 @@ function leerProgOperacion(wb) {
       for (const [c, iso] of Object.entries(cols)) { const t = tx(+c); if (t) celdas[iso] = t; }
       if (!nombre && !Object.keys(celdas).length) continue;
       filas.push({ r, codigo: enc["CODIGO EMPRESARIAL"] ? tx(enc["CODIGO EMPRESARIAL"]) : "", cedula: enc["CEDULA"] ? tx(enc["CEDULA"]) : "", nombre, celdas });
+      K.filas++; K.celdas += Object.keys(celdas).length;
     }
-    return { hoja: ws.name, cols: Object.values(cols).sort(), filas };
+    // debajo del resumen solo deben estar sus renglones: si alguien escribió ahí una persona, no se lee y se avisa
+    const debajo = [];
+    for (r++; r <= ws.rowCount; r++) {
+      const nombre = textoOp(ws.getRow(r).getCell(cNom).value);
+      if (nombre && !FIN_PROG.includes(SC.up(nombre))) debajo.push(`fila ${r} (${nombre})`);
+    }
+    if (debajo.length) K.avisos.push({ txt: `debajo del resumen hay datos que no se leyeron: ${debajo.slice(0, 4).join(", ")}${debajo.length > 4 ? "…" : ""}. Las personas van arriba de "TURNOS DISPONIBLES".` });
+    dupF.forEach(iso => K.avisos.push({ txt: `la fecha ${+iso.slice(8)}/${+iso.slice(5, 7)} está en dos columnas de la fila 1; se leyó la primera (${colLetra(porIso[iso])}).` }));
+    const faltan = diasDelMes().filter(d => !porIso[`${APP.rec.mes}-${d}`]);
+    if (faltan.length) K.errores.push({ txt: `en la fila 1 falta la fecha ${faltan.length === 1 ? "del día" : "de los días"} ${faltan.map(Number).join(", ")}: ${faltan.length === 1 ? "ese día no se leyó" : "esos días no se leyeron"}.` });
+    const vistas = {};
+    filas.forEach(f => { if (f.cedula) (vistas[f.cedula] ||= []).push(f.r); });
+    Object.entries(vistas).filter(([, rs]) => rs.length > 1).forEach(([c, rs]) => K.avisos.push({ txt: `la cédula ${c} está en ${rs.length} filas (${rs.join(", ")}): se toman como la misma persona.` }));
+    out = { hoja: ws.name, cols: Object.values(cols).sort(), colsIdx: porIso, filas };
   }
-  return null;
+  if (out) out.control = K;
+  return out;
 }
 
 /* ---------------- leer una copia ---------------- */
@@ -9837,18 +9910,20 @@ async function leerCopia(tipo, forzar, silencioso) {
     OPER.sinPermiso[tipo] = false;
     const file = await h.getFile();
     const o = (opRec()[tipo] ||= {});
-    if (!forzar && o.mod === file.lastModified && o.leido) return false;
+    if (!forzar && o.mod === file.lastModified && o.leido && o.control) return false;   // sin control: lectura de una versión anterior
     const datos = tipo === "sorteo" ? leerSorteoOperacion(await leerLibro(file)) : leerProgOperacion(await leerLibro(file));
     if (!datos) { if (!silencioso) toast(tipo === "sorteo" ? "La copia no tiene hojas de día (1, 2…) con la columna HORARIOS." : "La copia no tiene la hoja de la programación (APELLIDOS Y NOMBRE y fechas)."); return false; }
     const antes = tipo === "sorteo" ? diasConCambios() : null;
-    if (tipo === "sorteo") o.dias = datos.dias; else { o.hoja = datos.hoja; o.cols = datos.cols; o.filas = datos.filas; }
+    if (tipo === "sorteo") { o.dias = datos.dias; o.mapa = datos.mapa; } else { o.hoja = datos.hoja; o.cols = datos.cols; o.colsIdx = datos.colsIdx; o.filas = datos.filas; }
+    o.control = datos.control;
     Object.assign(o, { archivo: file.name, mod: file.lastModified, leido: new Date().toISOString() });
     cacheOper = {};
     // la copia perdió los cambios de la base (se reemplazó por el libro proyectado): avisar
     if (antes && antes.length >= 2 && !diasConCambios().length) o.alertaReemplazo = { fecha: o.leido, dias: antes };
     else if (tipo === "sorteo") delete o.alertaReemplazo;
     await guardarOper();
-    if (!silencioso) toast(`${TIPOS_COPIA[tipo]} de la operación leído a las ${horaOp(o.leido)}.`);
+    const nErr = (o.control.errores || []).length;
+    if (!silencioso) toast(`${TIPOS_COPIA[tipo]} de la operación leído a las ${horaOp(o.leido)}.${nErr ? ` Ojo: ${nErr === 1 ? "hay 1 problema" : `hay ${nErr} problemas`} de lectura (Copias de la operación).` : ""}`);
     if (["PROG", "RES"].includes(APP.dia) || /^\d+$/.test(APP.dia || "")) render();
     return true;
   } catch (e) {
@@ -9983,6 +10058,8 @@ function diasConCambios() {
     return fp !== fo;
   });
 }
+// Cómo se encontró a la persona de un nombre escrito (para el recibo de la lectura).
+const viaPersona = b => b.p ? (b.auto || b.alias ? "auto" : "nombre") : b.sugerida ? "confirmar" : b.rechazada ? "rechazada" : b.noEsta ? "noesta" : "vacio";
 // Programación de la operación: filas con su persona y lo que hay que revisar en cada celda.
 function opProgPersonas() {
   cacheVigente();
@@ -9990,10 +10067,11 @@ function opProgPersonas() {
   const op = opRec().prog; if (!op || !op.filas) return null;
   const ps = personas(), P = palabrasProg();
   const filas = op.filas.map(f => {
-    let per = null;
-    if (f.cedula) per = ps.find(p => String(p.cedula || "").trim() === String(f.cedula).trim()) || null;
-    if (!per && f.codigo) per = ps.find(p => String(p.codigo || "").trim() === String(f.codigo).trim()) || null;
+    let per = null, via = "";
+    if (f.cedula) { per = ps.find(p => String(p.cedula || "").trim() === String(f.cedula).trim()) || null; if (per) via = "cedula"; }
+    if (!per && f.codigo) { per = ps.find(p => String(p.codigo || "").trim() === String(f.codigo).trim()) || null; if (per) via = "codigo"; }
     const b = per ? { p: per } : buscarPersonaOp(f.nombre);
+    via ||= viaPersona(b);
     const celdas = {};
     for (const [iso, t] of Object.entries(f.celdas)) {
       const U = SC.up(t);
@@ -10009,9 +10087,56 @@ function opProgPersonas() {
       celdas[iso] = { t, tipo, rev, ti: tipo === "turno" ? tiempos(t) : null };
     }
     const rev = b.sugerida ? `"${f.nombre}" no está así en el personal. ¿Es ${b.sugerida.nombre}?` : b.noEsta && !b.rechazada ? `"${f.nombre}" no está en el personal.` : "";
-    return Object.assign({}, f, { p: b.p || null, auto: !!(b.auto || b.alias), sugerida: b.sugerida || null, rev, celdas });
+    return Object.assign({}, f, { p: b.p || null, auto: !!(b.auto || b.alias), sugerida: b.sugerida || null, rev, celdas, via });
   });
   return (cacheOper.prog = { filas, cols: op.cols || [] });
+}
+
+/* ---------------- control de lectura (recibo) ---------------- */
+// Resume qué se leyó de cada copia y qué no, para confiar en la lectura de un vistazo.
+const milesOp = n => Number(n || 0).toLocaleString("es-CO");
+function conteoVias(vias) {
+  const n = { cedula: 0, codigo: 0, nombre: 0, auto: 0, confirmar: 0, noesta: 0, rechazada: 0 };
+  vias.forEach(v => { if (v in n) n[v]++; });
+  const t = [["cedula", "por cédula"], ["codigo", "por código"], ["nombre", "por nombre exacto"], ["auto", "por nombre corto (automático)"], ["confirmar", "por confirmar"], ["noesta", "no están en el personal"], ["rechazada", "marcadas como de fuera"]];
+  return { n, txt: t.filter(([k]) => n[k]).map(([k, l]) => `${n[k]} ${l}`).join(" · ") || "no hay personal de la base cargado para reconocerlas" };
+}
+// { nivel: ok | aviso | error, corto, html } de la última lectura de una copia
+function reciboLectura(tipo) {
+  const o = opRec()[tipo];
+  if (!o || !o.leido) return null;
+  const K = o.control;
+  if (!K) return { nivel: "aviso", corto: "Vuelve a leer la copia", html: `<p class="sub">Esta lectura es de una versión anterior de ShiftLink. Clic en "Leer ahora" para ver el control de lectura.</p>` };
+  const li = [];
+  const mes = diasDelMes().length;
+  if (tipo === "sorteo") {
+    const leidas = Object.keys(o.dias || {}).length;
+    li.push(`<li class="${leidas === mes ? "ok" : "aviso"}">${leidas} de ${mes} hojas de día leídas · ${milesOp(K.filas)} filas · ${milesOp(K.celdas)} cuadritos con texto</li>`);
+    const nombres = new Map();
+    Object.values(o.dias || {}).forEach(fs => fs.forEach(f => { if (f.nombre && SC.up(f.consec) !== "ANTERIOR" && SC.up(f.nombre) !== "SIN ASIGNAR") nombres.set(normNombre(f.nombre), f.nombre); }));
+    if (nombres.size) {
+      const c = conteoVias([...nombres.values()].map(n => viaPersona(buscarPersonaOp(n))));
+      li.push(`<li class="${c.n.confirmar || c.n.noesta ? "aviso" : "ok"}">${nombres.size} nombres distintos: ${c.txt}</li>`);
+    } else li.push(`<li class="sub">La copia no trae nombres de personas (columna NOMBRE vacía).</li>`);
+  } else {
+    const X = opProgPersonas(), conFecha = diasDelMes().filter(d => (o.colsIdx || {})[`${APP.rec.mes}-${d}`]).length;
+    li.push(`<li class="${conFecha === mes ? "ok" : "aviso"}">Hoja "${esc(o.hoja || "")}" · ${conFecha} de ${mes} días con fecha · ${milesOp(K.filas)} personas · ${milesOp(K.celdas)} celdas con texto</li>`);
+    if (X) { const c = conteoVias(X.filas.map(f => f.via)); li.push(`<li class="${c.n.confirmar || c.n.noesta ? "aviso" : "ok"}">Personas encontradas: ${c.txt}</li>`); }
+  }
+  const linea = e => (e.hoja ? `Hoja ${esc(e.hoja)}: ${esc(e.txt)}` : esc(e.txt.charAt(0).toUpperCase() + e.txt.slice(1)));
+  (K.errores || []).forEach(e => li.push(`<li class="error">${linea(e)}</li>`));
+  (K.avisos || []).forEach(e => li.push(`<li class="aviso">${linea(e)}</li>`));
+  if ((K.ignoradas || []).length) li.push(`<li class="sub">No se leyeron: ${K.ignoradas.map(x => `"${esc(x.hoja)}" (${esc(x.motivo)})`).join(", ")}</li>`);
+  const nE = (K.errores || []).length, nA = (K.avisos || []).length;
+  const nivel = nE ? "error" : nA ? "aviso" : "ok";
+  const corto = nE ? `${nE === 1 ? "1 problema" : `${nE} problemas`} de lectura` : nA ? `Lectura con ${nA === 1 ? "1 aviso" : `${nA} avisos`}` : "Lectura completa";
+  return { nivel, corto, html: `<ul class="op-recibo">${li.join("")}</ul>` };
+}
+// Señal en la barra: verde, amarilla o roja; clic abre las copias con el recibo completo.
+function htmlSenalLectura(tipo) {
+  const R = reciboLectura(tipo); if (!R) return "";
+  const ic = { ok: "✓", aviso: "!", error: "✖" }[R.nivel];
+  return `<button class="op-ctl ${R.nivel}" data-copias="1" title="Control de lectura de la copia: clic para ver el detalle">${ic} ${esc(R.corto)}</button>`;
 }
 
 /* ---------------- barra de capas y ventana de copias ---------------- */
@@ -10025,7 +10150,7 @@ function htmlBarraOper(tipo) {
   const estado = o && o.leido ? `Copia de la base leída a las <b>${horaOp(o.leido)}</b>` : `<span class="sub">Sin copia de la base enlazada</span>`;
   const rep = tipo !== "prog" && o && o.alertaReemplazo ? `<div class="aviso-tr"><b>La copia de la base perdió sus cambios</b> (se leyó a las ${horaOp(o.alertaReemplazo.fecha)} igual a la proyección en todos los días). ¿Se reemplazó el archivo? Revisa la carpeta compartida.</div>` : "";
   return `<div class="op-barra"><span class="op-capas">${b("proy", "Proyección")}${b("oper", "Operación")}${b("comp", "Comparar")}</span>
-    <span>${estado}</span><span style="flex:1"></span>
+    <span>${estado}</span>${htmlSenalLectura(tipo === "prog" ? "prog" : "sorteo")}<span style="flex:1"></span>
     ${o && o.link ? `<a class="btn claro" href="${esc(o.link)}" target="_blank" rel="noopener">Abrir en Excel en línea</a>` : ""}
     <button class="btn claro" data-copias="1">Copias de la operación</button></div>${rep}${htmlCongelar()}`;
 }
@@ -10049,6 +10174,7 @@ async function abrirCopias() {
         <input type="url" data-oplink="${t}" value="${esc(o.link || "")}" placeholder="Pega aquí el link de la copia que edita la base"></label>
       <div class="sub">El mismo archivo en tu PC (para leerlo): <b>${h ? esc(h.name) : "sin elegir"}</b></div>
       <div>${OPER.sinPermiso[t] ? `<span class="malo">Hay que permitir la lectura (clic en Leer ahora).</span><br>` : ""}${o.leido ? `Leída a las ${horaOp(o.leido)} · ${esc(o.archivo || "")}` : "Todavía no se ha leído."}</div>
+      ${(R => (R ? `<div class="op-ctl-caja ${R.nivel}"><b>Control de lectura · ${esc(R.corto)}</b>${R.html}</div>` : ""))(reciboLectura(t))}
       <div class="gen-bot"><button class="btn claro" data-opelegir="${t}">${h ? "Cambiar archivo" : "Elegir archivo"}</button>
         <button class="btn claro" data-opleer="${t}" ${h ? "" : "disabled"}>Leer ahora</button>
         ${h ? `<button class="btn claro" data-opquitar="${t}">Quitar enlace</button>` : ""}</div></div>`;
@@ -10081,6 +10207,8 @@ async function abrirCopias() {
 function htmlTableroOperacion(d, I) {
   const porId = Object.fromEntries(vuelosDia(d).map(x => [x.id, x]));
   const conNombres = I.filas.some(f => !f.ant && f.nombre);     // la copia trae la columna NOMBRE con algo
+  const M = ((opRec().sorteo || {}).mapa || {})[d];             // de dónde salió cada cuadrito (hoja, fila, columna)
+  const origen = (r, c, extra) => (M && r && c ? `\nCopia: hoja ${M.hoja} · fila ${r} · columna ${colLetra(c)}${extra || ""}` : "");
   let eje = `<div class="eje"><div class="izq"><span style="width:34px">#</span>${conNombres ? `<span style="width:236px">Persona</span>` : ""}<span style="width:72px">Consec.</span><span style="width:44px">Est.</span><span>Horario</span></div>`;
   for (let s = 0; s < SC.NF; s++) eje += `<div class="h num">${SC.hhmm(s * 15)}</div>`;
   eje += `</div>`;
@@ -10103,17 +10231,17 @@ function htmlTableroOperacion(d, I) {
       if (ps.some(p => p.tipo === "nomanning" || p.tipo === "raro") || (pv && !f.ant && f.h.valido && !SC.enTurno(f.h, s))) cls.push("err");
       const etiqueta = txt && txt !== prev ? `<span>${esc(txt)}</span>` : "";
       prev = txt;
-      celdas += `<div class="${cls.join(" ")}" data-s="${s}"${datos}${estilo ? ` style="${estilo}"` : ""}${txt ? ` title="${esc(txt)}"` : ""}>${etiqueta}</div>`;
+      celdas += `<div class="${cls.join(" ")}" data-s="${s}"${datos}${estilo ? ` style="${estilo}"` : ""}${txt ? ` title="${esc(txt + origen(f.r, M && M.cS[s], ` (${SC.hhmm(s * 15)})`))}"` : ""}>${etiqueta}</div>`;
     }
     const nom = f.ant ? "" : f.nombre || "";
     const sinA = SC.up(nom) === "SIN ASIGNAR" || (conNombres && !f.ant && !nom && f.horario);
     const revNom = f.per && (f.per.sugerida || f.per.noEsta), revHor = f.rev.some(t => t.startsWith("El horario"));
     filas += `<div class="fila ${f.ant ? "anterior" : ""} ${f.rev.length ? "op-con-rev" : ""}" data-r="${r}" data-opfila="${r}"><div class="izq">
       <span class="n num">${r + 1}</span>
-      ${conNombres ? `<span class="quien ${sinA ? "sin-asig" : ""}" title="${esc((nom || (f.ant ? "Turno del día anterior" : "Sin nombre en la copia")) + (f.per && f.per.p && SC.up(f.per.p.nombre) !== SC.up(nom) ? `\nSe tomó como ${f.per.p.nombre}` : ""))}">${revNom ? REV_HTML : ""}${esc(sinA && !nom ? "SIN ASIGNAR" : nom)}</span>` : ""}
+      ${conNombres ? `<span class="quien ${sinA ? "sin-asig" : ""}" title="${esc((nom || (f.ant ? "Turno del día anterior" : "Sin nombre en la copia")) + (f.per && f.per.p && SC.up(f.per.p.nombre) !== SC.up(nom) ? `\nSe tomó como ${f.per.p.nombre}` : "") + origen(f.r, M && M.cNom))}">${revNom ? REV_HTML : ""}${esc(sinA && !nom ? "SIN ASIGNAR" : nom)}</span>` : ""}
       <select disabled title="Consecutivo (tal cual)"><option>${esc(f.consec || "")}</option></select>
       <input class="est" value="" disabled title="Estado">
-      <input class="hor ${revHor ? "kerr" : sinA ? "sin-asig" : ""}" value="${esc(f.horario || "")}" disabled title="${esc(f.horario || "")}">${revHor ? REV_HTML : ""}</div>
+      <input class="hor ${revHor ? "kerr" : sinA ? "sin-asig" : ""}" value="${esc(f.horario || "")}" disabled title="${esc((f.horario || "") + origen(f.r, M && M.cHor))}">${revHor ? REV_HTML : ""}</div>
       <div style="display:flex">${celdas}</div></div>`;
   });
   return `<div class="cab-t">${eje}</div>${filas}`;
@@ -10163,7 +10291,7 @@ function renderDiaOperacion(main, d, titulo) {
   const I = interpretarDia(d);
   const cab = `${avisoHist()}<div class="cab-dia"><h2>${esc(titulo)}</h2><span class="sub">Operación: espejo de la copia que edita la base (solo lectura)</span></div>${htmlBarraOper("dia")}`;
   if (!I) {
-    main.innerHTML = `${cab}<div class="panel" style="padding:16px"><p>${opRec().sorteo && opRec().sorteo.leido ? `La copia de la base no tiene la hoja del día ${+d}.` : "Todavía no hay una copia de la base enlazada."}</p><button class="btn prim" data-copias="1">Copias de la operación</button></div>`;
+    main.innerHTML = `${cab}<div class="panel" style="padding:16px"><p>${(e => e ? `<span class="malo">La hoja ${esc(e.hoja)} de la copia no se pudo leer:</span> ${esc(e.txt)}` : opRec().sorteo && opRec().sorteo.leido ? `La copia de la base no tiene la hoja del día ${+d}.` : "Todavía no hay una copia de la base enlazada.")(((opRec().sorteo || {}).control || { errores: [] }).errores.find(x => x.dia === d))}</p><button class="btn prim" data-copias="1">Copias de la operación</button></div>`;
     bindBarraOper(); return;
   }
   main.innerHTML = `${cab}
@@ -10183,6 +10311,7 @@ function renderDiaOperacion(main, d, titulo) {
 // modo "oper": la copia tal cual · modo "comp": cada celda distinta muestra la proyección tachada y la operación.
 function htmlGridProgOper(X, modo) {
   const cols = X.cols.filter(enMes), fmt = iso => `${+iso.slice(8)}/${+iso.slice(5, 7)}`;
+  const OP = opRec().prog || {}, colI = OP.colsIdx || {};       // de dónde salió cada celda (hoja, fila, columna)
   const cab = cols.map(iso => `<th class="pd" data-iso="${iso}"><span class="dd">${DSEM_L[dowISO(iso)].slice(0, 3)}</span><b>${fmt(iso)}</b></th>`).join("");
   const cuenta = Object.fromEntries(cols.map(iso => [iso, { turno: 0, D: 0, nov: 0 }]));
   const filas = X.filas.map((f, i) => {
@@ -10192,7 +10321,7 @@ function htmlGridProgOper(X, modo) {
       const cambia = modo === "comp" && f.p && SC.up(tp) !== SC.up(c ? c.t : "");
       if (c) { if (c.tipo === "turno" || c.tipo === "curso") cuenta[iso].turno++; else if (c.tipo === "D") cuenta[iso].D++; else if (c.tipo === "ausencia") cuenta[iso].nov++; }
       const cls = ["pc", c ? ({ turno: "turno tv", D: "D", ausencia: "novedad", curso: "curso", texto: "warn" }[c.tipo] || "") : "vacio", c && c.rev ? "warn" : "", cambia ? "op-cambia" : ""].join(" ");
-      const tit = [c ? c.t : "", c && c.rev ? "Revisar: " + c.rev : "", cambia ? `Proyección: ${tp || "vacío"}` : ""].filter(Boolean).join("\n");
+      const tit = [c ? c.t : "", c && c.rev ? "Revisar: " + c.rev : "", cambia ? `Proyección: ${tp || "vacío"}` : "", c && f.r && colI[iso] ? `Copia: hoja ${OP.hoja} · fila ${f.r} · columna ${colLetra(colI[iso])}` : ""].filter(Boolean).join("\n");
       const txt = c ? (c.tipo === "turno" ? corto(c.t) : c.t) : "";
       const contenido = cambia ? `<s class="op-proy">${esc(tp ? (inf && (inf.tipo === "turno" || inf.tipo === "manual") ? corto(tp) : tp) : "—")}</s>${esc(txt || "—")}` : esc(txt);
       return `<td class="${cls}" data-iso="${iso}" title="${esc(tit)}">${c && c.rev ? REV_HTML : ""}${contenido}</td>`;
