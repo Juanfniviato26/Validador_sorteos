@@ -394,6 +394,8 @@ function reciboLectura(tipo) {
     li.push(`<li class="${conFecha === mes ? "ok" : "aviso"}">Hoja "${esc(o.hoja || "")}" · ${conFecha} de ${mes} días con fecha · ${milesOp(K.filas)} personas · ${milesOp(K.celdas)} celdas con texto</li>`);
     if (X) { const c = conteoVias(X.filas.map(f => f.via)); li.push(`<li class="${c.n.confirmar || c.n.noesta ? "aviso" : "ok"}">Personas encontradas: ${c.txt}</li>`); }
   }
+  const D = parejasListas(tipo);                                 // capítulo 36: celda por celda contra la proyección
+  if (D) li.push(`<li class="ok">Contra la proyección: ${esc(resumenParejas(D.n))}</li>`);
   const linea = e => (e.hoja ? `Hoja ${esc(e.hoja)}: ${esc(e.txt)}` : esc(e.txt.charAt(0).toUpperCase() + e.txt.slice(1)));
   (K.errores || []).forEach(e => li.push(`<li class="error">${linea(e)}</li>`));
   (K.avisos || []).forEach(e => li.push(`<li class="aviso">${linea(e)}</li>`));

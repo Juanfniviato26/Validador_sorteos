@@ -52,6 +52,7 @@ Se carga el **manning** del mes (5); el **núcleo** convierte cada vuelo en posi
 | 33 | `33_operacion_de_la_base.js` | Operación de la base: enlazar las copias (link + archivo en el PC), escáner cada minuto (solo lee, tal cual, solo hojas con número), Revisar, nombres cortos (Sí / No), control de lectura (franjas por la hora de la fila 1, días por fecha, recibo y señal, origen hoja · fila · columna), pestañas Proyección/Operación del día y de la programación con su mismo diseño y burbuja. |
 | 34 | `34_comparar_proyeccion_operacion.js` | Comparar: por vuelo (cuadrito por cuadrito contra lo que pide el manning), por persona (ausente, estirado, cambio de turno, otra función, OJT, apoyo), programación por semana contra el tope y Excel del mes. |
 | 35 | `35_resumen_del_mes.js` | Resumen del mes: sub-pestañas Días fuertes y flojos, Personal (horas, tope por semana, turnos de 12 h, días seguidos, descansos, franjas) y Equidad y rotación; Excel del resumen. Usa la copia de la operación cuando está leída. |
+| 36 | `36_parejas_celda_a_celda.js` | Parejas celda a celda, igual en sorteo y programación: la proyección se arma en memoria con el mismo libro que se exporta, se lee con el mismo escáner y cada celda se compara con su pareja por llave (consecutivo y hora · cédula y fecha). Estados: cambiada, fila nueva, ya no está. Panel en Comparar, línea en el recibo y hoja en el Excel de la comparación. |
 
 ## Convenciones
 
