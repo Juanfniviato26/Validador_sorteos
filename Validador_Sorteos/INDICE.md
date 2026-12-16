@@ -53,6 +53,7 @@ Se carga el **manning** del mes (5); el **núcleo** convierte cada vuelo en posi
 | 34 | `34_comparar_proyeccion_operacion.js` | Comparar: por vuelo (cuadrito por cuadrito contra lo que pide el manning), por persona (ausente, estirado, cambio de turno, otra función, OJT, apoyo), programación por semana contra el tope y Excel del mes. |
 | 35 | `35_resumen_del_mes.js` | Resumen del mes: sub-pestañas Días fuertes y flojos, Personal (horas, tope por semana, turnos de 12 h, días seguidos, descansos, franjas) y Equidad y rotación; Excel del resumen. Usa la copia de la operación cuando está leída. |
 | 36 | `36_parejas_celda_a_celda.js` | Parejas celda a celda, igual en sorteo y programación: la proyección se arma en memoria con el mismo libro que se exporta, se lee con el mismo escáner y cada celda se compara con su pareja por llave (consecutivo y hora · cédula y fecha). Estados: cambiada, fila nueva, ya no está. Panel en Comparar, línea en el recibo y hoja en el Excel de la comparación. |
+| 37 | `37_comparar_narrado.js` | Comparar contado, igual en sorteo y programación. Sorteo: por consecutivo (y siguiendo a la persona si la movieron), lo proyectado (persona, turno, vuelos), lo que hizo la operación y quién cubrió cada vuelo proyectado. Programación: por persona y día, quién hizo el turno proyectado de quien cambió (turno que se cruza) y a quién le cubrió el turno. Hoja QUÉ PASÓ en el Excel. |
 
 ## Convenciones
 
