@@ -91,7 +91,7 @@ function contarDia(d) {
   return out;
 }
 
-// Historias de la programación: por persona y día. [{ iso, nombre, proy, oper, que, cubrio:[…], loHizo:[…], idx }]
+// Cambios de la programación: por persona y día. [{ iso, nombre, proy, oper, que, idx }] (solo proyección → operación)
 function contarProg() {
   const P = proyLista("prog"), op = opRec().prog;
   if (!P || !op || !op.filas) return null;
@@ -104,14 +104,9 @@ function contarProg() {
     const dia = pares.map(({ o, p }) => ({ nombre: o.nombre || o.etq, idx: o.idx, tp: p ? p.celdas["d" + iso] || "" : "", to: o.celdas["d" + iso] || "" }))
       .map(x => Object.assign(x, { cp: clase(x.tp), co: clase(x.to), Tp: tiempos(x.tp), To: tiempos(x.to) }));
     const cambiados = dia.filter(x => normCelda(x.tp) !== normCelda(x.to));
-    const cruza = (a, b) => a && b && Math.max(0, Math.min(a.fin, b.fin) - Math.max(a.ini, b.ini)) >= Math.min(a.dur, b.dur) / 2;
     for (const x of cambiados) {
       const que = x.co === "ausencia" ? "Ausencia" : x.cp === "turno" && x.co === "turno" ? "Cambió de turno" : x.cp === "ausencia" && x.co === "turno" ? "Trabajó (tenía novedad en la proyección)" : x.cp !== "turno" && x.co === "turno" ? "Trabajó (no estaba proyectado)" : x.cp === "turno" && x.co === "descanso" ? "Quedó en descanso" : x.cp === "turno" && x.co === "vacio" ? "Sin turno en la operación" : "Cambió";
-      // quién hizo el turno que esta persona tenía proyectado (la base le cambió el horario al que lo hizo)
-      const loHizo = x.cp === "turno" && !cruza(x.Tp, x.To) ? cambiados.filter(y => y !== x && y.co === "turno" && cruza(x.Tp, y.To) && !cruza(y.Tp, y.To)).map(y => `${y.nombre} (${y.tp ? `tenía ${y.tp}` : "no tenía turno"})`) : [];
-      // a quién le cubrió el turno (cuando ella quedó con un turno que no tenía)
-      const cubrio = x.co === "turno" && !cruza(x.Tp, x.To) ? cambiados.filter(y => y !== x && y.cp === "turno" && cruza(y.Tp, x.To) && !cruza(y.Tp, y.To)).map(y => `${y.nombre} (su turno ${y.tp}${y.co === "ausencia" ? `; quedó ${y.to}` : ""})`) : [];
-      out.push({ iso, nombre: x.nombre, proy: x.tp || "vacío", oper: x.to || "vacío", que, loHizo, cubrio, idx: x.idx, sinPareja: !pares.find(z => z.o.idx === x.idx).p });
+      out.push({ iso, nombre: x.nombre, proy: x.tp || "vacío", oper: x.to || "vacío", que, idx: x.idx, llave: pares.find(z => z.o.idx === x.idx).o, sinPareja: !pares.find(z => z.o.idx === x.idx).p });
     }
   }
   return out;
@@ -144,8 +139,7 @@ function htmlContadoProg() {
   const html = Object.entries(porDia).map(([iso, xs]) => `<div class="cont-dia"><div class="cont-fecha">${esc(`${DSEM_L[dowISO(iso)]} ${+iso.slice(8)}/${+iso.slice(5, 7)}`)}</div>${xs.map(x => `<div class="cont-card" data-contp="${x.idx}" data-contiso="${iso}">
       <div class="cont-t">${chip(x.que)} <b>${esc(x.nombre)}</b>${x.sinPareja ? ` <small class="sub">(no estaba en la proyección)</small>` : ""}</div>
       <div class="cont-l"><b>Proyección:</b> ${esc(x.proy)} → <b>Operación:</b> ${esc(x.oper)}</div>
-      ${x.loHizo.length ? `<div class="cont-x">Su turno lo hizo: <b>${esc(x.loHizo.join(", "))}</b></div>` : ""}
-      ${x.cubrio.length ? `<div class="cont-x">Cubrió el turno de: <b>${esc(x.cubrio.join(", "))}</b></div>` : ""}</div>`).join("")}</div>`).join("");
+</div>`).join("")}</div>`).join("");
   return `<div class="panel">${tit}<p class="nota" style="margin:6px 12px">${H.length} ${H.length === 1 ? "cambio" : "cambios"} · clic en una tarjeta para ver la celda en Operación.</p><div class="cont-lista">${html}</div></div>`;
 }
 function bindContado(main, tipo) {
@@ -157,11 +151,12 @@ function bindContado(main, tipo) {
 }
 // Hoja del Excel de la comparación con las historias (después de hojaCambiosCelda, que deja lista la proyección leída).
 function hojaContado(wb, hoja) {
-  const ws = hoja("QUÉ PASÓ", ["COPIA", "DÍA", "FILA / PERSONA", "QUÉ PASÓ", "PROYECCIÓN", "OPERACIÓN", "VUELOS / TURNO CUBIERTO POR", "NOTAS"], [13, 8, 30, 26, 44, 44, 60, 50]);
+  const ws = hoja("QUÉ PASÓ", ["COPIA", "DÍA", "FILA / PERSONA", "QUÉ PASÓ", "PROYECCIÓN", "OPERACIÓN", "VUELOS (OPERACIÓN)", "VUELOS (PROYECCIÓN) / NOTAS"], [13, 8, 30, 26, 44, 44, 60, 50]);
   const ladoX = l => (l ? `${l.quien} · ${l.horario}${l.vuelos.length ? ` · ${l.vuelos.join(", ")}` : ""}` : "—");
   for (const d of diasDelMes()) {
     const H = contarDia(d); if (!H) continue;
     H.forEach(x => ws.addRow(["Sorteo", +d, x.titulo, CHIP_CONT[x.tipo][1], ladoX(x.proy), ladoX(x.oper), x.vuelos.map(v => `${v.ok ? "✓" : "✖"} ${v.codigo} → ${v.quien}${v.det && v.det !== "completo" ? ` (${v.det})` : ""}`).join(" | "), x.extra.join(" ")]));
   }
-  [...(contarProg() || [])].sort((a, b) => a.nombre.localeCompare(b.nombre) || a.iso.localeCompare(b.iso)).forEach(x => ws.addRow(["Programación", +x.iso.slice(8), x.nombre, x.que, x.proy, x.oper, x.loHizo.length ? `Su turno lo hizo: ${x.loHizo.join(", ")}` : "", x.cubrio.length ? `Cubrió el turno de: ${x.cubrio.join(", ")}` : ""]));
+  const vs = vuelosSorteoPorPersona();
+  [...(contarProg() || [])].sort((a, b) => a.nombre.localeCompare(b.nombre) || a.iso.localeCompare(b.iso)).forEach(x => ws.addRow(["Programación", +x.iso.slice(8), x.nombre, x.que, x.proy, x.oper, ...vuelosCambioProg(x, vs)]));
 }
