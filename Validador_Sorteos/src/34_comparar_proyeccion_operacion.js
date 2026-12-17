@@ -176,10 +176,21 @@ function renderProgComparar(main) {
   const cab = `${avisoHist()}<div class="cab-dia"><h2>Programación de ${esc(nombreMes(APP.rec.mes))}</h2><span class="sub">Comparar: la proyección contra la copia de la base · al pasar el mouse por una celda se ve quién hizo el turno de quién</span></div>${htmlBarraOper("prog")}`;
   if (!X) { main.innerHTML = `${cab}<div class="panel" style="padding:16px"><p>Todavía no hay una copia de la programación de la base enlazada.</p><button class="btn prim" data-copias="1">Copias de la operación</button></div>`; bindBarraOper(); return; }
   main.innerHTML = `${cab}
-  <div class="cmp-barra-x">${LEYENDA_CMP_PROG}<span style="flex:1"></span><button class="btn prim" id="bExcelCmp">Descargar resumen de la comparación (Excel)</button></div>
+  <div class="cmp-barra-x"><input type="search" id="buscaProgCmp" class="busca-p" placeholder="Buscar persona por nombre…" value="${esc(APP.buscaProgCmp || "")}" autocomplete="off"><span class="sub" id="buscaProgCmpN"></span>${LEYENDA_CMP_PROG}<span style="flex:1"></span><button class="btn prim" id="bExcelCmp">Descargar resumen de la comparación (Excel)</button></div>
   ${htmlGridProgOper(X, "comp")}${htmlBurbujaProgOper(X)}`;
   bindBarraOper(); bindBurbujaProgOper(main);
   $("#bExcelCmp").onclick = excelComparacion;
+  // buscador por nombre: oculta las filas que no coinciden (sin tildes ni mayúsculas; todas las palabras escritas)
+  const filtrar = () => {
+    const nb = t => normNombre(t).replace(/Ñ/g, "N");        // al buscar, "pena" encuentra PEÑA
+    const q = nb(APP.buscaProgCmp || "").split(" ").filter(Boolean), filas = document.querySelectorAll("#gridP tbody:first-of-type tr");
+    let n = 0;
+    filas.forEach(tr => { const nom = nb((tr.querySelector(".pnom") || {}).textContent || ""); const ok = q.every(w => nom.includes(w)); tr.style.display = ok ? "" : "none"; if (ok) n++; });
+    $("#buscaProgCmpN").textContent = q.length ? `${n} de ${filas.length}` : "";
+  };
+  const inp = $("#buscaProgCmp");
+  inp.oninput = () => { APP.buscaProgCmp = inp.value; filtrar(); };
+  filtrar();
 }
 
 /* ---------------- Excel del mes ---------------- */
