@@ -591,7 +591,7 @@ function htmlGridProgOper(X, modo) {
   const OP = opRec().prog || {}, colI = OP.colsIdx || {};       // de dónde salió cada celda (hoja, fila, columna)
   const cab = cols.map(iso => `<th class="pd" data-iso="${iso}"><span class="dd">${DSEM_L[dowISO(iso)].slice(0, 3)}</span><b>${fmt(iso)}</b></th>`).join("");
   const cuenta = Object.fromEntries(cols.map(iso => [iso, { turno: 0, D: 0, nov: 0 }]));
-  const hist = modo === "comp" ? historiasProgPorCelda() : {};   // capítulo 38: quién hizo el turno de quién
+  const vsS = modo === "comp" ? vuelosSorteoPorPersona() : null; // capítulo 38: vuelos de la persona en el sorteo del día
   const proyX = modo === "comp" ? proyProgPorFila() : null;      // capítulo 38: la proyección leída con el mismo escáner, por fila
   const filas = X.filas.map((f, i) => {
     const tds = cols.map(iso => {
@@ -602,11 +602,12 @@ function htmlGridProgOper(X, modo) {
       if (c) { if (c.tipo === "turno" || c.tipo === "curso") cuenta[iso].turno++; else if (c.tipo === "D") cuenta[iso].D++; else if (c.tipo === "ausencia") cuenta[iso].nov++; }
       const tipoCmp = cambia ? claseCambioProg(tp, c ? c.t : "") : "";
       const cls = ["pc", c ? ({ turno: "turno tv", D: "D", ausencia: "novedad", curso: "curso", texto: "warn" }[c.tipo] || "") : "vacio", c && c.rev ? "warn" : "", cambia ? "op-cambia " + tipoCmp : ""].join(" ");
-      const h = hist[`${i}|${iso}`];
+      const V = cambia && vsS ? vsS(llaveProgFila(f), iso) : null;
+      const h = V ? [txtVuelosSorteo("Sorteo de la operación", V.O), txtVuelosSorteo("Sorteo proyectado", V.P)].filter(Boolean).join("\n") : "";
       const tit = [c ? c.t : "", c && c.rev ? "Revisar: " + c.rev : "", cambia ? `Proyección: ${tp || "vacío"} → Operación: ${c ? c.t : "vacío"}` : "", h || "", c && f.r && colI[iso] ? `Copia: hoja ${OP.hoja} · fila ${f.r} · columna ${colLetra(colI[iso])}` : ""].filter(Boolean).join("\n");
       const txt = c ? (c.tipo === "turno" ? corto(c.t) : c.t) : "";
       const tpC = tp ? (tiempos(tp) && claseProg(tp) === "turno" ? corto(tp) : tp) : "vacío";
-      const contenido = cambia ? `<span class="pp">P: ${esc(tpC)}</span><span class="po">O: ${esc(txt || "vacío")}</span>` : esc(txt);
+      const contenido = cambia ? `<span class="pp">P: ${esc(tpC)}</span><span class="po">O: ${esc(txt || "vacío")}</span>${V && V.O && V.O.vuelos.length ? `<span class="pv">✈ ${V.O.vuelos.length} ${V.O.vuelos.length === 1 ? "vuelo" : "vuelos"}</span>` : ""}` : esc(txt);
       return `<td class="${cls}" data-iso="${iso}" title="${esc(tit)}">${c && c.rev ? REV_HTML : ""}${contenido}</td>`;
     }).join("");
     const p = f.p, sub = p ? [p.posicion, p.grupo].filter(Boolean).join(" · ") : f.sugerida ? `¿${f.sugerida.nombre}?` : "no está en el personal";

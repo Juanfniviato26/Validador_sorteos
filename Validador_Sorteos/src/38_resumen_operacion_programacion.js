@@ -2,14 +2,15 @@
    CAPÍTULO 38 · Programación de la operación: celdas grandes y resumen en Excel
    ──────────────────────────────────────────────────────────────────────────
    1. Comparar de la programación: la misma grilla con celdas grandes. Si el turno es igual se ve una vez;
-      si cambió, "P:" (proyección) arriba y "O:" (operación) abajo, con color por tipo de cambio.
+      si cambió, "P:" (proyección) arriba y "O:" (operación) abajo, con color por tipo de cambio, y los
+      vuelos que esa persona cubrió ese día según el sorteo (operación y proyección). Sin deducciones.
    2. Excel de la comparativa: el resumen del mes calculado sobre lo que hizo la operación, con la
       proyección al lado: tope semanal, turnos de 12 h (más y menos), descanso corrido (regla 6x1: 7 o más
       días seguidos trabajando), descanso corto entre turnos, equidad (de más y de menos) por grupo.
    Las dos versiones se leen igual (proyección leída con el mismo escáner, capítulo 36) y se emparejan por
    cédula, código o nombre (filasComunes).
    Usa:  PAREJAS / proyLista / filasComunes / normCelda / contarProg (36-37), tiempos (14), semanasMes (34).
-   Deja: claseCambioProg, historiasProgPorCelda, LEYENDA_CMP_PROG, datosOperProg, hojasOperProg.
+   Deja: claseCambioProg, vuelosSorteoPorPersona, LEYENDA_CMP_PROG, datosOperProg, hojasOperProg.
    ══════════════════════════════════════════════════════════════════════════ */
 
 // Clase de un texto de programación: vacio, descanso, ausencia, curso, turno u otro.
@@ -30,11 +31,36 @@ function claseCambioProg(tp, to) {
   return "cmp-turno";
 }
 const LEYENDA_CMP_PROG = `<div class="leyenda-p"><span class="pc turno tv">Igual a la proyección</span><span class="pc op-cambia cmp-turno"><span class="pp">P: proyección</span><span class="po">O: cambió el turno</span></span><span class="pc op-cambia cmp-aus">Ausencia</span><span class="pc op-cambia cmp-nuevo">Trabajó sin estar proyectado</span><span class="pc op-cambia cmp-desc">Quedó en descanso o sin turno</span></div>`;
-// "índice de fila|fecha" → historia (quién hizo su turno / a quién le cubrió), si la comparación está lista.
-function historiasProgPorCelda() {
-  const H = typeof contarProg === "function" ? contarProg() : null, out = {};
-  (H || []).forEach(x => { const t = [x.loHizo.length ? `Su turno lo hizo: ${x.loHizo.join(", ")}` : "", x.cubrio.length ? `Cubrió el turno de: ${x.cubrio.join(", ")}` : ""].filter(Boolean).join("\n"); if (t) out[`${x.idx}|${x.iso}`] = t; });
-  return out;
+// Vuelos de cada persona en el sorteo de un día, en la operación (O) y en la proyección (P), por llave de persona
+// (id del personal o nombre). El sorteo se interpreta con las mismas reglas en los dos lados (capítulos 33 y 37).
+function vuelosSorteoPorPersona() {
+  const cache = {};
+  const porDia = (d, lado) => {
+    const k = lado + d; if (k in cache) return cache[k];
+    let I = null;
+    if (lado === "O") I = interpretarDia(d);
+    else { const P = proyLista("sorteo"); I = P && P.dias && P.dias[d] ? interpretarFilas(d, P.dias[d]) : null; }
+    if (!I) return (cache[k] = null);
+    const cod = Object.fromEntries(vuelosDia(d).map(v => [v.id, v.codigo])), m = new Map();
+    I.filas.forEach(f => {
+      const kk = !f.ant && llavePer(f); if (!kk) return;
+      const e = m.get(kk) || { consec: f.consec, horario: f.horario, vuelos: [] };
+      vuelosFila(f).forEach(fid => { const c = cod[fid]; if (c && !e.vuelos.includes(c)) e.vuelos.push(c); });
+      m.set(kk, e);
+    });
+    return (cache[k] = m);
+  };
+  // undefined = no hay sorteo de ese lado; null = la persona no aparece en ese sorteo
+  return (llave, iso) => { if (!llave || !enMes(iso)) return null; const d = iso.slice(8), o = porDia(d, "O"), p = porDia(d, "P"); return { O: o ? o.get(llave) || null : undefined, P: p ? p.get(llave) || null : undefined }; };
+}
+const llaveProgFila = f => (f.p ? "P:" + f.p.id : f.nombre ? "N:" + normNombre(f.nombre) : "");
+const txtVuelosSorteo = (t, e) => (e === undefined ? "" : e ? `${t}: consecutivo ${e.consec || "?"} · ${e.horario || "sin horario"} · ${e.vuelos.length ? "vuelos " + e.vuelos.join(", ") : "sin vuelos"}` : `${t}: no aparece en el sorteo de ese día`);
+// Para el Excel: [vuelos en la operación, vuelos proyectados] de un cambio de la programación.
+function vuelosCambioProg(x, vs) {
+  const X = opProgPersonas(), f = X && X.filas[x.idx], V = f && vs(llaveProgFila(f), x.iso);
+  if (!V) return ["", ""];
+  const t = e => (e === undefined ? "" : e ? (e.vuelos.join(", ") || "sin vuelos") : "no aparece en el sorteo");
+  return [t(V.O), t(V.P)];
 }
 
 // Textos de la proyección por fila de la copia (índice → { fecha: texto }), emparejados por cédula / código / nombre.
