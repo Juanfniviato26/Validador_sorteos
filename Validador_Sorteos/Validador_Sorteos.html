@@ -547,7 +547,7 @@ tr.v-dorado td{background:#f7e7a6}
 .prog.prog-cmp td.pc.op-cambia.cmp-aus,.leyenda-p .op-cambia.cmp-aus{background:#fde2e1;box-shadow:inset 0 0 0 2px #c62828}
 .prog.prog-cmp td.pc.op-cambia.cmp-nuevo,.leyenda-p .op-cambia.cmp-nuevo{background:#dfeefe;box-shadow:inset 0 0 0 2px #1b6fd1}
 .prog.prog-cmp td.pc.op-cambia.cmp-desc,.leyenda-p .op-cambia.cmp-desc{background:#e7f4e4;box-shadow:inset 0 0 0 2px #2e7d4f}
-.cmp-barra-x{display:flex;align-items:center;gap:10px;margin-bottom:8px}.cmp-barra-x .leyenda-p{margin:0}
+.cmp-barra-x{display:flex;align-items:center;gap:10px;margin-bottom:8px;flex-wrap:wrap}.busca-p{font:inherit;padding:7px 10px;border:1px solid #cfd5dd;border-radius:6px;min-width:260px}.cmp-barra-x .leyenda-p{margin:0}
 .par-c{font-size:12.5px;line-height:1.5}.par-c s.op-proy{display:inline;font-size:12px;margin-right:2px}.par-c b{display:inline-block;min-width:92px;color:#33373d}
 .op-recibo{margin:6px 0 0;padding-left:18px;display:flex;flex-direction:column;gap:3px}
 .op-recibo li.ok::marker{content:"✓  ";color:#2e7d4f}.op-recibo li.aviso::marker{content:"!  ";color:#a87a00;font-weight:700}.op-recibo li.error{color:#9b1c1c}.op-recibo li.error::marker{content:"✖  ";color:#9b1c1c}.op-recibo li.sub{color:var(--suave)}
@@ -10576,10 +10576,21 @@ function renderProgComparar(main) {
   const cab = `${avisoHist()}<div class="cab-dia"><h2>Programación de ${esc(nombreMes(APP.rec.mes))}</h2><span class="sub">Comparar: la proyección contra la copia de la base · al pasar el mouse por una celda se ve quién hizo el turno de quién</span></div>${htmlBarraOper("prog")}`;
   if (!X) { main.innerHTML = `${cab}<div class="panel" style="padding:16px"><p>Todavía no hay una copia de la programación de la base enlazada.</p><button class="btn prim" data-copias="1">Copias de la operación</button></div>`; bindBarraOper(); return; }
   main.innerHTML = `${cab}
-  <div class="cmp-barra-x">${LEYENDA_CMP_PROG}<span style="flex:1"></span><button class="btn prim" id="bExcelCmp">Descargar resumen de la comparación (Excel)</button></div>
+  <div class="cmp-barra-x"><input type="search" id="buscaProgCmp" class="busca-p" placeholder="Buscar persona por nombre…" value="${esc(APP.buscaProgCmp || "")}" autocomplete="off"><span class="sub" id="buscaProgCmpN"></span>${LEYENDA_CMP_PROG}<span style="flex:1"></span><button class="btn prim" id="bExcelCmp">Descargar resumen de la comparación (Excel)</button></div>
   ${htmlGridProgOper(X, "comp")}${htmlBurbujaProgOper(X)}`;
   bindBarraOper(); bindBurbujaProgOper(main);
   $("#bExcelCmp").onclick = excelComparacion;
+  // buscador por nombre: oculta las filas que no coinciden (sin tildes ni mayúsculas; todas las palabras escritas)
+  const filtrar = () => {
+    const nb = t => normNombre(t).replace(/Ñ/g, "N");        // al buscar, "pena" encuentra PEÑA
+    const q = nb(APP.buscaProgCmp || "").split(" ").filter(Boolean), filas = document.querySelectorAll("#gridP tbody:first-of-type tr");
+    let n = 0;
+    filas.forEach(tr => { const nom = nb((tr.querySelector(".pnom") || {}).textContent || ""); const ok = q.every(w => nom.includes(w)); tr.style.display = ok ? "" : "none"; if (ok) n++; });
+    $("#buscaProgCmpN").textContent = q.length ? `${n} de ${filas.length}` : "";
+  };
+  const inp = $("#buscaProgCmp");
+  inp.oninput = () => { APP.buscaProgCmp = inp.value; filtrar(); };
+  filtrar();
 }
 
 /* ---------------- Excel del mes ---------------- */

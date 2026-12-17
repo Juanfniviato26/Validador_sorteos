@@ -69,6 +69,10 @@ with sync_playwright() as p:
     aus=pg.locator('#gridP td.cmp-aus').first; assert 'P: 14:00' in aus.inner_text() and 'O: AUS' in aus.inner_text() and 'Su turno lo hizo' in aus.get_attribute('title')
     assert pg.locator('#gridP td.cmp-nuevo').count()>=2 and pg.locator('#gridP td.cmp-turno').count()>=1
     igual=pg.locator('#gridP td.turno:not(.op-cambia)'); print('iguales', igual.count())
+    pg.fill('#buscaProgCmp','arango'); pg.wait_for_timeout(200)
+    vis=pg.locator('#gridP tbody').first.locator('tr:visible'); assert vis.count()==1 and 'ARANGO' in vis.first.inner_text() and pg.locator('#buscaProgCmpN').inner_text()=='1 de 4'
+    pg.fill('#buscaProgCmp','pena luis'); pg.wait_for_timeout(200); assert 'CASTRO' in pg.locator('#gridP tbody').first.locator('tr:visible').first.inner_text()
+    pg.fill('#buscaProgCmp',''); pg.wait_for_timeout(200); assert pg.locator('#gridP tbody').first.locator('tr:visible').count()==4
     pg.locator('#gridP td.cmp-aus').first.scroll_into_view_if_needed(); pg.screenshot(path='/tmp/cmp_prog.png')
     # Excel de la comparativa
     with pg.expect_download() as dl: pg.click('#bExcelCmp')
