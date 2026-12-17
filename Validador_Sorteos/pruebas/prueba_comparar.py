@@ -30,7 +30,7 @@ with sync_playwright() as p:
     P=pg.evaluate("()=>{const R=__acciones.compararProg();return R.filas.map(f=>[f.nombre, f.semanas.map(s=>[s.ini,s.ho,s.tope])])}"); print(P)
     sem=[s for s in P[0][1] if s[0]=='2026-11-02'][0]; assert abs(sem[1]-11)<0.01 and sem[2]==42
     pg.click('[data-dia="PROG"]'); pg.wait_for_timeout(400); pg.click('[data-capa="comp"][data-capat="prog"]'); pg.wait_for_timeout(500)
-    assert pg.locator('#gridP table.prog td.novedad').count()==2 and pg.locator('.t-cmp').first.locator('tbody tr').count()==2
+    assert pg.locator('#gridP table.prog td.novedad').count()==2 and pg.locator('.t-cmp').count()==0 and pg.locator('#bExcelCmp').count()==1
     print('errores', err); assert not err
     b.close()
 print('ok')

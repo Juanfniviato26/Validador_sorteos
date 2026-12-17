@@ -170,24 +170,15 @@ function renderDiaComparar(main, d, titulo) {
   $("#bExcelCmp").onclick = excelComparacion;
 }
 function renderProgComparar(main) {
-  const R = compararProg(), X = opProgPersonas();
-  const cab = `${avisoHist()}<div class="cab-dia"><h2>Programación de ${esc(nombreMes(APP.rec.mes))}</h2><span class="sub">Comparar: la proyección contra la copia de la base · tope ${progCfg().topeSemana} h por semana</span></div>${htmlBarraOper("prog")}`;
-  if (!R || !X) { main.innerHTML = `${cab}<div class="panel" style="padding:16px"><p>Todavía no hay una copia de la programación de la base enlazada.</p><button class="btn prim" data-copias="1">Copias de la operación</button></div>`; bindBarraOper(); return; }
-  const sobre = R.filas.filter(f => f.semanas.some(s => s.sobre)).length, camb = R.filas.reduce((n, f) => n + f.cambios, 0);
-  const aus = R.filas.reduce((n, f) => n + Object.values(f.dias).filter(x => x.tipo === "ausencia").length, 0), rev = R.filas.reduce((n, f) => n + Object.values(f.dias).filter(x => x.rev).length, 0);
-  const thS = R.sem.map(s => `<th class="num">${+s.dias[0].slice(8)}–${+s.dias[s.dias.length - 1].slice(8)}<br><small class="sub">tope ${s.tope} h</small></th>`).join("");
-  const filasS = R.filas.map(f => `<tr><th scope="row">${esc(f.nombre)}</th>${f.semanas.map(s => `<td class="num ${s.sobre ? "malo" : ""}" title="Proyección ${s.hp.toFixed(1)} h · operación ${s.ho.toFixed(1)} h">${s.ho.toFixed(1)}${s.sobre ? " ▲" : ""}<small class="sub"> / ${s.hp.toFixed(1)}</small></td>`).join("")}</tr>`).join("");
+  // Solo la tabla de la programación: P (proyección) y O (operación) en cada celda que cambió. Los detalles
+  // por persona (horas, tope, 12 h, descansos, quién hizo el turno de quién) van en el Excel del resumen.
+  const X = opProgPersonas();
+  const cab = `${avisoHist()}<div class="cab-dia"><h2>Programación de ${esc(nombreMes(APP.rec.mes))}</h2><span class="sub">Comparar: la proyección contra la copia de la base · al pasar el mouse por una celda se ve quién hizo el turno de quién</span></div>${htmlBarraOper("prog")}`;
+  if (!X) { main.innerHTML = `${cab}<div class="panel" style="padding:16px"><p>Todavía no hay una copia de la programación de la base enlazada.</p><button class="btn prim" data-copias="1">Copias de la operación</button></div>`; bindBarraOper(); return; }
   main.innerHTML = `${cab}
-  <div class="cmp-kg" style="padding:0;margin-bottom:12px"><div class="cmp-kp"><span>Pasan el tope alguna semana</span><b class="malo">${sobre}</b><small>personas</small></div><div class="cmp-kp"><span>Celdas cambiadas</span><b class="camb">${camb}</b><small>en el mes</small></div><div class="cmp-kp"><span>Ausencias</span><b class="malo">${aus}</b><small>se leen del texto (AUS, INC, VAC…)</small></div><div class="cmp-kp"><span>Para revisar</span><b class="rev">${rev}</b><small>celdas que no se entienden</small></div></div>
-  ${htmlContadoProg()}
-  ${LEYENDA_CMP_PROG}
-  ${htmlGridProgOper(X, "comp")}
-  <div class="panel" style="margin-top:12px"><h3>Horas por semana <span>operación / proyección · lunes a domingo · ▲ pasa el tope (las semanas partidas se cuentan por días)</span></h3>
-    <div class="desliza" style="max-height:none"><table class="t-cmp"><thead><tr><th>Persona</th>${thS}</tr></thead><tbody>${filasS}</tbody></table></div>
-    ${R.faltan.length ? `<p class="nota" style="margin:8px 12px">No están en la copia de la base: ${esc(R.faltan.join(", "))}.</p>` : ""}</div>
-  <details class="cmp-det"><summary>Cambios celda por celda</summary>${htmlCambiosCelda("prog")}</details>
-  <p><button class="btn claro" id="bExcelCmp">Descargar comparación del mes (Excel)</button></p>${htmlBurbujaProgOper(X)}`;
-  bindBarraOper(); bindBurbujaProgOper(main); bindCambiosCelda(main, "prog"); bindContado(main, "prog");
+  <div class="cmp-barra-x">${LEYENDA_CMP_PROG}<span style="flex:1"></span><button class="btn prim" id="bExcelCmp">Descargar resumen de la comparación (Excel)</button></div>
+  ${htmlGridProgOper(X, "comp")}${htmlBurbujaProgOper(X)}`;
+  bindBarraOper(); bindBurbujaProgOper(main);
   $("#bExcelCmp").onclick = excelComparacion;
 }
 
