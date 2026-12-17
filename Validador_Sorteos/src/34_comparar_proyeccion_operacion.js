@@ -180,7 +180,7 @@ function renderProgComparar(main) {
   main.innerHTML = `${cab}
   <div class="cmp-kg" style="padding:0;margin-bottom:12px"><div class="cmp-kp"><span>Pasan el tope alguna semana</span><b class="malo">${sobre}</b><small>personas</small></div><div class="cmp-kp"><span>Celdas cambiadas</span><b class="camb">${camb}</b><small>en el mes</small></div><div class="cmp-kp"><span>Ausencias</span><b class="malo">${aus}</b><small>se leen del texto (AUS, INC, VAC…)</small></div><div class="cmp-kp"><span>Para revisar</span><b class="rev">${rev}</b><small>celdas que no se entienden</small></div></div>
   ${htmlContadoProg()}
-  ${LEYENDA_OPER.replace("</div>", `<span class="pc op-cambia"><s class="op-proy">proyección</s>operación</span></div>`)}
+  ${LEYENDA_CMP_PROG}
   ${htmlGridProgOper(X, "comp")}
   <div class="panel" style="margin-top:12px"><h3>Horas por semana <span>operación / proyección · lunes a domingo · ▲ pasa el tope (las semanas partidas se cuentan por días)</span></h3>
     <div class="desliza" style="max-height:none"><table class="t-cmp"><thead><tr><th>Persona</th>${thS}</tr></thead><tbody>${filasS}</tbody></table></div>
@@ -199,6 +199,7 @@ async function excelComparacion() {
     enc.forEach((t, i) => { const c = ws.getRow(1).getCell(i + 1); c.value = t; c.fill = relleno(C.marino); c.font = { bold: true, color: { argb: C.blanco } }; c.border = borde; ws.getColumn(i + 1).width = anchos[i]; });
     return ws;
   };
+  const hayProgOper = await hojasOperProg(wb, hoja);                         // capítulo 38: resumen de la operación
   const wv = hoja("POR VUELO", ["DÍA", "VUELO", "ETD", "PIDE", "RESULTADO", "IGUAL A LA PROYECCIÓN", "DETALLE", "LO CUBRIERON"], [8, 12, 8, 7, 14, 12, 50, 50]);
   const wp = hoja("POR PERSONA", ["DÍA", "PERSONA", "PROYECCIÓN", "OPERACIÓN", "QUÉ PASÓ", "CUBRIÓ"], [8, 36, 18, 18, 34, 40]);
   const RES = { menos: "De menos", mas: "De más", completo: "Completo" };
@@ -215,7 +216,7 @@ async function excelComparacion() {
   }
   const hayParejas = await hojaCambiosCelda(wb, hoja);                       // capítulo 36
   if (hayParejas) hojaContado(wb, hoja);                                      // capítulo 37
-  if (wv.rowCount < 2 && !P && !hayParejas) { toast("Todavía no hay copia de la base leída para comparar."); return; }
+  if (wv.rowCount < 2 && !P && !hayParejas && !hayProgOper) { toast("Todavía no hay copia de la base leída para comparar."); return; }
   const buf = await wb.xlsx.writeBuffer();
   entregar(buf, `COMPARACION_PROY_OPER_${SC.up(APP.rec.base)}_${APP.rec.mes}.xlsx`, APP.rec.base, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
 }
