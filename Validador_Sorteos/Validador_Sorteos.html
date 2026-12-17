@@ -547,6 +547,7 @@ tr.v-dorado td{background:#f7e7a6}
 .prog.prog-cmp td.pc.op-cambia.cmp-aus,.leyenda-p .op-cambia.cmp-aus{background:#fde2e1;box-shadow:inset 0 0 0 2px #c62828}
 .prog.prog-cmp td.pc.op-cambia.cmp-nuevo,.leyenda-p .op-cambia.cmp-nuevo{background:#dfeefe;box-shadow:inset 0 0 0 2px #1b6fd1}
 .prog.prog-cmp td.pc.op-cambia.cmp-desc,.leyenda-p .op-cambia.cmp-desc{background:#e7f4e4;box-shadow:inset 0 0 0 2px #2e7d4f}
+.cmp-barra-x{display:flex;align-items:center;gap:10px;margin-bottom:8px}.cmp-barra-x .leyenda-p{margin:0}
 .par-c{font-size:12.5px;line-height:1.5}.par-c s.op-proy{display:inline;font-size:12px;margin-right:2px}.par-c b{display:inline-block;min-width:92px;color:#33373d}
 .op-recibo{margin:6px 0 0;padding-left:18px;display:flex;flex-direction:column;gap:3px}
 .op-recibo li.ok::marker{content:"✓  ";color:#2e7d4f}.op-recibo li.aviso::marker{content:"!  ";color:#a87a00;font-weight:700}.op-recibo li.error{color:#9b1c1c}.op-recibo li.error::marker{content:"✖  ";color:#9b1c1c}.op-recibo li.sub{color:var(--suave)}
@@ -10569,24 +10570,15 @@ function renderDiaComparar(main, d, titulo) {
   $("#bExcelCmp").onclick = excelComparacion;
 }
 function renderProgComparar(main) {
-  const R = compararProg(), X = opProgPersonas();
-  const cab = `${avisoHist()}<div class="cab-dia"><h2>Programación de ${esc(nombreMes(APP.rec.mes))}</h2><span class="sub">Comparar: la proyección contra la copia de la base · tope ${progCfg().topeSemana} h por semana</span></div>${htmlBarraOper("prog")}`;
-  if (!R || !X) { main.innerHTML = `${cab}<div class="panel" style="padding:16px"><p>Todavía no hay una copia de la programación de la base enlazada.</p><button class="btn prim" data-copias="1">Copias de la operación</button></div>`; bindBarraOper(); return; }
-  const sobre = R.filas.filter(f => f.semanas.some(s => s.sobre)).length, camb = R.filas.reduce((n, f) => n + f.cambios, 0);
-  const aus = R.filas.reduce((n, f) => n + Object.values(f.dias).filter(x => x.tipo === "ausencia").length, 0), rev = R.filas.reduce((n, f) => n + Object.values(f.dias).filter(x => x.rev).length, 0);
-  const thS = R.sem.map(s => `<th class="num">${+s.dias[0].slice(8)}–${+s.dias[s.dias.length - 1].slice(8)}<br><small class="sub">tope ${s.tope} h</small></th>`).join("");
-  const filasS = R.filas.map(f => `<tr><th scope="row">${esc(f.nombre)}</th>${f.semanas.map(s => `<td class="num ${s.sobre ? "malo" : ""}" title="Proyección ${s.hp.toFixed(1)} h · operación ${s.ho.toFixed(1)} h">${s.ho.toFixed(1)}${s.sobre ? " ▲" : ""}<small class="sub"> / ${s.hp.toFixed(1)}</small></td>`).join("")}</tr>`).join("");
+  // Solo la tabla de la programación: P (proyección) y O (operación) en cada celda que cambió. Los detalles
+  // por persona (horas, tope, 12 h, descansos, quién hizo el turno de quién) van en el Excel del resumen.
+  const X = opProgPersonas();
+  const cab = `${avisoHist()}<div class="cab-dia"><h2>Programación de ${esc(nombreMes(APP.rec.mes))}</h2><span class="sub">Comparar: la proyección contra la copia de la base · al pasar el mouse por una celda se ve quién hizo el turno de quién</span></div>${htmlBarraOper("prog")}`;
+  if (!X) { main.innerHTML = `${cab}<div class="panel" style="padding:16px"><p>Todavía no hay una copia de la programación de la base enlazada.</p><button class="btn prim" data-copias="1">Copias de la operación</button></div>`; bindBarraOper(); return; }
   main.innerHTML = `${cab}
-  <div class="cmp-kg" style="padding:0;margin-bottom:12px"><div class="cmp-kp"><span>Pasan el tope alguna semana</span><b class="malo">${sobre}</b><small>personas</small></div><div class="cmp-kp"><span>Celdas cambiadas</span><b class="camb">${camb}</b><small>en el mes</small></div><div class="cmp-kp"><span>Ausencias</span><b class="malo">${aus}</b><small>se leen del texto (AUS, INC, VAC…)</small></div><div class="cmp-kp"><span>Para revisar</span><b class="rev">${rev}</b><small>celdas que no se entienden</small></div></div>
-  ${htmlContadoProg()}
-  ${LEYENDA_CMP_PROG}
-  ${htmlGridProgOper(X, "comp")}
-  <div class="panel" style="margin-top:12px"><h3>Horas por semana <span>operación / proyección · lunes a domingo · ▲ pasa el tope (las semanas partidas se cuentan por días)</span></h3>
-    <div class="desliza" style="max-height:none"><table class="t-cmp"><thead><tr><th>Persona</th>${thS}</tr></thead><tbody>${filasS}</tbody></table></div>
-    ${R.faltan.length ? `<p class="nota" style="margin:8px 12px">No están en la copia de la base: ${esc(R.faltan.join(", "))}.</p>` : ""}</div>
-  <details class="cmp-det"><summary>Cambios celda por celda</summary>${htmlCambiosCelda("prog")}</details>
-  <p><button class="btn claro" id="bExcelCmp">Descargar comparación del mes (Excel)</button></p>${htmlBurbujaProgOper(X)}`;
-  bindBarraOper(); bindBurbujaProgOper(main); bindCambiosCelda(main, "prog"); bindContado(main, "prog");
+  <div class="cmp-barra-x">${LEYENDA_CMP_PROG}<span style="flex:1"></span><button class="btn prim" id="bExcelCmp">Descargar resumen de la comparación (Excel)</button></div>
+  ${htmlGridProgOper(X, "comp")}${htmlBurbujaProgOper(X)}`;
+  bindBarraOper(); bindBurbujaProgOper(main);
   $("#bExcelCmp").onclick = excelComparacion;
 }
 
@@ -11044,7 +11036,7 @@ function contarProg() {
     const cambiados = dia.filter(x => normCelda(x.tp) !== normCelda(x.to));
     const cruza = (a, b) => a && b && Math.max(0, Math.min(a.fin, b.fin) - Math.max(a.ini, b.ini)) >= Math.min(a.dur, b.dur) / 2;
     for (const x of cambiados) {
-      const que = x.co === "ausencia" ? "Ausencia" : x.cp === "turno" && x.co === "turno" ? "Cambió de turno" : x.cp !== "turno" && x.co === "turno" ? "Trabajó (no estaba proyectado)" : x.cp === "turno" && x.co === "descanso" ? "Quedó en descanso" : x.cp === "turno" && x.co === "vacio" ? "Sin turno en la operación" : "Cambió";
+      const que = x.co === "ausencia" ? "Ausencia" : x.cp === "turno" && x.co === "turno" ? "Cambió de turno" : x.cp === "ausencia" && x.co === "turno" ? "Trabajó (tenía novedad en la proyección)" : x.cp !== "turno" && x.co === "turno" ? "Trabajó (no estaba proyectado)" : x.cp === "turno" && x.co === "descanso" ? "Quedó en descanso" : x.cp === "turno" && x.co === "vacio" ? "Sin turno en la operación" : "Cambió";
       // quién hizo el turno que esta persona tenía proyectado (la base le cambió el horario al que lo hizo)
       const loHizo = x.cp === "turno" && !cruza(x.Tp, x.To) ? cambiados.filter(y => y !== x && y.co === "turno" && cruza(x.Tp, y.To) && !cruza(y.Tp, y.To)).map(y => `${y.nombre} (${y.tp ? `tenía ${y.tp}` : "no tenía turno"})`) : [];
       // a quién le cubrió el turno (cuando ella quedó con un turno que no tenía)
@@ -11101,7 +11093,7 @@ function hojaContado(wb, hoja) {
     const H = contarDia(d); if (!H) continue;
     H.forEach(x => ws.addRow(["Sorteo", +d, x.titulo, CHIP_CONT[x.tipo][1], ladoX(x.proy), ladoX(x.oper), x.vuelos.map(v => `${v.ok ? "✓" : "✖"} ${v.codigo} → ${v.quien}${v.det && v.det !== "completo" ? ` (${v.det})` : ""}`).join(" | "), x.extra.join(" ")]));
   }
-  (contarProg() || []).forEach(x => ws.addRow(["Programación", +x.iso.slice(8), x.nombre, x.que, x.proy, x.oper, x.loHizo.length ? `Su turno lo hizo: ${x.loHizo.join(", ")}` : "", x.cubrio.length ? `Cubrió el turno de: ${x.cubrio.join(", ")}` : ""]));
+  [...(contarProg() || [])].sort((a, b) => a.nombre.localeCompare(b.nombre) || a.iso.localeCompare(b.iso)).forEach(x => ws.addRow(["Programación", +x.iso.slice(8), x.nombre, x.que, x.proy, x.oper, x.loHizo.length ? `Su turno lo hizo: ${x.loHizo.join(", ")}` : "", x.cubrio.length ? `Cubrió el turno de: ${x.cubrio.join(", ")}` : ""]));
 }
 
 /* ───────── 38_resumen_operacion_programacion.js ───────── */
