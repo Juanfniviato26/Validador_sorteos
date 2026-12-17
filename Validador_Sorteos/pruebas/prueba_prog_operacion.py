@@ -21,6 +21,8 @@ PREP = """async()=>{
   const r3=filaDe(3), r8=filaDe(8);
   window.__antes3 = String(ws.getRow(r3).getCell(hc).value);
   ws.getRow(r3).getCell(hc).value='06:00 A 14:00';                         // horario cambiado
+  let cNomS=null; ws.getRow(1).eachCell((c,i)=>{ if(String(c.value).toUpperCase()==='NOMBRE') cNomS=i; });
+  ws.getRow(r3).getCell(cNomS).value='KAROL ARANGO';                       // nombre corto en el sorteo de la operación
   ws.getRow(r3).getCell(hc+1+60).value='9999';                              // un cuadrito cambiado (15:00)
   ws.getRow(r8).getCell(hc+1+20).value='CARGA';                             // otro cuadrito (05:00)
   const r10=filaDe(10); ws.spliceRows(r10,1);                               // fila borrada
@@ -66,7 +68,9 @@ with sync_playwright() as p:
     # grilla de Comparar: P/O y colores
     pg.click('[data-dia="PROG"]'); pg.wait_for_timeout(400); pg.click('[data-capa="comp"][data-capat="prog"]'); pg.wait_for_timeout(1500)
     assert pg.locator('table.prog.prog-cmp').count()==1
-    aus=pg.locator('#gridP td.cmp-aus').first; assert 'P: 14:00' in aus.inner_text() and 'O: AUS' in aus.inner_text() and 'Su turno lo hizo' in aus.get_attribute('title')
+    aus=pg.locator('#gridP td.cmp-aus').first; assert 'P: 14:00' in aus.inner_text() and 'O: AUS' in aus.inner_text() and 'Su turno lo hizo' not in aus.get_attribute('title')
+    ar=pg.locator('#gridP tbody').first.locator('tr').nth(0).locator('td.op-cambia').first; t=ar.get_attribute('title'); print(t)
+    assert 'Sorteo de la operación: consecutivo 3 · 06:00 A 14:00 · vuelos CM-322, P5-7456, P5-9999' in t and '✈ 3 vuelos' in ar.inner_text()
     assert pg.locator('#gridP td.cmp-nuevo').count()>=2 and pg.locator('#gridP td.cmp-turno').count()>=1
     igual=pg.locator('#gridP td.turno:not(.op-cambia)'); print('iguales', igual.count())
     pg.fill('#buscaProgCmp','arango'); pg.wait_for_timeout(200)

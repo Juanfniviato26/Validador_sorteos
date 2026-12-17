@@ -62,11 +62,10 @@ with sync_playwright() as p:
     assert any(x['tipo']=='nueva' and 'APOYO' in x['titulo'] for x in H)
     assert pg.evaluate("()=>__acciones.contarDia('06')")==[]
     G=pg.evaluate("()=>__acciones.contarProg()")
-    for x in G: print(x['iso'],x['nombre'],x['proy'],'->',x['oper'],x['que'],'loHizo',x['loHizo'],'cubrio',x['cubrio'])
+    for x in G: print(x['iso'],x['nombre'],x['proy'],'->',x['oper'],x['que'])
     g={x['nombre']:x for x in G if x['iso']=='2026-11-05'}
-    assert g['BELTRAN RUIZ ANA']['que']=='Ausencia' and 'ARANGO JIMENEZ KAROL' in g['BELTRAN RUIZ ANA']['loHizo'][0]
-    assert g['ARANGO JIMENEZ KAROL']['que']=='Cambió de turno' and 'BELTRAN' in g['ARANGO JIMENEZ KAROL']['cubrio'][0] and 'NUEVA PERSONA' in g['ARANGO JIMENEZ KAROL']['loHizo'][0]
-    assert g['NUEVA PERSONA']['que'].startswith('Trabajó') and 'ARANGO' in g['NUEVA PERSONA']['cubrio'][0]
+    assert g['BELTRAN RUIZ ANA']['que']=='Ausencia' and g['ARANGO JIMENEZ KAROL']['que']=='Cambió de turno' and g['NUEVA PERSONA']['que'].startswith('Trabajó')
+    assert not any('loHizo' in x or 'cubrio' in x for x in G)
     # pantalla
     pg.click('[data-dia="05"]'); pg.wait_for_timeout(300); pg.click('[data-capa="comp"]'); pg.wait_for_timeout(1500)
     txt=pg.locator('#main').inner_text(); assert 'Qué pasó, fila por fila' in txt and 'Sus vuelos proyectados quedaron así' in txt and 'Proyección:' in txt
@@ -75,7 +74,7 @@ with sync_playwright() as p:
     assert pg.locator('[data-capa="oper"].act').count()==1
     pg.click('[data-dia="PROG"]'); pg.wait_for_timeout(400); pg.click('[data-capa="comp"][data-capat="prog"]'); pg.wait_for_timeout(1500)
     tits=' '.join(pg.locator('#gridP td.op-cambia').evaluate_all("els=>els.map(e=>e.title)"))
-    assert 'Su turno lo hizo' in tits and 'Cubrió el turno de' in tits and 'Qué pasó, persona por persona' not in pg.locator('#main').inner_text()
+    assert 'Su turno lo hizo' not in tits and 'Cubrió el turno de' not in tits and 'Qué pasó, persona por persona' not in pg.locator('#main').inner_text()
     print('errores', err); assert not err
     b.close()
 print('ok')
