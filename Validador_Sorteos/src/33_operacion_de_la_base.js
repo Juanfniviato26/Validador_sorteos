@@ -591,16 +591,22 @@ function htmlGridProgOper(X, modo) {
   const OP = opRec().prog || {}, colI = OP.colsIdx || {};       // de dónde salió cada celda (hoja, fila, columna)
   const cab = cols.map(iso => `<th class="pd" data-iso="${iso}"><span class="dd">${DSEM_L[dowISO(iso)].slice(0, 3)}</span><b>${fmt(iso)}</b></th>`).join("");
   const cuenta = Object.fromEntries(cols.map(iso => [iso, { turno: 0, D: 0, nov: 0 }]));
+  const hist = modo === "comp" ? historiasProgPorCelda() : {};   // capítulo 38: quién hizo el turno de quién
+  const proyX = modo === "comp" ? proyProgPorFila() : null;      // capítulo 38: la proyección leída con el mismo escáner, por fila
   const filas = X.filas.map((f, i) => {
     const tds = cols.map(iso => {
       const c = f.celdas[iso];
-      const inf = modo === "comp" && f.p ? infoCelda(f.p.id, iso) : null, tp = inf ? (inf.texto || "") : "";
-      const cambia = modo === "comp" && f.p && SC.up(tp) !== SC.up(c ? c.t : "");
+      const inf = modo === "comp" && f.p ? infoCelda(f.p.id, iso) : null;
+      const tp = proyX ? (proyX[i] ? proyX[i][iso] || "" : "") : inf ? (inf.texto || "") : "";
+      const cambia = modo === "comp" && (proyX || f.p) && normCelda(tp) !== normCelda(c ? c.t : "");
       if (c) { if (c.tipo === "turno" || c.tipo === "curso") cuenta[iso].turno++; else if (c.tipo === "D") cuenta[iso].D++; else if (c.tipo === "ausencia") cuenta[iso].nov++; }
-      const cls = ["pc", c ? ({ turno: "turno tv", D: "D", ausencia: "novedad", curso: "curso", texto: "warn" }[c.tipo] || "") : "vacio", c && c.rev ? "warn" : "", cambia ? "op-cambia" : ""].join(" ");
-      const tit = [c ? c.t : "", c && c.rev ? "Revisar: " + c.rev : "", cambia ? `Proyección: ${tp || "vacío"}` : "", c && f.r && colI[iso] ? `Copia: hoja ${OP.hoja} · fila ${f.r} · columna ${colLetra(colI[iso])}` : ""].filter(Boolean).join("\n");
+      const tipoCmp = cambia ? claseCambioProg(tp, c ? c.t : "") : "";
+      const cls = ["pc", c ? ({ turno: "turno tv", D: "D", ausencia: "novedad", curso: "curso", texto: "warn" }[c.tipo] || "") : "vacio", c && c.rev ? "warn" : "", cambia ? "op-cambia " + tipoCmp : ""].join(" ");
+      const h = hist[`${i}|${iso}`];
+      const tit = [c ? c.t : "", c && c.rev ? "Revisar: " + c.rev : "", cambia ? `Proyección: ${tp || "vacío"} → Operación: ${c ? c.t : "vacío"}` : "", h || "", c && f.r && colI[iso] ? `Copia: hoja ${OP.hoja} · fila ${f.r} · columna ${colLetra(colI[iso])}` : ""].filter(Boolean).join("\n");
       const txt = c ? (c.tipo === "turno" ? corto(c.t) : c.t) : "";
-      const contenido = cambia ? `<s class="op-proy">${esc(tp ? (inf && (inf.tipo === "turno" || inf.tipo === "manual") ? corto(tp) : tp) : "—")}</s>${esc(txt || "—")}` : esc(txt);
+      const tpC = tp ? (tiempos(tp) && claseProg(tp) === "turno" ? corto(tp) : tp) : "vacío";
+      const contenido = cambia ? `<span class="pp">P: ${esc(tpC)}</span><span class="po">O: ${esc(txt || "vacío")}</span>` : esc(txt);
       return `<td class="${cls}" data-iso="${iso}" title="${esc(tit)}">${c && c.rev ? REV_HTML : ""}${contenido}</td>`;
     }).join("");
     const p = f.p, sub = p ? [p.posicion, p.grupo].filter(Boolean).join(" · ") : f.sugerida ? `¿${f.sugerida.nombre}?` : "no está en el personal";
@@ -608,7 +614,7 @@ function htmlGridProgOper(X, modo) {
       <td class="ptipo">${p ? esc(tiposDe(p).join(", ")) : ""}</td><td class="pcur">${p ? esc(cursosDe(p).join(", ")) : ""}</td>${tds}</tr>`;
   }).join("");
   const fila = (t, k) => `<tr class="cont-p"><td class="pn"></td><td class="pnom" colspan="3">${t}</td>${cols.map(iso => `<td class="num">${cuenta[iso][k]}</td>`).join("")}</tr>`;
-  return `<div class="grid-p" id="gridP"><table class="prog"><thead><tr><th class="pn">#</th><th class="pnom">Persona (tal cual)</th><th class="ptipo">Grupo de personal</th><th class="pcur">Cursos</th>${cab}</tr></thead>
+  return `<div class="grid-p" id="gridP"><table class="prog${modo === "comp" ? " prog-cmp" : ""}"><thead><tr><th class="pn">#</th><th class="pnom">Persona (tal cual)</th><th class="ptipo">Grupo de personal</th><th class="pcur">Cursos</th>${cab}</tr></thead>
     <tbody>${filas}</tbody>
     <tbody class="conts">${fila("Personas con turno", "turno")}${fila("Descansando (D)", "D")}${fila("Con novedad", "nov")}</tbody></table></div>`;
 }
