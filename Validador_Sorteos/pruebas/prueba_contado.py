@@ -74,8 +74,8 @@ with sync_playwright() as p:
     pg.locator('[data-contidx]').first.click(); pg.wait_for_timeout(800)
     assert pg.locator('[data-capa="oper"].act').count()==1
     pg.click('[data-dia="PROG"]'); pg.wait_for_timeout(400); pg.click('[data-capa="comp"][data-capat="prog"]'); pg.wait_for_timeout(1500)
-    txt=pg.locator('#main').inner_text(); assert 'Su turno lo hizo' in txt and 'Cubrió el turno de' in txt
-    pg.locator('text=Qué pasó, persona por persona').scroll_into_view_if_needed(); pg.screenshot(path='/tmp/cont_prog.png')
+    tits=' '.join(pg.locator('#gridP td.op-cambia').evaluate_all("els=>els.map(e=>e.title)"))
+    assert 'Su turno lo hizo' in tits and 'Cubrió el turno de' in tits and 'Qué pasó, persona por persona' not in pg.locator('#main').inner_text()
     print('errores', err); assert not err
     b.close()
 print('ok')

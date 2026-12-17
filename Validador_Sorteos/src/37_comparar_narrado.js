@@ -106,7 +106,7 @@ function contarProg() {
     const cambiados = dia.filter(x => normCelda(x.tp) !== normCelda(x.to));
     const cruza = (a, b) => a && b && Math.max(0, Math.min(a.fin, b.fin) - Math.max(a.ini, b.ini)) >= Math.min(a.dur, b.dur) / 2;
     for (const x of cambiados) {
-      const que = x.co === "ausencia" ? "Ausencia" : x.cp === "turno" && x.co === "turno" ? "Cambió de turno" : x.cp !== "turno" && x.co === "turno" ? "Trabajó (no estaba proyectado)" : x.cp === "turno" && x.co === "descanso" ? "Quedó en descanso" : x.cp === "turno" && x.co === "vacio" ? "Sin turno en la operación" : "Cambió";
+      const que = x.co === "ausencia" ? "Ausencia" : x.cp === "turno" && x.co === "turno" ? "Cambió de turno" : x.cp === "ausencia" && x.co === "turno" ? "Trabajó (tenía novedad en la proyección)" : x.cp !== "turno" && x.co === "turno" ? "Trabajó (no estaba proyectado)" : x.cp === "turno" && x.co === "descanso" ? "Quedó en descanso" : x.cp === "turno" && x.co === "vacio" ? "Sin turno en la operación" : "Cambió";
       // quién hizo el turno que esta persona tenía proyectado (la base le cambió el horario al que lo hizo)
       const loHizo = x.cp === "turno" && !cruza(x.Tp, x.To) ? cambiados.filter(y => y !== x && y.co === "turno" && cruza(x.Tp, y.To) && !cruza(y.Tp, y.To)).map(y => `${y.nombre} (${y.tp ? `tenía ${y.tp}` : "no tenía turno"})`) : [];
       // a quién le cubrió el turno (cuando ella quedó con un turno que no tenía)
@@ -163,5 +163,5 @@ function hojaContado(wb, hoja) {
     const H = contarDia(d); if (!H) continue;
     H.forEach(x => ws.addRow(["Sorteo", +d, x.titulo, CHIP_CONT[x.tipo][1], ladoX(x.proy), ladoX(x.oper), x.vuelos.map(v => `${v.ok ? "✓" : "✖"} ${v.codigo} → ${v.quien}${v.det && v.det !== "completo" ? ` (${v.det})` : ""}`).join(" | "), x.extra.join(" ")]));
   }
-  (contarProg() || []).forEach(x => ws.addRow(["Programación", +x.iso.slice(8), x.nombre, x.que, x.proy, x.oper, x.loHizo.length ? `Su turno lo hizo: ${x.loHizo.join(", ")}` : "", x.cubrio.length ? `Cubrió el turno de: ${x.cubrio.join(", ")}` : ""]));
+  [...(contarProg() || [])].sort((a, b) => a.nombre.localeCompare(b.nombre) || a.iso.localeCompare(b.iso)).forEach(x => ws.addRow(["Programación", +x.iso.slice(8), x.nombre, x.que, x.proy, x.oper, x.loHizo.length ? `Su turno lo hizo: ${x.loHizo.join(", ")}` : "", x.cubrio.length ? `Cubrió el turno de: ${x.cubrio.join(", ")}` : ""]));
 }
