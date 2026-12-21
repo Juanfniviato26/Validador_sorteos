@@ -136,9 +136,9 @@ function deshacer() {
 const siguiente = d => { const ds = diasDelMes(); const i = ds.indexOf(d); return i >= 0 && i < ds.length - 1 ? ds[i + 1] : null; };
 
 /* ---------------- avisos y diálogos ---------------- */
-function toast(t) {
+function toast(t, ms = 3200) {
   const el = document.createElement("div"); el.className = "toast"; el.textContent = t;
-  document.body.appendChild(el); setTimeout(() => el.remove(), 3200);
+  document.body.appendChild(el); setTimeout(() => el.remove(), ms);
 }
 // Cuadro de diálogo: muestra el HTML y los botones; devuelve una promesa con el índice del botón (−1 si se cerró).
 function dialogo(titulo, html, botones) {
