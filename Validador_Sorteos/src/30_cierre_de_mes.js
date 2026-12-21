@@ -9,7 +9,8 @@
      Se evalúa paso a paso: se quita primero el turno con menos trabajo; sus vuelos pasan a ocupar el tiempo libre de
      los otros y se vuelve a evaluar. Así los opcionales de un día se pueden quitar todos juntos sin dejar huecos.
    Los puestos fijos (percnota, carga, terna) no entran: cumplen una función todo su horario.
-   Hojas del Excel: Resumen, Por día de la semana (lunes con lunes, martes con martes…) y Detalle (turno por turno).
+   Hojas del Excel: Resumen, TURNOS DEL PLAN (capítulo 40, lunes con lunes…), Detalle (turno por turno) y, con la
+   copia de la base, PROY. VS OPER. (TURNOS) y las de proyección contra operación.
    Usa:  val(), diaDe(), tiempos() (capítulo 14), entregar(), relleno(), borde (capítulo 11), DSEM_L, esAnt.
    Deja: analizarDiaCierre(), datosCierre(), excelCierreMes().
    ══════════════════════════════════════════════════════════════════════════ */
@@ -50,7 +51,7 @@ function analizarDiaCierre(d) {
       p.slots.forEach(s => tent.get(o).add(s)); destino.push(`${p.codigo} → fila ${o.fila}`);
     }
     if (falla) {
-      t.clase = "Obligatorio";
+      t.clase = "Obligatorio"; t.falla = falla.codigo;
       t.motivo = `Si se quita, el ${falla.codigo} queda sin cubrir de ${rango(falla.slots)}: ningún otro turno está libre a esa hora.`;
     } else {
       t.clase = "Opcional";
@@ -59,8 +60,13 @@ function analizarDiaCierre(d) {
       quitados.add(t);
     }
   }
-  return turnos.map(t => ({ d, iso: fechaISO(APP.rec.mes, d), dow: dowISO(fechaISO(APP.rec.mes, d)), fila: t.fila, horario: t.horario, horas: t.horas, horasV: t.horasV,
-    grasa: t.grasa, vuelos: t.vuelos, clase: t.clase, motivo: t.motivo })).sort((a, b) => a.fila - b.fila);
+  return turnos.map(t => {
+    const oc = [...t.ocup].filter(x => t.enTurno.has(x));                // primera y última franja con vuelos de su propio turno
+    const mio = t.piezas.flatMap(p => p.slots);
+    return { d, iso: fechaISO(APP.rec.mes, d), dow: dowISO(fechaISO(APP.rec.mes, d)), fila: t.fila, horario: t.horario, horas: t.horas, horasV: t.horasV,
+      grasa: t.grasa, vuelos: t.vuelos, clase: t.clase, motivo: t.motivo, falla: t.falla || null,
+      vMin: mio.length ? Math.min(...mio) : null, vMax: mio.length ? Math.max(...mio) : null, oc: oc.length };
+  }).sort((a, b) => a.fila - b.fila);
 }
 // Todo el mes: detalle y la comparación por día de la semana.
 function datosCierre() {
@@ -71,25 +77,7 @@ function datosCierre() {
     (diasPorDow[dowISO(fechaISO(APP.rec.mes, d))] ||= []).push(d);
     detalle.push(...filas);
   }
-  const grupos = {};
-  for (const x of detalle) {
-    const k = `${x.dow}|${x.horario}`, g = (grupos[k] ||= { dow: x.dow, horario: x.horario, ini: tiempos(x.horario).ini, porDia: {}, oblPorDia: {}, n: 0, obl: 0, opc: 0, grasa: 0, horas: 0, vuelos: {} });
-    g.n++; g.grasa += x.grasa; g.horas += x.horas;
-    g.porDia[x.d] = (g.porDia[x.d] || 0) + 1;
-    if (x.clase === "Obligatorio") { g.obl++; g.oblPorDia[x.d] = (g.oblPorDia[x.d] || 0) + 1; } else g.opc++;
-    for (const c of x.vuelos) g.vuelos[c] = (g.vuelos[c] || 0) + 1;
-  }
-  const mediana = l => { const s = l.slice().sort((a, b) => a - b), m = s.length >> 1; return s.length ? (s.length % 2 ? s[m] : Math.round((s[m - 1] + s[m]) / 2)) : 0; };
-  const porDow = Object.values(grupos).map(g => {
-    const ds = diasPorDow[g.dow] || [], grasa = Math.round(g.grasa / g.n), pObl = g.obl / g.n;
-    const mantener = mediana(ds.map(d => g.oblPorDia[d] || 0)), max = Math.max(...Object.values(g.porDia));
-    let rec, porque;
-    if (pObl >= 0.75 && grasa < REVISAR_GRASA) { rec = "Mantener"; porque = `Fue obligatorio ${g.obl} de ${g.n} veces.`; }
-    else if (pObl <= 0.25) { rec = "Candidato a eliminar"; porque = `Fue opcional ${g.opc} de ${g.n} veces: sus vuelos cupieron en otros turnos.`; }
-    else { rec = "Revisar"; porque = pObl >= 0.75 ? `Fue obligatorio ${g.obl} de ${g.n} veces, pero ${grasa}% de su tiempo fue sin vuelos: mira si se puede acortar.` : `Obligatorio ${g.obl} y opcional ${g.opc} de ${g.n} veces.`; }
-    const top = Object.entries(g.vuelos).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([c, n]) => `${c} ×${n}`).join(", ");
-    return { dow: g.dow, horario: g.horario, ini: g.ini, dias: Object.keys(g.porDia).length, de: ds.length, max, n: g.n, obl: g.obl, opc: g.opc, mantener, grasa, top, rec, porque };
-  }).sort((a, b) => ((a.dow + 6) % 7) - ((b.dow + 6) % 7) || a.ini - b.ini);
+  const porDow = turnosDelPlan(detalle, diasPorDow);
   return { detalle, porDow, diasPorDow };
 }
 // Descarga (o guarda en la carpeta de la base) el Excel del análisis de cierre.
@@ -106,7 +94,7 @@ async function excelCierreMes() {
     ws.getRow(1).height = 30; ws.views = [{ state: "frozen", ySplit: 1 }];
   };
   const fila = (ws, vals) => { const r = ws.addRow(vals); r.eachCell({ includeEmpty: true }, c => { c.border = borde; c.alignment = { vertical: "top", wrapText: true }; }); return r; };
-  const COL = { "Obligatorio": "FFE5F4E4", "Opcional": "FFFFF1C2", "Mantener": "FFE5F4E4", "Revisar": "FFFFF1C2", "Candidato a eliminar": "FFFBEBEB" };
+  const COL = { "Obligatorio": "FFE5F4E4", "Opcional": "FFFFF1C2" };
   const nomDow = dw => DSEM_L[dw][0] + DSEM_L[dw].slice(1).toLowerCase();
   const fecha = iso => `${iso.slice(8)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
   // Resumen
@@ -126,20 +114,15 @@ async function excelCierreMes() {
   [["Cómo se lee", ""],
    ["Obligatorio", "Sus vuelos no caben en el tiempo libre de ningún otro turno de ese día: si se quita, quedan posiciones sin cubrir."],
    ["Opcional", "No tuvo vuelos, o todos sus vuelos caben en el tiempo libre de otros turnos del mismo día. Se evalúa paso a paso (primero el de menos trabajo), así que los opcionales de un día se pueden quitar todos juntos."],
-   ["Mantener", "En ese día de la semana fue obligatorio al menos el 75% de las veces y con menos de 50% de grasa."],
-   ["Revisar", "A veces obligatorio y a veces opcional, o siempre obligatorio pero con 50% o más de su tiempo sin vuelos (se podría acortar)."],
-   ["Candidato a eliminar", "En ese día de la semana fue opcional al menos el 75% de las veces."],
-   ["Personas a mantener", "La mediana de personas obligatorias en ese horario, contando todos los días de esa semana del mes."],
+   ["TURNOS DEL PLAN", "Por día de la semana y horario: en cuántos de esos días está, cuántas personas lo hacen normalmente, qué vuelos cubre siempre (en al menos el 75% de sus días) y qué hacer con él."],
+   ["Eliminar", "En el 75% o más de sus días, sus vuelos cupieron en el tiempo libre de otros turnos de ese día."],
+   ["Sustituir por …", "Otro horario que ya existe ese día de la semana (en el plan o en la operación) cubre sus vuelos con menos horas."],
+   ["Acortar a …", "50% o más de su tiempo sin vuelos y al menos 1 hora libre al inicio o al final."],
+   ["Mantener", "Sin él quedan vuelos sin cubrir (dice cuáles)."],
+   ["PROY. VS OPER. (TURNOS)", "Con la copia de la base leída: horarios solo en la operación (Agregar al plan si la base los usó en la mitad o más de esos días; si no, Vigilar), solo en la proyección (con qué los cambió la base) y en los dos con distinta cantidad."],
    ["No incluye", "Percnota, carga y terna: cumplen una función todo su horario y no son grasa."]].forEach(([a, b], i) => { const r = wr.addRow([a, b]); r.getCell(1).font = { bold: true }; r.getCell(2).alignment = { wrapText: true, vertical: "top" }; if (i === 0) r.getCell(1).font = { bold: true, size: 12 }; });
-  // Por día de la semana
-  const wd = wb.addWorksheet("Por día de la semana");
-  cab(wd, [["Día", 12], ["Horario", 16], ["Días con este turno", 12], ["Personas (máx. en un día)", 12], ["Veces que se usó", 10], ["Obligatorio", 11], ["Opcional", 10],
-    ["Personas a mantener", 11], ["Grasa promedio", 10], ["Vuelos que cubrió", 46], ["Recomendación", 18], ["Por qué", 52]]);
-  for (const x of porDow) {
-    const r = fila(wd, [nomDow(x.dow), x.horario, `${x.dias} de ${x.de}`, x.max, x.n, x.obl, x.opc, x.mantener, x.grasa / 100, x.top, x.rec, x.porque]);
-    r.getCell(9).numFmt = "0%"; r.getCell(11).fill = relleno(COL[x.rec]); r.getCell(11).font = { bold: true };
-  }
-  wd.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1 + porDow.length, column: 12 } };
+  // Turnos del plan por día de la semana (capítulo 40)
+  hojaTurnosDelPlan(wb, cab, fila, nomDow, porDow);
   // Detalle
   const wt = wb.addWorksheet("Detalle");
   cab(wt, [["Fecha", 11], ["Día", 11], ["Fila", 6], ["Horario", 16], ["Horas", 7], ["Horas con vuelos", 9], ["Grasa", 8], ["Vuelos que cubrió", 40], ["Clasificación", 13], ["Por qué", 70]]);
@@ -148,6 +131,7 @@ async function excelCierreMes() {
     r.getCell(7).numFmt = "0%"; r.getCell(9).fill = relleno(COL[x.clase]); r.getCell(9).font = { bold: true };
   }
   wt.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1 + detalle.length, column: 10 } };
+  hojaTurnosProyOper(wb, cab, fila, nomDow);                    // capítulo 40: horarios de la proyección contra los de la operación
   hojasProyVsOper(wb, cab, fila, nomDow);
   const buf = await wb.xlsx.writeBuffer();
   const [y, m] = APP.rec.mes.split("-");
