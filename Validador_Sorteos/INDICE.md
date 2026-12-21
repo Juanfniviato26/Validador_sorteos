@@ -67,6 +67,11 @@ Se carga el **manning** del mes (5); el **núcleo** convierte cada vuelo en posi
 - **Todo cambio** pasa por `cambio(d, fn)` (capítulo 4): así se puede deshacer y se guarda solo.
 - Las funciones tienen un comentario encima que dice qué hacen; los nombres están en español, como el negocio.
 - `window.__APP`, `__acciones`, `__prog` y `__comp` existen para las pruebas; no se quitan.
+- **Ayudantes comunes** (capítulo 2): `fechaDM` ("5/12"), `redondear1`, `pctSigno` ("+12 %"), `nombreDia`. Úsalos en vez de escribir otra versión.
+- **Títulos de hoja de Excel**: `titulosExcel(ws, titulos, anchos, { centrado, alto })` (capítulo 11). Todas las hojas que exporta la app la usan.
+- **Textos de la programación**: `claseProg(t)` (capítulo 38) es el único clasificador (vacío, descanso, ausencia, curso, turno, otro), con las palabras de la ficha de la base.
+- **Equidad**: `promediosPorGrupo(lista, medidas)` (capítulo 35), para la proyección y para la operación.
+- **Pruebas de copias**: `pruebas/escenario_copias.py` arma las copias de prueba (niveles parejas, contado, oper, cruce); `prueba_todas_las_vistas.py` dibuja todas las pantallas con celdas raras de Excel.
 
 ## Cómo se cambia algo
 

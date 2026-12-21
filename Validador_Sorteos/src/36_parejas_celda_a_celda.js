@@ -88,7 +88,7 @@ function agruparCambios(tipo, dist, p, o) {
       if (!sigue) { out.push({ campo: a === s ? SC.hhmm(s * 15) : `${SC.hhmm(a * 15)} a ${SC.hhmm(((s + 1) * 15) % 1440)}`, antes: v(p["s" + a]), despues: v(o["s" + a]) }); a = null; }
     });
   } else {
-    dist.filter(c => c[0] === "d").sort().forEach(c => { const iso = c.slice(1); out.push({ campo: `${+iso.slice(8)}/${+iso.slice(5, 7)}`, iso, antes: v(p[c]), despues: v(o[c]) }); });
+    dist.filter(c => c[0] === "d").sort().forEach(c => { const iso = c.slice(1); out.push({ campo: `${fechaDM(iso)}`, iso, antes: v(p[c]), despues: v(o[c]) }); });
   }
   return out;
 }
@@ -127,7 +127,7 @@ const resumenParejas = n => `${n.celdas} ${n.celdas === 1 ? "celda cambiada" : "
 
 /* ---------------- pantalla ---------------- */
 const CHIP_PAR = { cambiada: ["camb", "Cambiada"], nueva: ["mas", "Fila nueva"], borrada: ["aus", "Ya no está"] };
-// Panel "Cambios celda por celda" de un día (tipo sorteo, d) o de la programación (tipo prog).
+// Panel "Cambios celda por celda" de un día del sorteo (en la programación, Comparar es solo la tabla: capítulo 38).
 function htmlCambiosCelda(tipo, d) {
   const D = parejasListas(tipo);
   const tit = `<h3>Cambios celda por celda <span>cada celda de la copia con su pareja en la proyección (por ${tipo === "sorteo" ? "consecutivo y hora" : "cédula y fecha"})</span></h3>`;
@@ -144,14 +144,7 @@ function htmlCambiosCelda(tipo, d) {
     <div class="desliza" style="max-height:420px"><table class="t-cmp"><thead><tr><th>${tipo === "sorteo" ? "Fila" : "Persona"}</th><th>Estado</th><th>Qué cambió (proyección → copia)</th></tr></thead><tbody>${filas}</tbody></table></div></div>`;
 }
 function bindCambiosCelda(main, tipo) {
-  main.querySelectorAll("[data-paridx]").forEach(tr => tr.onclick = () => {
-    const i = +tr.dataset.paridx;
-    if (tipo === "sorteo") { APP.capa = "oper"; render(); setTimeout(() => irAFilaOper(i), 60); }
-    else {
-      APP.capaProg = "oper"; render();
-      setTimeout(() => { const f = document.querySelectorAll("#gridP tbody:first-of-type tr")[i]; if (f) { f.scrollIntoView({ block: "center", behavior: "smooth" }); f.classList.remove("destello"); void f.offsetWidth; f.classList.add("destello"); } }, 60);
-    }
-  });
+  main.querySelectorAll("[data-paridx]").forEach(tr => tr.onclick = () => { const i = +tr.dataset.paridx; APP.capa = "oper"; render(); setTimeout(() => irAFilaOper(i), 60); });
 }
 // Hoja del Excel de la comparación con todos los cambios celda por celda.
 async function hojaCambiosCelda(wb, hoja) {

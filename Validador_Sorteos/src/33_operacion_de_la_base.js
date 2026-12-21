@@ -159,7 +159,7 @@ function leerProgOperacion(wb) {
       if (nombre && !FIN_PROG.includes(SC.up(nombre))) debajo.push(`fila ${r} (${nombre})`);
     }
     if (debajo.length) K.avisos.push({ txt: `debajo del resumen hay datos que no se leyeron: ${debajo.slice(0, 4).join(", ")}${debajo.length > 4 ? "…" : ""}. Las personas van arriba de "TURNOS DISPONIBLES".` });
-    dupF.forEach(iso => K.avisos.push({ txt: `la fecha ${+iso.slice(8)}/${+iso.slice(5, 7)} está en dos columnas de la fila 1; se leyó la primera (${colLetra(porIso[iso])}).` }));
+    dupF.forEach(iso => K.avisos.push({ txt: `la fecha ${fechaDM(iso)} está en dos columnas de la fila 1; se leyó la primera (${colLetra(porIso[iso])}).` }));
     const faltan = diasDelMes().filter(d => !porIso[`${APP.rec.mes}-${d}`]);
     if (faltan.length) K.errores.push({ txt: `en la fila 1 falta la fecha ${faltan.length === 1 ? "del día" : "de los días"} ${faltan.map(Number).join(", ")}: ${faltan.length === 1 ? "ese día no se leyó" : "esos días no se leyeron"}.` });
     const vistas = {};
@@ -357,7 +357,7 @@ function opProgPersonas() {
   cacheVigente();
   if (cacheOper.prog) return cacheOper.prog;
   const op = opRec().prog; if (!op || !op.filas) return null;
-  const ps = personas(), P = palabrasProg();
+  const ps = personas();
   const filas = op.filas.map(f => {
     let per = null, via = "";
     if (f.cedula) { per = ps.find(p => String(p.cedula || "").trim() === String(f.cedula).trim()) || null; if (per) via = "cedula"; }
@@ -366,16 +366,8 @@ function opProgPersonas() {
     via ||= viaPersona(b);
     const celdas = {};
     for (const [iso, t] of Object.entries(f.celdas)) {
-      const U = SC.up(t);
-      let tipo = "texto", rev = "";
-      if (U === "D") tipo = "D";
-      else if (P.novedad.some(a => U.startsWith(SC.up(a)))) tipo = "ausencia";
-      else if (leerCurso(t)) tipo = "curso";
-      else {
-        const ti = tiempos(t);
-        if (ti) { tipo = "turno"; if (!/\d\s*A\s*\d/.test(U)) rev = `"${t}" no tiene la A entre las horas.`; }
-        else rev = `"${t}" no se entiende.`;
-      }
+      const cl = claseProg(t), tipo = { descanso: "D", ausencia: "ausencia", curso: "curso", turno: "turno" }[cl] || "texto";
+      const rev = cl === "turno" ? (/\d\s*A\s*\d/.test(SC.up(t)) ? "" : `"${t}" no tiene la A entre las horas.`) : tipo === "texto" ? `"${t}" no se entiende.` : "";
       celdas[iso] = { t, tipo, rev, ti: tipo === "turno" ? tiempos(t) : null };
     }
     const rev = b.sugerida ? `"${f.nombre}" no está así en el personal. ¿Es ${b.sugerida.nombre}?` : b.noEsta && !b.rechazada ? `"${f.nombre}" no está en el personal.` : "";
@@ -606,7 +598,7 @@ function renderDiaOperacion(main, d, titulo) {
 // Programación de la operación con el mismo diseño de la programación (tabla de personas por día), solo para ver.
 // modo "oper": la copia tal cual · modo "comp": cada celda distinta muestra la proyección tachada y la operación.
 function htmlGridProgOper(X, modo) {
-  const cols = X.cols.filter(enMes), fmt = iso => `${+iso.slice(8)}/${+iso.slice(5, 7)}`;
+  const cols = X.cols.filter(enMes), fmt = fechaDM;
   const OP = opRec().prog || {}, colI = OP.colsIdx || {};       // de dónde salió cada celda (hoja, fila, columna)
   const cab = cols.map(iso => `<th class="pd" data-iso="${iso}"><span class="dd">${DSEM_L[dowISO(iso)].slice(0, 3)}</span><b>${fmt(iso)}</b></th>`).join("");
   const cuenta = Object.fromEntries(cols.map(iso => [iso, { turno: 0, D: 0, nov: 0 }]));
@@ -622,7 +614,6 @@ function htmlGridProgOper(X, modo) {
       const tipoCmp = cambia ? claseCambioProg(tp, c ? c.t : "") : "";
       const cls = ["pc", c ? ({ turno: "turno tv", D: "D", ausencia: "novedad", curso: "curso", texto: "warn" }[c.tipo] || "") : "vacio", c && c.rev ? "warn" : "", cambia ? "op-cambia " + tipoCmp : ""].join(" ");
       const V = cambia && vsS ? vsS(llaveProgFila(f), iso) : null;
-      const h = "";
       const tit = modo === "comp"
         ? [cambia ? `Proyección ${tp || "vacío"} → Operación ${c ? c.t : "vacío"}` : c ? c.t : "", c && c.rev ? "Revisar: " + c.rev : "", "Clic para ver el turno y los vuelos"].filter(Boolean).join("\n")
         : [c ? c.t : "", c && c.rev ? "Revisar: " + c.rev : "", c && f.r && colI[iso] ? `Copia: hoja ${OP.hoja} · fila ${f.r} · columna ${colLetra(colI[iso])}` : ""].filter(Boolean).join("\n");
@@ -653,7 +644,7 @@ function revisarProg(X) {
   const out = [];
   X.filas.forEach((f, i) => {
     if (f.rev) out.push({ fila: i, quien: f.nombre, txt: f.rev, escrito: f.nombre, pid: f.sugerida ? f.sugerida.id : "", ignorar: !f.sugerida && !f.p });
-    for (const [iso, c] of Object.entries(f.celdas)) if (c.rev && enMes(iso)) out.push({ fila: i, quien: `${f.nombre} · ${+iso.slice(8)}/${+iso.slice(5, 7)}`, txt: c.rev, iso });
+    for (const [iso, c] of Object.entries(f.celdas)) if (c.rev && enMes(iso)) out.push({ fila: i, quien: `${f.nombre} · ${fechaDM(iso)}`, txt: c.rev, iso });
   });
   return out;
 }

@@ -13,6 +13,11 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const clon = o => JSON.parse(JSON.stringify(o));
 const uid = () => Math.random().toString(36).slice(2, 10);
+// Ayudantes de formato que usan varios capítulos (informes y Excel).
+const fechaDM = iso => `${+iso.slice(8)}/${+iso.slice(5, 7)}`;                // "2026-12-05" → "5/12"
+const redondear1 = n => Math.round(n * 10) / 10;
+const pctSigno = n => `${n > 0 ? "+" : ""}${Math.round(n * 100)} %`;           // 0.12 → "+12 %"
+const nombreDia = dw => DSEM_L[dw][0] + DSEM_L[dw].slice(1).toLowerCase();    // 1 → "Lunes"
 const DIAS_SEM = ["D", "L", "M", "X", "J", "V", "S"];
 const COLORES = { COPA: "#2b6cb0", WINGO: "#7b3fa0", JETSMART: "#0f7f7a", LATAM: "#c0581b", W2F: "#5b6573",
                   AVIANCA: "#b3263a", ARAJET: "#2f7d4f", VIVA: "#3b8a2e", EMIRATES: "#8a6d1f", GOL: "#c47d12" };

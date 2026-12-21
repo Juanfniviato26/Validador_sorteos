@@ -43,7 +43,7 @@ const restriccionesDe = (pid, iso) => restriccionesTodas().filter(r => r.pid ===
 const cuandoTxt = r => {
   const c = r.cuando || { modo: "mes" };
   if (c.modo === "semana") return `los ${[1, 2, 3, 4, 5, 6, 0].filter(d => (c.dias || []).includes(d)).map(d => { const n = DSEM_L[d].toLowerCase(); return n.endsWith("s") ? n : n + "s"; }).join(", ")}`;
-  if (c.modo === "rango") return c.desde === c.hasta ? `el ${+c.desde.slice(8)}/${+c.desde.slice(5, 7)}` : `del ${+c.desde.slice(8)}/${+c.desde.slice(5, 7)} al ${+c.hasta.slice(8)}/${+c.hasta.slice(5, 7)}`;
+  if (c.modo === "rango") return c.desde === c.hasta ? `el ${fechaDM(c.desde)}` : `del ${fechaDM(c.desde)} al ${fechaDM(c.hasta)}`;
   return "todo el mes";
 };
 const fraseRestr = r => `${TIPOS_RESTR[r.tipo] ? TIPOS_RESTR[r.tipo].frase(r) : r.tipo} (${cuandoTxt(r)})`;

@@ -12,7 +12,7 @@
    leída con el mismo escáner), así se compara igual con igual.
    Usa:  PAREJAS / pedirParejas / filasComunes / normCelda (36), interpretarDia / interpretarFilas (33),
          tiempos (14), vuelosDia, tramos, rangoTxt (34).
-   Deja: htmlContadoDia, htmlContadoProg, bindContado, quienesProy.
+   Deja: htmlContadoDia, bindContado, quienesProy.
    ══════════════════════════════════════════════════════════════════════════ */
 
 // La proyección leída (capítulo 36) si ya está lista para la versión actual; si no, la pide.
@@ -95,8 +95,7 @@ function contarDia(d) {
 function contarProg() {
   const P = proyLista("prog"), op = opRec().prog;
   if (!P || !op || !op.filas) return null;
-  const aus = progCfg().ausencias.map(SC.up);
-  const clase = t => { const u = normCelda(t); if (!u) return "vacio"; if (u === "D") return "descanso"; if (aus.some(a => u.startsWith(a))) return "ausencia"; return tiempos(t) ? "turno" : "otro"; };
+  const clase = t => { const c = claseProg(t); return c === "curso" ? (tiempos(t) ? "turno" : "otro") : c; };   // aquí un curso con horas cuenta como turno
   const kP = filasComunes("prog", P.filas), kO = filasComunes("prog", op.filas), mapP = new Map(kP.map(x => [x.llave, x]));
   const pares = kO.map(o => ({ o, p: mapP.get(o.llave) || null }));
   const out = [];
@@ -128,19 +127,6 @@ function htmlContadoDia(d) {
       ${x.vuelos.length ? `<div class="cont-v"><b>${x.tipo === "quitada" ? "Esos vuelos quedaron así:" : "Sus vuelos proyectados quedaron así:"}</b>${x.vuelos.map(v => `<div class="${v.ok ? "ok" : "mal"}">${v.ok ? "✓" : "✖"} <b>${esc(v.codigo)}</b> → ${esc(v.quien)}${v.det && v.det !== "completo" ? ` · ${esc(v.det)}` : ""}</div>`).join("")}</div>` : ""}
       ${x.extra.map(t => `<div class="cont-x">${esc(t)}</div>`).join("")}</div>`).join("");
   return `<div class="panel">${tit}<p class="nota" style="margin:6px 12px">${cuenta} · clic en una tarjeta para ver la fila en Operación.</p><div class="cont-lista">${cards}</div></div>`;
-}
-function htmlContadoProg() {
-  const H = contarProg();
-  const tit = `<h3>Qué pasó, persona por persona <span>programación contra programación: lo proyectado, lo que quedó y quién hizo cada turno</span></h3>`;
-  if (!H) return `<div class="panel">${tit}<p class="nota" style="margin:8px 12px">Preparando la comparación…</p></div>`;
-  if (!H.length) return `<div class="panel">${tit}<p class="nota" style="margin:8px 12px">${chipC("completo", "Igual")} Cada persona hizo lo proyectado.</p></div>`;
-  const porDia = {}; H.forEach(x => (porDia[x.iso] ||= []).push(x));
-  const chip = q => chipC(q === "Ausencia" ? "aus" : q.startsWith("Trabajó") ? "apoyo" : q === "Cambió de turno" ? "camb" : "rev", q);
-  const html = Object.entries(porDia).map(([iso, xs]) => `<div class="cont-dia"><div class="cont-fecha">${esc(`${DSEM_L[dowISO(iso)]} ${+iso.slice(8)}/${+iso.slice(5, 7)}`)}</div>${xs.map(x => `<div class="cont-card" data-contp="${x.idx}" data-contiso="${iso}">
-      <div class="cont-t">${chip(x.que)} <b>${esc(x.nombre)}</b>${x.sinPareja ? ` <small class="sub">(no estaba en la proyección)</small>` : ""}</div>
-      <div class="cont-l"><b>Proyección:</b> ${esc(x.proy)} → <b>Operación:</b> ${esc(x.oper)}</div>
-</div>`).join("")}</div>`).join("");
-  return `<div class="panel">${tit}<p class="nota" style="margin:6px 12px">${H.length} ${H.length === 1 ? "cambio" : "cambios"} · clic en una tarjeta para ver la celda en Operación.</p><div class="cont-lista">${html}</div></div>`;
 }
 function bindContado(main, tipo) {
   main.querySelectorAll("[data-contidx]").forEach(c => c.onclick = () => { const i = +c.dataset.contidx; APP.capa = "oper"; render(); setTimeout(() => irAFilaOper(i), 60); });

@@ -473,7 +473,7 @@ async function excelNovedades(lista, nombre, sub, silencio) {
   const ws = wb.addWorksheet("CAMBIOS", { views: [{ state: "frozen", ySplit: 1 }] });
   const enc = ["FUENTE", "ARCHIVO", "ESTADO", "FECHA", "TIPO", "VUELO", "DESTINO", "HORA ANTES", "HORA NUEVA", "DIFERENCIA (MIN)"];
   const color = { NUEVO: "FFC6EFCE", CANCELADO: "FFFFC7CE", ATRASO: "FFFFEB9C", ADELANTO: "FFDDEBF7", REAPARECE: "FFEDEDED" };
-  enc.forEach((t, i) => { const c = ws.getRow(1).getCell(i + 1); c.value = t; c.fill = relleno(C.marino); c.font = { bold: true, color: { argb: C.blanco } }; c.border = borde; ws.getColumn(i + 1).width = [22, 34, 22, 12, 12, 12, 10, 12, 12, 16][i]; });
+  titulosExcel(ws, enc, [22, 34, 22, 12, 12, 12, 10, 12, 12, 16]);
   let r = 2;
   const cuenta = {};
   for (const n of lista) for (const c of n.res.cambios) {
@@ -487,7 +487,7 @@ async function excelNovedades(lista, nombre, sub, silencio) {
   }
   ws.autoFilter = { from: { row: 1, column: 1 }, to: { row: Math.max(1, r - 1), column: enc.length } };
   const wr = wb.addWorksheet("RESUMEN");
-  ["FUENTE", "ARCHIVO", "TIPO", "CANTIDAD"].forEach((t, i) => { const c = wr.getRow(1).getCell(i + 1); c.value = t; c.fill = relleno(C.marino); c.font = { bold: true, color: { argb: C.blanco } }; wr.getColumn(i + 1).width = [24, 40, 14, 12][i]; });
+  titulosExcel(wr, ["FUENTE", "ARCHIVO", "TIPO", "CANTIDAD"], [24, 40, 14, 12]);
   Object.entries(cuenta).forEach(([k, n], i) => { const [f, a, t] = k.split("|"); [f, a, t, n].forEach((v, j) => { wr.getRow(2 + i).getCell(j + 1).value = v; }); });
   wr.getRow(Object.keys(cuenta).length + 3).getCell(1).value = `${rec.base} · ${nombreMes(rec.mes)} · generado ${fechaHora(new Date().toISOString())}`;
   const buf = await wb.xlsx.writeBuffer();
