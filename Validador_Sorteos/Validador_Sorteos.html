@@ -7859,7 +7859,7 @@ addEventListener("beforeunload", guardarYa);
 window.__APP = APP;            // para pruebas
 window.__prog = { calcularDescansos, cfgDescansos, guardarCfgDescansos, tiposDe, restriccionesTodas, violaRestr, editarRestriccion, datosCobertura, palabrasProg, leerCurso, libroProg, modeloOptimo, ubicarOptimo, esPercP, validarProg, ubicarPersonas, personas, celda, ponerCelda, infoCelda, columnasProg, tiempos, noCumple, evaluar, requisitos, importarProgExcel, grupoATipos, habilitacionesACursos, importarPersonal, exportarPersonal, codigoBase };
 window.__comp = { LECTORES, calcularTransitos, compararNovedad, leerLibro };
-window.__acciones = { libroSorteo, exportar, autoExcel, guardarNovedadesMes, fechaCopa, ajustarPosicion, limpiarAjustes, tarjetaVuelo, posEnSorteo, hojaDia, turnoSinPersona, irAFicha, marcarAvance, ampliarHorario, fijosBase, editorGrupos, gruposBase, porqueTurno, grupoATipos, juntarPartidos, tramoDe, modeloAuto, modeloColumnas, cadenasDeColumnas, turnosCfg, cadenasDeSolucion, costoCadenas, entradaTurno, leerHorario: SC.leerHorario, resolverHighs, ubicarVuelosDia, piezasAuto, puedeSeguir, generarDesdeArchivo, unidadesGen, libroManning, cargarManning, importarSorteo, exportar, exportarBases, congelar, abrirRegistro, cambio, diaDe, val, aplicarFijos, resolverChoques, choquesDia, cruceMaximo, datosResumen, get OPER() { return OPER; }, leerCopia, interpretarDia, opProgPersonas, compararDia, compararProg, buscarPersonaOp, decidirNombre, reciboLectura, colLetra, parejas, parejasListas, libroProg, contarDia, contarProg, datosOperProg, cruceDia, cruceMes, elegirVuelo, abrirDetalleProg, vuelosDelDia: vuelosDia, datosCierre, metricasProg, CARPETA };
+window.__acciones = { libroSorteo, exportar, autoExcel, guardarNovedadesMes, fechaCopa, ajustarPosicion, limpiarAjustes, tarjetaVuelo, posEnSorteo, hojaDia, turnoSinPersona, irAFicha, marcarAvance, ampliarHorario, fijosBase, editorGrupos, gruposBase, porqueTurno, grupoATipos, juntarPartidos, tramoDe, modeloAuto, modeloColumnas, cadenasDeColumnas, turnosCfg, cadenasDeSolucion, costoCadenas, entradaTurno, leerHorario: SC.leerHorario, resolverHighs, ubicarVuelosDia, piezasAuto, puedeSeguir, generarDesdeArchivo, unidadesGen, libroManning, cargarManning, importarSorteo, exportar, exportarBases, congelar, abrirRegistro, cambio, diaDe, val, aplicarFijos, resolverChoques, choquesDia, cruceMaximo, datosResumen, get OPER() { return OPER; }, leerCopia, interpretarDia, opProgPersonas, compararDia, compararProg, buscarPersonaOp, decidirNombre, reciboLectura, colLetra, parejas, parejasListas, libroProg, contarDia, contarProg, datosOperProg, cruceDia, cruceMes, elegirVuelo, abrirDetalleProg, vuelosDelDia: vuelosDia, datosCierre, metricasProg, render, CARPETA };
 
 /* ───────── 21_cobertura_y_descansos.js ───────── */
 /* ══════════════════════════════════════════════════════════════════════════
@@ -10547,7 +10547,8 @@ function compararProg() {
 
 /* ---------------- pantallas ---------------- */
 const CHIP_CMP = { menos: ["malo", "De menos"], mas: ["mas", "De más"], completo: ["bien", "Completo"], aus: ["malo", "Ausente"], camb: ["camb", ""], func: ["func", ""], apoyo: ["mas", ""], rev: ["rev", ""] };
-const chipC = (k, t) => `<span class="cmp-chip ${CHIP_CMP[k][0]}">${esc(t || CHIP_CMP[k][1])}</span>`;
+// Etiqueta de color de Comparar. Un estado desconocido sale en gris (rev) en lugar de romper la pantalla.
+const chipC = (k, t) => { const c = CHIP_CMP[k] || CHIP_CMP.rev; return `<span class="cmp-chip ${c[0]}">${esc(t || c[1] || String(k || ""))}</span>`; };
 function renderDiaComparar(main, d, titulo) {
   const R = compararDia(d);
   const cab = `${avisoHist()}<div class="cab-dia"><h2>${esc(titulo)}</h2><span class="sub">Comparar: la proyección contra lo que hizo la operación</span></div>${htmlBarraOper("dia")}`;
@@ -11130,7 +11131,7 @@ function contarProg() {
 }
 
 /* ---------------- pantalla ---------------- */
-const CHIP_CONT = { ambos: ["malo", "Cambió la persona y el turno"], persona: ["camb", "Cambió la persona"], turno: ["camb", "Cambió el turno"], vuelos: ["func", "Cambiaron los vuelos"], nueva: ["apoyo", "Fila nueva (apoyo)"], quitada: ["aus", "La base quitó la fila"] };
+const CHIP_CONT = { ambos: ["menos", "Cambió la persona y el turno"], persona: ["camb", "Cambió la persona"], turno: ["camb", "Cambió el turno"], vuelos: ["func", "Cambiaron los vuelos"], nueva: ["apoyo", "Fila nueva (apoyo)"], quitada: ["aus", "La base quitó la fila"] };
 const ladoTxt = (t, l) => (l ? `<div class="cont-l"><b>${t}:</b> ${esc(l.quien)} · ${esc(l.horario)}${l.vuelos.length ? ` · ${t === "Proyección" ? "cubría" : "cubre"} ${esc(l.vuelos.join(", "))}` : " · sin vuelos"}</div>` : "");
 function htmlContadoDia(d) {
   const H = contarDia(d);

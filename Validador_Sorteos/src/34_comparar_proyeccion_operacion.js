@@ -134,7 +134,8 @@ function compararProg() {
 
 /* ---------------- pantallas ---------------- */
 const CHIP_CMP = { menos: ["malo", "De menos"], mas: ["mas", "De más"], completo: ["bien", "Completo"], aus: ["malo", "Ausente"], camb: ["camb", ""], func: ["func", ""], apoyo: ["mas", ""], rev: ["rev", ""] };
-const chipC = (k, t) => `<span class="cmp-chip ${CHIP_CMP[k][0]}">${esc(t || CHIP_CMP[k][1])}</span>`;
+// Etiqueta de color de Comparar. Un estado desconocido sale en gris (rev) en lugar de romper la pantalla.
+const chipC = (k, t) => { const c = CHIP_CMP[k] || CHIP_CMP.rev; return `<span class="cmp-chip ${c[0]}">${esc(t || c[1] || String(k || ""))}</span>`; };
 function renderDiaComparar(main, d, titulo) {
   const R = compararDia(d);
   const cab = `${avisoHist()}<div class="cab-dia"><h2>${esc(titulo)}</h2><span class="sub">Comparar: la proyección contra lo que hizo la operación</span></div>${htmlBarraOper("dia")}`;
