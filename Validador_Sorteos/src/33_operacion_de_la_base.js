@@ -314,7 +314,7 @@ function interpretarFilas(d, filasOp) {
         const nums = SC.numerosCelda(resto);
         if (!nums.length) { if (!ETIQUETAS_OP.test(resto)) raros.add(parte); piezas.push({ s, txt: parte, tipo: "raro" }); continue; }
         for (const n of nums) {
-          const v = (porNum[n] || [])[0];
+          const v = elegirVuelo(porNum[n], s);                    // capítulo 39: número y hora (si hay dos con el mismo número)
           if (!v) { noManning.add(String(n)); piezas.push({ s, txt: parte, tipo: "nomanning" }); continue; }
           piezas.push({ s, txt: parte, tipo: ojt ? "ojt" : "vuelo", fid: v.id });
           if (!ojt) conteo[v.id][s]++;
@@ -415,6 +415,8 @@ function reciboLectura(tipo) {
     li.push(`<li class="${conFecha === mes ? "ok" : "aviso"}">Hoja "${esc(o.hoja || "")}" · ${conFecha} de ${mes} días con fecha · ${milesOp(K.filas)} personas · ${milesOp(K.celdas)} celdas con texto</li>`);
     if (X) { const c = conteoVias(X.filas.map(f => f.via)); li.push(`<li class="${c.n.confirmar || c.n.noesta ? "aviso" : "ok"}">Personas encontradas: ${c.txt}</li>`); }
   }
+  const CM = cruceMes();                                          // capítulo 39: el horario confirma el nombre
+  if (CM) li.push(`<li class="${CM.distinto || CM.sinFila || CM.repetido || CM.novedad ? "aviso" : "ok"}">${esc(resumenCruce(CM))}</li>`);
   const D = parejasListas(tipo);                                 // capítulo 36: celda por celda contra la proyección
   if (D) li.push(`<li class="ok">Contra la proyección: ${esc(resumenParejas(D.n))}</li>`);
   const linea = e => (e.hoja ? `Hoja ${esc(e.hoja)}: ${esc(e.txt)}` : esc(e.txt.charAt(0).toUpperCase() + e.txt.slice(1)));
@@ -592,7 +594,7 @@ function renderDiaOperacion(main, d, titulo) {
   ${htmlVuelosOperacion(d, I)}
   <div class="tablero-cab"><h3>Sorteo de la operación</h3><span class="ayuda">Tal cual está en la copia de la base. Se cambia en el Excel (botón "Abrir en Excel en línea"). ${REV_HTML} = Revisar · borde punteado = OJT (acompaña, no cuenta).</span></div>
   <div class="tablero ${I.filas.some(f => !f.ant && f.nombre) ? "con-nombres" : ""}" id="tablero">${htmlTableroOperacion(d, I)}</div>
-  ${htmlBurbujaOper(I)}${APP.verOpNov ? htmlPanelOper(I) : ""}`;
+  ${(J => htmlBurbujaOper(J) + (APP.verOpNov ? htmlPanelOper(J) : ""))(Object.assign({}, I, { revisar: [...I.revisar, ...cruceRevisar(d)] }))}`;
   bindBarraOper();
   $("#bOpNov").onclick = () => { APP.verOpNov = !APP.verOpNov; render(); };
   const x = $("#bOpNovX"); if (x) x.onclick = () => { APP.verOpNov = false; render(); };
@@ -620,8 +622,10 @@ function htmlGridProgOper(X, modo) {
       const tipoCmp = cambia ? claseCambioProg(tp, c ? c.t : "") : "";
       const cls = ["pc", c ? ({ turno: "turno tv", D: "D", ausencia: "novedad", curso: "curso", texto: "warn" }[c.tipo] || "") : "vacio", c && c.rev ? "warn" : "", cambia ? "op-cambia " + tipoCmp : ""].join(" ");
       const V = cambia && vsS ? vsS(llaveProgFila(f), iso) : null;
-      const h = V ? [txtVuelosSorteo("Sorteo de la operación", V.O), txtVuelosSorteo("Sorteo proyectado", V.P)].filter(Boolean).join("\n") : "";
-      const tit = [c ? c.t : "", c && c.rev ? "Revisar: " + c.rev : "", cambia ? `Proyección: ${tp || "vacío"} → Operación: ${c ? c.t : "vacío"}` : "", h || "", c && f.r && colI[iso] ? `Copia: hoja ${OP.hoja} · fila ${f.r} · columna ${colLetra(colI[iso])}` : ""].filter(Boolean).join("\n");
+      const h = "";
+      const tit = modo === "comp"
+        ? [cambia ? `Proyección ${tp || "vacío"} → Operación ${c ? c.t : "vacío"}` : c ? c.t : "", c && c.rev ? "Revisar: " + c.rev : "", "Clic para ver el turno y los vuelos"].filter(Boolean).join("\n")
+        : [c ? c.t : "", c && c.rev ? "Revisar: " + c.rev : "", c && f.r && colI[iso] ? `Copia: hoja ${OP.hoja} · fila ${f.r} · columna ${colLetra(colI[iso])}` : ""].filter(Boolean).join("\n");
       const txt = c ? (c.tipo === "turno" ? corto(c.t) : c.t) : "";
       const tpC = tp ? (tiempos(tp) && claseProg(tp) === "turno" ? corto(tp) : tp) : "vacío";
       const contenido = cambia ? `<span class="pp">P: ${esc(tpC)}</span><span class="po">O: ${esc(txt || "vacío")}</span>${V && V.O && V.O.vuelos.length ? `<span class="pv">✈ ${V.O.vuelos.length} ${V.O.vuelos.length === 1 ? "vuelo" : "vuelos"}</span>` : ""}` : esc(txt);
