@@ -9,6 +9,17 @@
 /* ============================ EXPORTAR A EXCEL ============================ */
 const GRIS_QUITADO = "FF4A4F57";                      // turno quitado a propósito en la programación (capítulo 26)
 const C = { fijo: "FFE2EAD0", marino: "FF1B365D", azul: "FF366092", turno: "FFBDD7EE", negro: "FF000000", blanco: "FFFFFFFF", rojo: "FFC00000" };
+// Fila de títulos de una hoja: azul marino, letra blanca, bordes, anchos y fila fija. La usan todos los Excel de la app.
+function titulosExcel(ws, titulos, anchos = [], opc = {}) {
+  titulos.forEach((t, i) => {
+    const c = ws.getRow(1).getCell(i + 1); c.value = t; c.fill = relleno(C.marino); c.font = { bold: true, color: { argb: C.blanco } }; c.border = borde;
+    c.alignment = { vertical: "middle", wrapText: true, ...(opc.centrado ? { horizontal: "center" } : {}) };
+    if (anchos[i]) ws.getColumn(i + 1).width = anchos[i];
+  });
+  if (opc.alto) ws.getRow(1).height = opc.alto;
+  ws.views = [{ state: "frozen", ySplit: 1 }];
+  return ws;
+}
 const relleno = c => ({ type: "pattern", pattern: "solid", fgColor: { argb: c } });
 const borde = { top: { style: "thin" }, left: { style: "thin" }, bottom: { style: "thin" }, right: { style: "thin" } };
 // Colores de turno al exportar: pasteles de intensidad media. El mismo horario lleva el mismo color en todo el libro.
@@ -214,12 +225,7 @@ function escribirResumenDia(ws, d, v, fila, hastaCol) {
 function hojaResumen(wb, dias) {
   const ws = wb.addWorksheet("RESUMEN");
   const enc = ["DÍA", "VUELOS", "POSICIONES COMPLETAS", "UNA SOLA POSICIÓN", "NO APARECEN", "PIEZAS SIN ASIGNAR", "HORAS EN TURNO", "HORAS ASIGNADAS", "TURNOS DE VUELO", "TURNOS DE CARGA", "TURNOS DE PERCNOTA", "ALERTAS", "ESTADO DEL DÍA"];
-  enc.forEach((t, i) => {
-    const cel = ws.getRow(1).getCell(i + 1); cel.value = t; cel.fill = relleno(C.marino);
-    cel.font = { bold: true, color: { argb: C.blanco } }; cel.border = borde; cel.alignment = { horizontal: "center", wrapText: true };
-    ws.getColumn(i + 1).width = i ? 14 : 10;
-  });
-  ws.getRow(1).height = 32;
+  titulosExcel(ws, enc, enc.map((_, i) => (i ? 14 : 10)), { centrado: true, alto: 32 });
   dias.forEach((d, i) => {
     const v = val(d), c = v.cont, row = ws.getRow(2 + i);
     [+d, c.vuelos, c.completas, c.unaPos, c.noAparecen, c.piezasPendientes, c.horasTurno, c.horasAsig, c.turnosVuelo, c.turnosCarga, c.turnosPerc, v.alertas.length]
