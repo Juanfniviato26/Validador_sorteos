@@ -173,12 +173,12 @@ function renderProgComparar(main) {
   // Solo la tabla de la programación: P (proyección) y O (operación) en cada celda que cambió. Los detalles
   // por persona (horas, tope, 12 h, descansos, vuelos de cada cambio) van en el Excel del resumen.
   const X = opProgPersonas();
-  const cab = `${avisoHist()}<div class="cab-dia"><h2>Programación de ${esc(nombreMes(APP.rec.mes))}</h2><span class="sub">Comparar: la proyección contra la copia de la base · al pasar el mouse por una celda cambiada se ven los vuelos que esa persona cubrió ese día</span></div>${htmlBarraOper("prog")}`;
+  const cab = `${avisoHist()}<div class="cab-dia"><h2>Programación de ${esc(nombreMes(APP.rec.mes))}</h2><span class="sub">Comparar: la proyección contra la copia de la base · clic en una celda para ver el turno y los vuelos proyectados contra los de la operación</span></div>${htmlBarraOper("prog")}`;
   if (!X) { main.innerHTML = `${cab}<div class="panel" style="padding:16px"><p>Todavía no hay una copia de la programación de la base enlazada.</p><button class="btn prim" data-copias="1">Copias de la operación</button></div>`; bindBarraOper(); return; }
   main.innerHTML = `${cab}
   <div class="cmp-barra-x"><input type="search" id="buscaProgCmp" class="busca-p" placeholder="Buscar persona por nombre…" value="${esc(APP.buscaProgCmp || "")}" autocomplete="off"><span class="sub" id="buscaProgCmpN"></span>${LEYENDA_CMP_PROG}<span style="flex:1"></span><button class="btn prim" id="bExcelCmp">Descargar resumen de la comparación (Excel)</button></div>
   ${htmlGridProgOper(X, "comp")}${htmlBurbujaProgOper(X)}`;
-  bindBarraOper(); bindBurbujaProgOper(main);
+  bindBarraOper(); bindBurbujaProgOper(main); bindDetalleProg(main);   // capítulo 39: clic en una celda = detalle
   $("#bExcelCmp").onclick = excelComparacion;
   // buscador por nombre: oculta las filas que no coinciden (sin tildes ni mayúsculas; todas las palabras escritas)
   const filtrar = () => {
