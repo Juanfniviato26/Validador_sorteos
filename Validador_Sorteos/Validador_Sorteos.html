@@ -549,6 +549,12 @@ tr.v-dorado td{background:#f7e7a6}
 .prog.prog-cmp td.pc.op-cambia.cmp-nuevo,.leyenda-p .op-cambia.cmp-nuevo{background:#dfeefe;box-shadow:inset 0 0 0 2px #1b6fd1}
 .prog.prog-cmp td.pc.op-cambia.cmp-desc,.leyenda-p .op-cambia.cmp-desc{background:#e7f4e4;box-shadow:inset 0 0 0 2px #2e7d4f}
 .cmp-barra-x{display:flex;align-items:center;gap:10px;margin-bottom:8px;flex-wrap:wrap}.busca-p{font:inherit;padding:7px 10px;border:1px solid #cfd5dd;border-radius:6px;min-width:260px}.cmp-barra-x .leyenda-p{margin:0}
+.det-2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;min-width:560px}
+.det-c{border:1px solid #dfe3e8;border-radius:8px;padding:10px 12px}.det-c.oper{border-color:#e0a800;background:#fffbea}
+.det-l{font-size:12px;color:var(--suave)}.det-c.oper .det-l{color:#8a6500}.det-t{font-size:19px;font-weight:700;margin:2px 0 8px}.det-s{font-size:12px;color:var(--suave);margin-bottom:4px}
+table.det-v{width:100%;border-collapse:collapse;font-size:13px}.det-v th{text-align:left;padding:3px 0;background:none;color:inherit}.det-v td{padding:3px 4px}
+.det-m{text-align:right;white-space:nowrap}.det-m.ok{color:#1d5b17}.det-m.mal{color:#9b1c1c}.det-m.nuevo{color:#1b4f9c;font-weight:600}
+.det-cruce{margin:0 0 10px;padding:6px 10px;border-radius:6px;font-size:13px;font-weight:600}.det-cruce.ok{background:#e7f4e4;color:#1d5b17}.det-cruce.mal{background:#fff5d6;color:#6b4e00}
 .par-c{font-size:12.5px;line-height:1.5}.par-c s.op-proy{display:inline;font-size:12px;margin-right:2px}.par-c b{display:inline-block;min-width:92px;color:#33373d}
 .op-recibo{margin:6px 0 0;padding-left:18px;display:flex;flex-direction:column;gap:3px}
 .op-recibo li.ok::marker{content:"✓  ";color:#2e7d4f}.op-recibo li.aviso::marker{content:"!  ";color:#a87a00;font-weight:700}.op-recibo li.error{color:#9b1c1c}.op-recibo li.error::marker{content:"✖  ";color:#9b1c1c}.op-recibo li.sub{color:var(--suave)}
@@ -1471,7 +1477,7 @@ const SC = (() => {
 })();
 if (typeof module !== "undefined") module.exports = SC;
 </script>
-<script>/* INTERFAZ DEL VALIDADOR DE SORTEOS: capítulos 02 a 38 de src/, en orden (ver INDICE.md) */
+<script>/* INTERFAZ DEL VALIDADOR DE SORTEOS: capítulos 02 a 39 de src/, en orden (ver INDICE.md) */
 (() => {
 /* ───────── 02_herramientas_y_estado.js ───────── */
 /* ══════════════════════════════════════════════════════════════════════════
@@ -7853,7 +7859,7 @@ addEventListener("beforeunload", guardarYa);
 window.__APP = APP;            // para pruebas
 window.__prog = { calcularDescansos, cfgDescansos, guardarCfgDescansos, tiposDe, restriccionesTodas, violaRestr, editarRestriccion, datosCobertura, palabrasProg, leerCurso, libroProg, modeloOptimo, ubicarOptimo, esPercP, validarProg, ubicarPersonas, personas, celda, ponerCelda, infoCelda, columnasProg, tiempos, noCumple, evaluar, requisitos, importarProgExcel, grupoATipos, habilitacionesACursos, importarPersonal, exportarPersonal, codigoBase };
 window.__comp = { LECTORES, calcularTransitos, compararNovedad, leerLibro };
-window.__acciones = { libroSorteo, exportar, autoExcel, guardarNovedadesMes, fechaCopa, ajustarPosicion, limpiarAjustes, tarjetaVuelo, posEnSorteo, hojaDia, turnoSinPersona, irAFicha, marcarAvance, ampliarHorario, fijosBase, editorGrupos, gruposBase, porqueTurno, grupoATipos, juntarPartidos, tramoDe, modeloAuto, modeloColumnas, cadenasDeColumnas, turnosCfg, cadenasDeSolucion, costoCadenas, entradaTurno, leerHorario: SC.leerHorario, resolverHighs, ubicarVuelosDia, piezasAuto, puedeSeguir, generarDesdeArchivo, unidadesGen, libroManning, cargarManning, importarSorteo, exportar, exportarBases, congelar, abrirRegistro, cambio, diaDe, val, aplicarFijos, resolverChoques, choquesDia, cruceMaximo, datosResumen, get OPER() { return OPER; }, leerCopia, interpretarDia, opProgPersonas, compararDia, compararProg, buscarPersonaOp, decidirNombre, reciboLectura, colLetra, parejas, parejasListas, libroProg, contarDia, contarProg, datosOperProg, CARPETA };
+window.__acciones = { libroSorteo, exportar, autoExcel, guardarNovedadesMes, fechaCopa, ajustarPosicion, limpiarAjustes, tarjetaVuelo, posEnSorteo, hojaDia, turnoSinPersona, irAFicha, marcarAvance, ampliarHorario, fijosBase, editorGrupos, gruposBase, porqueTurno, grupoATipos, juntarPartidos, tramoDe, modeloAuto, modeloColumnas, cadenasDeColumnas, turnosCfg, cadenasDeSolucion, costoCadenas, entradaTurno, leerHorario: SC.leerHorario, resolverHighs, ubicarVuelosDia, piezasAuto, puedeSeguir, generarDesdeArchivo, unidadesGen, libroManning, cargarManning, importarSorteo, exportar, exportarBases, congelar, abrirRegistro, cambio, diaDe, val, aplicarFijos, resolverChoques, choquesDia, cruceMaximo, datosResumen, get OPER() { return OPER; }, leerCopia, interpretarDia, opProgPersonas, compararDia, compararProg, buscarPersonaOp, decidirNombre, reciboLectura, colLetra, parejas, parejasListas, libroProg, contarDia, contarProg, datosOperProg, cruceDia, cruceMes, elegirVuelo, abrirDetalleProg, vuelosDelDia: vuelosDia, CARPETA };
 
 /* ───────── 21_cobertura_y_descansos.js ───────── */
 /* ══════════════════════════════════════════════════════════════════════════
@@ -10058,7 +10064,7 @@ function interpretarFilas(d, filasOp) {
         const nums = SC.numerosCelda(resto);
         if (!nums.length) { if (!ETIQUETAS_OP.test(resto)) raros.add(parte); piezas.push({ s, txt: parte, tipo: "raro" }); continue; }
         for (const n of nums) {
-          const v = (porNum[n] || [])[0];
+          const v = elegirVuelo(porNum[n], s);                    // capítulo 39: número y hora (si hay dos con el mismo número)
           if (!v) { noManning.add(String(n)); piezas.push({ s, txt: parte, tipo: "nomanning" }); continue; }
           piezas.push({ s, txt: parte, tipo: ojt ? "ojt" : "vuelo", fid: v.id });
           if (!ojt) conteo[v.id][s]++;
@@ -10159,6 +10165,8 @@ function reciboLectura(tipo) {
     li.push(`<li class="${conFecha === mes ? "ok" : "aviso"}">Hoja "${esc(o.hoja || "")}" · ${conFecha} de ${mes} días con fecha · ${milesOp(K.filas)} personas · ${milesOp(K.celdas)} celdas con texto</li>`);
     if (X) { const c = conteoVias(X.filas.map(f => f.via)); li.push(`<li class="${c.n.confirmar || c.n.noesta ? "aviso" : "ok"}">Personas encontradas: ${c.txt}</li>`); }
   }
+  const CM = cruceMes();                                          // capítulo 39: el horario confirma el nombre
+  if (CM) li.push(`<li class="${CM.distinto || CM.sinFila || CM.repetido || CM.novedad ? "aviso" : "ok"}">${esc(resumenCruce(CM))}</li>`);
   const D = parejasListas(tipo);                                 // capítulo 36: celda por celda contra la proyección
   if (D) li.push(`<li class="ok">Contra la proyección: ${esc(resumenParejas(D.n))}</li>`);
   const linea = e => (e.hoja ? `Hoja ${esc(e.hoja)}: ${esc(e.txt)}` : esc(e.txt.charAt(0).toUpperCase() + e.txt.slice(1)));
@@ -10336,7 +10344,7 @@ function renderDiaOperacion(main, d, titulo) {
   ${htmlVuelosOperacion(d, I)}
   <div class="tablero-cab"><h3>Sorteo de la operación</h3><span class="ayuda">Tal cual está en la copia de la base. Se cambia en el Excel (botón "Abrir en Excel en línea"). ${REV_HTML} = Revisar · borde punteado = OJT (acompaña, no cuenta).</span></div>
   <div class="tablero ${I.filas.some(f => !f.ant && f.nombre) ? "con-nombres" : ""}" id="tablero">${htmlTableroOperacion(d, I)}</div>
-  ${htmlBurbujaOper(I)}${APP.verOpNov ? htmlPanelOper(I) : ""}`;
+  ${(J => htmlBurbujaOper(J) + (APP.verOpNov ? htmlPanelOper(J) : ""))(Object.assign({}, I, { revisar: [...I.revisar, ...cruceRevisar(d)] }))}`;
   bindBarraOper();
   $("#bOpNov").onclick = () => { APP.verOpNov = !APP.verOpNov; render(); };
   const x = $("#bOpNovX"); if (x) x.onclick = () => { APP.verOpNov = false; render(); };
@@ -10364,8 +10372,10 @@ function htmlGridProgOper(X, modo) {
       const tipoCmp = cambia ? claseCambioProg(tp, c ? c.t : "") : "";
       const cls = ["pc", c ? ({ turno: "turno tv", D: "D", ausencia: "novedad", curso: "curso", texto: "warn" }[c.tipo] || "") : "vacio", c && c.rev ? "warn" : "", cambia ? "op-cambia " + tipoCmp : ""].join(" ");
       const V = cambia && vsS ? vsS(llaveProgFila(f), iso) : null;
-      const h = V ? [txtVuelosSorteo("Sorteo de la operación", V.O), txtVuelosSorteo("Sorteo proyectado", V.P)].filter(Boolean).join("\n") : "";
-      const tit = [c ? c.t : "", c && c.rev ? "Revisar: " + c.rev : "", cambia ? `Proyección: ${tp || "vacío"} → Operación: ${c ? c.t : "vacío"}` : "", h || "", c && f.r && colI[iso] ? `Copia: hoja ${OP.hoja} · fila ${f.r} · columna ${colLetra(colI[iso])}` : ""].filter(Boolean).join("\n");
+      const h = "";
+      const tit = modo === "comp"
+        ? [cambia ? `Proyección ${tp || "vacío"} → Operación ${c ? c.t : "vacío"}` : c ? c.t : "", c && c.rev ? "Revisar: " + c.rev : "", "Clic para ver el turno y los vuelos"].filter(Boolean).join("\n")
+        : [c ? c.t : "", c && c.rev ? "Revisar: " + c.rev : "", c && f.r && colI[iso] ? `Copia: hoja ${OP.hoja} · fila ${f.r} · columna ${colLetra(colI[iso])}` : ""].filter(Boolean).join("\n");
       const txt = c ? (c.tipo === "turno" ? corto(c.t) : c.t) : "";
       const tpC = tp ? (tiempos(tp) && claseProg(tp) === "turno" ? corto(tp) : tp) : "vacío";
       const contenido = cambia ? `<span class="pp">P: ${esc(tpC)}</span><span class="po">O: ${esc(txt || "vacío")}</span>${V && V.O && V.O.vuelos.length ? `<span class="pv">✈ ${V.O.vuelos.length} ${V.O.vuelos.length === 1 ? "vuelo" : "vuelos"}</span>` : ""}` : esc(txt);
@@ -10592,12 +10602,12 @@ function renderProgComparar(main) {
   // Solo la tabla de la programación: P (proyección) y O (operación) en cada celda que cambió. Los detalles
   // por persona (horas, tope, 12 h, descansos, vuelos de cada cambio) van en el Excel del resumen.
   const X = opProgPersonas();
-  const cab = `${avisoHist()}<div class="cab-dia"><h2>Programación de ${esc(nombreMes(APP.rec.mes))}</h2><span class="sub">Comparar: la proyección contra la copia de la base · al pasar el mouse por una celda cambiada se ven los vuelos que esa persona cubrió ese día</span></div>${htmlBarraOper("prog")}`;
+  const cab = `${avisoHist()}<div class="cab-dia"><h2>Programación de ${esc(nombreMes(APP.rec.mes))}</h2><span class="sub">Comparar: la proyección contra la copia de la base · clic en una celda para ver el turno y los vuelos proyectados contra los de la operación</span></div>${htmlBarraOper("prog")}`;
   if (!X) { main.innerHTML = `${cab}<div class="panel" style="padding:16px"><p>Todavía no hay una copia de la programación de la base enlazada.</p><button class="btn prim" data-copias="1">Copias de la operación</button></div>`; bindBarraOper(); return; }
   main.innerHTML = `${cab}
   <div class="cmp-barra-x"><input type="search" id="buscaProgCmp" class="busca-p" placeholder="Buscar persona por nombre…" value="${esc(APP.buscaProgCmp || "")}" autocomplete="off"><span class="sub" id="buscaProgCmpN"></span>${LEYENDA_CMP_PROG}<span style="flex:1"></span><button class="btn prim" id="bExcelCmp">Descargar resumen de la comparación (Excel)</button></div>
   ${htmlGridProgOper(X, "comp")}${htmlBurbujaProgOper(X)}`;
-  bindBarraOper(); bindBurbujaProgOper(main);
+  bindBarraOper(); bindBurbujaProgOper(main); bindDetalleProg(main);   // capítulo 39: clic en una celda = detalle
   $("#bExcelCmp").onclick = excelComparacion;
   // buscador por nombre: oculta las filas que no coinciden (sin tildes ni mayúsculas; todas las palabras escritas)
   const filtrar = () => {
@@ -11168,8 +11178,8 @@ function vuelosSorteoPorPersona() {
     const cod = Object.fromEntries(vuelosDia(d).map(v => [v.id, v.codigo])), m = new Map();
     I.filas.forEach(f => {
       const kk = !f.ant && llavePer(f); if (!kk) return;
-      const e = m.get(kk) || { consec: f.consec, horario: f.horario, vuelos: [] };
-      vuelosFila(f).forEach(fid => { const c = cod[fid]; if (c && !e.vuelos.includes(c)) e.vuelos.push(c); });
+      const e = m.get(kk) || { consec: f.consec, horario: f.horario, vuelos: [], fids: [], idx: I.filas.indexOf(f) };
+      vuelosFila(f).forEach(fid => { const c = cod[fid]; if (c && !e.vuelos.includes(c)) { e.vuelos.push(c); e.fids.push(fid); } });
       m.set(kk, e);
     });
     return (cache[k] = m);
@@ -11293,6 +11303,121 @@ async function hojasOperProg(wb, hoja) {
   const pct = n => `${n > 0 ? "+" : ""}${Math.round(n * 100)} %`;
   [...F].sort((a, b) => a.grupo.localeCompare(b.grupo) || b.difH - a.difH).forEach(x => { const m = D.prom[x.grupo] || { h: 0, t: 0 }; we.addRow([x.grupo, x.nombre, r1(x.mo.horas), r1(m.h), x.mo.turnos ? pct(x.difH) : "", x.mo.turnos, r1(m.t), x.mo.turnos ? pct(x.difT) : "", x.equidad]); });
   return true;
+}
+
+/* ───────── 39_cruce_y_detalle.js ───────── */
+/* ══════════════════════════════════════════════════════════════════════════
+   CAPÍTULO 39 · Cruce sorteo–programación y detalle de una celda
+   ──────────────────────────────────────────────────────────────────────────
+   La cadena "nombre en la programación → persona ← nombre en el sorteo → fila → vuelos" se verifica con
+   datos independientes, para que un nombre mal reconocido no pase en silencio:
+     · Llave única de persona: id del personal (programación por cédula/código/nombre; sorteo por nombre
+       con las reglas de nombres cortos). Sin personal: el nombre normalizado.
+     · El horario confirma el nombre: la fila del sorteo debe tener el mismo horario que la programación
+       de la base ese día. Si no, Revisar. También: persona con turno sin fila en el sorteo, persona en dos
+       filas, persona en el sorteo con D o ausencia en la programación.
+     · Vuelo por número Y hora: entre los vuelos del día con ese número, el que cubre la franja del cuadrito.
+   Y al hacer clic en una celda de Comparar (programación): ventana con el turno y los vuelos proyectados
+   contra el turno y los vuelos de la operación, con la marca del cruce.
+   Usa:  interpretarDia (33), opProgPersonas (33), llavePer / vuelosFila (37), vuelosSorteoPorPersona,
+         llaveProgFila, proyProgPorFila, claseProg (38), dialogo (04).
+   Deja: elegirVuelo, cruceDia, cruceMes, cruceRevisar, abrirDetalleProg, bindDetalleProg.
+   ══════════════════════════════════════════════════════════════════════════ */
+
+// Entre varios vuelos con el mismo número, el que cubre la franja s; si ninguno, el más cercano.
+function elegirVuelo(cands, s) {
+  if (!cands || !cands.length) return null;
+  if (cands.length === 1) return cands[0];
+  let mejor = null, dist = Infinity;
+  for (const v of cands) {
+    const slots = []; SC.piezas(v).forEach(p => p.slots.forEach(x => slots.push(x)));
+    if (slots.includes(s)) return v;
+    const dd = slots.length ? Math.min(...slots.map(x => Math.abs(x - s))) : Infinity;
+    if (dd < dist) { dist = dd; mejor = v; }
+  }
+  return mejor || cands[0];
+}
+
+// Mismo horario (inicio y fin) entre dos textos.
+const mismoHorario = (a, b) => { const A = tiempos(a), B = tiempos(b); return !!(A && B && A.ini === B.ini && A.fin % 1440 === B.fin % 1440); };
+
+// Cruce de un día: { filas: { idx: { estado, txt } }, sinFila: [{ nombre, t }], n } (null si falta una copia).
+function cruceDia(d) {
+  const I = interpretarDia(d), X = opProgPersonas(); if (!I || !X) return null;
+  const iso = fechaISO(APP.rec.mes, d);
+  const prog = new Map(); X.filas.forEach(f => { const k = llaveProgFila(f); if (k) prog.set(k, { f, c: f.celdas[iso] || null }); });
+  const veces = new Map(); I.filas.forEach((f, i) => { if (f.ant) return; const k = llavePer(f); if (k) (veces.get(k) || veces.set(k, []).get(k)).push(i); });
+  const out = { filas: {}, sinFila: [], n: { confirmado: 0, distinto: 0, novedad: 0, repetido: 0, sinFila: 0, sinProg: 0 } };
+  for (const [k, idxs] of veces) {
+    const P = prog.get(k), t = P && P.c ? P.c.t : "", cl = claseProg(t);
+    idxs.forEach(i => {
+      const f = I.filas[i]; let e;
+      if (idxs.length > 1) e = { estado: "repetido", txt: `aparece ${idxs.length} veces en el sorteo (consecutivos ${idxs.map(j => I.filas[j].consec || j + 1).join(", ")}).` };
+      else if (!P) e = { estado: "sinProg", txt: "no está en la programación de la base." };
+      else if (cl === "turno") e = mismoHorario(f.horario, t) ? { estado: "confirmado", txt: "confirmado con la programación." } : { estado: "distinto", txt: `en el sorteo tiene ${f.horario || "sin horario"} y en la programación ${t}.` };
+      else e = { estado: "novedad", txt: `está en el sorteo, pero en la programación tiene ${t || "la celda vacía"}.` };
+      out.filas[i] = e; out.n[e.estado]++;
+    });
+  }
+  for (const [k, P] of prog) if (P.c && claseProg(P.c.t) === "turno" && !veces.has(k)) { out.sinFila.push({ nombre: P.f.nombre, t: P.c.t }); out.n.sinFila++; }
+  return out;
+}
+// Suma del mes (días que están en las dos copias).
+function cruceMes() {
+  const op = opRec().sorteo; if (!op || !op.dias || !opProgPersonas()) return null;
+  const n = { confirmado: 0, distinto: 0, novedad: 0, repetido: 0, sinFila: 0, sinProg: 0 };
+  Object.keys(op.dias).forEach(d => { const C = cruceDia(d); if (C) for (const k in n) n[k] += C.n[k]; });
+  return n;
+}
+const resumenCruce = n => {
+  const tot = n.confirmado + n.distinto + n.novedad + n.repetido + n.sinFila;
+  return `Cruce sorteo–programación: ${n.confirmado} de ${tot} turnos confirmados (${tot ? Math.round(n.confirmado / tot * 100) : 0} %) · ${n.distinto} con horario distinto · ${n.sinFila} con turno y sin fila en el sorteo · ${n.novedad} en el sorteo con D, ausencia o vacío · ${n.repetido} filas repetidas`;
+};
+// Avisos del cruce para la burbuja de la operación del día.
+function cruceRevisar(d) {
+  const C = cruceDia(d), I = interpretarDia(d); if (!C || !I) return [];
+  const out = [];
+  for (const [i, e] of Object.entries(C.filas)) if (e.estado !== "confirmado" && e.estado !== "sinProg") { const f = I.filas[+i]; out.push({ fila: +i, quien: `Fila ${f.consec || +i + 1} (${(f.per && f.per.p && f.per.p.nombre) || f.nombre})`, txt: `Cruce con la programación: ${e.txt}` }); }
+  C.sinFila.forEach(x => out.push({ fila: "", quien: x.nombre, txt: `Cruce con la programación: tiene ${x.t} y no aparece en el sorteo de este día.` }));
+  return out;
+}
+
+/* ---------------- ventana de detalle (Comparar de la programación) ---------------- */
+function abrirDetalleProg(i, iso) {
+  const X = opProgPersonas(), f = X && X.filas[i]; if (!f) return;
+  const d = iso.slice(8), proyX = proyProgPorFila(), tp = (proyX && proyX[i] && proyX[i][iso]) || "", to = (f.celdas[iso] || {}).t || "";
+  const vs = vuelosSorteoPorPersona(), V = vs(llaveProgFila(f), iso) || {};
+  const porId = Object.fromEntries(vuelosDia(d).map(v => [v.id, v]));
+  const idsP = (V.P && V.P.fids) || [], idsO = (V.O && V.O.fids) || [];
+  const C = cruceDia(d), cr = V.O && C ? C.filas[V.O.idx] : null;
+  const cambio = normCelda(tp) === normCelda(to) ? "Igual a la proyección" : { "cmp-aus": "Ausencia", "cmp-nuevo": "Trabajó sin estar proyectado", "cmp-desc": "Quedó en descanso o sin turno", "cmp-turno": "Cambió el turno" }[claseCambioProg(tp, to)];
+  const fila = (fid, marca) => { const v = porId[fid] || {}; return `<tr><th scope="row">${esc(v.codigo || "?")}</th><td class="sub">${v.etdTxt ? `sale ${esc(v.etdTxt)}` : ""}</td><td class="det-m ${marca[0]}">${marca[1]}</td></tr>`; };
+  const lista = (ids, otros, lado) => {
+    const e = lado === "P" ? V.P : V.O;
+    if (e === undefined) return `<p class="sub">${lado === "P" ? "La proyección del sorteo todavía se está preparando." : "No hay copia del sorteo enlazada."}</p>`;
+    if (!e) return `<p class="sub">No aparece en el sorteo ${lado === "P" ? "proyectado" : "de la operación"} de ese día.</p>`;
+    if (!ids.length) return `<p class="sub">Sin vuelos.</p>`;
+    return `<table class="det-v">${ids.map(fid => fila(fid, lado === "P" ? (otros.includes(fid) ? ["ok", "✓ lo cubre"] : ["mal", "✖ ya no"]) : (otros.includes(fid) ? ["", "igual"] : ["nuevo", "+ nuevo"]))).join("")}</table>`;
+  };
+  const mantuvo = idsP.filter(x => idsO.includes(x)).length, dejo = idsP.filter(x => !idsO.includes(x)), tomo = idsO.filter(x => !idsP.includes(x));
+  const cod = ids => ids.map(x => (porId[x] || {}).codigo).filter(Boolean).join(", ");
+  const html = `<p class="sub" style="margin:-6px 0 10px">${esc(`${DSEM_L[dowISO(iso)]} ${+d}/${+iso.slice(5, 7)}`)} · ${esc(f.p ? grupoCob(f.p) : "No está en el personal")} · ${esc(cambio)}</p>
+    ${cr ? `<p class="det-cruce ${cr.estado === "confirmado" ? "ok" : "mal"}">${cr.estado === "confirmado" ? "✓ Confirmado con la programación" : `! Revisar: ${esc(cr.txt)}`}</p>` : ""}
+    <div class="det-2">
+      <div class="det-c"><div class="det-l">Proyección</div><div class="det-t">${esc(tp ? (claseProg(tp) === "turno" ? corto(tp) : tp) : "vacío")}</div><div class="det-s">Vuelos que debía cubrir</div>${lista(idsP, idsO, "P")}</div>
+      <div class="det-c oper"><div class="det-l">Operación</div><div class="det-t">${esc(to ? (claseProg(to) === "turno" ? corto(to) : to) : "vacío")}</div><div class="det-s">Vuelos que está cubriendo</div>${lista(idsO, idsP, "O")}</div>
+    </div>
+    ${V.O || V.P ? `<p class="sub" style="margin:10px 0 0">Mantuvo ${mantuvo} · dejó ${dejo.length}${dejo.length ? ` (${esc(cod(dejo))})` : ""} · tomó ${tomo.length} ${tomo.length === 1 ? "nuevo" : "nuevos"}${tomo.length ? ` (${esc(cod(tomo))})` : ""}.</p>` : ""}`;
+  const botones = V.O ? [{ t: "Ver en el sorteo del día" }, { t: "Cerrar", prim: true }] : [{ t: "Cerrar", prim: true }];
+  dialogo(f.nombre || "Persona", html, botones).then(r => {
+    if (V.O && r === 0) { APP.dia = d; APP.capa = "oper"; render(); setTimeout(() => irAFilaOper(V.O.idx), 80); }
+  });
+}
+function bindDetalleProg(main) {
+  main.querySelectorAll("#gridP tbody:first-of-type tr").forEach((tr, i) => tr.querySelectorAll("td.pc[data-iso]").forEach(td => {
+    td.style.cursor = "pointer";
+    td.onclick = () => abrirDetalleProg(i, td.dataset.iso);
+  }));
 }
 })();
 </script>

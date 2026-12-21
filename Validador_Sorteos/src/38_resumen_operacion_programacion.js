@@ -44,8 +44,8 @@ function vuelosSorteoPorPersona() {
     const cod = Object.fromEntries(vuelosDia(d).map(v => [v.id, v.codigo])), m = new Map();
     I.filas.forEach(f => {
       const kk = !f.ant && llavePer(f); if (!kk) return;
-      const e = m.get(kk) || { consec: f.consec, horario: f.horario, vuelos: [] };
-      vuelosFila(f).forEach(fid => { const c = cod[fid]; if (c && !e.vuelos.includes(c)) e.vuelos.push(c); });
+      const e = m.get(kk) || { consec: f.consec, horario: f.horario, vuelos: [], fids: [], idx: I.filas.indexOf(f) };
+      vuelosFila(f).forEach(fid => { const c = cod[fid]; if (c && !e.vuelos.includes(c)) { e.vuelos.push(c); e.fids.push(fid); } });
       m.set(kk, e);
     });
     return (cache[k] = m);
