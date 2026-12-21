@@ -64,49 +64,56 @@ function leerSorteoOperacion(wb) {
     if (!mes.includes(d)) { K.ignoradas.push({ hoja: nombre, motivo: `el mes no tiene día ${+d}` }); continue; }
     if (dias[d] || K.errores.some(e => e.dia === d)) { K.ignoradas.push({ hoja: nombre, motivo: `ya se leyó otra hoja del día ${+d}` }); continue; }
     const err = txt => K.errores.push({ dia: d, hoja: nombre, txt });
-    const f1 = ws.getRow(1); let hc = null, cCon = null, cNom = null;
-    f1.eachCell((c, i) => { if (!hc && SC.up(SC.valorCelda(c.value)) === "HORARIOS") hc = i; });
-    if (!hc) { err("no tiene la columna HORARIOS en la fila 1. La hoja no se leyó."); continue; }
-    f1.eachCell((c, i) => {
-      const u = SC.up(SC.valorCelda(c.value));
-      if (i < hc && /^CON[CS]ECUTIVO$/.test(u)) cCon = i;
-      if (i < hc && u === "NOMBRE") cNom = i;
-    });
-    if (!cCon) { err("no tiene la columna CONCECUTIVO antes de HORARIOS. La hoja no se leyó."); continue; }
-    if (cNom && cNom < cCon) cNom = null;
-    if (!cNom && hc - cCon === 2) cNom = cCon + 1;
-    if (!cNom && hc - cCon > 2) K.avisos.push({ dia: d, hoja: nombre, txt: `hay ${hc - cCon - 1} columnas entre CONCECUTIVO y HORARIOS y ninguna se llama NOMBRE: no se leyeron nombres.` });
-    // franjas por la hora del encabezado
-    const cS = new Array(SC.NF).fill(null), dup = new Set(), sinHora = [];
-    for (let c = hc + 1; c <= hc + SC.NF + 30; c++) {
-      const v = f1.getCell(c).value, m = minutosEnc(v);
-      if (m !== null && m % 15 === 0) { const s = m / 15; if (cS[s] !== null) dup.add(SC.hhmm(m)); else cS[s] = c; }
-      else sinHora.push(c);
+    let rAct = 1;                                                // fila que se está leyendo (para el mensaje si algo falla)
+    try {
+      const f1 = ws.getRow(1); let hc = null, cCon = null, cNom = null;
+      f1.eachCell((c, i) => { if (!hc && SC.up(SC.valorCelda(c.value)) === "HORARIOS") hc = i; });
+      if (!hc) { err("no tiene la columna HORARIOS en la fila 1. La hoja no se leyó."); continue; }
+      f1.eachCell((c, i) => {
+        const u = SC.up(SC.valorCelda(c.value));
+        if (i < hc && /^CON[CS]ECUTIVO$/.test(u)) cCon = i;
+        if (i < hc && u === "NOMBRE") cNom = i;
+      });
+      if (!cCon) { err("no tiene la columna CONCECUTIVO antes de HORARIOS. La hoja no se leyó."); continue; }
+      if (cNom && cNom < cCon) cNom = null;
+      if (!cNom && hc - cCon === 2) cNom = cCon + 1;
+      if (!cNom && hc - cCon > 2) K.avisos.push({ dia: d, hoja: nombre, txt: `hay ${hc - cCon - 1} columnas entre CONCECUTIVO y HORARIOS y ninguna se llama NOMBRE: no se leyeron nombres.` });
+      // franjas por la hora del encabezado
+      const cS = new Array(SC.NF).fill(null), dup = new Set(), sinHora = [];
+      for (let c = hc + 1; c <= hc + SC.NF + 30; c++) {
+        const v = f1.getCell(c).value, m = minutosEnc(v);
+        if (m !== null && m % 15 === 0) { const s = m / 15; if (cS[s] !== null) dup.add(SC.hhmm(m)); else cS[s] = c; }
+        else sinHora.push(c);
+      }
+      const faltan = cS.map((c, s) => (c === null ? SC.hhmm(s * 15) : null)).filter(Boolean);
+      if (faltan.length) { err(`en la fila 1 faltan ${faltan.length === SC.NF ? "todas las horas" : `las horas ${faltan.slice(0, 6).join(", ")}${faltan.length > 6 ? "…" : ""}`} (¿se borró una columna?). La hoja no se leyó para no correr los vuelos.`); continue; }
+      if (dup.size) { err(`la hora ${[...dup].slice(0, 3).join(", ")} está dos veces en la fila 1. La hoja no se leyó.`); continue; }
+      const ultima = Math.max(...cS), extra = sinHora.filter(c => c < ultima);
+      const enOrden = cS.every((c, s) => c === hc + 1 + s);
+      const filas = [], extraConDatos = new Set();
+      for (let r = 2; r <= ws.rowCount; r++) {
+        rAct = r;
+        const row = ws.getRow(r), tx = c => textoOp(row.getCell(c).value);
+        // el bloque "RESUMEN DEL DÍA" del final de la hoja no son filas de personas
+        if (/^RESUMEN DEL D[IÍ]A/.test(SC.up(tx(1)))) break;
+        // celdas combinadas que vienen de las columnas del manning (A:F) tampoco
+        const c0 = row.getCell(cCon); if (c0.isMerged && c0.master && c0.master.col < cCon) continue;
+        const consec = tx(cCon), nombreP = cNom ? tx(cNom) : "", horario = tx(hc), celdas = {};
+        for (let s = 0; s < SC.NF; s++) { const t = tx(cS[s]); if (t) celdas[s] = t; }
+        if (!consec && !nombreP && !horario && !Object.keys(celdas).length) continue;
+        extra.forEach(c => { if (tx(c)) extraConDatos.add(colLetra(c)); });
+        filas.push({ r, consec, nombre: nombreP, horario, celdas });
+        K.filas++; K.celdas += Object.keys(celdas).length;
+      }
+      if (!enOrden) K.avisos.push({ dia: d, hoja: nombre, txt: extra.length
+        ? `tiene ${extra.length === 1 ? "una columna agregada" : `${extra.length} columnas agregadas`} entre las horas (${extra.map(colLetra).join(", ")}). Se leyó por la hora de la fila 1, así que los vuelos quedan en su hora.${extraConDatos.size ? ` Lo escrito en ${[...extraConDatos].join(", ")} no se leyó.` : ""}`
+        : "las columnas de horas están en otro orden. Se leyó por la hora de la fila 1." });
+      dias[d] = filas;
+      mapa[d] = { hoja: nombre, cS, cCon, cNom, cHor: hc };
+    } catch (e) {
+      console.error(e);
+      err(`no se pudo leer (fila ${rAct}): ${e.message}. La hoja no se leyó; las demás sí.`);
     }
-    const faltan = cS.map((c, s) => (c === null ? SC.hhmm(s * 15) : null)).filter(Boolean);
-    if (faltan.length) { err(`en la fila 1 faltan ${faltan.length === SC.NF ? "todas las horas" : `las horas ${faltan.slice(0, 6).join(", ")}${faltan.length > 6 ? "…" : ""}`} (¿se borró una columna?). La hoja no se leyó para no correr los vuelos.`); continue; }
-    if (dup.size) { err(`la hora ${[...dup].slice(0, 3).join(", ")} está dos veces en la fila 1. La hoja no se leyó.`); continue; }
-    const ultima = Math.max(...cS), extra = sinHora.filter(c => c < ultima);
-    const enOrden = cS.every((c, s) => c === hc + 1 + s);
-    const filas = [], extraConDatos = new Set();
-    for (let r = 2; r <= ws.rowCount; r++) {
-      const row = ws.getRow(r), tx = c => textoOp(row.getCell(c).value);
-      // el bloque "RESUMEN DEL DÍA" del final de la hoja no son filas de personas
-      if (/^RESUMEN DEL D[IÍ]A/.test(SC.up(tx(1)))) break;
-      // celdas combinadas que vienen de las columnas del manning (A:F) tampoco
-      const c0 = row.getCell(cCon); if (c0.isMerged && c0.master && c0.master.col < cCon) continue;
-      const consec = tx(cCon), nombreP = cNom ? tx(cNom) : "", horario = tx(hc), celdas = {};
-      for (let s = 0; s < SC.NF; s++) { const t = tx(cS[s]); if (t) celdas[s] = t; }
-      if (!consec && !nombreP && !horario && !Object.keys(celdas).length) continue;
-      extra.forEach(c => { if (tx(c)) extraConDatos.add(colLetra(c)); });
-      filas.push({ r, consec, nombre: nombreP, horario, celdas });
-      K.filas++; K.celdas += Object.keys(celdas).length;
-    }
-    if (!enOrden) K.avisos.push({ dia: d, hoja: nombre, txt: extra.length
-      ? `tiene ${extra.length === 1 ? "una columna agregada" : `${extra.length} columnas agregadas`} entre las horas (${extra.map(colLetra).join(", ")}). Se leyó por la hora de la fila 1, así que los vuelos quedan en su hora.${extraConDatos.size ? ` Lo escrito en ${[...extraConDatos].join(", ")} no se leyó.` : ""}`
-      : "las columnas de horas están en otro orden. Se leyó por la hora de la fila 1." });
-    dias[d] = filas;
-    mapa[d] = { hoja: nombre, cS, cCon, cNom, cHor: hc };
   }
   const sinHoja = mes.filter(d => !dias[d] && !K.errores.some(e => e.dia === d));
   if (sinHoja.length && sinHoja.length < mes.length) K.avisos.push({ txt: `no hay hoja para ${sinHoja.length === 1 ? "el día" : "los días"} ${sinHoja.map(Number).join(", ")}.` });
@@ -136,7 +143,7 @@ function leerProgOperacion(wb) {
     const filas = [];
     let r = 3;
     for (; r <= ws.rowCount; r++) {
-      const row = ws.getRow(r), tx = c => textoOp(row.getCell(c).value);
+      const row = ws.getRow(r), tx = c => { try { return textoOp(row.getCell(c).value); } catch (e) { K.avisos.push({ txt: `fila ${r}, columna ${colLetra(c)}: no se pudo leer la celda (${e.message}); se tomó vacía.` }); return ""; } };
       const nombre = tx(cNom);
       if (FIN_PROG.includes(SC.up(nombre))) break;
       const celdas = {};
@@ -170,6 +177,7 @@ async function leerCopia(tipo, forzar, silencioso) {
   await cargarCopias();
   const h = OPER.h[tipo]; if (!h || OPER.leyendo[tipo]) return false;
   OPER.leyendo[tipo] = true;
+  let leida = false;
   try {
     let perm = "granted";
     try { perm = await h.queryPermission({ mode: "read" }); } catch (e) {}
@@ -195,13 +203,22 @@ async function leerCopia(tipo, forzar, silencioso) {
     await guardarOper();
     const nErr = (o.control.errores || []).length;
     if (!silencioso) toast(`${TIPOS_COPIA[tipo]} de la operación leído a las ${horaOp(o.leido)}.${nErr ? ` Ojo: ${nErr === 1 ? "hay 1 problema" : `hay ${nErr} problemas`} de lectura (Copias de la operación).` : ""}`);
-    if (["PROG", "RES"].includes(APP.dia) || /^\d+$/.test(APP.dia || "")) render();
-    return true;
+    leida = true;
   } catch (e) {
     console.error(e);
-    if (!silencioso) toast(`No se pudo leer la copia: ${e.message}`);
+    if (!silencioso) toast(`No se pudo leer la copia (${TIPOS_COPIA[tipo].toLowerCase()}): ${e.message} [${dondeError(e)}]`, 12000);
     return false;
   } finally { OPER.leyendo[tipo] = false; }
+  // la copia ya quedó leída y guardada; si algo falla al mostrarla, se dice aparte y la lectura no se pierde
+  if (leida && (["PROG", "RES"].includes(APP.dia) || /^\d+$/.test(APP.dia || ""))) {
+    try { render(); } catch (e) { console.error(e); toast(`La copia se leyó bien, pero falló al mostrarla: ${e.message} [${dondeError(e)}]. Envía este mensaje para revisarlo.`, 15000); }
+  }
+  return leida;
+}
+// Primera función propia de la app en la pila del error (para saber dónde falló sin abrir la consola).
+function dondeError(e) {
+  const l = String((e && e.stack) || "").split("\n").slice(1).map(x => x.trim().replace(/^at\s+/, "").split(" ")[0]).filter(x => x && !/^(new|Array|Object|Map|Promise|async|<anonymous>|file:)/.test(x));
+  return l.slice(0, 3).join(" ← ") || "sin detalle";
 }
 // Revisa cada minuto (con la página a la vista) si alguna copia cambió.
 setInterval(() => {
