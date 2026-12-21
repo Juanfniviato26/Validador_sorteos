@@ -7859,7 +7859,7 @@ addEventListener("beforeunload", guardarYa);
 window.__APP = APP;            // para pruebas
 window.__prog = { calcularDescansos, cfgDescansos, guardarCfgDescansos, tiposDe, restriccionesTodas, violaRestr, editarRestriccion, datosCobertura, palabrasProg, leerCurso, libroProg, modeloOptimo, ubicarOptimo, esPercP, validarProg, ubicarPersonas, personas, celda, ponerCelda, infoCelda, columnasProg, tiempos, noCumple, evaluar, requisitos, importarProgExcel, grupoATipos, habilitacionesACursos, importarPersonal, exportarPersonal, codigoBase };
 window.__comp = { LECTORES, calcularTransitos, compararNovedad, leerLibro };
-window.__acciones = { libroSorteo, exportar, autoExcel, guardarNovedadesMes, fechaCopa, ajustarPosicion, limpiarAjustes, tarjetaVuelo, posEnSorteo, hojaDia, turnoSinPersona, irAFicha, marcarAvance, ampliarHorario, fijosBase, editorGrupos, gruposBase, porqueTurno, grupoATipos, juntarPartidos, tramoDe, modeloAuto, modeloColumnas, cadenasDeColumnas, turnosCfg, cadenasDeSolucion, costoCadenas, entradaTurno, leerHorario: SC.leerHorario, resolverHighs, ubicarVuelosDia, piezasAuto, puedeSeguir, generarDesdeArchivo, unidadesGen, libroManning, cargarManning, importarSorteo, exportar, exportarBases, congelar, abrirRegistro, cambio, diaDe, val, aplicarFijos, resolverChoques, choquesDia, cruceMaximo, datosResumen, get OPER() { return OPER; }, leerCopia, interpretarDia, opProgPersonas, compararDia, compararProg, buscarPersonaOp, decidirNombre, reciboLectura, colLetra, parejas, parejasListas, libroProg, contarDia, contarProg, datosOperProg, cruceDia, cruceMes, elegirVuelo, abrirDetalleProg, vuelosDelDia: vuelosDia, datosCierre, CARPETA };
+window.__acciones = { libroSorteo, exportar, autoExcel, guardarNovedadesMes, fechaCopa, ajustarPosicion, limpiarAjustes, tarjetaVuelo, posEnSorteo, hojaDia, turnoSinPersona, irAFicha, marcarAvance, ampliarHorario, fijosBase, editorGrupos, gruposBase, porqueTurno, grupoATipos, juntarPartidos, tramoDe, modeloAuto, modeloColumnas, cadenasDeColumnas, turnosCfg, cadenasDeSolucion, costoCadenas, entradaTurno, leerHorario: SC.leerHorario, resolverHighs, ubicarVuelosDia, piezasAuto, puedeSeguir, generarDesdeArchivo, unidadesGen, libroManning, cargarManning, importarSorteo, exportar, exportarBases, congelar, abrirRegistro, cambio, diaDe, val, aplicarFijos, resolverChoques, choquesDia, cruceMaximo, datosResumen, get OPER() { return OPER; }, leerCopia, interpretarDia, opProgPersonas, compararDia, compararProg, buscarPersonaOp, decidirNombre, reciboLectura, colLetra, parejas, parejasListas, libroProg, contarDia, contarProg, datosOperProg, cruceDia, cruceMes, elegirVuelo, abrirDetalleProg, vuelosDelDia: vuelosDia, datosCierre, metricasProg, CARPETA };
 
 /* ───────── 21_cobertura_y_descansos.js ───────── */
 /* ══════════════════════════════════════════════════════════════════════════
@@ -10659,6 +10659,8 @@ const ROTA_MAX = 0.75;          // más de este porcentaje en una sola franja = 
 const EQUIDAD_TOL = 0.15;       // ±15 % del promedio del grupo
 
 // Turno de una persona un día: de la copia de la operación si está leída y la persona está ahí; si no, de la proyección.
+// Horas por encima del tope sumando las semanas del mes.
+const semanasMesH = (sem, porIso) => sem.reduce((n, s) => n + Math.max(0, s.dias.reduce((a, i) => a + (porIso[i] || 0), 0) - s.tope), 0);
 function turnoPersona(p, iso, X) {
   const fo = X && X.get(p.id);
   if (fo) { const c = fo.celdas[iso]; return c && c.tipo === "turno" && c.ti ? { t: c.ti, oper: true } : { t: null, oper: true }; }
@@ -10686,17 +10688,29 @@ function datosPersonalMes() {
     }
     const semanas = sem.map(s => ({ ini: s.ini, h: s.dias.reduce((n, i) => n + (porIso[i] || 0), 0), tope: s.tope }));
     const sobre = semanas.filter(s => s.h > s.tope + 1e-6).length;
-    const desc = V.casos.filter(c => c.p.id === p.id).length;
+    // descansos y rachas con la misma fuente que las horas (operación si está en la copia; si no, proyección)
+    const fo = X && X.get(p.id), textos = {};
+    if (fo) for (const [iso, c] of Object.entries(fo.celdas || {})) textos[iso] = c.t;
+    else for (const iso of columnasProg()) { const inf = infoCelda(p.id, iso); textos[iso] = inf && inf.texto || (inf && inf.tipo === "D" ? "D" : ""); }
+    const M = metricasProg(textos, isos);
+    const sobreH = semanasMesH(sem, porIso), semMax = sem.length ? sem.map(s => ({ ini: s.ini, h: s.dias.reduce((n, i) => n + (porIso[i] || 0), 0), tope: s.tope })).sort((a, b) => b.h - a.h)[0] : null;
+    const desc = M.cortos.length + M.dCortos.length;
     const fMax = Math.max(...fr), fIdx = fr.indexOf(fMax), noRota = turnos >= 8 && fMax / turnos > ROTA_MAX;
     const rotaTxt = noRota ? `No rotó: ${Math.round(fMax / turnos * 100)} % ${FRANJAS[fIdx][0].toLowerCase()}` : "";
-    let lectura = ["bien", "Parejo"];
-    if (sobre) lectura = ["malo", `${sobre} semana${sobre > 1 ? "s" : ""} sobre el tope`];
-    else if (desc) lectura = ["malo", `${desc} descanso${desc > 1 ? "s" : ""} insuficiente${desc > 1 ? "s" : ""}`];
-    else if (noRota) lectura = ["func", rotaTxt];
-    return { p, grupo: grupoCob(p), rotaTxt, hp, ho, deOper, turnos, t12, max12, maxSeg, dom, fr, sobre, semanas, desc, noRota, lectura, madrugadas: fr[0] };
+    const r1 = n => Math.round(n * 10) / 10, mn = l => Math.min(...l.map(c => c.horas));
+    const partes = [], grave = sobre || M.corridos.length || max12 > pc.largosMax;
+    if (sobre) partes.push(`+${r1(sobreH)} h sobre el tope (${sobre} semana${sobre > 1 ? "s" : ""})`);
+    if (M.cortos.length) partes.push(`${M.cortos.length} de ${M.entre} descansos entre turnos cortos (mín. ${r1(mn(M.cortos))} h)`);
+    if (M.dCortos.length) partes.push(`${M.dCortos.length} de ${M.dTot} descansos semanales cortos (mín. ${r1(mn(M.dCortos))} h)`);
+    if (M.corridos.length) partes.push(`${Math.max(...M.corridos.map(c => c.dias))} días seguidos`);
+    if (max12 > pc.largosMax) partes.push(`${max12} turnos de ${pc.largoHoras} h seguidos`);
+    if (noRota) partes.push(rotaTxt.replace("No rotó: ", "no rotó: "));
+    const lectura = partes.length ? [grave ? "malo" : "camb", partes.join(" · ")] : ["bien", "Parejo"];
+    return { p, grupo: grupoCob(p), rotaTxt, hp, ho, deOper, turnos, t12, max12, maxSeg, dom, fr, sobre, sobreH, semMax, semanas, desc, noRota, lectura, madrugadas: fr[0],
+      entre: M.entre, entreCortos: M.cortos, dTot: M.dTot, dCortos: M.dCortos, corridos: M.corridos };
   });
-  const peso = x => (x.sobre ? 100 : 0) + x.desc * 10 + (x.noRota ? 5 : 0) + x.t12;
-  out.sort((a, b) => peso(b) - peso(a) || b.ho - a.ho);
+  // primero la operación, de más a menos horas sobre el tope; luego quienes no están en la copia
+  out.sort((a, b) => (b.deOper - a.deOper) || (b.sobreH - a.sobreH) || (b.corridos.length - a.corridos.length) || (b.desc - a.desc) || b.ho - a.ho);
   return { filas: out, conOper: !!X, sem };
 }
 // Equidad: cada persona contra el promedio de su grupo (horas, turnos de 12 h, domingos, madrugadas).
@@ -10750,9 +10764,9 @@ function htmlResumenVista(vista) {
   if (vista === "personal") {
     const kp = (t, v, s, cl) => `<div class="cmp-kp"><span>${t}</span><b class="${cl}">${v}</b><small>${s}</small></div>`;
     const sob = P.filas.filter(x => x.sobre).length, t12 = P.filas.reduce((n, x) => n + x.t12, 0), c12 = P.filas.filter(x => x.t12).length, desc = P.filas.reduce((n, x) => n + x.desc, 0), nr = P.filas.filter(x => x.noRota).length;
-    const filas = P.filas.map(x => `<tr><th scope="row">${esc(x.p.nombre)}<br><small class="sub">${esc(NOMBRE_GRUPO[x.grupo] || x.grupo)}</small></th><td class="num">${x.hp.toFixed(1)}</td><td class="num"><b>${x.ho.toFixed(1)}</b>${x.deOper ? "" : ` <small class="sub">proy.</small>`}</td><td class="num ${x.sobre ? "malo" : ""}">${x.sobre}</td><td class="num">${x.t12}${x.t12 ? ` <small class="sub">(máx. ${x.max12} seguidos)</small>` : ""}</td><td class="num">${x.maxSeg}</td><td class="num ${x.desc ? "malo" : ""}">${x.desc}</td><td>${barraFr(x.fr)}</td><td>${chipR(x.lectura)}</td></tr>`).join("");
-    return `<div class="cmp-kg" style="padding:0;margin-bottom:12px">${kp(`Pasaron el tope de ${progCfg().topeSemana} h`, `${sob}`, `persona${sob === 1 ? "" : "s"}, al menos una semana`, "malo")}${kp(`Turnos de ${progCfg().largoHoras} h o más`, t12, `entre ${c12} persona${c12 === 1 ? "" : "s"}`, "camb")}${kp("Descansos insuficientes", desc, "casos en el mes", "malo")}${kp("No rotaron", nr, `más del ${ROTA_MAX * 100} % en una franja`, "func")}</div>
-      <div class="panel"><h3>Por persona <span>${esc(fuente)}</span></h3><div class="desliza" style="max-height:none"><table class="t-cmp"><thead><tr><th>Persona</th><th>Horas proy.</th><th>Horas oper.</th><th>Semanas sobre el tope</th><th>Turnos de ${progCfg().largoHoras} h o más</th><th>Días seguidos máx.</th><th>Descansos insuf.</th><th>Turnos por franja</th><th>Lectura</th></tr></thead><tbody>${filas}</tbody></table></div>${legFr()}</div>`;
+    const filas = P.filas.map(x => `<tr><th scope="row">${esc(x.p.nombre)}<br><small class="sub">${esc(NOMBRE_GRUPO[x.grupo] || x.grupo)}</small></th><td class="num">${x.hp.toFixed(1)}</td><td class="num"><b>${x.ho.toFixed(1)}</b>${x.deOper ? "" : ` <small class="sub">proy.</small>`}</td><td class="num ${x.sobre ? "malo" : ""}">${x.sobreH > 0 ? `+${x.sobreH.toFixed(1)} h <small class="sub">(${x.sobre} sem.)</small>` : "0"}</td><td class="num">${x.t12}${x.t12 ? ` <small class="sub">(máx. ${x.max12} seguidos)</small>` : ""}</td><td class="num">${x.maxSeg}</td><td class="num ${x.desc ? "malo" : ""}">${x.entreCortos.length} de ${x.entre} <small class="sub">entre turnos</small><br>${x.dCortos.length} de ${x.dTot} <small class="sub">semanales</small></td><td>${barraFr(x.fr)}</td><td>${chipR(x.lectura)}</td></tr>`).join("");
+    return `<div class="cmp-kg" style="padding:0;margin-bottom:12px">${kp(`Pasaron el tope de ${progCfg().topeSemana} h`, `${sob}`, `persona${sob === 1 ? "" : "s"}, al menos una semana`, "malo")}${kp(`Turnos de ${progCfg().largoHoras} h o más`, t12, `entre ${c12} persona${c12 === 1 ? "" : "s"}`, "camb")}${(eT => kp("Descansos cortos", `${desc} de ${eT}`, `entre turnos (< ${progCfg().descansoMin} h) y semanales (< 24 h)`, "malo"))(P.filas.reduce((n, x) => n + x.entre + x.dTot, 0))}${kp("No rotaron", nr, `más del ${ROTA_MAX * 100} % en una franja`, "func")}</div>
+      <div class="panel"><h3>Por persona <span>${esc(fuente)}</span></h3><div class="desliza" style="max-height:none"><table class="t-cmp"><thead><tr><th>Persona</th><th>Horas proy.</th><th>Horas oper.</th><th>Sobre el tope</th><th>Turnos de ${progCfg().largoHoras} h o más</th><th>Días seguidos máx.</th><th>Descansos cortos</th><th>Turnos por franja</th><th>Lectura</th></tr></thead><tbody>${filas}</tbody></table></div>${legFr()}</div>`;
   }
   const E = datosEquidad(P), pct = n => `${n > 0 ? "+" : ""}${Math.round(n * 100)} %`;
   const filas = E.filas.map(x => `<tr><th scope="row">${esc(x.p.nombre)}</th><td>${esc(NOMBRE_GRUPO[x.grupo] || x.grupo)}</td><td class="num">${x.ho.toFixed(1)} <small class="sub">prom. ${x.prom.ho.toFixed(1)}</small></td><td class="num ${x.fuera ? (x.dif > 0 ? "malo" : "camb") : ""}">${pct(x.dif)}</td><td class="num">${x.t12} <small class="sub">prom. ${x.prom.t12.toFixed(1)}</small></td><td class="num">${x.dom} <small class="sub">prom. ${x.prom.dom.toFixed(1)}</small></td><td class="num">${x.madrugadas} <small class="sub">prom. ${x.prom.mad.toFixed(1)}</small></td><td>${barraFr(x.fr)}</td><td>${x.noRota ? chipR(["func", x.rotaTxt]) : ""}${x.noRota && x.fuera ? " " : ""}${x.fuera ? chipR([x.dif > 0 ? "malo" : "camb", x.dif > 0 ? "Más horas que su grupo" : "Menos horas que su grupo"]) : (x.noRota ? "" : chipR(["bien", "Parejo"]))}</td></tr>`).join("");
@@ -10774,8 +10788,7 @@ async function excelResumenMes() {
   const rk = new Map([...D.dias].sort((a, b) => b.demanda - a.demanda).map((x, i) => [x.d, i + 1]));
   D.dias.forEach(x => wd.addRow([+x.d, DSEM_L[x.dow], x.vuelos, +x.demanda.toFixed(2), x.turnos, x.persOper ?? "", +x.grasa.toFixed(1), rk.get(x.d)]));
   const P = datosPersonalMes();
-  const wp = hoja("PERSONAL", ["PERSONA", "GRUPO", "HORAS PROYECTADAS", "HORAS OPERACIÓN", "FUENTE", "SEMANAS SOBRE EL TOPE", "TURNOS ≥ " + progCfg().largoHoras + " H", "MÁX. SEGUIDOS ≥ " + progCfg().largoHoras + " H", "DÍAS SEGUIDOS MÁX.", "DESCANSOS INSUFICIENTES", "DOMINGOS", ...FRANJAS.map(f => f[0].toUpperCase()), "LECTURA"], [34, 16, 11, 11, 11, 11, 10, 10, 10, 12, 9, 10, 10, 10, 11, 30]);
-  P.filas.forEach(x => wp.addRow([x.p.nombre, NOMBRE_GRUPO[x.grupo] || x.grupo, +x.hp.toFixed(2), +x.ho.toFixed(2), x.deOper ? "Operación" : "Proyección", x.sobre, x.t12, x.max12, x.maxSeg, x.desc, x.dom, ...x.fr, x.lectura[1]]));
+  hojaPersonalOper(wb, hoja, P);
   const ws = hoja("SEMANAS", ["PERSONA", ...P.sem.map(s => `${+s.dias[0].slice(8)}–${+s.dias[s.dias.length - 1].slice(8)} (tope ${s.tope})`)], [34, ...P.sem.map(() => 14)]);
   P.filas.forEach(x => { const r = ws.addRow([x.p.nombre, ...x.semanas.map(s => +s.h.toFixed(2))]); x.semanas.forEach((s, i) => { if (s.h > s.tope + 1e-6) r.getCell(i + 2).font = { bold: true, color: { argb: C.rojo } }; }); });
   const E = datosEquidad(P);
@@ -10783,6 +10796,56 @@ async function excelResumenMes() {
   E.filas.forEach(x => we.addRow([x.p.nombre, NOMBRE_GRUPO[x.grupo] || x.grupo, +x.ho.toFixed(2), +x.prom.ho.toFixed(2), Math.round(x.dif * 100), x.t12, +x.prom.t12.toFixed(1), x.dom, +x.prom.dom.toFixed(1), x.madrugadas, +x.prom.mad.toFixed(1), x.noRota ? "Sí" : ""]));
   const buf = await wb.xlsx.writeBuffer();
   entregar(buf, `RESUMEN_MES_${SC.up(APP.rec.base)}_${APP.rec.mes}.xlsx`, APP.rec.base, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+}
+
+// Hoja PERSONAL: resumen arriba, filas por gravedad (horas sobre el tope), columnas por tema con color según la regla,
+// descansos contados contra su total y una lectura con todos los problemas. Quien no está en la copia va aparte.
+function hojaPersonalOper(wb, hoja, P) {
+  const pc = progCfg(), r1 = n => Math.round(n * 10) / 10, fmt = iso => `${+iso.slice(8)}/${+iso.slice(5, 7)}`;
+  const ws = hoja("PERSONAL", ["PERSONA", "GRUPO", "HORAS", "SOBRE EL TOPE (H)", "SEMANA MÁS ALTA", "DESCANSOS ENTRE TURNOS CORTOS (< " + pc.descansoMin + " H)", "DESCANSOS SEMANALES CORTOS (< 24 H)", "DÍAS SEGUIDOS MÁX.", "VECES CON 7 O MÁS DÍAS SEGUIDOS", "TURNOS DE " + pc.largoHoras + " H", "MÁX. " + pc.largoHoras + " H SEGUIDOS", "DOMINGOS", "FRANJA QUE MÁS HIZO", "HORAS VS SU GRUPO", "LECTURA"],
+    [32, 15, 8, 10, 16, 20, 20, 9, 11, 8, 9, 9, 18, 10, 60]);
+  ws.getRow(1).height = 42; ws.getRow(1).eachCell(c => { c.alignment = { wrapText: true, vertical: "middle", horizontal: "center" }; });
+  ws.spliceRows(1, 0, [""]);                                   // la fila 1 queda para el resumen; los títulos pasan a la 2
+  const ROJO = "FFFBEBEB", AMA = "FFFFF1C2";
+  const op = P.filas.filter(x => x.deOper), pr = P.filas.filter(x => !x.deOper);
+  const prom = {}; op.forEach(x => (prom[x.grupo] ||= []).push(x.ho));
+  const promG = g => { const l = prom[g] || []; return l.length ? l.reduce((a, b) => a + b, 0) / l.length : 0; };
+  const fila = x => {
+    const fMax = Math.max(...x.fr), fI = x.fr.indexOf(fMax), pFr = x.turnos ? fMax / x.turnos : 0, pg = promG(x.grupo), dif = x.deOper && pg ? (x.ho - pg) / pg : null;
+    const mn = l => r1(Math.min(...l.map(c => c.horas)));
+    const v = [x.p.nombre, NOMBRE_GRUPO[x.grupo] || x.grupo, r1(x.ho), x.sobreH > 0 ? `+${r1(x.sobreH)}` : 0,
+      x.semMax ? `${r1(x.semMax.h)} h (sem. del ${fmt(x.semMax.ini)})` : "",
+      x.entre ? `${x.entreCortos.length} de ${x.entre}${x.entreCortos.length ? ` · mín. ${mn(x.entreCortos)} h` : ""}` : "—",
+      x.dTot ? `${x.dCortos.length} de ${x.dTot}${x.dCortos.length ? ` · mín. ${mn(x.dCortos)} h` : ""}` : "—",
+      x.maxSeg, x.corridos.length, x.t12, x.max12, x.dom, x.turnos ? `${FRANJAS[fI][0]} ${Math.round(pFr * 100)} %` : "—",
+      dif === null ? "—" : `${dif > 0 ? "+" : ""}${Math.round(dif * 100)} %`, x.deOper || !op.length ? x.lectura[1] : `Proyección: ${x.lectura[1]}`];
+    const r = ws.addRow(v);
+    r.eachCell({ includeEmpty: true }, c => { c.border = borde; c.alignment = { vertical: "top", wrapText: true }; });
+    const pinta = (col, color) => { r.getCell(col).fill = relleno(color); };
+    if (x.sobreH > 0) { pinta(4, ROJO); pinta(5, ROJO); }
+    if (x.entreCortos.length) pinta(6, AMA);
+    if (x.dCortos.length) pinta(7, AMA);
+    if (x.maxSeg >= 7) pinta(8, ROJO);
+    if (x.corridos.length) pinta(9, ROJO);
+    if (x.max12 > pc.largosMax) pinta(11, ROJO);
+    if (x.noRota) pinta(13, AMA);
+    if (dif !== null && Math.abs(dif) > 0.10) pinta(14, AMA);
+    pinta(15, x.lectura[0] === "malo" ? ROJO : x.lectura[0] === "camb" ? AMA : "FFE5F4E4");
+  };
+  op.forEach(fila);
+  if (pr.length && op.length) {
+    const r = ws.addRow(["No están en la copia de la base: datos de la proyección (no se comparan con los de arriba)"]);
+    ws.mergeCells(r.number, 1, r.number, 15); r.getCell(1).font = { bold: true }; r.getCell(1).fill = relleno("FFE9ECF1");
+  }
+  pr.forEach(fila);
+  // resumen arriba (la fila de títulos pasa a la 2)
+  const L = op.length ? op : pr, n = l => l.length, pers = k => `${k} ${k === 1 ? "persona" : "personas"}`;
+  const tope = L.filter(x => x.sobreH > 0), exc = tope.reduce((a, x) => a + x.sobreH, 0);
+  const eT = L.reduce((a, x) => a + x.entre, 0), eC = L.reduce((a, x) => a + x.entreCortos.length, 0), dT = L.reduce((a, x) => a + x.dTot, 0), dC = L.reduce((a, x) => a + x.dCortos.length, 0);
+  const txt = `${op.length ? "Operación" : "Proyección"} · ${n(tope)} de ${n(L)} personas pasan el tope de ${pc.topeSemana} h · exceso total ${r1(exc)} h · promedio ${n(tope) ? r1(exc / n(tope)) : 0} h por persona · ${eC} de ${eT} descansos entre turnos cortos · ${dC} de ${dT} descansos semanales cortos · ${pers(n(L.filter(x => x.max12 > pc.largosMax)))} con más de ${pc.largosMax} turnos de ${pc.largoHoras} h seguidos · ${pers(n(L.filter(x => x.corridos.length)))} con 7 o más días seguidos`;
+  ws.getRow(1).getCell(1).value = txt;
+  ws.mergeCells(1, 1, 1, 15); const c1 = ws.getRow(1).getCell(1); c1.font = { bold: true }; c1.fill = relleno("FFE9ECF1"); c1.alignment = { wrapText: true, vertical: "middle" }; ws.getRow(1).height = 32;
+  ws.views = [{ state: "frozen", ySplit: 2 }];
 }
 
 /* ───────── 36_parejas_celda_a_celda.js ───────── */
@@ -11194,8 +11257,8 @@ const diaSig = iso => { const d = new Date(iso + "T12:00:00Z"); d.setUTCDate(d.g
 function metricasProg(textos, isosMes) {
   // incluye los días anteriores al mes que traiga el libro, para los días seguidos que vienen del mes pasado
   const pc = progCfg(), enMesSet = new Set(isosMes), isos = [...new Set([...Object.keys(textos), ...isosMes])].sort();
-  const m = { horas: 0, turnos: 0, t12: 0, max12: 0, D: 0, aus: 0, maxSeg: 0, corridos: [], cortos: [], porIso: {} };
-  let seg = 0, ini = null, r12 = 0, prev = null;
+  const m = { horas: 0, turnos: 0, t12: 0, max12: 0, D: 0, aus: 0, maxSeg: 0, corridos: [], cortos: [], porIso: {}, entre: 0, dTot: 0, dCortos: [] };
+  let seg = 0, ini = null, r12 = 0, prev = null, ultT = null, dPend = null;   // último turno y primer D desde él
   const cerrar = fin => { if (seg >= 7 && isos.filter(i => i >= ini && i <= fin).some(i => enMesSet.has(i))) m.corridos.push({ desde: ini, hasta: fin, dias: seg }); };
   isos.forEach((iso, k) => {
     const t = textos[iso] || "", cl = claseProg(t), T = cl === "turno" ? tiempos(t) : null, trabaja = cl === "turno" || cl === "curso";
@@ -11207,10 +11270,22 @@ function metricasProg(textos, isosMes) {
     // días seguidos trabajando (regla 6x1: el 7.º día debe ser descanso)
     if (trabaja) { if (!seg) ini = iso; seg++; m.maxSeg = Math.max(m.maxSeg, seg); }
     else { if (seg) cerrar(isos[k - 1]); seg = 0; }
-    // descanso corto: menos de las horas mínimas entre el fin de un turno y el inicio del siguiente (día siguiente)
+    // descanso entre turnos (días seguidos): menos de las horas mínimas entre la salida y la siguiente entrada
     if (T && prev && prev.T && diaSig(prev.iso) === iso && enMesSet.has(iso)) {
       const libre = (T.ini + 1440 - prev.T.fin) / 60;
+      m.entre++;
       if (libre < pc.descansoMin) m.cortos.push({ iso, sale: SC.hhmm(prev.T.fin % 1440), entra: SC.hhmm(T.ini % 1440), horas: Math.round(libre * 10) / 10 });
+    }
+    // descanso semanal (D): desde la salida del último turno antes del D hasta la entrada siguiente, mínimo 24 h
+    if (cl === "descanso" && !dPend) dPend = iso;
+    if (T) {
+      if (dPend && ultT && enMesSet.has(dPend)) {
+        const dias = Math.round((Date.parse(iso + "T12:00:00Z") - Date.parse(ultT.iso + "T12:00:00Z")) / 864e5);
+        const libre = (dias * 1440 + T.ini - ultT.T.fin) / 60;
+        m.dTot++;
+        if (libre < 24) m.dCortos.push({ iso: dPend, sale: (isoS => `${SC.hhmm(ultT.T.fin % 1440)} del ${+isoS.slice(8)}/${+isoS.slice(5, 7)}`)(ultT.T.fin >= 1440 ? diaSig(ultT.iso) : ultT.iso), entra: `${SC.hhmm(T.ini % 1440)} del ${+iso.slice(8)}/${+iso.slice(5, 7)}`, horas: Math.round(libre * 10) / 10 });
+      }
+      dPend = null; ultT = { iso, T };
     }
     prev = { iso, T };
   });
