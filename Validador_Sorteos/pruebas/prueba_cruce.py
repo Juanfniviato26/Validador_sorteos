@@ -90,6 +90,15 @@ with sync_playwright() as p:
     pg.screenshot(path='/tmp/detalle.png')
     pg.click('#dlgPie button:has-text("Ver en el sorteo del día")'); pg.wait_for_timeout(800)
     assert pg.evaluate("()=>__APP.dia")=='05' and pg.locator('[data-capa="oper"].act').count()==1 and pg.locator('#tablero .fila.destello').count()==1
+    # cierre: horarios de la proyección contra los de la operación
+    pg.click('[data-dia="RES"]'); pg.wait_for_timeout(500)
+    with pg.expect_download() as dl: pg.click('#bCierre')
+    ruta='/tmp/cierre_cruce.xlsx'; dl.value.save_as(ruta)
+    import openpyxl; wb=openpyxl.load_workbook(ruta); print(wb.sheetnames); assert 'PROY. VS OPER. (TURNOS)' in wb.sheetnames and 'TURNOS DEL PLAN' in wb.sheetnames
+    T=[r for r in wb['PROY. VS OPER. (TURNOS)'].iter_rows(min_row=2, values_only=True) if r[1]]
+    for r in T: print(r)
+    assert any(r[0]=='Martes' and r[1]=='Solo en la operación' and r[2]=='05:00 A 17:00' and r[7]=='Agregar al plan' and 'personas extra' in r[6] for r in T)
+    assert any(r[1]=='Solo en la operación' and r[7]=='Vigilar' for r in T)
     print('errores', err); assert not err
     b.close()
 print('ok')
