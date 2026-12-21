@@ -43,10 +43,28 @@ with sync_playwright() as p:
     with pg.expect_download() as dl: pg.click('#bExcelCmp')
     ruta='/tmp/cmp_oper.xlsx'; dl.value.save_as(ruta)
     import openpyxl; wb=openpyxl.load_workbook(ruta); print(wb.sheetnames)
-    for h in ['RESUMEN OPERACIÓN','PERSONAS OPERACIÓN','SOBRE EL TOPE','TURNOS 12 H','DESCANSO CORRIDO','DESCANSO CORTO','EQUIDAD OPERACIÓN','QUÉ PASÓ']: assert h in wb.sheetnames, h
+    assert wb.sheetnames[0]=='COMPARACIÓN PROGRAMACIÓN' and 'RESUMEN OPERACIÓN' in wb.sheetnames, wb.sheetnames
+    for h in ['PERSONAS OPERACIÓN','SOBRE EL TOPE','TURNOS 12 H','DESCANSO CORRIDO','DESCANSO CORTO','EQUIDAD OPERACIÓN']: assert h not in wb.sheetnames, h
+    ws=wb['COMPARACIÓN PROGRAMACIÓN']
+    assert ws.freeze_panes=='E4', ws.freeze_panes
+    cab=[c.value for c in ws[3]]; grupos=[c.value for c in ws[2] if c.value]; print(grupos)
+    assert grupos==['PERSONA','PROGRAMACIÓN DEL MES (P = proyección · O = operación)','HORAS','TURNOS','DESCANSOS','CAMBIOS DE LA OPERACIÓN','EQUIDAD','LECTURA']
+    col=lambda t: next(i for i,v in enumerate(cab) if v and v.startswith(t))
+    fila=lambda n: next(r for r in ws.iter_rows(min_row=4) if r[1].value and n in str(r[1].value))
+    castro, arango = fila('CASTRO'), fila('ARANGO')
+    print('castro', [c.value for c in castro[col('Horas proy.'):]])
+    assert castro[col('Días seguidos máx.')].value==8 and castro[col('Días seguidos máx.')].fill.fgColor.rgb=='FFF8D7DA'
+    assert castro[col('Días seguidos máx.')].comment and 'días seguidos' in castro[col('Días seguidos máx.')].comment.text
+    assert castro[col('Turnos de 12 h')].value>=8 and '8 días seguidos' in castro[-1].value
+    e=arango[col('Entre turnos de menos')]; print('arango descansos', e.value, e.comment.text if e.comment else None)
+    assert e.value.startswith('1 de') and e.comment and '7.0 h' in e.comment.text.replace('7 h','7.0 h')
+    # la celda cambiada va como en la pantalla: P tachada y O en negrita, con su color
+    c5=cab.index(next(v for v in cab if v and v.endswith('5/11')))
+    cel=arango[c5]; print('celda', cel.value)
+    assert 'P:' in str(cel.value) and 'O: 14:00' in str(cel.value) and cel.fill.fgColor.rgb=='FFFFF2CC'
+    tot=list(ws.iter_rows(min_row=ws.max_row,max_row=ws.max_row,values_only=True))[0]; print('total', tot[1], tot[-1])
+    assert tot[1].startswith('TOTAL BASE') and 'rompen reglas' in tot[-1] or 'rompe reglas' in tot[-1]
     for r in wb['RESUMEN OPERACIÓN'].iter_rows(values_only=True): print(r)
-    assert any(r[0]=='CASTRO PEÑA LUIS' and r[4]==8 for r in wb['DESCANSO CORRIDO'].iter_rows(values_only=True))
-    assert list(wb['TURNOS 12 H'].iter_rows(min_row=2,values_only=True))[0][1]=='CASTRO PEÑA LUIS'
     print('errores', err); assert not err
     b.close()
 print('ok')
