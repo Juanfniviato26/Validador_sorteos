@@ -70,7 +70,7 @@ with sync_playwright() as p:
     assert pg.locator('table.prog.prog-cmp').count()==1
     aus=pg.locator('#gridP td.cmp-aus').first; assert 'P: 14:00' in aus.inner_text() and 'O: AUS' in aus.inner_text() and 'Su turno lo hizo' not in aus.get_attribute('title')
     ar=pg.locator('#gridP tbody').first.locator('tr').nth(0).locator('td.op-cambia').first; t=ar.get_attribute('title'); print(t)
-    assert 'Sorteo de la operación: consecutivo 3 · 06:00 A 14:00 · vuelos CM-322, P5-7456, P5-9999' in t and '✈ 3 vuelos' in ar.inner_text()
+    assert 'Clic para ver el turno y los vuelos' in t and 'consecutivo' not in t and '✈ 3 vuelos' in ar.inner_text()
     assert pg.locator('#gridP td.cmp-nuevo').count()>=2 and pg.locator('#gridP td.cmp-turno').count()>=1
     igual=pg.locator('#gridP td.turno:not(.op-cambia)'); print('iguales', igual.count())
     pg.fill('#buscaProgCmp','arango'); pg.wait_for_timeout(200)
