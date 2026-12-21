@@ -58,7 +58,7 @@ function datosPersonalMes() {
     const desc = M.cortos.length + M.dCortos.length;
     const fMax = Math.max(...fr), fIdx = fr.indexOf(fMax), noRota = turnos >= 8 && fMax / turnos > ROTA_MAX;
     const rotaTxt = noRota ? `No rotó: ${Math.round(fMax / turnos * 100)} % ${FRANJAS[fIdx][0].toLowerCase()}` : "";
-    const r1 = n => Math.round(n * 10) / 10, mn = l => Math.min(...l.map(c => c.horas));
+    const r1 = redondear1, mn = l => Math.min(...l.map(c => c.horas));
     const partes = [], grave = sobre || M.corridos.length || max12 > pc.largosMax;
     if (sobre) partes.push(`+${r1(sobreH)} h sobre el tope (${sobre} semana${sobre > 1 ? "s" : ""})`);
     if (M.cortos.length) partes.push(`${M.cortos.length} de ${M.entre} descansos entre turnos cortos (mín. ${r1(mn(M.cortos))} h)`);
@@ -75,11 +75,14 @@ function datosPersonalMes() {
   return { filas: out, conOper: !!X, sem };
 }
 // Equidad: cada persona contra el promedio de su grupo (horas, turnos de 12 h, domingos, madrugadas).
-function datosEquidad(P) {
+// Promedio por grupo de varias medidas: { grupo: { n, medida: promedio, … } }. Lo usan la equidad de la proyección y la de la operación (38).
+function promediosPorGrupo(lista, medidas) {
   const grupos = {};
-  P.filas.forEach(x => (grupos[x.grupo] ||= []).push(x));
-  const prom = {};
-  for (const [g, l] of Object.entries(grupos)) prom[g] = { n: l.length, ho: l.reduce((a, x) => a + x.ho, 0) / l.length, t12: l.reduce((a, x) => a + x.t12, 0) / l.length, dom: l.reduce((a, x) => a + x.dom, 0) / l.length, mad: l.reduce((a, x) => a + x.madrugadas, 0) / l.length };
+  lista.forEach(x => (grupos[x.grupo] ||= []).push(x));
+  return Object.fromEntries(Object.entries(grupos).map(([g, l]) => [g, Object.assign({ n: l.length }, ...Object.entries(medidas).map(([k, f]) => ({ [k]: l.reduce((a, x) => a + f(x), 0) / l.length })))]));
+}
+function datosEquidad(P) {
+  const prom = promediosPorGrupo(P.filas, { ho: x => x.ho, t12: x => x.t12, dom: x => x.dom, mad: x => x.madrugadas });
   const filas = P.filas.map(x => {
     const m = prom[x.grupo], dif = m.ho ? (x.ho - m.ho) / m.ho : 0;
     return Object.assign({}, x, { prom: m, dif, fuera: Math.abs(dif) > EQUIDAD_TOL });
@@ -129,7 +132,7 @@ function htmlResumenVista(vista) {
     return `<div class="cmp-kg" style="padding:0;margin-bottom:12px">${kp(`Pasaron el tope de ${progCfg().topeSemana} h`, `${sob}`, `persona${sob === 1 ? "" : "s"}, al menos una semana`, "malo")}${kp(`Turnos de ${progCfg().largoHoras} h o más`, t12, `entre ${c12} persona${c12 === 1 ? "" : "s"}`, "camb")}${(eT => kp("Descansos cortos", `${desc} de ${eT}`, `entre turnos (< ${progCfg().descansoMin} h) y semanales (< 24 h)`, "malo"))(P.filas.reduce((n, x) => n + x.entre + x.dTot, 0))}${kp("No rotaron", nr, `más del ${ROTA_MAX * 100} % en una franja`, "func")}</div>
       <div class="panel"><h3>Por persona <span>${esc(fuente)}</span></h3><div class="desliza" style="max-height:none"><table class="t-cmp"><thead><tr><th>Persona</th><th>Horas proy.</th><th>Horas oper.</th><th>Sobre el tope</th><th>Turnos de ${progCfg().largoHoras} h o más</th><th>Días seguidos máx.</th><th>Descansos cortos</th><th>Turnos por franja</th><th>Lectura</th></tr></thead><tbody>${filas}</tbody></table></div>${legFr()}</div>`;
   }
-  const E = datosEquidad(P), pct = n => `${n > 0 ? "+" : ""}${Math.round(n * 100)} %`;
+  const E = datosEquidad(P), pct = pctSigno;
   const filas = E.filas.map(x => `<tr><th scope="row">${esc(x.p.nombre)}</th><td>${esc(NOMBRE_GRUPO[x.grupo] || x.grupo)}</td><td class="num">${x.ho.toFixed(1)} <small class="sub">prom. ${x.prom.ho.toFixed(1)}</small></td><td class="num ${x.fuera ? (x.dif > 0 ? "malo" : "camb") : ""}">${pct(x.dif)}</td><td class="num">${x.t12} <small class="sub">prom. ${x.prom.t12.toFixed(1)}</small></td><td class="num">${x.dom} <small class="sub">prom. ${x.prom.dom.toFixed(1)}</small></td><td class="num">${x.madrugadas} <small class="sub">prom. ${x.prom.mad.toFixed(1)}</small></td><td>${barraFr(x.fr)}</td><td>${x.noRota ? chipR(["func", x.rotaTxt]) : ""}${x.noRota && x.fuera ? " " : ""}${x.fuera ? chipR([x.dif > 0 ? "malo" : "camb", x.dif > 0 ? "Más horas que su grupo" : "Menos horas que su grupo"]) : (x.noRota ? "" : chipR(["bien", "Parejo"]))}</td></tr>`).join("");
   return `<div class="panel"><h3>Equidad y rotación <span>cada persona contra el promedio de su grupo · fuera de ±${EQUIDAD_TOL * 100} % en horas se marca · ${esc(fuente)}</span></h3><div class="desliza" style="max-height:none"><table class="t-cmp"><thead><tr><th>Persona</th><th>Grupo</th><th>Horas</th><th>Contra el grupo</th><th>Turnos de 12 h</th><th>Domingos</th><th>Madrugadas</th><th>Turnos por franja</th><th>Lectura</th></tr></thead><tbody>${filas}</tbody></table></div>${legFr()}</div>`;
 }
@@ -137,11 +140,7 @@ function htmlResumenVista(vista) {
 /* ---------------- Excel ---------------- */
 async function excelResumenMes() {
   const wb = new ExcelJS.Workbook();
-  const hoja = (nombre, enc, anchos) => {
-    const ws = wb.addWorksheet(nombre, { views: [{ state: "frozen", ySplit: 1 }] });
-    enc.forEach((t, i) => { const c = ws.getRow(1).getCell(i + 1); c.value = t; c.fill = relleno(C.marino); c.font = { bold: true, color: { argb: C.blanco } }; c.border = borde; ws.getColumn(i + 1).width = anchos[i]; });
-    return ws;
-  };
+  const hoja = (nombre, enc, anchos) => titulosExcel(wb.addWorksheet(nombre), enc, anchos);
   const wo = hoja("OPERACIÓN", ["DÍA", "VUELOS", "POSICIONES COMPLETAS", "UNA SOLA POSICIÓN", "NO APARECEN", "PIEZAS SIN ASIGNAR", "HORAS EN TURNO", "HORAS ASIGNADAS", "TURNOS DE VUELO", "TURNOS DE CARGA", "TURNOS DE PERCNOTA", "ALERTAS"], [10, 9, 12, 10, 10, 10, 10, 10, 10, 10, 10, 9]);
   for (const d of diasDelMes()) { const v = val(d), c = v.cont; wo.addRow([`${diaSemana(APP.rec.mes, d)} ${+d}`, c.vuelos, c.completas, c.unaPos, c.noAparecen, c.piezasPendientes, +c.horasTurno.toFixed(2), +c.horasAsig.toFixed(2), c.turnosVuelo, c.turnosCarga, c.turnosPerc, v.alertas.length]); }
   const D = datosDiasMes();
@@ -162,7 +161,7 @@ async function excelResumenMes() {
 // Hoja PERSONAL: resumen arriba, filas por gravedad (horas sobre el tope), columnas por tema con color según la regla,
 // descansos contados contra su total y una lectura con todos los problemas. Quien no está en la copia va aparte.
 function hojaPersonalOper(wb, hoja, P) {
-  const pc = progCfg(), r1 = n => Math.round(n * 10) / 10, fmt = iso => `${+iso.slice(8)}/${+iso.slice(5, 7)}`;
+  const pc = progCfg(), r1 = redondear1, fmt = fechaDM;
   const ws = hoja("PERSONAL", ["PERSONA", "GRUPO", "HORAS", "SOBRE EL TOPE (H)", "SEMANA MÁS ALTA", "DESCANSOS ENTRE TURNOS CORTOS (< " + pc.descansoMin + " H)", "DESCANSOS SEMANALES CORTOS (< 24 H)", "DÍAS SEGUIDOS MÁX.", "VECES CON 7 O MÁS DÍAS SEGUIDOS", "TURNOS DE " + pc.largoHoras + " H", "MÁX. " + pc.largoHoras + " H SEGUIDOS", "DOMINGOS", "FRANJA QUE MÁS HIZO", "HORAS VS SU GRUPO", "LECTURA"],
     [32, 15, 8, 10, 16, 20, 20, 9, 11, 8, 9, 9, 18, 10, 60]);
   ws.getRow(1).height = 42; ws.getRow(1).eachCell(c => { c.alignment = { wrapText: true, vertical: "middle", horizontal: "center" }; });

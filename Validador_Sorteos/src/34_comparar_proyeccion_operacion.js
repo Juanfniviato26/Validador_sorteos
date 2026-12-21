@@ -197,11 +197,7 @@ function renderProgComparar(main) {
 /* ---------------- Excel del mes ---------------- */
 async function excelComparacion() {
   const wb = new ExcelJS.Workbook();
-  const hoja = (nombre, enc, anchos) => {
-    const ws = wb.addWorksheet(nombre, { views: [{ state: "frozen", ySplit: 1 }] });
-    enc.forEach((t, i) => { const c = ws.getRow(1).getCell(i + 1); c.value = t; c.fill = relleno(C.marino); c.font = { bold: true, color: { argb: C.blanco } }; c.border = borde; ws.getColumn(i + 1).width = anchos[i]; });
-    return ws;
-  };
+  const hoja = (nombre, enc, anchos) => titulosExcel(wb.addWorksheet(nombre), enc, anchos);
   const hayProgOper = await hojasOperProg(wb, hoja);                         // capítulo 38: resumen de la operación
   const wv = hoja("POR VUELO", ["DÍA", "VUELO", "ETD", "PIDE", "RESULTADO", "IGUAL A LA PROYECCIÓN", "DETALLE", "LO CUBRIERON"], [8, 12, 8, 7, 14, 12, 50, 50]);
   const wp = hoja("POR PERSONA", ["DÍA", "PERSONA", "PROYECCIÓN", "OPERACIÓN", "QUÉ PASÓ", "CUBRIÓ"], [8, 36, 18, 18, 34, 40]);

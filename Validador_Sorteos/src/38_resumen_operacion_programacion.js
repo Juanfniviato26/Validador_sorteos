@@ -14,12 +14,15 @@
    ══════════════════════════════════════════════════════════════════════════ */
 
 // Clase de un texto de programación: vacio, descanso, ausencia, curso, turno u otro.
+// Es el único clasificador de textos de la programación: lo usan la lectura de la copia (33), Comparar (37 y 38),
+// el cruce (39) y el cierre (40). Usa las palabras de novedad y de curso de la ficha de la base.
 function claseProg(t) {
   const u = normCelda(t);
   if (!u) return "vacio";
   if (u === "D") return "descanso";
-  if (progCfg().ausencias.map(SC.up).some(a => u.startsWith(a))) return "ausencia";
-  if (/CURSO/.test(u)) return "curso";
+  const P = palabrasProg();
+  if (P.novedad.some(a => u.startsWith(SC.up(a)))) return "ausencia";
+  if (leerCurso(t)) return "curso";
   return tiempos(t) ? "turno" : "otro";
 }
 // Tipo de cambio de una celda (para el color en Comparar).
@@ -54,7 +57,6 @@ function vuelosSorteoPorPersona() {
   return (llave, iso) => { if (!llave || !enMes(iso)) return null; const d = iso.slice(8), o = porDia(d, "O"), p = porDia(d, "P"); return { O: o ? o.get(llave) || null : undefined, P: p ? p.get(llave) || null : undefined }; };
 }
 const llaveProgFila = f => (f.p ? "P:" + f.p.id : f.nombre ? "N:" + normNombre(f.nombre) : "");
-const txtVuelosSorteo = (t, e) => (e === undefined ? "" : e ? `${t}: consecutivo ${e.consec || "?"} · ${e.horario || "sin horario"} · ${e.vuelos.length ? "vuelos " + e.vuelos.join(", ") : "sin vuelos"}` : `${t}: no aparece en el sorteo de ese día`);
 // Para el Excel: [vuelos en la operación, vuelos proyectados] de un cambio de la programación.
 function vuelosCambioProg(x, vs) {
   const X = opProgPersonas(), f = X && X.filas[x.idx], V = f && vs(llaveProgFila(f), x.iso);
@@ -102,7 +104,7 @@ function metricasProg(textos, isosMes) {
         const dias = Math.round((Date.parse(iso + "T12:00:00Z") - Date.parse(ultT.iso + "T12:00:00Z")) / 864e5);
         const libre = (dias * 1440 + T.ini - ultT.T.fin) / 60;
         m.dTot++;
-        if (libre < 24) m.dCortos.push({ iso: dPend, sale: (isoS => `${SC.hhmm(ultT.T.fin % 1440)} del ${+isoS.slice(8)}/${+isoS.slice(5, 7)}`)(ultT.T.fin >= 1440 ? diaSig(ultT.iso) : ultT.iso), entra: `${SC.hhmm(T.ini % 1440)} del ${+iso.slice(8)}/${+iso.slice(5, 7)}`, horas: Math.round(libre * 10) / 10 });
+        if (libre < 24) m.dCortos.push({ iso: dPend, sale: (isoS => `${SC.hhmm(ultT.T.fin % 1440)} del ${fechaDM(isoS)}`)(ultT.T.fin >= 1440 ? diaSig(ultT.iso) : ultT.iso), entra: `${SC.hhmm(T.ini % 1440)} del ${fechaDM(iso)}`, horas: Math.round(libre * 10) / 10 });
       }
       dPend = null; ultT = { iso, T };
     }
@@ -129,9 +131,7 @@ async function datosOperProg() {
     return { nombre: o.nombre || o.etq, grupo: per ? grupoCob(per) : "Sin personal", mo, mp, semanas, sobreO: semanas.filter(s => s.ho > s.tope + 1e-6).length, sobreP: semanas.filter(s => s.hp > s.tope + 1e-6).length, cambios, enProy: !!p };
   });
   // equidad por grupo (solo quien trabajó algo en la operación)
-  const grupos = {};
-  filas.filter(f => f.mo.turnos).forEach(f => (grupos[f.grupo] ||= []).push(f));
-  const prom = Object.fromEntries(Object.entries(grupos).map(([g, l]) => [g, { n: l.length, h: l.reduce((a, f) => a + f.mo.horas, 0) / l.length, t: l.reduce((a, f) => a + f.mo.turnos, 0) / l.length }]));
+  const prom = promediosPorGrupo(filas.filter(f => f.mo.turnos), { h: f => f.mo.horas, t: f => f.mo.turnos });
   filas.forEach(f => {
     const m = prom[f.grupo];
     f.difH = m && m.h ? (f.mo.horas - m.h) / m.h : 0; f.difT = m && m.t ? (f.mo.turnos - m.t) / m.t : 0;
@@ -143,7 +143,7 @@ async function datosOperProg() {
 /* ---------------- hojas del Excel de la comparativa ---------------- */
 async function hojasOperProg(wb, hoja) {
   const D = await datosOperProg(); if (!D) return false;
-  const r1 = n => Math.round(n * 10) / 10, F = D.filas, fmt = iso => `${+iso.slice(8)}/${+iso.slice(5, 7)}`;
+  const r1 = redondear1, F = D.filas, fmt = fechaDM;
   const suma = (f, k) => F.reduce((n, x) => n + f(x)[k], 0);
   const wr = hoja("RESUMEN OPERACIÓN", ["INDICADOR (PROGRAMACIÓN DEL MES)", "PROYECCIÓN", "OPERACIÓN", "DIFERENCIA"], [52, 14, 14, 14]);
   const fila = (t, p, o) => wr.addRow([t, p, o, typeof p === "number" && typeof o === "number" ? r1(o - p) : ""]);
@@ -178,7 +178,7 @@ async function hojasOperProg(wb, hoja) {
   if (wk.rowCount < 2) wk.addRow([`Nadie tuvo menos de ${progCfg().descansoMin} h entre turnos.`]);
 
   const we = hoja("EQUIDAD OPERACIÓN", ["GRUPO", "PERSONA", "HORAS OPER.", "PROMEDIO DEL GRUPO (H)", "DIFERENCIA HORAS", "TURNOS OPER.", "PROMEDIO DEL GRUPO (TURNOS)", "DIFERENCIA TURNOS", "RESULTADO"], [16, 34, 11, 14, 12, 11, 14, 12, 24]);
-  const pct = n => `${n > 0 ? "+" : ""}${Math.round(n * 100)} %`;
+  const pct = pctSigno;
   [...F].sort((a, b) => a.grupo.localeCompare(b.grupo) || b.difH - a.difH).forEach(x => { const m = D.prom[x.grupo] || { h: 0, t: 0 }; we.addRow([x.grupo, x.nombre, r1(x.mo.horas), r1(m.h), x.mo.turnos ? pct(x.difH) : "", x.mo.turnos, r1(m.t), x.mo.turnos ? pct(x.difT) : "", x.equidad]); });
   return true;
 }
