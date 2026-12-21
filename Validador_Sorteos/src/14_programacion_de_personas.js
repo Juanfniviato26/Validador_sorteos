@@ -483,7 +483,7 @@ function renderProg(main) {
   if (!APP.rec.prog) APP.rec.prog = { celdas: {} };
   const V = validarProg();
   const { cols, ps, celdas, porDia, pendientes } = V;
-  const fmt = iso => `${+iso.slice(8)}/${+iso.slice(5, 7)}`;
+  const fmt = fechaDM;
   const totPend = Object.values(pendientes).reduce((s, l) => s + l.length, 0);
   const rotos = {};
   for (const iso of cols) rotos[iso] = ps.filter(p => celdas[`${p.id}|${iso}`].inf.tipo === "roto").length;

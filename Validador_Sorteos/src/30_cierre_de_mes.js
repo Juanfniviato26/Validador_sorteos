@@ -88,14 +88,10 @@ async function excelCierreMes() {
   const { detalle, porDow, diasPorDow } = datosCierre();
   if (!detalle.length) { toast("Este mes todavía no tiene turnos de vuelos para analizar."); return; }
   const wb = new ExcelJS.Workbook();
-  const cab = (ws, cols) => {
-    ws.columns = cols.map(([h, w]) => ({ header: h, width: w }));
-    ws.getRow(1).eachCell(c => { c.font = { bold: true, color: { argb: "FFFFFFFF" } }; c.fill = relleno("FF1B365D"); c.alignment = { vertical: "middle", wrapText: true }; c.border = borde; });
-    ws.getRow(1).height = 30; ws.views = [{ state: "frozen", ySplit: 1 }];
-  };
+  const cab = (ws, cols) => titulosExcel(ws, cols.map(c => c[0]), cols.map(c => c[1]), { alto: 30 });
   const fila = (ws, vals) => { const r = ws.addRow(vals); r.eachCell({ includeEmpty: true }, c => { c.border = borde; c.alignment = { vertical: "top", wrapText: true }; }); return r; };
   const COL = { "Obligatorio": "FFE5F4E4", "Opcional": "FFFFF1C2" };
-  const nomDow = dw => DSEM_L[dw][0] + DSEM_L[dw].slice(1).toLowerCase();
+  const nomDow = nombreDia;
   const fecha = iso => `${iso.slice(8)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
   // Resumen
   const nObl = detalle.filter(x => x.clase === "Obligatorio").length, nOpc = detalle.length - nObl;

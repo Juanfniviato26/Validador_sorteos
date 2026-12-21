@@ -158,7 +158,7 @@ async function ponerDescansos() {
   cambioProg(() => { res = medir("poner descansos", () => calcularDescansos(null)); });
   const nombre = pid => (personas().find(p => p.id === pid) || {}).nombre || pid;
   await dialogo("Descansos puestos", `<p>${res.puestos} descanso(s) puestos.</p>
-    ${res.avisos.length ? `<p class="aviso-am"><b>${res.avisos.length} fuera de regla</b> (salen en amarillo):</p><ul>${res.avisos.slice(0, 15).map(a => `<li>${esc(nombre(a.pid))} · ${+a.iso.slice(8)}/${+a.iso.slice(5, 7)}: ${esc(a.motivo)}</li>`).join("")}${res.avisos.length > 15 ? "<li>…</li>" : ""}</ul>` : "<p>Todos cumplen las reglas.</p>"}
+    ${res.avisos.length ? `<p class="aviso-am"><b>${res.avisos.length} fuera de regla</b> (salen en amarillo):</p><ul>${res.avisos.slice(0, 15).map(a => `<li>${esc(nombre(a.pid))} · ${fechaDM(a.iso)}: ${esc(a.motivo)}</li>`).join("")}${res.avisos.length > 15 ? "<li>…</li>" : ""}</ul>` : "<p>Todos cumplen las reglas.</p>"}
     ${res.revisar.length ? `<p class="aviso-am">Con incapacidad u otra novedad en el mes (revisa sus descansos a mano): ${esc(res.revisar.map(nombre).join(", "))}.</p>` : ""}`, [{ t: "Entendido", prim: true }]);
 }
 // Quita los descansos que puso la herramienta (los escritos a mano quedan)

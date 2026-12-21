@@ -12,7 +12,6 @@
 // Grupos en el orden en que se muestran. TODO = personas sin grupo concreto (pueden hacer cualquier turno).
 const GRUPOS_COB = ["AGENTE DE VUELO", "CARGA", "PERCNOTA", "TERNA", "SUPERVISOR", "TODO"];
 const NOMBRE_GRUPO = { "AGENTE DE VUELO": "Agente de vuelo", CARGA: "Carga", PERCNOTA: "Percnota", TERNA: "Terna", SUPERVISOR: "Supervisor", TODO: "Sin grupo (TODO)", TOTAL: "Total de la base" };
-const DSEM_COB = [["L", 1], ["M", 2], ["X", 3], ["J", 4], ["V", 5], ["S", 6], ["D", 0]];   // se muestran de lunes a domingo; el número es dowISO (0 = domingo)
 
 // Grupo de una persona para la cobertura: el primero de sus grupos concretos, o TODO.
 function grupoCob(p) {
@@ -201,8 +200,7 @@ function hojasCoberturaExcel(wb, V) {
   // DESCANSOS: un caso por fila
   const wd = wb.addWorksheet("DESCANSOS", { views: [{ state: "frozen", ySplit: 1 }] });
   const enc = ["CODIGO EMPRESARIAL", "CEDULA", "APELLIDOS Y NOMBRE", "GRUPO", "DESDE", "HASTA", "QUÉ PASÓ", "DESCANSÓ (H)", "DEBÍA (H)", "DÍAS / TURNOS SEGUIDOS", "TURNO ANTES", "TURNO DESPUÉS"];
-  [16, 13, 34, 18, 12, 12, 34, 13, 11, 13, 22, 22].forEach((w, i) => { wd.getColumn(i + 1).width = w; });
-  enc.forEach((t, i) => { const c = wd.getRow(1).getCell(i + 1); c.value = t; c.font = blanco; c.fill = relleno(C.marino); c.alignment = { horizontal: "center", wrapText: true }; });
+  titulosExcel(wd, enc, [16, 13, 34, 18, 12, 12, 34, 13, 11, 13, 22, 22], { centrado: true });
   [...V.casos].sort((a, b) => a.p.nombre.localeCompare(b.p.nombre) || a.iso.localeCompare(b.iso)).forEach((c, i) => {
     const row = wd.getRow(2 + i);
     [c.p.codigo || null, c.p.cedula || null, c.p.nombre, NOMBRE_GRUPO[grupoCob(c.p)], new Date(c.desde + "T00:00:00Z"), new Date(c.iso + "T00:00:00Z"), c.texto,
