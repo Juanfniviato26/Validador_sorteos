@@ -113,7 +113,7 @@ function contarProg() {
 }
 
 /* ---------------- pantalla ---------------- */
-const CHIP_CONT = { ambos: ["malo", "Cambió la persona y el turno"], persona: ["camb", "Cambió la persona"], turno: ["camb", "Cambió el turno"], vuelos: ["func", "Cambiaron los vuelos"], nueva: ["apoyo", "Fila nueva (apoyo)"], quitada: ["aus", "La base quitó la fila"] };
+const CHIP_CONT = { ambos: ["menos", "Cambió la persona y el turno"], persona: ["camb", "Cambió la persona"], turno: ["camb", "Cambió el turno"], vuelos: ["func", "Cambiaron los vuelos"], nueva: ["apoyo", "Fila nueva (apoyo)"], quitada: ["aus", "La base quitó la fila"] };
 const ladoTxt = (t, l) => (l ? `<div class="cont-l"><b>${t}:</b> ${esc(l.quien)} · ${esc(l.horario)}${l.vuelos.length ? ` · ${t === "Proyección" ? "cubría" : "cubre"} ${esc(l.vuelos.join(", "))}` : " · sin vuelos"}</div>` : "");
 function htmlContadoDia(d) {
   const H = contarDia(d);
