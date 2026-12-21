@@ -76,8 +76,8 @@ const diaSig = iso => { const d = new Date(iso + "T12:00:00Z"); d.setUTCDate(d.g
 function metricasProg(textos, isosMes) {
   // incluye los días anteriores al mes que traiga el libro, para los días seguidos que vienen del mes pasado
   const pc = progCfg(), enMesSet = new Set(isosMes), isos = [...new Set([...Object.keys(textos), ...isosMes])].sort();
-  const m = { horas: 0, turnos: 0, t12: 0, max12: 0, D: 0, aus: 0, maxSeg: 0, corridos: [], cortos: [], porIso: {} };
-  let seg = 0, ini = null, r12 = 0, prev = null;
+  const m = { horas: 0, turnos: 0, t12: 0, max12: 0, D: 0, aus: 0, maxSeg: 0, corridos: [], cortos: [], porIso: {}, entre: 0, dTot: 0, dCortos: [] };
+  let seg = 0, ini = null, r12 = 0, prev = null, ultT = null, dPend = null;   // último turno y primer D desde él
   const cerrar = fin => { if (seg >= 7 && isos.filter(i => i >= ini && i <= fin).some(i => enMesSet.has(i))) m.corridos.push({ desde: ini, hasta: fin, dias: seg }); };
   isos.forEach((iso, k) => {
     const t = textos[iso] || "", cl = claseProg(t), T = cl === "turno" ? tiempos(t) : null, trabaja = cl === "turno" || cl === "curso";
@@ -89,10 +89,22 @@ function metricasProg(textos, isosMes) {
     // días seguidos trabajando (regla 6x1: el 7.º día debe ser descanso)
     if (trabaja) { if (!seg) ini = iso; seg++; m.maxSeg = Math.max(m.maxSeg, seg); }
     else { if (seg) cerrar(isos[k - 1]); seg = 0; }
-    // descanso corto: menos de las horas mínimas entre el fin de un turno y el inicio del siguiente (día siguiente)
+    // descanso entre turnos (días seguidos): menos de las horas mínimas entre la salida y la siguiente entrada
     if (T && prev && prev.T && diaSig(prev.iso) === iso && enMesSet.has(iso)) {
       const libre = (T.ini + 1440 - prev.T.fin) / 60;
+      m.entre++;
       if (libre < pc.descansoMin) m.cortos.push({ iso, sale: SC.hhmm(prev.T.fin % 1440), entra: SC.hhmm(T.ini % 1440), horas: Math.round(libre * 10) / 10 });
+    }
+    // descanso semanal (D): desde la salida del último turno antes del D hasta la entrada siguiente, mínimo 24 h
+    if (cl === "descanso" && !dPend) dPend = iso;
+    if (T) {
+      if (dPend && ultT && enMesSet.has(dPend)) {
+        const dias = Math.round((Date.parse(iso + "T12:00:00Z") - Date.parse(ultT.iso + "T12:00:00Z")) / 864e5);
+        const libre = (dias * 1440 + T.ini - ultT.T.fin) / 60;
+        m.dTot++;
+        if (libre < 24) m.dCortos.push({ iso: dPend, sale: (isoS => `${SC.hhmm(ultT.T.fin % 1440)} del ${+isoS.slice(8)}/${+isoS.slice(5, 7)}`)(ultT.T.fin >= 1440 ? diaSig(ultT.iso) : ultT.iso), entra: `${SC.hhmm(T.ini % 1440)} del ${+iso.slice(8)}/${+iso.slice(5, 7)}`, horas: Math.round(libre * 10) / 10 });
+      }
+      dPend = null; ultT = { iso, T };
     }
     prev = { iso, T };
   });
