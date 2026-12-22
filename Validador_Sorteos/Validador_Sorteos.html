@@ -5296,6 +5296,7 @@ function htmlTags(p, campo) {
 }
 // Pantalla Programación: encabezado, ajustes, detalle de la celda, plantilla con paneles fijos, contadores y bandeja.
 function renderProg(main) {
+  if (modoBase() !== 1) { APP.capaProg = "oper"; return renderProgOperacion(main); }   // modos 2 y 3: no hay proyección (capítulo 41)
   if (APP.progVista === "cobertura") return renderCobertura(main);
   if (APP.progVista === "restricciones") return renderRestricciones(main);
   if (APP.capaProg === "oper" || APP.capaProg === "comp")    // Operación y Comparar (capítulos 33 y 34)
@@ -9991,7 +9992,7 @@ async function leerCopia(tipo, forzar, silencioso) {
     const datos = tipo === "sorteo" ? leerSorteoOperacion(await leerLibro(file)) : leerProgOperacion(await leerLibro(file));
     if (!datos) { if (!silencioso) toast(tipo === "sorteo" ? "La copia no tiene hojas de día (1, 2…) con la columna HORARIOS." : "La copia no tiene la hoja de la programación (APELLIDOS Y NOMBRE y fechas)."); return false; }
     const antes = tipo === "sorteo" ? diasConCambios() : null;
-    if (tipo === "sorteo") { o.dias = datos.dias; o.mapa = datos.mapa; } else { o.hoja = datos.hoja; o.cols = datos.cols; o.colsIdx = datos.colsIdx; o.filas = datos.filas; }
+    if (tipo === "sorteo") { o.dias = datos.dias; o.mapa = datos.mapa; } else { o.hoja = datos.hoja; o.cols = datos.cols; o.colsIdx = datos.colsIdx; o.colGrupo = datos.colGrupo || 0; o.filas = datos.filas; }
     o.control = datos.control;
     Object.assign(o, { archivo: file.name, mod: file.lastModified, leido: new Date().toISOString() });
     cacheOper = {};
@@ -9999,6 +10000,8 @@ async function leerCopia(tipo, forzar, silencioso) {
     if (antes && antes.length >= 2 && !diasConCambios().length) o.alertaReemplazo = { fecha: o.leido, dias: antes };
     else if (tipo === "sorteo") delete o.alertaReemplazo;
     await guardarOper();
+    // modo 2: la copia de la programación es el mismo Excel que se audita; si la base no tiene archivo en la auditoría, se enlaza este
+    if (tipo === "prog" && modoBase() === 2) { const B = baseRec(); await cargarAud(B); if (!AUD.h[B]) { AUD.h[B] = h; await DB.put({ clave: `__aud__${B}`, h }); } }
     const nErr = (o.control.errores || []).length;
     if (!silencioso) toast(`${TIPOS_COPIA[tipo]} de la operación leído a las ${horaOp(o.leido)}.${nErr ? ` Ojo: ${nErr === 1 ? "hay 1 problema" : `hay ${nErr} problemas`} de lectura (Copias de la operación).` : ""}`);
     leida = true;
@@ -10232,7 +10235,7 @@ function htmlBarraOper(tipo) {
   if (!APP.rec || APP.ver) return htmlCongelar();
   const capa = (tipo === "prog" ? APP.capaProg : APP.capa) || "proy";
   const o = opRec()[tipo === "prog" ? "prog" : "sorteo"];
-  const b = (k, t) => `<button data-capa="${k}" data-capat="${tipo}" class="${capa === k ? "act" : ""}">${t}</button>`;
+  const b = (k, t) => tipo === "prog" && modoBase() !== 1 && k !== "oper" ? "" : `<button data-capa="${k}" data-capat="${tipo}" class="${capa === k ? "act" : ""}">${t}</button>`;
   const estado = o && o.leido ? `Copia de la base leída a las <b>${horaOp(o.leido)}</b>` : `<span class="sub">Sin copia de la base enlazada</span>`;
   const rep = tipo !== "prog" && o && o.alertaReemplazo ? `<div class="aviso-tr"><b>La copia de la base perdió sus cambios</b> (se leyó a las ${horaOp(o.alertaReemplazo.fecha)} igual a la proyección en todos los días). ¿Se reemplazó el archivo? Revisa la carpeta compartida.</div>` : "";
   return `<div class="op-barra"><span class="op-capas">${b("proy", "Proyección")}${b("oper", "Operación")}${b("comp", "Comparar")}</span>
@@ -10430,12 +10433,62 @@ function htmlGridProgOper(X, modo) {
     <tbody class="conts">${fila("Personas con turno", "turno")}${fila("Descansando (D)", "D")}${fila("Con novedad", "nov")}</tbody></table></div>`;
 }
 const LEYENDA_OPER = `<div class="leyenda-p"><span class="pc turno tv">Turno</span><span class="pc D">D Descanso</span><span class="pc curso">Curso</span><span class="pc novedad">Ausencia (AUS, INC, VAC…)</span><span class="pc warn">${REV_HTML}Revisar</span></div>`;
+// Programación → Operación: la copia de la programación que hace la base, auditada con las reglas de la ficha de la base
+// (capítulo 41): marcas en rojo, resultados por persona, selector de grupo y "Escribir grupos en el Excel de la base".
+// En los modos 2 y 3 es la única vista de Programación (no hay proyección).
 function renderProgOperacion(main) {
-  const X = opProgPersonas();
-  const cab = `${avisoHist()}<div class="cab-dia"><h2>Programación de ${esc(nombreMes(APP.rec.mes))}</h2><span class="sub">Operación: espejo de la copia que edita la base (solo lectura)${X ? ` · hoja ${esc(opRec().prog.hoja || "")} · ${X.filas.length} personas` : ""}</span></div>${htmlBarraOper("prog")}`;
-  if (!X) { main.innerHTML = `${cab}<div class="panel" style="padding:16px"><p>Todavía no hay una copia de la programación de la base enlazada.</p><button class="btn prim" data-copias="1">Copias de la operación</button></div>`; bindBarraOper(); return; }
-  main.innerHTML = `${cab}${LEYENDA_OPER}${htmlGridProgOper(X, "oper")}${htmlBurbujaProgOper(X)}`;
-  bindBarraOper(); bindBurbujaProgOper(main);
+  const B = baseRec(), modo = modoBase(B), F = fuenteProgOper(), D = F && F.D;
+  const A = D ? datosAuditoria(B, D) : null;
+  const sub = modo === 1 ? "Operación: la copia que edita la base, revisada con las reglas de la ficha. Solo se puede escribir la columna GRUPO."
+    : `Modo ${modo} · ${MODOS_AUD[modo]}: la base hace su programación y aquí se audita con las reglas de la ficha de ${B}.`;
+  const cab = `${avisoHist()}<div class="cab-dia"><h2>Programación de ${esc(nombreMes(APP.rec.mes))}</h2><span class="sub">${esc(sub)}</span></div>${htmlBarraOper("prog")}${htmlBorrarProy()}`;
+  if (!A) {
+    main.innerHTML = `${cab}<div class="panel" style="padding:16px"><p>Todavía no hay una copia de la programación de la base enlazada.</p><button class="btn prim" data-copias="1">Copias de la operación</button></div>`;
+    bindBarraOper(); bindBorrarProy(); return;
+  }
+  const X = F.id === "oper" ? opProgPersonas() : null;
+  const OP = opRec().prog || {}, colI = OP.colsIdx || {};
+  const celda = X ? (f, iso) => { const c = (X.filas[f.idx] || {}).celdas, k = c && c[iso];
+    return { rev: k && k.rev, origen: k && f.r && colI[iso] ? `Copia: hoja ${OP.hoja} · fila ${f.r} · columna ${colLetra(colI[iso])}` : "" }; } : null;
+  main.innerHTML = `${cab}<div id="audOp">${htmlCuerpoAud(A, F, { solo: !!APP.audSoloOp, celda })}</div>${X ? htmlBurbujaProgOper(X) : ""}`;
+  bindBarraOper(); bindBorrarProy();
+  bindCuerpoAud(main, A, F, () => render(), v => { APP.audSoloOp = v; });
+  if (X) bindBurbujaProgOper(main);
+}
+// Celdas con algo en la programación proyectada del mes abierto.
+const celdasProy = () => Object.values((APP.rec && APP.rec.prog && APP.rec.prog.celdas) || {}).reduce((n, c) => n + Object.values(c || {}).filter(Boolean).length, 0);
+// Modos 2 y 3: la programación proyectada no se usa. Si quedó una de antes, se ofrece borrarla (solo la del mes abierto).
+function htmlBorrarProy() {
+  if (modoBase() === 1) return "";
+  const n = celdasProy(); if (!n) return "";
+  return `<div class="aviso-tr" id="avBorrarProy"><b>Esta base está en el modo ${modoBase()}: la programación la hace la base.</b> Quedó una programación proyectada de ${esc(nombreMes(APP.rec.mes))} (${n} celdas) que ya no se usa.
+    <button class="btn claro" id="bBorrarProy">Borrar la programación proyectada de ${esc(nombreMes(APP.rec.mes))}</button></div>`;
+}
+function bindBorrarProy() { const b = $("#bBorrarProy"); if (b) b.onclick = borrarProyMes; }
+// Borra la programación proyectada del mes abierto (no toca el sorteo, el personal ni otros meses).
+// Antes: confirmación y respaldo en Excel; además se puede deshacer.
+async function borrarProyMes() {
+  const n = celdasProy(); if (!n) return;
+  const mes = nombreMes(APP.rec.mes);
+  const ok = await dialogo("Borrar la programación proyectada",
+    `<p>Se borran las <b>${n} celdas</b> de la programación proyectada de <b>${esc(mes)}</b> de ${esc(baseRec())}.</p>
+     <p>No se toca el sorteo, el personal, la copia de la operación ni los otros meses.</p>
+     <p class="nota">Antes se guarda un respaldo en Excel de esa programación. También se puede deshacer.</p>`,
+    [{ t: "Cancelar" }, { t: "Borrar", prim: true }]);
+  if (ok !== 1) return;
+  try {
+    const buf = await libroProg();
+    const sello = new Date().toISOString().slice(0, 16).replace(/[-:T]/g, "");
+    await entregar(buf, `RESPALDO_${sello}_PROGRAMACION_PROYECTADA_${baseRec()}_${APP.rec.mes}.xlsx`, `${APP.rec.base}/RESPALDOS`, TIPO_XLSX, true);
+  } catch (e) {
+    console.error(e);
+    if (await dialogo("No se pudo guardar el respaldo", `<p>${esc(e.message)}</p><p>¿Borrar de todas formas? Se puede deshacer mientras ShiftLink siga abierto.</p>`, [{ t: "Cancelar" }, { t: "Borrar igual", prim: true }]) !== 1) return;
+  }
+  APP.undo.push({ prog: clon(APP.rec.prog) }); if (APP.undo.length > 60) APP.undo.shift();
+  APP.rec.prog = { celdas: {} };
+  cacheOper = {};
+  guardar(); render();
+  toast(`Programación proyectada de ${mes} borrada. Respaldo guardado; también puedes deshacer.`, 8000);
 }
 // Burbuja de la programación de la operación: nombres por confirmar (Sí / No) y celdas que no se entienden.
 function revisarProg(X) {
@@ -10459,7 +10512,10 @@ function bindBurbujaProgOper(main) {
   const x = $("#bOpNovPX"); if (x) x.onclick = () => { APP.verOpNov = false; render(); };
   bindBotonesNombre(main);
   main.querySelectorAll("[data-opirp]").forEach(e => e.onclick = () => {
-    const tr = document.querySelectorAll("#gridP tbody:first-of-type tr")[+e.dataset.opirp]; if (!tr) return;
+    const busca = () => document.querySelector(`#audTabla tr[data-fila="${e.dataset.opirp}"]`) || document.querySelectorAll("#gridP tbody:first-of-type tr")[+e.dataset.opirp];
+    let tr = busca();
+    if (!tr && $("#audTabla")) { APP.audSoloOp = false; AUD.busca = ""; render(); tr = busca(); }
+    if (!tr) return;
     const c = e.dataset.iso ? tr.querySelector(`td[data-iso="${e.dataset.iso}"]`) : tr;
     (c || tr).scrollIntoView({ block: "center", inline: "center", behavior: "smooth" }); (c || tr).classList.remove("destello"); void (c || tr).offsetWidth; (c || tr).classList.add("destello");
   });
@@ -10801,6 +10857,10 @@ const htmlSubRes = () => `<div class="res-sub">${VISTAS_RES.map(([k, t]) => `<bu
 function bindSubRes() {
   document.querySelectorAll("[data-resv]").forEach(b => b.onclick = () => { APP.resVista = b.dataset.resv; render(); });
   const e = $("#bExcelRes"); if (e) e.onclick = excelResumenMes;
+  // Personal en los modos 2 y 3: los mismos controles de la auditoría (grupo, buscar, Excel, escribir GRUPO)
+  const ao = $("#audOp");
+  if (ao && APP.dia !== "PROG") { const X = auditoriaMesAbierto(); if (X && X.A) bindCuerpoAud(ao, X.A, X.F, () => render(), v => { APP.audSoloOp = v; }); }
+  document.querySelectorAll("#main [data-copias]").forEach(b => b.onclick = abrirCopias);
 }
 const barraFr = fr => { const t = fr.reduce((a, b) => a + b, 0) || 1; return `<div class="res-fr">${fr.map((n, i) => n ? `<span style="width:${n / t * 100}%;background:${FRANJAS[i][3]}" title="${FRANJAS[i][0]}: ${n}">${n}</span>` : "").join("")}</div>`; };
 const chipR = ([k, t]) => `<span class="cmp-chip ${k}">${esc(t)}</span>`;
@@ -10814,6 +10874,7 @@ function htmlResumenVista(vista) {
     const semana = `<div class="panel"><h3>Promedio por día de la semana <span>para comparar lunes con lunes</span></h3><table class="t-cmp"><thead><tr><th>Día</th><th>Días en el mes</th><th>Vuelos</th><th>Horas que pide el manning</th><th>Turnos</th></tr></thead><tbody>${dowO.filter(k => D.porDow[k]).map(k => { const x = D.porDow[k]; return `<tr><th scope="row">${DSEM_L[k][0] + DSEM_L[k].slice(1).toLowerCase()}</th><td class="num">${x.n}</td><td class="num">${f1(x.vuelos / x.n)}</td><td class="num">${f1(x.demanda / x.n)}</td><td class="num">${f1(x.turnos / x.n)}</td></tr>`; }).join("")}</tbody></table></div>`;
     return `<div class="res-2">${tabla("Los 5 días más fuertes", D.fuertes)}${tabla("Los 5 días más flojos", D.flojos)}</div>${semana}${tabla("Todos los días", D.dias)}`;
   }
+  if (vista === "personal" && modoBase() !== 1) return htmlPersonalAud();
   const P = datosPersonalMes();
   const fuente = P.conOper ? "Horas de la copia de la operación (lo trabajado); las personas que no están en la copia, con la proyección." : "Todavía no hay copia de la programación de la base: las horas son las de la proyección.";
   if (vista === "personal") {
@@ -10828,6 +10889,14 @@ function htmlResumenVista(vista) {
   return `<div class="panel"><h3>Equidad y rotación <span>cada persona contra el promedio de su grupo · fuera de ±${EQUIDAD_TOL * 100} % en horas se marca · ${esc(fuente)}</span></h3><div class="desliza" style="max-height:none"><table class="t-cmp"><thead><tr><th>Persona</th><th>Grupo</th><th>Horas</th><th>Contra el grupo</th><th>Turnos de 12 h</th><th>Domingos</th><th>Madrugadas</th><th>Turnos por franja</th><th>Lectura</th></tr></thead><tbody>${filas}</tbody></table></div>${legFr()}</div>`;
 }
 
+// Modos 2 y 3: la auditoría de la programación de la base (copia de la operación) del mes abierto.
+function auditoriaMesAbierto() { const F = fuenteProgOper(); return F && F.D ? { A: datosAuditoria(baseRec(), F.D), F } : null; }
+// Resumen del mes → Personal en los modos 2 y 3: las reglas de la ficha aplicadas a la programación que hizo la base.
+function htmlPersonalAud() {
+  const X = auditoriaMesAbierto();
+  if (!X || !X.A) return `<div class="panel" style="padding:16px"><p>Esta base está en el modo ${modoBase()}: el personal se revisa con la programación que hace la base. Todavía no hay una copia de esa programación enlazada.</p><button class="btn prim" data-copias="1">Copias de la operación</button></div>`;
+  return `<div id="audOp">${htmlCuerpoAud(X.A, X.F, { dias: false, solo: !!APP.audSoloOp })}</div>`;
+}
 /* ---------------- Excel ---------------- */
 async function excelResumenMes() {
   const wb = new ExcelJS.Workbook();
@@ -10839,9 +10908,13 @@ async function excelResumenMes() {
   const rk = new Map([...D.dias].sort((a, b) => b.demanda - a.demanda).map((x, i) => [x.d, i + 1]));
   D.dias.forEach(x => wd.addRow([+x.d, DSEM_L[x.dow], x.vuelos, +x.demanda.toFixed(2), x.turnos, x.persOper ?? "", +x.grasa.toFixed(1), rk.get(x.d)]));
   const P = datosPersonalMes();
-  hojaPersonalOper(wb, hoja, P);
+  const Aud = modoBase() !== 1 ? (auditoriaMesAbierto() || {}).A : null;   // modos 2 y 3: personal = la programación de la base con las reglas de la ficha
+  if (Aud) hojaAuditoria(wb, Aud);
+  else hojaPersonalOper(wb, hoja, P);
+  if (!Aud) {
   const ws = hoja("SEMANAS", ["PERSONA", ...P.sem.map(s => `${+s.dias[0].slice(8)}–${+s.dias[s.dias.length - 1].slice(8)} (tope ${s.tope})`)], [34, ...P.sem.map(() => 14)]);
   P.filas.forEach(x => { const r = ws.addRow([x.p.nombre, ...x.semanas.map(s => +s.h.toFixed(2))]); x.semanas.forEach((s, i) => { if (s.h > s.tope + 1e-6) r.getCell(i + 2).font = { bold: true, color: { argb: C.rojo } }; }); });
+  }
   const E = datosEquidad(P);
   const we = hoja("EQUIDAD", ["PERSONA", "GRUPO", "HORAS", "PROMEDIO DEL GRUPO", "DIFERENCIA %", "TURNOS ≥ 12 H", "PROM.", "DOMINGOS", "PROM.", "MADRUGADAS", "PROM.", "NO ROTÓ"], [34, 16, 10, 12, 11, 10, 8, 10, 8, 11, 8, 9]);
   E.filas.forEach(x => we.addRow([x.p.nombre, NOMBRE_GRUPO[x.grupo] || x.grupo, +x.ho.toFixed(2), +x.prom.ho.toFixed(2), Math.round(x.dif * 100), x.t12, +x.prom.t12.toFixed(1), x.dom, +x.prom.dom.toFixed(1), x.madrugadas, +x.prom.mad.toFixed(1), x.noRota ? "Sí" : ""]));
@@ -11825,7 +11898,11 @@ function hojaTurnosProyOper(wb, cab, fila, nomDow) {
    Lo único que la app escribe en el Excel de la base es la columna GRUPO, a pedido, con copia de respaldo antes.
    Usa:  leerProgOperacion (33), metricasProg (38), progCfg / AUD_CALC / limitesBase (14), promediosPorGrupo (35),
          titulosExcel / entregar (11), dialogo / toast (4).
-   Deja: renderAuditoria(), datosAuditoria(), libroAuditoria(), escribirGruposAud().
+   La misma auditoría se muestra en Programación → Operación (modos 1 y 2, sobre la copia de la operación del mes
+   abierto: fuenteOperAud) y en Resumen del mes → Personal (modos 2 y 3). En los modos 2 y 3 Programación solo
+   tiene la capa Operación.
+   Deja: renderAuditoria(), datosAuditoria(B, D), htmlCuerpoAud() / bindCuerpoAud(), libroAuditoria(),
+         escribirGruposAud(B, F), fuenteBaseAud() / fuenteOperAud() / fuenteProgOper(), modoBase(), baseRec().
    ══════════════════════════════════════════════════════════════════════════ */
 
 const MODOS_AUD = { 1: "Completo", 2: "Sorteo + auditoría de programación", 3: "Solo auditoría de programación" };
@@ -11839,7 +11916,8 @@ const GRUPO_EXCEL = { vuelo: "AGENTE DE VUELO", carga: "CARGA", supervisor: "SUP
 const AUD = { base: null, h: {}, datos: {}, leyendo: {}, busca: "", solo: true, ficha: false };
 const TIPO_XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
-const cfgAud = B => ((APP.reglas.aud ||= {})[B] ||= { modo: 3, limites: {}, grupos: {} });
+// Si la base nunca se configuró, es el modo 1 (se proyecta todo); "Agregar base" pone el modo que se elija.
+const cfgAud = B => ((APP.reglas.aud ||= {})[B] ||= { modo: 1, limites: {}, grupos: {} });
 const basesAud = () => Object.keys(APP.reglas.aud || {}).sort();
 // Grupo que dice un texto de la columna GRUPO (sin importar mayúsculas, tildes ni espacios): o null si no se entiende.
 function grupoDeTexto(t) {
@@ -11901,6 +11979,36 @@ async function quitarArchivoAud(B) {
   render();
 }
 
+/* ---------------- de dónde sale la programación que se audita ---------------- */
+// Fuente = la programación leída (D), el archivo de donde sale (h) y cómo volver a leerlo.
+//   · "Bases que audito": el archivo enlazado en la ficha de la base.
+//   · Programación → Operación (modos 1 y 2): la copia de la operación del mes abierto (capítulo 33).
+const fuenteBaseAud = B => ({ id: "base", B, get D() { return AUD.datos[B]; }, get h() { return AUD.h[B]; }, releer: () => leerAud(B, true, true) });
+const baseRec = () => (APP.rec ? SC.up(APP.rec.base) : "");
+// Fuente de Programación → Operación: la copia de la operación del mes abierto; en el modo 2, si no hay copia enlazada,
+// el archivo enlazado en "Bases que audito" (es el mismo Excel de la base).
+function fuenteProgOper() {
+  const F = fuenteOperAud(); if (!F) return null;
+  if (!F.D && modoBase(F.B) === 2 && AUD.datos[F.B] && AUD.datos[F.B].mes === APP.rec.mes) return fuenteBaseAud(F.B);
+  return F;
+}
+// Modo de la base sin darla de alta en la auditoría: si nunca se configuró, es el modo 1 (se proyecta todo).
+const modoBase = (B = baseRec()) => +(((APP.reglas.aud || {})[B] || {}).modo || 1);
+function fuenteOperAud() {
+  if (!APP.rec) return null;
+  return {
+    id: "oper", B: baseRec(),
+    get D() {
+      const o = opRec().prog; if (!o || !o.filas) return null;
+      const X = opProgPersonas();            // la persona del personal de ShiftLink de cada fila (mismo orden)
+      const filas = o.filas.map((f, i) => { const p = X && X.filas[i] && X.filas[i].p; return Object.assign({}, f, { grupoPersonal: p ? grupoCob(p) : "" }); });
+      return { filas, cols: o.cols || [], mes: APP.rec.mes, hoja: o.hoja, colGrupo: o.colGrupo, archivo: o.archivo || "", mod: o.mod, leido: o.leido, control: o.control || {} };
+    },
+    get h() { return OPER.h.prog; },
+    releer: () => leerCopia("prog", true, true),
+  };
+}
+
 /* ---------------- reglas por persona ---------------- */
 // Semanas (lunes a domingo) de los días auditados, con el tope proporcional a los días del mes que trae cada una.
 function semanasDeIsos(isos, tope) {
@@ -11922,17 +12030,20 @@ function marcasAud(f, pc, isos) {
   return mk;
 }
 // Todo lo de la auditoría de una base: personas con su grupo, métricas, semanas, marcas por día y lectura.
-function datosAuditoria(B) {
-  const D = AUD.datos[B]; if (!D || !D.filas) return null;
+// D: la programación leída (por defecto la del archivo enlazado en "Bases que audito"; en Programación → Operación,
+// la copia de la operación del mes abierto, fuenteOperAud).
+function datosAuditoria(B, D = AUD.datos[B]) {
+  if (!D || !D.filas) return null;
   const cfg = cfgAud(B); AUD_CALC = B;
   try {
     const pc = progCfg(), r1 = redondear1;
     const isos = (D.cols || []).filter(i => i.slice(0, 7) === D.mes), sem = semanasDeIsos(isos, pc.topeSemana);
     const filas = D.filas.map((f, idx) => {
       const llave = llaveAud(f), delArchivo = grupoDeTexto(f.grupo), propio = cfg.grupos[llave] || null;
-      const grupo = propio || delArchivo || "vuelo";
-      const x = { idx, r: f.r, llave, nombre: f.nombre, cedula: f.cedula, textoGrupo: f.grupo || "", delArchivo, grupo,
-        sinGrupo: !propio && !delArchivo, corregido: !!propio && propio !== delArchivo, celdas: f.celdas || {} };
+      const dePersonal = !delArchivo && f.grupoPersonal ? grupoDeTexto(f.grupoPersonal) : null;   // modo 1: el personal de ShiftLink
+      const grupo = propio || delArchivo || dePersonal || "vuelo";
+      const x = { idx, r: f.r, llave, nombre: f.nombre, cedula: f.cedula, textoGrupo: f.grupo || "", delArchivo, dePersonal, grupo,
+        sinGrupo: !propio && !delArchivo && !dePersonal, corregido: !!propio && propio !== delArchivo, celdas: f.celdas || {} };
       x.limSeg = grupo === "percnota" ? 4 : grupo === "supervisor" ? Math.max(1, +pc.supDias || 6) : 6;
       x.m = metricasProg(x.celdas, isos, grupo === "percnota" ? { limSeg: 4, minLibres: 2 } : { limSeg: x.limSeg });
       x.semanas = sem.map(s => ({ ini: s.ini, tope: s.tope, h: s.dias.reduce((n, i) => n + (x.m.porIso[i] || 0), 0) }));
@@ -11983,9 +12094,10 @@ const txtResumenAud = r => [r.sobre && `${r.sobre} sobre el tope`, r.cortos && `
 /* ---------------- escribir la columna GRUPO en el Excel de la base ---------------- */
 // Solo cambia las celdas GRUPO de las personas corregidas. Antes: comprueba que el archivo no haya cambiado desde
 // la última lectura y guarda una copia de respaldo del original (carpeta de trabajo o descarga).
-async function escribirGruposAud(B) {
-  const A = datosAuditoria(B), h = AUD.h[B];
-  if (!A || !h) return;
+async function escribirGruposAud(B, F = fuenteBaseAud(B)) {
+  if (F.D && F.D.colGrupo === undefined) await F.releer();   // copia leída con una versión anterior: no sabía dónde está GRUPO
+  const A = datosAuditoria(B, F.D), h = F.h;
+  if (!A || !h) { if (A && !h) toast("No hay archivo enlazado en este computador para escribir los grupos."); return; }
   const D = A.D, pend = pendientesAud(A);
   if (!pend.length) { toast("No hay grupos corregidos por escribir."); return; }
   if (!D.colGrupo) { toast("El Excel de la base no tiene la columna GRUPO en la fila 2: no hay dónde escribir. Los grupos siguen guardados en ShiftLink."); return; }
@@ -12004,7 +12116,7 @@ async function escribirGruposAud(B) {
     if (perm !== "granted") { toast("Sin permiso para escribir en el Excel de la base."); return; }
     const file = await h.getFile();
     if (file.lastModified !== D.mod) {
-      await leerAud(B, true, true); render();
+      await F.releer(); render();
       toast("El Excel de la base cambió desde la última lectura: se volvió a leer. Revisa los grupos y vuelve a escribir.", 9000);
       return;
     }
@@ -12020,7 +12132,7 @@ async function escribirGruposAud(B) {
     }
     const out = await wb.xlsx.writeBuffer();
     const w = await h.createWritable(); await w.write(out); await w.close();
-    await leerAud(B, true, true); render();
+    await F.releer(); render();
     toast(`Listo: ${pend.length} ${pend.length === 1 ? "grupo escrito" : "grupos escritos"} en ${D.archivo}. Respaldo ${donde === "carpeta" ? `en la carpeta ${B}/AUDITORIA/RESPALDOS` : "descargado"}.`, 9000);
   } catch (e) {
     console.error(e);
@@ -12029,8 +12141,8 @@ async function escribirGruposAud(B) {
 }
 
 /* ---------------- Excel de la auditoría (formato de la comparación de CLO, sin proyección) ---------------- */
-async function libroAuditoria(B) {
-  const A = datosAuditoria(B); if (!A) return null;
+async function libroAuditoria(B, D = AUD.datos[B]) {
+  const A = datosAuditoria(B, D); if (!A) return null;
   const wb = new ExcelJS.Workbook();
   hojaAuditoria(wb, A);
   return wb.xlsx.writeBuffer();
@@ -12105,11 +12217,70 @@ function hojaAuditoria(wb, A) {
   rt.height = 30;
   return ws;
 }
-async function descargarAuditoria(B) {
-  const buf = await libroAuditoria(B);
+async function descargarAuditoria(B, D = AUD.datos[B]) {
+  const buf = await libroAuditoria(B, D);
   if (!buf) { toast(`${B}: no hay programación leída para auditar.`); return; }
-  const D = AUD.datos[B];
   await entregar(buf, `AUDITORIA_PROGRAMACION_${B}_${String(nombreMes(D.mes)).toUpperCase().replace(/\s+/g, "_")}.xlsx`, `${B}/AUDITORIA`, TIPO_XLSX);
+}
+
+/* ---------------- cuerpo de la auditoría (Bases que audito y Programación → Operación) ---------------- */
+// A: datosAuditoria · F: la fuente (archivo de la base o copia de la operación).
+// opt.dias = false quita las columnas de días (Resumen del mes) · opt.solo: estado del filtro "solo con hallazgos".
+function htmlCuerpoAud(A, F, opt = {}) {
+  const D = A.D, pc = A.pc, dias = opt.dias !== false, solo = opt.solo !== undefined ? opt.solo : AUD.solo;
+  const R = resumenAud(A), K = D.control || {}, pend = pendientesAud(A), deOper = F.id === "oper";
+  const q = SC.up(SC.norm(AUD.busca || "")).normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  const vis = A.filas.filter(f => (!solo || f.rojo.length || f.amar.length) && (!q || SC.up(f.nombre).normalize("NFD").replace(/[\u0300-\u036f]/g, "").includes(q)));
+  const chips = [[R.sobre, `personas sobre el tope de ${pc.topeSemana} h`, "rojo"], [R.cortos, `descansos de menos de ${pc.descansoMin} h entre turnos`, "rojo"], [R.dCortos, `D de menos de ${pc.descansoD} h`, "rojo"],
+    [R.corridos, "personas con días seguidos de más", "rojo"], [R.d12, `personas con más de ${pc.largosMax} turnos de ${pc.largoHoras} h seguidos`, "rojo"], [R.ciclo, "percnotas fuera del ciclo 4x2", "rojo"],
+    [R.equidad, "personas fuera de ±15 % de horas de su grupo", "amar"], [R.sinGrupo, "personas sin grupo", "amar"]];
+  const opts = f => Object.entries(GRUPOS_AUD).map(([k, t]) => `<option value="${k}" ${f.grupo === k ? "selected" : ""}>${t}</option>`).join("");
+  const origen = f => f.corregido ? `<small class="aud-azul">Corregido · el Excel dice ${esc(f.textoGrupo || "vacío")}</small>` : f.sinGrupo ? `<small class="aud-amar"><b>Sin grupo · revisar</b></small>`
+    : f.dePersonal ? `<small>Del personal de ShiftLink · el Excel está vacío</small>` : `<small>Del Excel de la base</small>`;
+  // opt.celda(f, iso) → { rev, origen }: lo que hay que revisar en la celda y de dónde salió (copia de la operación)
+  const cel = (f, iso) => {
+    const t = f.celdas[iso] || "", mk = f.marcas[iso], cl = claseProg(t), x = opt.celda ? opt.celda(f, iso) || {} : {};
+    const tit = [t, mk ? "Regla: " + mk : "", x.rev ? "Revisar: " + x.rev : "", x.origen || ""].filter(Boolean).join("\n");
+    const ti = tit ? ` title="${esc(tit)}"` : "", rv = x.rev ? REV_HTML : "";
+    if (mk) return `<td class="aud-mk" data-iso="${iso}"${ti}>${rv}<span>${esc(t || "—")}</span><small>${esc(mk)}</small></td>`;
+    return `<td class="${cl === "descanso" ? "aud-D" : cl === "ausencia" ? "aud-aus" : ""}${x.rev ? " warn" : ""}" data-iso="${iso}"${ti}>${rv}${esc(t)}</td>`;
+  };
+  const rc = (v, est, prim) => `<td class="aud-r ${est || ""} ${prim ? "aud-sep" : ""}">${esc(String(v))}</td>`;
+  const filasHtml = vis.map(f => `<tr data-fila="${f.idx}"><td class="aud-n">${f.idx + 1}</td><th scope="row" class="aud-per">${esc(f.nombre)}</th>
+    <td class="aud-g ${f.corregido ? "corr" : f.sinGrupo ? "sin" : ""}"><select data-audgrupo="${esc(f.llave)}" aria-label="Grupo de ${esc(f.nombre)}">${f.sinGrupo ? `<option value="" selected>Sin grupo</option>` : ""}${opts(f)}</select>${origen(f)}</td>
+    ${dias ? A.isos.map(i => cel(f, i)).join("") : ""}
+    ${rc(redondear1(f.m.horas), "", true)}${rc(`${f.sobre.length} de ${f.semanas.length}`, f.sobre.length ? "rojo" : "")}${rc(f.aplica12 ? f.m.max12 : "No aplica", f.pasa12 ? "rojo" : "")}
+    ${rc(`${f.m.cortos.length} de ${f.m.entre}`, f.m.cortos.length ? "rojo" : "")}${rc(`${f.m.dCortos.length} de ${f.m.dTot}`, f.m.dCortos.length ? "rojo" : "")}
+    ${rc(`${f.maxCorr} / ${f.limSeg}`, f.m.corridos.length ? "rojo" : "")}${rc(f.grupo === "percnota" ? (f.m.libresCortos.length ? `${f.m.libresCortos.length} corto(s)` : "Bien") : "—", f.m.libresCortos.length ? "rojo" : "")}
+    ${rc(f.m.turnos ? pctSigno(f.difH) : "—", f.equidad === "De más" || f.equidad === "De menos" ? "amar" : "")}
+    <td class="aud-lec aud-sep ${f.rojo.length ? "aud-rojo" : f.amar.length ? "aud-amar" : "aud-verde"}">${esc(f.rojo.concat(f.amar).join(" · ") || (f.m.turnos ? "Sin hallazgos" : "Sin turnos en el mes"))}</td></tr>`).join("");
+  const nCols = 12 + (dias ? A.isos.length : 0);
+  return `<div class="aud-recibo"><span class="aud-punto ${(K.errores || []).length ? "rojo" : "verde"}"></span><span><b>${deOper ? "Copia de la programación de la operación" : "Programación de la base leída"}</b> · ${esc(D.archivo)} · ${D.leido ? horaOp(D.leido) : "—"} · ${D.filas.length} personas · ${A.isos.length} días de ${esc(nombreMes(D.mes))}${(K.errores || []).length ? ` · <b class="aud-rojo">${K.errores.length} problema(s) de lectura</b>` : " · sin errores de lectura"}</span>
+      <span class="nota">Con las reglas de la ficha de ${esc(A.B)} · no se cruza con el sorteo</span><span class="aud-acc"><button class="btn claro" id="audLeer2">Leer ahora</button><button class="btn prim" id="audExcel">Descargar auditoría (Excel)</button></span></div>
+    ${(K.errores || []).length || (K.avisos || []).length ? `<details class="aud-avisos"><summary>Control de lectura: ${(K.errores || []).length} problema(s), ${(K.avisos || []).length} aviso(s)</summary><ul>${(K.errores || []).map(e => `<li class="aud-rojo">${esc(e.txt)}</li>`).join("")}${(K.avisos || []).map(e => `<li>${esc(e.txt)}</li>`).join("")}</ul></details>` : ""}
+    ${pend.length || R.sinGrupo ? `<div class="aud-grupos"><span>${pend.length ? `<b>${pend.length} ${pend.length === 1 ? "grupo corregido" : "grupos corregidos"}</b> que aún no ${pend.length === 1 ? "está" : "están"} en el Excel de la base` : ""}${pend.length && R.sinGrupo ? " · " : ""}${R.sinGrupo ? `<b>${R.sinGrupo} sin grupo</b> (auditadas como agente de vuelo)` : ""}</span>
+      <small>Solo se escribe la columna GRUPO de las personas corregidas. Antes se guarda una copia de respaldo del archivo.</small>${pend.length ? `<button class="btn claro" id="audEscribir">Escribir grupos en el Excel de la base</button>` : ""}</div>` : ""}
+    <div class="aud-chips">${chips.map(([n, t, k]) => `<div class="${n ? k : "cero"}"><b>${n}</b><span>${esc(t)}</span></div>`).join("")}</div>
+    <div class="aud-filtro"><label>Buscar persona <input id="audBusca" value="${esc(AUD.busca)}" placeholder="Nombre…"></label><label><input type="checkbox" id="audSolo" ${solo ? "checked" : ""}> Solo personas con hallazgos (${A.filas.filter(f => f.rojo.length || f.amar.length).length} de ${A.filas.length})</label>
+      <span class="nota">Rojo = rompe una regla · amarillo = vigilar · el grupo decide qué reglas se aplican</span></div>
+    <div class="aud-scroll" id="audTabla"><table class="aud-p"><thead><tr><th>#</th><th>Persona</th><th>Grupo</th>${dias ? A.isos.map(i => `<th>${DSEM_L[dowISO(i)].slice(0, 3)}<br>${fechaDM(i)}</th>`).join("") : ""}
+      <th class="aud-sep">Horas del mes</th><th>Semanas sobre ${pc.topeSemana} h</th><th>${pc.largoHoras} h seguidos (máx. ${pc.largosMax})</th><th>Entre turnos &lt;${pc.descansoMin} h</th><th>D de &lt;${pc.descansoD} h</th><th>Días seguidos / límite</th><th>Ciclo 4x2</th><th>Horas vs su grupo</th><th class="aud-sep">Qué encontró</th></tr></thead>
+      <tbody>${filasHtml || `<tr><td colspan="${nCols}" class="nota">Nadie con hallazgos${AUD.busca ? " con ese nombre" : ""}.</td></tr>`}</tbody></table></div>`;
+}
+// Eventos del cuerpo. repintar(): vuelve a dibujar la pantalla donde está · setSolo(v): guarda el filtro de esa pantalla.
+function bindCuerpoAud(cont, A, F, repintar, setSolo = v => { AUD.solo = v; }) {
+  const B = A.B, cfg = cfgAud(B);
+  const on = (id, fn) => { const b = cont.querySelector("#" + id); if (b) b.onclick = fn; };
+  on("audLeer2", async () => { if (F.id === "oper") await leerCopia("prog", true, false); else await leerAud(B, true, false); render(); });
+  on("audExcel", () => descargarAuditoria(B, F.D));
+  on("audEscribir", () => escribirGruposAud(B, F));
+  const bq = cont.querySelector("#audBusca"); if (bq) bq.oninput = () => { AUD.busca = bq.value; clearTimeout(bq._t); bq._t = setTimeout(() => { repintar(); const n = $("#audBusca"); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } }, 250); };
+  const so = cont.querySelector("#audSolo"); if (so) so.onchange = () => { setSolo(so.checked); repintar(); };
+  cont.querySelectorAll("[data-audgrupo]").forEach(s => s.onchange = () => {
+    const f = A.filas.find(x => x.llave === s.dataset.audgrupo), v = s.value;
+    if (!v || (f && v === f.delArchivo)) delete cfg.grupos[s.dataset.audgrupo]; else cfg.grupos[s.dataset.audgrupo] = v;
+    guardarReglas(); repintar();
+  });
 }
 
 /* ---------------- pantallas ---------------- */
@@ -12175,7 +12346,7 @@ function pintarBaseAud(B) {
     <div class="aud-bloque"><h3>¿Cómo trabajamos esta base?</h3><div class="aud-modos sel">${[1, 2, 3].map(m => `<label class="${modo === m ? "act" : ""}"><input type="radio" name="audModo" value="${m}" ${modo === m ? "checked" : ""}><b>${m} · ${esc(MODOS_AUD[m])}</b><span>${esc(MODOS_AUD_TXT[m])}</span></label>`).join("")}</div></div>
     ${modo !== 1 ? `<div class="aud-bloque"><h3>Archivo de la base</h3><p class="nota">La programación que hace la base, con la misma plantilla de CLO. Se lee cada minuto mientras ShiftLink esté abierto. ${AUD.h[B] ? `Enlazado: <b>${esc(AUD.h[B].name)}</b>.` : "Sin enlazar."}</p>
       <label class="fila-f">Enlace de OneDrive (para tenerlo a mano) <input id="audLink" value="${esc(cfg.link || "")}" placeholder="https://…" style="width:420px"></label>
-      <div class="aud-acc"><button class="btn prim" id="audElegir">${AUD.h[B] ? "Cambiar archivo…" : "Elegir el archivo en el computador…"}</button>${AUD.h[B] ? `<button class="btn claro" id="audLeer">Leer ahora</button><button class="btn claro" id="audQuitar">Quitar</button>` : ""}</div></div>` : `<div class="aud-bloque"><p class="nota">En el modo 1 la programación la proyectas tú y se compara con la copia de la operación (Programación → Comparar). Los límites de abajo también se usan ahí.</p></div>`}
+      <div class="aud-acc"><button class="btn prim" id="audElegir">${AUD.h[B] ? "Cambiar archivo…" : "Elegir el archivo en el computador…"}</button>${AUD.h[B] ? `<button class="btn claro" id="audLeer">Leer ahora</button><button class="btn claro" id="audQuitar">Quitar</button>` : ""}</div></div>` : `<div class="aud-bloque"><p class="nota">En el modo 1 la programación la proyectas tú. La copia de la operación se revisa con estos límites en Programación → Operación (ahí también corriges el grupo) y se compara en Programación → Comparar.</p></div>`}
     <div class="aud-bloque"><h3>Límites de la base</h3><div class="aud-nums">
       ${numAud("audTope", pc.topeSemana, "Tope semanal", "Horas trabajadas en la semana. Todos los grupos.", "h")}
       ${numAud("audDesc", pc.descansoMin, "Descanso entre turnos", "De la salida de un turno a la entrada del siguiente. Todos.", "h")}
@@ -12186,39 +12357,7 @@ function pintarBaseAud(B) {
   </details>`;
   let cuerpo = "";
   if (modo !== 1 && D && A) {
-    const R = resumenAud(A), K = D.control || {}, pend = pendientesAud(A);
-    const q = SC.up(SC.norm(AUD.busca || "")).normalize("NFD").replace(/[\u0300-\u036f]/g, "");
-    const vis = A.filas.filter(f => (!AUD.solo || f.rojo.length || f.amar.length) && (!q || SC.up(f.nombre).normalize("NFD").replace(/[\u0300-\u036f]/g, "").includes(q)));
-    const chips = [[R.sobre, `personas sobre el tope de ${pc.topeSemana} h`, "rojo"], [R.cortos, `descansos de menos de ${pc.descansoMin} h entre turnos`, "rojo"], [R.dCortos, `D de menos de ${pc.descansoD} h`, "rojo"],
-      [R.corridos, "personas con días seguidos de más", "rojo"], [R.d12, `personas con más de ${pc.largosMax} turnos de ${pc.largoHoras} h seguidos`, "rojo"], [R.ciclo, "percnotas fuera del ciclo 4x2", "rojo"],
-      [R.equidad, "personas fuera de ±15 % de horas de su grupo", "amar"], [R.sinGrupo, "personas sin grupo", "amar"]];
-    const opts = f => Object.entries(GRUPOS_AUD).map(([k, t]) => `<option value="${k}" ${f.grupo === k ? "selected" : ""}>${t}</option>`).join("");
-    const origen = f => f.corregido ? `<small class="aud-azul">Corregido · el Excel dice ${esc(f.textoGrupo || "vacío")}</small>` : f.sinGrupo ? `<small class="aud-amar"><b>Sin grupo · revisar</b></small>` : `<small>Del Excel de la base</small>`;
-    const cel = (f, iso) => {
-      const t = f.celdas[iso] || "", mk = f.marcas[iso], cl = claseProg(t);
-      if (mk) return `<td class="aud-mk"><span>${esc(t || "—")}</span><small>${esc(mk)}</small></td>`;
-      return `<td class="${cl === "descanso" ? "aud-D" : cl === "ausencia" ? "aud-aus" : ""}">${esc(t)}</td>`;
-    };
-    const rc = (v, est, prim) => `<td class="aud-r ${est || ""} ${prim ? "aud-sep" : ""}">${esc(String(v))}</td>`;
-    const filasHtml = vis.map(f => `<tr><td class="aud-n">${f.idx + 1}</td><th scope="row" class="aud-per">${esc(f.nombre)}</th>
-      <td class="aud-g ${f.corregido ? "corr" : f.sinGrupo ? "sin" : ""}"><select data-audgrupo="${esc(f.llave)}" aria-label="Grupo de ${esc(f.nombre)}">${f.sinGrupo ? `<option value="" selected>Sin grupo</option>` : ""}${opts(f)}</select>${origen(f)}</td>
-      ${A.isos.map(i => cel(f, i)).join("")}
-      ${rc(redondear1(f.m.horas), "", true)}${rc(`${f.sobre.length} de ${f.semanas.length}`, f.sobre.length ? "rojo" : "")}${rc(f.aplica12 ? f.m.max12 : "No aplica", f.pasa12 ? "rojo" : "")}
-      ${rc(`${f.m.cortos.length} de ${f.m.entre}`, f.m.cortos.length ? "rojo" : "")}${rc(`${f.m.dCortos.length} de ${f.m.dTot}`, f.m.dCortos.length ? "rojo" : "")}
-      ${rc(`${f.maxCorr} / ${f.limSeg}`, f.m.corridos.length ? "rojo" : "")}${rc(f.grupo === "percnota" ? (f.m.libresCortos.length ? `${f.m.libresCortos.length} corto(s)` : "Bien") : "—", f.m.libresCortos.length ? "rojo" : "")}
-      ${rc(f.m.turnos ? pctSigno(f.difH) : "—", f.equidad === "De más" || f.equidad === "De menos" ? "amar" : "")}
-      <td class="aud-lec aud-sep ${f.rojo.length ? "aud-rojo" : f.amar.length ? "aud-amar" : "aud-verde"}">${esc(f.rojo.concat(f.amar).join(" · ") || (f.m.turnos ? "Sin hallazgos" : "Sin turnos en el mes"))}</td></tr>`).join("");
-    cuerpo = `<div class="aud-recibo"><span class="aud-punto ${(K.errores || []).length ? "rojo" : "verde"}"></span><span><b>Programación de la base leída</b> · ${esc(D.archivo)} · ${horaOp(D.leido)} · ${D.filas.length} personas · ${A.isos.length} días de ${esc(nombreMes(D.mes))}${(K.errores || []).length ? ` · <b class="aud-rojo">${K.errores.length} problema(s) de lectura</b>` : " · sin errores de lectura"}</span>
-        <span class="nota">Auditada contra los límites de la ficha · no se cruza con el sorteo</span><span class="aud-acc"><button class="btn claro" id="audLeer2">Leer ahora</button><button class="btn prim" id="audExcel">Descargar auditoría (Excel)</button></span></div>
-      ${(K.errores || []).length || (K.avisos || []).length ? `<details class="aud-avisos"><summary>Control de lectura: ${(K.errores || []).length} problema(s), ${(K.avisos || []).length} aviso(s)</summary><ul>${(K.errores || []).map(e => `<li class="aud-rojo">${esc(e.txt)}</li>`).join("")}${(K.avisos || []).map(e => `<li>${esc(e.txt)}</li>`).join("")}</ul></details>` : ""}
-      ${pend.length || R.sinGrupo ? `<div class="aud-grupos"><span>${pend.length ? `<b>${pend.length} ${pend.length === 1 ? "grupo corregido" : "grupos corregidos"}</b> que aún no ${pend.length === 1 ? "está" : "están"} en el Excel de la base` : ""}${pend.length && R.sinGrupo ? " · " : ""}${R.sinGrupo ? `<b>${R.sinGrupo} sin grupo</b> (auditadas como agente de vuelo)` : ""}</span>
-        <small>Solo se escribe la columna GRUPO de las personas corregidas. Antes se guarda una copia de respaldo del archivo.</small>${pend.length ? `<button class="btn claro" id="audEscribir">Escribir grupos en el Excel de la base</button>` : ""}</div>` : ""}
-      <div class="aud-chips">${chips.map(([n, t, k]) => `<div class="${n ? k : "cero"}"><b>${n}</b><span>${esc(t)}</span></div>`).join("")}</div>
-      <div class="aud-filtro"><label>Buscar persona <input id="audBusca" value="${esc(AUD.busca)}" placeholder="Nombre…"></label><label><input type="checkbox" id="audSolo" ${AUD.solo ? "checked" : ""}> Solo personas con hallazgos (${A.filas.filter(f => f.rojo.length || f.amar.length).length} de ${A.filas.length})</label>
-        <span class="nota">Rojo = rompe una regla · amarillo = vigilar · el grupo decide qué reglas se aplican</span></div>
-      <div class="aud-scroll" id="audTabla"><table class="aud-p"><thead><tr><th>#</th><th>Persona</th><th>Grupo</th>${A.isos.map(i => `<th>${DSEM_L[dowISO(i)].slice(0, 3)}<br>${fechaDM(i)}</th>`).join("")}
-        <th class="aud-sep">Horas del mes</th><th>Semanas sobre ${pc.topeSemana} h</th><th>${pc.largoHoras} h seguidos (máx. ${pc.largosMax})</th><th>Entre turnos &lt;${pc.descansoMin} h</th><th>D de &lt;${pc.descansoD} h</th><th>Días seguidos / límite</th><th>Ciclo 4x2</th><th>Horas vs su grupo</th><th class="aud-sep">Qué encontró</th></tr></thead>
-        <tbody>${filasHtml || `<tr><td colspan="${12 + A.isos.length}" class="nota">Nadie con hallazgos${AUD.busca ? " con ese nombre" : ""}.</td></tr>`}</tbody></table></div>`;
+    cuerpo = htmlCuerpoAud(A, fuenteBaseAud(B));
   } else if (modo !== 1) cuerpo = `<p class="nota">${AUD.h[B] ? "El archivo está enlazado pero todavía no se pudo leer. Usa Leer ahora (puede pedir permiso)." : "Enlaza el archivo de programación de la base en la ficha de arriba para ver la auditoría."}</p>`;
   sec.innerHTML = `<div class="aud-cab"><div><button class="btn claro" id="audVolver">← Bases que audito</button><h2>${esc(B)} · Auditoría de programación</h2><p class="nota">Modo ${modo} · ${esc(MODOS_AUD[modo])}</p></div></div>${ficha}${cuerpo}`;
   // eventos
@@ -12231,17 +12370,8 @@ function pintarBaseAud(B) {
   const on = (id, fn) => { const b = $("#" + id); if (b) b.onclick = fn; };
   on("audElegir", () => elegirArchivoAud(B));
   on("audLeer", async () => { await leerAud(B, true, false); render(); });
-  on("audLeer2", async () => { await leerAud(B, true, false); render(); });
   on("audQuitar", () => quitarArchivoAud(B));
-  on("audExcel", () => descargarAuditoria(B));
-  on("audEscribir", () => escribirGruposAud(B));
-  const bq = $("#audBusca"); if (bq) bq.oninput = () => { AUD.busca = bq.value; clearTimeout(bq._t); bq._t = setTimeout(() => { pintarBaseAud(B); const n = $("#audBusca"); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } }, 250); };
-  const so = $("#audSolo"); if (so) so.onchange = () => { AUD.solo = so.checked; pintarBaseAud(B); };
-  sec.querySelectorAll("[data-audgrupo]").forEach(s => s.onchange = () => {
-    const f = A.filas.find(x => x.llave === s.dataset.audgrupo), v = s.value;
-    if (!v || (f && v === f.delArchivo)) delete cfg.grupos[s.dataset.audgrupo]; else cfg.grupos[s.dataset.audgrupo] = v;
-    guardarReglas(); pintarBaseAud(B);
-  });
+  if (A && cuerpo) bindCuerpoAud(sec, A, fuenteBaseAud(B), () => pintarBaseAud(B));
 }
 // Lectura automática cada minuto de las bases que se están viendo (como las copias de la operación).
 setInterval(async () => {

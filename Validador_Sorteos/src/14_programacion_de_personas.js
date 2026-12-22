@@ -481,6 +481,7 @@ function htmlTags(p, campo) {
 }
 // Pantalla Programación: encabezado, ajustes, detalle de la celda, plantilla con paneles fijos, contadores y bandeja.
 function renderProg(main) {
+  if (modoBase() !== 1) { APP.capaProg = "oper"; return renderProgOperacion(main); }   // modos 2 y 3: no hay proyección (capítulo 41)
   if (APP.progVista === "cobertura") return renderCobertura(main);
   if (APP.progVista === "restricciones") return renderRestricciones(main);
   if (APP.capaProg === "oper" || APP.capaProg === "comp")    // Operación y Comparar (capítulos 33 y 34)

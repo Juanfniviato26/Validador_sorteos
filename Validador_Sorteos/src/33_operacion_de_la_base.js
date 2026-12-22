@@ -198,7 +198,7 @@ async function leerCopia(tipo, forzar, silencioso) {
     const datos = tipo === "sorteo" ? leerSorteoOperacion(await leerLibro(file)) : leerProgOperacion(await leerLibro(file));
     if (!datos) { if (!silencioso) toast(tipo === "sorteo" ? "La copia no tiene hojas de día (1, 2…) con la columna HORARIOS." : "La copia no tiene la hoja de la programación (APELLIDOS Y NOMBRE y fechas)."); return false; }
     const antes = tipo === "sorteo" ? diasConCambios() : null;
-    if (tipo === "sorteo") { o.dias = datos.dias; o.mapa = datos.mapa; } else { o.hoja = datos.hoja; o.cols = datos.cols; o.colsIdx = datos.colsIdx; o.filas = datos.filas; }
+    if (tipo === "sorteo") { o.dias = datos.dias; o.mapa = datos.mapa; } else { o.hoja = datos.hoja; o.cols = datos.cols; o.colsIdx = datos.colsIdx; o.colGrupo = datos.colGrupo || 0; o.filas = datos.filas; }
     o.control = datos.control;
     Object.assign(o, { archivo: file.name, mod: file.lastModified, leido: new Date().toISOString() });
     cacheOper = {};
@@ -206,6 +206,8 @@ async function leerCopia(tipo, forzar, silencioso) {
     if (antes && antes.length >= 2 && !diasConCambios().length) o.alertaReemplazo = { fecha: o.leido, dias: antes };
     else if (tipo === "sorteo") delete o.alertaReemplazo;
     await guardarOper();
+    // modo 2: la copia de la programación es el mismo Excel que se audita; si la base no tiene archivo en la auditoría, se enlaza este
+    if (tipo === "prog" && modoBase() === 2) { const B = baseRec(); await cargarAud(B); if (!AUD.h[B]) { AUD.h[B] = h; await DB.put({ clave: `__aud__${B}`, h }); } }
     const nErr = (o.control.errores || []).length;
     if (!silencioso) toast(`${TIPOS_COPIA[tipo]} de la operación leído a las ${horaOp(o.leido)}.${nErr ? ` Ojo: ${nErr === 1 ? "hay 1 problema" : `hay ${nErr} problemas`} de lectura (Copias de la operación).` : ""}`);
     leida = true;
@@ -439,7 +441,7 @@ function htmlBarraOper(tipo) {
   if (!APP.rec || APP.ver) return htmlCongelar();
   const capa = (tipo === "prog" ? APP.capaProg : APP.capa) || "proy";
   const o = opRec()[tipo === "prog" ? "prog" : "sorteo"];
-  const b = (k, t) => `<button data-capa="${k}" data-capat="${tipo}" class="${capa === k ? "act" : ""}">${t}</button>`;
+  const b = (k, t) => tipo === "prog" && modoBase() !== 1 && k !== "oper" ? "" : `<button data-capa="${k}" data-capat="${tipo}" class="${capa === k ? "act" : ""}">${t}</button>`;
   const estado = o && o.leido ? `Copia de la base leída a las <b>${horaOp(o.leido)}</b>` : `<span class="sub">Sin copia de la base enlazada</span>`;
   const rep = tipo !== "prog" && o && o.alertaReemplazo ? `<div class="aviso-tr"><b>La copia de la base perdió sus cambios</b> (se leyó a las ${horaOp(o.alertaReemplazo.fecha)} igual a la proyección en todos los días). ¿Se reemplazó el archivo? Revisa la carpeta compartida.</div>` : "";
   return `<div class="op-barra"><span class="op-capas">${b("proy", "Proyección")}${b("oper", "Operación")}${b("comp", "Comparar")}</span>
@@ -637,12 +639,62 @@ function htmlGridProgOper(X, modo) {
     <tbody class="conts">${fila("Personas con turno", "turno")}${fila("Descansando (D)", "D")}${fila("Con novedad", "nov")}</tbody></table></div>`;
 }
 const LEYENDA_OPER = `<div class="leyenda-p"><span class="pc turno tv">Turno</span><span class="pc D">D Descanso</span><span class="pc curso">Curso</span><span class="pc novedad">Ausencia (AUS, INC, VAC…)</span><span class="pc warn">${REV_HTML}Revisar</span></div>`;
+// Programación → Operación: la copia de la programación que hace la base, auditada con las reglas de la ficha de la base
+// (capítulo 41): marcas en rojo, resultados por persona, selector de grupo y "Escribir grupos en el Excel de la base".
+// En los modos 2 y 3 es la única vista de Programación (no hay proyección).
 function renderProgOperacion(main) {
-  const X = opProgPersonas();
-  const cab = `${avisoHist()}<div class="cab-dia"><h2>Programación de ${esc(nombreMes(APP.rec.mes))}</h2><span class="sub">Operación: espejo de la copia que edita la base (solo lectura)${X ? ` · hoja ${esc(opRec().prog.hoja || "")} · ${X.filas.length} personas` : ""}</span></div>${htmlBarraOper("prog")}`;
-  if (!X) { main.innerHTML = `${cab}<div class="panel" style="padding:16px"><p>Todavía no hay una copia de la programación de la base enlazada.</p><button class="btn prim" data-copias="1">Copias de la operación</button></div>`; bindBarraOper(); return; }
-  main.innerHTML = `${cab}${LEYENDA_OPER}${htmlGridProgOper(X, "oper")}${htmlBurbujaProgOper(X)}`;
-  bindBarraOper(); bindBurbujaProgOper(main);
+  const B = baseRec(), modo = modoBase(B), F = fuenteProgOper(), D = F && F.D;
+  const A = D ? datosAuditoria(B, D) : null;
+  const sub = modo === 1 ? "Operación: la copia que edita la base, revisada con las reglas de la ficha. Solo se puede escribir la columna GRUPO."
+    : `Modo ${modo} · ${MODOS_AUD[modo]}: la base hace su programación y aquí se audita con las reglas de la ficha de ${B}.`;
+  const cab = `${avisoHist()}<div class="cab-dia"><h2>Programación de ${esc(nombreMes(APP.rec.mes))}</h2><span class="sub">${esc(sub)}</span></div>${htmlBarraOper("prog")}${htmlBorrarProy()}`;
+  if (!A) {
+    main.innerHTML = `${cab}<div class="panel" style="padding:16px"><p>Todavía no hay una copia de la programación de la base enlazada.</p><button class="btn prim" data-copias="1">Copias de la operación</button></div>`;
+    bindBarraOper(); bindBorrarProy(); return;
+  }
+  const X = F.id === "oper" ? opProgPersonas() : null;
+  const OP = opRec().prog || {}, colI = OP.colsIdx || {};
+  const celda = X ? (f, iso) => { const c = (X.filas[f.idx] || {}).celdas, k = c && c[iso];
+    return { rev: k && k.rev, origen: k && f.r && colI[iso] ? `Copia: hoja ${OP.hoja} · fila ${f.r} · columna ${colLetra(colI[iso])}` : "" }; } : null;
+  main.innerHTML = `${cab}<div id="audOp">${htmlCuerpoAud(A, F, { solo: !!APP.audSoloOp, celda })}</div>${X ? htmlBurbujaProgOper(X) : ""}`;
+  bindBarraOper(); bindBorrarProy();
+  bindCuerpoAud(main, A, F, () => render(), v => { APP.audSoloOp = v; });
+  if (X) bindBurbujaProgOper(main);
+}
+// Celdas con algo en la programación proyectada del mes abierto.
+const celdasProy = () => Object.values((APP.rec && APP.rec.prog && APP.rec.prog.celdas) || {}).reduce((n, c) => n + Object.values(c || {}).filter(Boolean).length, 0);
+// Modos 2 y 3: la programación proyectada no se usa. Si quedó una de antes, se ofrece borrarla (solo la del mes abierto).
+function htmlBorrarProy() {
+  if (modoBase() === 1) return "";
+  const n = celdasProy(); if (!n) return "";
+  return `<div class="aviso-tr" id="avBorrarProy"><b>Esta base está en el modo ${modoBase()}: la programación la hace la base.</b> Quedó una programación proyectada de ${esc(nombreMes(APP.rec.mes))} (${n} celdas) que ya no se usa.
+    <button class="btn claro" id="bBorrarProy">Borrar la programación proyectada de ${esc(nombreMes(APP.rec.mes))}</button></div>`;
+}
+function bindBorrarProy() { const b = $("#bBorrarProy"); if (b) b.onclick = borrarProyMes; }
+// Borra la programación proyectada del mes abierto (no toca el sorteo, el personal ni otros meses).
+// Antes: confirmación y respaldo en Excel; además se puede deshacer.
+async function borrarProyMes() {
+  const n = celdasProy(); if (!n) return;
+  const mes = nombreMes(APP.rec.mes);
+  const ok = await dialogo("Borrar la programación proyectada",
+    `<p>Se borran las <b>${n} celdas</b> de la programación proyectada de <b>${esc(mes)}</b> de ${esc(baseRec())}.</p>
+     <p>No se toca el sorteo, el personal, la copia de la operación ni los otros meses.</p>
+     <p class="nota">Antes se guarda un respaldo en Excel de esa programación. También se puede deshacer.</p>`,
+    [{ t: "Cancelar" }, { t: "Borrar", prim: true }]);
+  if (ok !== 1) return;
+  try {
+    const buf = await libroProg();
+    const sello = new Date().toISOString().slice(0, 16).replace(/[-:T]/g, "");
+    await entregar(buf, `RESPALDO_${sello}_PROGRAMACION_PROYECTADA_${baseRec()}_${APP.rec.mes}.xlsx`, `${APP.rec.base}/RESPALDOS`, TIPO_XLSX, true);
+  } catch (e) {
+    console.error(e);
+    if (await dialogo("No se pudo guardar el respaldo", `<p>${esc(e.message)}</p><p>¿Borrar de todas formas? Se puede deshacer mientras ShiftLink siga abierto.</p>`, [{ t: "Cancelar" }, { t: "Borrar igual", prim: true }]) !== 1) return;
+  }
+  APP.undo.push({ prog: clon(APP.rec.prog) }); if (APP.undo.length > 60) APP.undo.shift();
+  APP.rec.prog = { celdas: {} };
+  cacheOper = {};
+  guardar(); render();
+  toast(`Programación proyectada de ${mes} borrada. Respaldo guardado; también puedes deshacer.`, 8000);
 }
 // Burbuja de la programación de la operación: nombres por confirmar (Sí / No) y celdas que no se entienden.
 function revisarProg(X) {
@@ -666,7 +718,10 @@ function bindBurbujaProgOper(main) {
   const x = $("#bOpNovPX"); if (x) x.onclick = () => { APP.verOpNov = false; render(); };
   bindBotonesNombre(main);
   main.querySelectorAll("[data-opirp]").forEach(e => e.onclick = () => {
-    const tr = document.querySelectorAll("#gridP tbody:first-of-type tr")[+e.dataset.opirp]; if (!tr) return;
+    const busca = () => document.querySelector(`#audTabla tr[data-fila="${e.dataset.opirp}"]`) || document.querySelectorAll("#gridP tbody:first-of-type tr")[+e.dataset.opirp];
+    let tr = busca();
+    if (!tr && $("#audTabla")) { APP.audSoloOp = false; AUD.busca = ""; render(); tr = busca(); }
+    if (!tr) return;
     const c = e.dataset.iso ? tr.querySelector(`td[data-iso="${e.dataset.iso}"]`) : tr;
     (c || tr).scrollIntoView({ block: "center", inline: "center", behavior: "smooth" }); (c || tr).classList.remove("destello"); void (c || tr).offsetWidth; (c || tr).classList.add("destello");
   });

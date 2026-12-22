@@ -110,6 +110,10 @@ const htmlSubRes = () => `<div class="res-sub">${VISTAS_RES.map(([k, t]) => `<bu
 function bindSubRes() {
   document.querySelectorAll("[data-resv]").forEach(b => b.onclick = () => { APP.resVista = b.dataset.resv; render(); });
   const e = $("#bExcelRes"); if (e) e.onclick = excelResumenMes;
+  // Personal en los modos 2 y 3: los mismos controles de la auditoría (grupo, buscar, Excel, escribir GRUPO)
+  const ao = $("#audOp");
+  if (ao && APP.dia !== "PROG") { const X = auditoriaMesAbierto(); if (X && X.A) bindCuerpoAud(ao, X.A, X.F, () => render(), v => { APP.audSoloOp = v; }); }
+  document.querySelectorAll("#main [data-copias]").forEach(b => b.onclick = abrirCopias);
 }
 const barraFr = fr => { const t = fr.reduce((a, b) => a + b, 0) || 1; return `<div class="res-fr">${fr.map((n, i) => n ? `<span style="width:${n / t * 100}%;background:${FRANJAS[i][3]}" title="${FRANJAS[i][0]}: ${n}">${n}</span>` : "").join("")}</div>`; };
 const chipR = ([k, t]) => `<span class="cmp-chip ${k}">${esc(t)}</span>`;
@@ -123,6 +127,7 @@ function htmlResumenVista(vista) {
     const semana = `<div class="panel"><h3>Promedio por día de la semana <span>para comparar lunes con lunes</span></h3><table class="t-cmp"><thead><tr><th>Día</th><th>Días en el mes</th><th>Vuelos</th><th>Horas que pide el manning</th><th>Turnos</th></tr></thead><tbody>${dowO.filter(k => D.porDow[k]).map(k => { const x = D.porDow[k]; return `<tr><th scope="row">${DSEM_L[k][0] + DSEM_L[k].slice(1).toLowerCase()}</th><td class="num">${x.n}</td><td class="num">${f1(x.vuelos / x.n)}</td><td class="num">${f1(x.demanda / x.n)}</td><td class="num">${f1(x.turnos / x.n)}</td></tr>`; }).join("")}</tbody></table></div>`;
     return `<div class="res-2">${tabla("Los 5 días más fuertes", D.fuertes)}${tabla("Los 5 días más flojos", D.flojos)}</div>${semana}${tabla("Todos los días", D.dias)}`;
   }
+  if (vista === "personal" && modoBase() !== 1) return htmlPersonalAud();
   const P = datosPersonalMes();
   const fuente = P.conOper ? "Horas de la copia de la operación (lo trabajado); las personas que no están en la copia, con la proyección." : "Todavía no hay copia de la programación de la base: las horas son las de la proyección.";
   if (vista === "personal") {
@@ -137,6 +142,14 @@ function htmlResumenVista(vista) {
   return `<div class="panel"><h3>Equidad y rotación <span>cada persona contra el promedio de su grupo · fuera de ±${EQUIDAD_TOL * 100} % en horas se marca · ${esc(fuente)}</span></h3><div class="desliza" style="max-height:none"><table class="t-cmp"><thead><tr><th>Persona</th><th>Grupo</th><th>Horas</th><th>Contra el grupo</th><th>Turnos de 12 h</th><th>Domingos</th><th>Madrugadas</th><th>Turnos por franja</th><th>Lectura</th></tr></thead><tbody>${filas}</tbody></table></div>${legFr()}</div>`;
 }
 
+// Modos 2 y 3: la auditoría de la programación de la base (copia de la operación) del mes abierto.
+function auditoriaMesAbierto() { const F = fuenteProgOper(); return F && F.D ? { A: datosAuditoria(baseRec(), F.D), F } : null; }
+// Resumen del mes → Personal en los modos 2 y 3: las reglas de la ficha aplicadas a la programación que hizo la base.
+function htmlPersonalAud() {
+  const X = auditoriaMesAbierto();
+  if (!X || !X.A) return `<div class="panel" style="padding:16px"><p>Esta base está en el modo ${modoBase()}: el personal se revisa con la programación que hace la base. Todavía no hay una copia de esa programación enlazada.</p><button class="btn prim" data-copias="1">Copias de la operación</button></div>`;
+  return `<div id="audOp">${htmlCuerpoAud(X.A, X.F, { dias: false, solo: !!APP.audSoloOp })}</div>`;
+}
 /* ---------------- Excel ---------------- */
 async function excelResumenMes() {
   const wb = new ExcelJS.Workbook();
@@ -148,9 +161,13 @@ async function excelResumenMes() {
   const rk = new Map([...D.dias].sort((a, b) => b.demanda - a.demanda).map((x, i) => [x.d, i + 1]));
   D.dias.forEach(x => wd.addRow([+x.d, DSEM_L[x.dow], x.vuelos, +x.demanda.toFixed(2), x.turnos, x.persOper ?? "", +x.grasa.toFixed(1), rk.get(x.d)]));
   const P = datosPersonalMes();
-  hojaPersonalOper(wb, hoja, P);
+  const Aud = modoBase() !== 1 ? (auditoriaMesAbierto() || {}).A : null;   // modos 2 y 3: personal = la programación de la base con las reglas de la ficha
+  if (Aud) hojaAuditoria(wb, Aud);
+  else hojaPersonalOper(wb, hoja, P);
+  if (!Aud) {
   const ws = hoja("SEMANAS", ["PERSONA", ...P.sem.map(s => `${+s.dias[0].slice(8)}–${+s.dias[s.dias.length - 1].slice(8)} (tope ${s.tope})`)], [34, ...P.sem.map(() => 14)]);
   P.filas.forEach(x => { const r = ws.addRow([x.p.nombre, ...x.semanas.map(s => +s.h.toFixed(2))]); x.semanas.forEach((s, i) => { if (s.h > s.tope + 1e-6) r.getCell(i + 2).font = { bold: true, color: { argb: C.rojo } }; }); });
+  }
   const E = datosEquidad(P);
   const we = hoja("EQUIDAD", ["PERSONA", "GRUPO", "HORAS", "PROMEDIO DEL GRUPO", "DIFERENCIA %", "TURNOS ≥ 12 H", "PROM.", "DOMINGOS", "PROM.", "MADRUGADAS", "PROM.", "NO ROTÓ"], [34, 16, 10, 12, 11, 10, 8, 10, 8, 11, 8, 9]);
   E.filas.forEach(x => we.addRow([x.p.nombre, NOMBRE_GRUPO[x.grupo] || x.grupo, +x.ho.toFixed(2), +x.prom.ho.toFixed(2), Math.round(x.dif * 100), x.t12, +x.prom.t12.toFixed(1), x.dom, +x.prom.dom.toFixed(1), x.madrugadas, +x.prom.mad.toFixed(1), x.noRota ? "Sí" : ""]));
