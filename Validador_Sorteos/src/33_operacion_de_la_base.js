@@ -600,6 +600,12 @@ function renderDiaOperacion(main, d, titulo) {
   main.querySelectorAll("[data-opir]").forEach(e => e.onclick = () => irAFilaOper(e.dataset.opir));
   bindBotonesNombre(main);
   main.querySelectorAll("[data-opfid]").forEach(e => e.onclick = () => { APP.marcado = e.dataset.opfid; render(); setTimeout(() => irAPieza(e.dataset.opfid), 40); });
+  // clic en un vuelo del tablero: su ficha, con la validación de la operación (solo para ver)
+  $("#tablero").addEventListener("pointerdown", e => {
+    if (e.button !== 0) return;
+    const c = e.target.closest(".c.b[data-fid]"); if (!c) return;
+    tarjetaVuelo(d, c.dataset.fid, null, +c.closest(".fila").dataset.r, e.clientX, e.clientY, { oper: I });
+  });
   $("#tVuelosOp").onclick = e => { const tr = e.target.closest("tr[data-fid]"); if (!tr) return; APP.marcado = APP.marcado === tr.dataset.fid ? null : tr.dataset.fid; render(); if (APP.marcado) setTimeout(() => irAPieza(APP.marcado), 40); };
 }
 // Programación de la operación con el mismo diseño de la programación (tabla de personas por día), solo para ver.
