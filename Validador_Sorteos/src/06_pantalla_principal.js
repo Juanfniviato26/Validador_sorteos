@@ -39,7 +39,7 @@ function render() {
   const t0 = performance.now();
   try { renderInterno(); } finally { anotarMedida("pintar " + nombrePantalla(APP.dia), performance.now() - t0); }
 }
-const nombrePantalla = d => ({ RES: "Resumen del mes", REG: "Ficha de la base", MAN: "Manning", PROG: "Programación", NOV: "Novedades", ITI: "Itinerario", TRA: "Tránsitos", GEN: "Generar manning" })[d] || (/^\d+$/.test(d || "") ? "un día del sorteo" : "inicio");
+const nombrePantalla = d => ({ AUD: "Auditoría de programaciones", RES: "Resumen del mes", REG: "Ficha de la base", MAN: "Manning", PROG: "Programación", NOV: "Novedades", ITI: "Itinerario", TRA: "Tránsitos", GEN: "Generar manning" })[d] || (/^\d+$/.test(d || "") ? "un día del sorteo" : "inicio");
 function renderInterno() {
   cacheVal = {};
   // Si se vuelve a pintar el mismo día (por un cambio), el sorteo queda donde estabas: misma hora y misma fila.
@@ -53,6 +53,7 @@ function renderInterno() {
   $("#bDeshacer").disabled = !APP.undo.length || soloHistorial();
   if (APP.dia === "GEN" && APP.rec) APP.dia = "ITI";      // con un mes abierto, Generar manning vive dentro del Itinerario
   if (APP.dia === "GEN") { pintarCtx(); renderGen(main); return; }
+  if (APP.dia === "AUD") { if (APP.rec) renderDias(); else $("#dias").classList.add("oculto"); pintarCtx(); renderAuditoria(main); return; }
   if (!APP.rec) { $("#dias").classList.add("oculto"); pintarCtx(); renderInicio(); return; }
   pintarCtx();
   renderDias();
@@ -68,12 +69,14 @@ function renderInicio() {
     <div class="soltar" id="soltar"><p style="margin:0 0 10px;color:var(--texto)">Arrastra aquí el manning (.xlsx). Puedes soltar varios a la vez, uno por base.</p>
       <button class="btn prim" id="bCargarIni">Escoger archivo</button></div>
     <p style="margin:12px 0 0">¿Todavía no tienes el manning? <button class="btn claro" id="bGenIni">Generar manning desde el consolidado de vuelos</button></p>
+    <p style="margin:8px 0 0">¿Solo auditas la programación de una base? <button class="btn claro" id="bAudIni">Auditoría de programaciones de las bases</button></p>
     <h3 style="font-size:16px;margin:24px 0 6px">Proyecciones guardadas en este navegador</h3>
     <p class="sub" style="color:var(--suave);margin:0 0 6px">Tu trabajo se guarda solo en este computador, aunque cierres el archivo o lo apagues. Ojo: se pierde si borras el historial del navegador o abres el archivo en otro navegador. Para tener una copia en OneDrive, usa Archivo → Carpeta general.</p>
     <ul class="guardados" id="lGuardados"><li style="color:var(--suave)">Buscando…</li></ul>
   </section>`;
   $("#bCargarIni").onclick = () => $("#fManning").click();
   $("#bGenIni").onclick = () => { APP.dia = "GEN"; render(); };
+  $("#bAudIni").onclick = () => { APP.dia = "AUD"; render(); };
   const z = $("#soltar");
   z.ondragover = e => { e.preventDefault(); z.classList.add("sobre"); };
   z.ondragleave = () => z.classList.remove("sobre");
@@ -107,7 +110,8 @@ function renderDias() {
                 `<button class="dia-t res ${APP.dia === "NOV" ? "act" : ""}" data-dia="NOV" title="Comparar con la actualización de Wingo o JetSMART">Novedades${(APP.rec.novedades || []).length ? ` (${APP.rec.novedades.length})` : ""}</button>`,
                 `<button class="dia-t res ${APP.dia === "TRA" ? "act" : ""} ${Object.values(APP.rec.transitos || {}).some(t => t.dorado) ? "dorado" : ""}" data-dia="TRA" title="Tránsitos largos de JetSMART">Tránsitos</button>`,
                 `<button class="dia-t res ${APP.dia === "PROG" ? "act" : ""}" data-dia="PROG">Programación</button>`,
-                `<button class="dia-t res ${APP.dia === "RES" ? "act" : ""}" data-dia="RES">Resumen del mes</button>`];
+                `<button class="dia-t res ${APP.dia === "RES" ? "act" : ""}" data-dia="RES">Resumen del mes</button>`,
+                `<button class="dia-t res ${APP.dia === "AUD" ? "act" : ""}" data-dia="AUD" title="Auditoría de las programaciones que hacen las bases">Auditoría</button>`];
   for (const d of diasDelMes()) {
     const v = val(d);
     const n = v.alertas.length;

@@ -632,6 +632,49 @@ table.det-v{width:100%;border-collapse:collapse;font-size:13px}.det-v th{text-al
 .tag-ch{display:inline-block;background:#6b3fa0;color:#fff;border-radius:3px;font-size:10px;padding:0 4px;font-weight:600;vertical-align:1px}
 .form-ch{display:grid;grid-template-columns:repeat(3,auto);gap:8px 14px;align-items:end}.form-ch label{display:flex;flex-direction:column;gap:3px;font-size:13px}
 .form-ch .ancho{grid-column:1/-1}.form-ch label.ancho:has(input[type=checkbox]){flex-direction:row;align-items:center;gap:6px}
+/* Auditoría de programaciones (capítulo 41) */
+.aud{max-width:none;padding:16px 20px 28px;display:flex;flex-direction:column;gap:14px}
+.aud h2{margin:4px 0 2px;font-size:20px}.aud h3{margin:0 0 8px;font-size:15px}
+.aud-cab{display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px;justify-content:space-between}
+.aud-acc{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.aud-modos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.aud-modos>div,.aud-modos label{background:#fff;border:1px solid #dce2ea;border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:4px;font-size:13px}
+.aud-modos span{color:#4a5568}.aud-modos.sel label{cursor:pointer}.aud-modos.sel label.act{border:2px solid #1b365d;background:#f3f6fb}
+.aud-modos.sel input{align-self:flex-start;margin:0}
+.aud-scroll{overflow:auto;max-width:100%}
+.aud-t{border-collapse:separate;border-spacing:0;width:100%;background:#fff;border:1px solid #dce2ea;border-radius:10px;font-size:13px}
+.aud-t th,.aud-t td{padding:9px 12px;border-bottom:1px solid #e6eaf0;text-align:left;vertical-align:middle}
+.aud-t td{white-space:normal}.aud-t tbody th{background:#fff;color:#1b2433;font-size:15px}
+.aud-t thead th{background:#f4f6f9;color:#4a5568;font-weight:500;font-size:12px}
+.aud-chip{display:inline-block;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:600}
+.aud-chip.rojo{background:#fde4e1;color:#b42318}.aud-chip.amar{background:#fff1d6;color:#7a4a00}.aud-chip.verde{background:#e3f4ec;color:#1e6b43}.aud-chip.gris{background:#eef1f5;color:#4a5568}
+.aud-rojo{color:#b42318}.aud-amar{color:#7a4a00}.aud-verde{color:#1e6b43}.aud-azul{color:#1f4e9e}
+.aud-ficha{background:#fff;border:1px solid #dce2ea;border-radius:10px;padding:10px 14px}.aud-ficha summary{cursor:pointer;font-weight:600}
+.aud-bloque{border-top:1px solid #e6eaf0;padding-top:12px;margin-top:12px}
+.aud-nums{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}
+.aud-num{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:500}.aud-num input{width:72px;font-weight:600;font-size:15px}.aud-num small{font-weight:400;color:#4a5568}
+.aud-recibo{display:flex;flex-wrap:wrap;align-items:center;gap:10px;background:#fff;border:1px solid #dce2ea;border-radius:10px;padding:8px 12px;font-size:13px}
+.aud-recibo .aud-acc{margin-left:auto}
+.aud-punto{width:10px;height:10px;border-radius:50%;display:inline-block}.aud-punto.verde{background:#2e8b57}.aud-punto.rojo{background:#c62828}
+.aud-avisos{font-size:13px;background:#fff;border:1px solid #dce2ea;border-radius:10px;padding:8px 12px}
+.aud-grupos{display:flex;flex-wrap:wrap;align-items:center;gap:10px;background:#e4eefb;border:1px solid #a9c4ec;border-radius:10px;padding:8px 12px;font-size:13px}
+.aud-grupos small{color:#1f4e9e}.aud-grupos .btn{margin-left:auto}
+.aud-chips{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:8px}
+.aud-chips div{border-radius:10px;padding:8px 10px;display:flex;flex-direction:column;font-size:12px}
+.aud-chips b{font-size:22px}.aud-chips .rojo{background:#fde4e1;color:#8a1c1c}.aud-chips .amar{background:#fff1d6;color:#7a4a00}.aud-chips .cero{background:#eef1f5;color:#4a5568}
+.aud-filtro{display:flex;flex-wrap:wrap;gap:14px;align-items:center;font-size:13px}
+.aud-p{border-collapse:separate;border-spacing:0;background:#fff;border:1px solid #dce2ea;font-size:12px}
+.aud-p thead th{position:sticky;top:0;background:#1b365d;color:#fff;font-weight:600;font-size:11px;padding:6px 5px;text-align:center;z-index:1}
+.aud-p td,.aud-p tbody th{border-bottom:1px solid #e6eaf0;padding:5px 6px;text-align:center;white-space:nowrap}
+.aud-p tbody th.aud-per{text-align:left;font-weight:600;position:sticky;left:0;background:#fff;color:#1b2433;z-index:1;min-width:190px}
+.aud-p .aud-n{color:#4a5568}
+.aud-g select{font-size:12px}.aud-g small{display:block;font-size:10px;color:#4a5568}.aud-g.corr{background:#e4eefb}.aud-g.sin{background:#fff1d6}
+.aud-p .aud-D{background:#eaf4e0;color:#375623;font-weight:600}.aud-p .aud-aus{background:#fce4e4;color:#8a1c1c}
+.aud-p .aud-mk{background:#fff5f4;box-shadow:inset 0 0 0 2px #b42318}.aud-mk span{display:block;font-weight:600}.aud-mk small{display:block;font-size:10px;color:#b42318;font-weight:700}
+.aud-p .aud-r.rojo{background:#fde4e1;color:#b42318;font-weight:700}.aud-p .aud-r.amar{background:#fff1d6;color:#7a4a00;font-weight:700}
+.aud-sep{border-left:2px solid #9aa6b8!important}
+.aud-p .aud-lec{text-align:left;white-space:normal;min-width:260px}
+.aud-lista{max-height:220px;overflow:auto;font-size:13px}
 </style>
 </head>
 <body>
@@ -650,6 +693,7 @@ table.det-v{width:100%;border-collapse:collapse;font-size:13px}.det-v th{text-al
       <button data-acc="generar">Generar manning desde el consolidado…</button>
       <button data-acc="armar">Armar el mes desde la semana anterior…</button>
       <button data-acc="cierre">Análisis de cierre del mes (Excel)</button>
+      <button data-acc="auditoria">Auditoría de programaciones de las bases…</button>
       <button data-acc="importar">Importar sorteo desde Excel…</button>
       <hr>
       <button data-acc="carpeta">Carpeta general…</button>

@@ -75,12 +75,16 @@ function proyProgPorFila() {
 
 /* ---------------- métricas por persona (proyección y operación, con las mismas reglas) ---------------- */
 const diaSig = iso => { const d = new Date(iso + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + 1); return d.toISOString().slice(0, 10); };
-function metricasProg(textos, isosMes) {
+// opts.limSeg: días seguidos de trabajo permitidos (6 = regla 6x1; se marca desde el 7.º). opts.minLibres: días
+// libres mínimos entre dos bloques de trabajo (percnotas: 2, ciclo 4x2).
+function metricasProg(textos, isosMes, opts = {}) {
   // incluye los días anteriores al mes que traiga el libro, para los días seguidos que vienen del mes pasado
   const pc = progCfg(), enMesSet = new Set(isosMes), isos = [...new Set([...Object.keys(textos), ...isosMes])].sort();
-  const m = { horas: 0, turnos: 0, t12: 0, max12: 0, D: 0, aus: 0, maxSeg: 0, corridos: [], cortos: [], porIso: {}, entre: 0, dTot: 0, dCortos: [] };
+  const limSeg = opts.limSeg || 6, minLibres = opts.minLibres || 0;
+  const m = { horas: 0, turnos: 0, t12: 0, max12: 0, D: 0, aus: 0, maxSeg: 0, corridos: [], cortos: [], porIso: {}, entre: 0, dTot: 0, dCortos: [], libresCortos: [], bloques: 0 };
   let seg = 0, ini = null, r12 = 0, prev = null, ultT = null, dPend = null;   // último turno y primer D desde él
-  const cerrar = fin => { if (seg >= 7 && isos.filter(i => i >= ini && i <= fin).some(i => enMesSet.has(i))) m.corridos.push({ desde: ini, hasta: fin, dias: seg }); };
+  let libres = 0, iniLibre = null, huboTrabajo = false;                      // días libres seguidos (ciclo de percnota)
+  const cerrar = fin => { if (seg > limSeg && isos.filter(i => i >= ini && i <= fin).some(i => enMesSet.has(i))) m.corridos.push({ desde: ini, hasta: fin, dias: seg }); };
   isos.forEach((iso, k) => {
     const t = textos[iso] || "", cl = claseProg(t), T = cl === "turno" ? tiempos(t) : null, trabaja = cl === "turno" || cl === "curso";
     if (enMesSet.has(iso)) {
@@ -89,8 +93,13 @@ function metricasProg(textos, isosMes) {
       if (cl === "ausencia") m.aus++;
     }
     // días seguidos trabajando (regla 6x1: el 7.º día debe ser descanso)
-    if (trabaja) { if (!seg) ini = iso; seg++; m.maxSeg = Math.max(m.maxSeg, seg); }
-    else { if (seg) cerrar(isos[k - 1]); seg = 0; }
+    if (trabaja) {
+      if (minLibres && huboTrabajo && libres && libres < minLibres && enMesSet.has(iso)) m.libresCortos.push({ desde: iniLibre, dias: libres, vuelve: iso });
+      if (!seg) { ini = iso; m.bloques++; } seg++; m.maxSeg = Math.max(m.maxSeg, seg); huboTrabajo = true; libres = 0;
+    } else {
+      if (seg) cerrar(isos[k - 1]); seg = 0;
+      if (!libres) iniLibre = iso; libres++;
+    }
     // descanso entre turnos (días seguidos): menos de las horas mínimas entre la salida y la siguiente entrada
     if (T && prev && prev.T && diaSig(prev.iso) === iso && enMesSet.has(iso)) {
       const libre = (T.ini + 1440 - prev.T.fin) / 60;
@@ -104,7 +113,7 @@ function metricasProg(textos, isosMes) {
         const dias = Math.round((Date.parse(iso + "T12:00:00Z") - Date.parse(ultT.iso + "T12:00:00Z")) / 864e5);
         const libre = (dias * 1440 + T.ini - ultT.T.fin) / 60;
         m.dTot++;
-        if (libre < 24) m.dCortos.push({ iso: dPend, sale: (isoS => `${SC.hhmm(ultT.T.fin % 1440)} del ${fechaDM(isoS)}`)(ultT.T.fin >= 1440 ? diaSig(ultT.iso) : ultT.iso), entra: `${SC.hhmm(T.ini % 1440)} del ${fechaDM(iso)}`, horas: Math.round(libre * 10) / 10 });
+        if (libre < pc.descansoD) m.dCortos.push({ iso: dPend, sale: (isoS => `${SC.hhmm(ultT.T.fin % 1440)} del ${fechaDM(isoS)}`)(ultT.T.fin >= 1440 ? diaSig(ultT.iso) : ultT.iso), entra: `${SC.hhmm(T.ini % 1440)} del ${fechaDM(iso)}`, horas: Math.round(libre * 10) / 10 });
       }
       dPend = null; ultT = { iso, T };
     }
