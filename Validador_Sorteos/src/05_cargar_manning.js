@@ -258,7 +258,7 @@ const mesCorto = m => { const [y, mm] = m.split("-"); return new Date(Date.UTC(+
 // Barra superior: base y mes abiertos, modo (proyección o historial) y pestañas de las otras proyecciones guardadas.
 function pintarCtx() {
   const ctx = $("#ctx");
-  if (!APP.rec) { ctx.textContent = "Sin manning cargado"; return; }
+  if (!APP.rec) { ctx.textContent = enInicio() ? "Sin manning cargado" : ""; return; }
   const todas = [...new Set([...(APP.claves || []), APP.rec.clave])].sort((a, b) => a.split("|")[1].localeCompare(b.split("|")[1]) || a.localeCompare(b));
   const variosMeses = new Set(todas.map(k => k.split("|")[1])).size > 1;
   const etq = k => { const m = k.split("|")[1]; return variosMeses ? `${nombreUnidad(k)} · ${mesCorto(m)}` : nombreUnidad(k); };
