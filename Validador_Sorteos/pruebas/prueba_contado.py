@@ -27,6 +27,26 @@ with sync_playwright() as p:
     q=[x for x in H if x['tipo']=='quitada'][0]; assert q['titulo'].startswith('Consecutivo 10') and len(q['vuelos'])>=2
     assert any(x['tipo']=='nueva' and 'APOYO' in x['titulo'] for x in H)
     assert pg.evaluate("()=>__acciones.contarDia('06')")==[]
+    # por persona (la relación por nombres)
+    Q=pg.evaluate("()=>{const H=__acciones.personasDia('05');return {p:H.personas.map(x=>[x.nombre,x.que,x.efecto.map(e=>e.txt)]),c:H.cadenas.map(c=>[c.tipo,c.llaves.map(k=>H.gente.get(k).nombre)]),k:H.cortos}}")
+    for x in Q['p']: print('P', x)
+    for x in Q['c']: print('C', x)
+    for x in Q['k']: print('K', x)
+    assert Q['p'] and all(x[1] for x in Q['p'])
+    assert pg.evaluate("()=>__acciones.personasDia('06').personas.length")==0
+    # cadena e intercambio con nombres: proyección c1=Ana c2=Luis c3=Eva c4=Karol c5=Linda;
+    # operación c1=Luis c2=Pedro (nuevo) c3=Eva c4=Linda c5=Karol → Ana no trabajó ← Luis ← Pedro; Karol ↔ Linda
+    R=pg.evaluate("""()=>{ const A=__acciones, X=A.baseCmpDia('05');
+      const pon=(filas,con,n)=>{ const f=filas.find(x=>String(x.consec)===String(con)); f.per=null; f.nombre=n; };
+      [[1,'BELTRAN RUIZ ANA'],[2,'CASTRO PEÑA LUIS'],[3,'DIAZ MORA EVA'],[4,'ARANGO JIMENEZ KAROL'],[5,'ESCOBAR SOLIS LINDA']].forEach(([c,n])=>pon(X.IP.filas,c,n));
+      [[1,'CASTRO PEÑA LUIS'],[2,'PEDRO NUEVO'],[3,'DIAZ MORA EVA'],[4,'ESCOBAR SOLIS LINDA'],[5,'ARANGO JIMENEZ KAROL']].forEach(([c,n])=>pon(X.I.filas,c,n));
+      const H=A.personasDia('05',X); const n=k=>H.gente.get(k).nombre;
+      return {c:H.cadenas.map(c=>[c.tipo,c.llaves.map(n)]), p:Object.fromEntries(H.personas.map(x=>[x.nombre,x.que]))}; }""")
+    print(R)
+    assert ['cadena', ['Beltran Ruiz Ana', 'Castro Peña Luis', 'Pedro Nuevo']] in R['c']
+    assert ['intercambio', ['Arango Jimenez Karol', 'Escobar Solis Linda']] in R['c'] or ['intercambio', ['Escobar Solis Linda', 'Arango Jimenez Karol']] in R['c']
+    assert R['p']['Beltran Ruiz Ana']=='No trabajó' and R['p']['Castro Peña Luis']=='Tomó el turno de Beltran Ruiz Ana'
+    assert R['p']['Pedro Nuevo']=='No estaba proyectado · tomó el turno de Castro Peña Luis' and R['p']['Diaz Mora Eva']=='Cambió el horario'   # c3 tiene otro horario en la copia
     G=pg.evaluate("()=>__acciones.contarProg()")
     for x in G: print(x['iso'],x['nombre'],x['proy'],'->',x['oper'],x['que'])
     g={x['nombre']:x for x in G if x['iso']=='2026-11-05'}
@@ -34,7 +54,7 @@ with sync_playwright() as p:
     assert not any('loHizo' in x or 'cubrio' in x for x in G)
     # pantalla
     pg.click('[data-dia="05"]'); pg.wait_for_timeout(300); pg.click('[data-capa="comp"]'); pg.wait_for_timeout(1500)
-    txt=pg.locator('#main').inner_text(); assert 'Qué pasó, fila por fila' in txt and 'Sus vuelos proyectados quedaron así' in txt and 'Proyección:' in txt
+    txt=pg.locator('#main').inner_text(); assert 'Qué pasó con cada persona' in txt and 'Detalle por persona' in txt and 'Qué pasó, fila por fila' not in txt
     pg.screenshot(path='/tmp/cont_dia.png', full_page=False)
     pg.locator('[data-contidx]').first.click(); pg.wait_for_timeout(800)
     assert pg.locator('[data-capa="oper"].act').count()==1
