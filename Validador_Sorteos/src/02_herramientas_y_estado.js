@@ -77,7 +77,7 @@ const APP = {
   sel: null,          // bloque seleccionado {r,fid,k}
   foco: null,
 };
-const cfg = () => APP.rec.cfg;
+const cfg = () => (APP.rec ? APP.rec.cfg : SC.CONFIG_DEFECTO);     // sin mes abierto (Auditoría): la configuración por defecto
 if (VENTANA.P) for (const k of COMPARTIDO)                     // otra ventana: lee y escribe los datos de la original
   Object.defineProperty(APP, k, { get: () => VENTANA.P.APP[k], set: v => { VENTANA.P.APP[k] = v; }, enumerable: true, configurable: true });
 else {

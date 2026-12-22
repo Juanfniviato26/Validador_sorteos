@@ -122,7 +122,8 @@ function leerSorteoOperacion(wb) {
 // Libro de la programación: la hoja con "APELLIDOS Y NOMBRE" en la fila 2 y las fechas en la fila 1.
 // La persona se ubica por cédula (luego código, luego nombre) y el día por la FECHA de la fila 1, no por la posición.
 const FIN_PROG = ["TURNOS DISPONIBLES", "DESCANSOS DEL DÍA", "PERSONAS CON TURNO", "CON NOVEDAD", "TURNOS DEL SORTEO SIN PERSONA"];
-function leerProgOperacion(wb) {
+// mesFijo: el mes que se espera ("2026-12"); sin él, el de la proyección abierta o, si no hay, el que más fechas tiene.
+function leerProgOperacion(wb, mesFijo) {
   let out = null;
   const K = nuevoControl();
   for (const ws of wb.worksheets) {
@@ -149,7 +150,7 @@ function leerProgOperacion(wb) {
       const celdas = {};
       for (const [c, iso] of Object.entries(cols)) { const t = tx(+c); if (t) celdas[iso] = t; }
       if (!nombre && !Object.keys(celdas).length) continue;
-      filas.push({ r, codigo: enc["CODIGO EMPRESARIAL"] ? tx(enc["CODIGO EMPRESARIAL"]) : "", cedula: enc["CEDULA"] ? tx(enc["CEDULA"]) : "", nombre, celdas });
+      filas.push({ r, codigo: enc["CODIGO EMPRESARIAL"] ? tx(enc["CODIGO EMPRESARIAL"]) : "", cedula: enc["CEDULA"] ? tx(enc["CEDULA"]) : "", nombre, grupo: enc["GRUPO"] ? tx(enc["GRUPO"]) : "", celdas });
       K.filas++; K.celdas += Object.keys(celdas).length;
     }
     // debajo del resumen solo deben estar sus renglones: si alguien escribió ahí una persona, no se lee y se avisa
@@ -160,12 +161,16 @@ function leerProgOperacion(wb) {
     }
     if (debajo.length) K.avisos.push({ txt: `debajo del resumen hay datos que no se leyeron: ${debajo.slice(0, 4).join(", ")}${debajo.length > 4 ? "…" : ""}. Las personas van arriba de "TURNOS DISPONIBLES".` });
     dupF.forEach(iso => K.avisos.push({ txt: `la fecha ${fechaDM(iso)} está en dos columnas de la fila 1; se leyó la primera (${colLetra(porIso[iso])}).` }));
-    const faltan = diasDelMes().filter(d => !porIso[`${APP.rec.mes}-${d}`]);
+    const cuenta = {}; Object.keys(porIso).forEach(i => { cuenta[i.slice(0, 7)] = (cuenta[i.slice(0, 7)] || 0) + 1; });
+    const mes = mesFijo || (APP.rec && APP.rec.mes) || Object.keys(cuenta).sort((a, b) => cuenta[b] - cuenta[a])[0];
+    const nDias = new Date(Date.UTC(+mes.slice(0, 4), +mes.slice(5, 7), 0)).getUTCDate();
+    const diasMes = APP.rec && APP.rec.mes === mes ? diasDelMes() : Array.from({ length: nDias }, (_, i) => String(i + 1).padStart(2, "0"));
+    const faltan = diasMes.filter(d => !porIso[`${mes}-${d}`]);
     if (faltan.length) K.errores.push({ txt: `en la fila 1 falta la fecha ${faltan.length === 1 ? "del día" : "de los días"} ${faltan.map(Number).join(", ")}: ${faltan.length === 1 ? "ese día no se leyó" : "esos días no se leyeron"}.` });
     const vistas = {};
     filas.forEach(f => { if (f.cedula) (vistas[f.cedula] ||= []).push(f.r); });
     Object.entries(vistas).filter(([, rs]) => rs.length > 1).forEach(([c, rs]) => K.avisos.push({ txt: `la cédula ${c} está en ${rs.length} filas (${rs.join(", ")}): se toman como la misma persona.` }));
-    out = { hoja: ws.name, cols: Object.values(cols).sort(), colsIdx: porIso, filas };
+    out = { hoja: ws.name, mes, cols: Object.values(cols).sort(), colsIdx: porIso, colGrupo: enc["GRUPO"] || 0, filas };
   }
   if (out) out.control = K;
   return out;
