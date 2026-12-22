@@ -8,7 +8,7 @@ with sync_playwright() as p:
     pg.evaluate("()=>indexedDB.deleteDatabase('validador-sorteos')"); pg.reload(); pg.wait_for_timeout(600)
     pg.set_input_files('#fManning', APP+'/pruebas/datos/manning_clo_nov.xlsx'); pg.wait_for_timeout(3000)
     tabs=pg.evaluate("()=>[...document.querySelectorAll('#dias .dia-t.res')].map(b=>b.dataset.dia)"); print(tabs)
-    assert tabs==['REG','ITI','MAN','NOV','TRA','PROG','RES'], tabs
+    assert tabs==['REG','ITI','MAN','NOV','TRA','PROG','RES','AUD'], tabs
     assert pg.locator('[data-dia="GEN"]').count()==0
     pg.click('[data-dia="ITI"]'); pg.wait_for_timeout(500)
     assert pg.locator('#genIti #bGenArchivo').count()==1 and pg.locator('#tIti tr').count()>10
