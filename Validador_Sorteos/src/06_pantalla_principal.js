@@ -52,6 +52,7 @@ function renderInterno() {
   const main = $("#main");
   $("#bDeshacer").disabled = !APP.undo.length || soloHistorial();
   if (APP.dia === "GEN" && APP.rec) APP.dia = "ITI";      // con un mes abierto, Generar manning vive dentro del Itinerario
+  anotarVista(); pintarNav();                              // Volver, Salir y la ruta (capítulo 42)
   if (APP.dia === "GEN") { pintarCtx(); renderGen(main); return; }
   if (APP.dia === "AUD") { if (APP.rec) renderDias(); else $("#dias").classList.add("oculto"); pintarCtx(); renderAuditoria(main); return; }
   if (!APP.rec) { $("#dias").classList.add("oculto"); pintarCtx(); renderInicio(); return; }
