@@ -80,7 +80,7 @@ with sync_playwright() as p:
     pg.click('#dlgPie button'); pg.wait_for_timeout(300)
     # programación: origen de la celda
     pg.click('[data-dia="PROG"]'); pg.wait_for_timeout(500); pg.click('[data-capa="oper"][data-capat="prog"]'); pg.wait_for_timeout(500)
-    tp=pg.locator('#gridP td[title*="Copia: hoja PROG_CLO"]').first.get_attribute('title'); print(tp)
+    tp=pg.locator('#audTabla td[title*="Copia: hoja PROG_CLO"]').first.get_attribute('title'); print(tp)
     assert 'fila 3' in tp and 'columna N' in tp
     assert pg.locator('.op-ctl.error').count()==1
     print('errores', err); assert not err
