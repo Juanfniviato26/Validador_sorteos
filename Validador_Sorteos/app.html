@@ -26,6 +26,19 @@ button{cursor:pointer}
 .barra .ctx{color:#c9ced6;margin-right:auto;min-width:0;flex:1 1 auto;overflow-x:auto;white-space:nowrap;scrollbar-width:thin}
 @media (min-width:900px){.barra{flex-wrap:nowrap}}
 .barra .ctx b{color:#fff;font-weight:600}
+.barra .nav-b{white-space:nowrap}
+.barra .nav-b:disabled{opacity:.45;cursor:default}
+.barra .salir-b{background:#fff;color:var(--asfalto);font-weight:600;white-space:nowrap}
+.barra .ruta-w:empty,.barra .ctx:empty{display:none}
+.barra:has(.ruta-fin:not(:empty)) .ctx{flex:0 0 auto;margin-right:0}
+.barra .btn{white-space:nowrap}
+.barra .guardado{min-width:0;flex:0 1 auto}
+.barra .ruta-fin{margin-right:auto}
+.barra .ruta{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;font-size:13px;color:#c9ced6}
+.barra .ruta a{color:#c9ced6;text-decoration:underline;text-underline-offset:2px}
+.barra .ruta a:hover,.barra .ruta a:focus-visible{color:#fff}
+.barra .ruta b{color:#fff;font-weight:600}
+.barra .ruta-sep{color:#8a93a0}
 .btn{background:var(--asfalto-2);border:1px solid #4a525e;color:#fff;border-radius:4px;padding:5px 11px}
 .btn:hover{background:#3d4450}
 .btn.prim{background:var(--pista);border-color:var(--pista);color:#1d2229;font-weight:600}
@@ -535,11 +548,22 @@ tr.v-dorado td{background:#f7e7a6}
 .op-ctl{font:inherit;font-size:12px;font-weight:600;border-radius:12px;padding:3px 10px;cursor:pointer;border:1px solid transparent}
 .op-ctl.ok{background:#e7f4e4;color:#1d5b17;border-color:#b9dcb1}.op-ctl.aviso{background:#fff5d6;color:#6b4e00;border-color:#ecd27a}.op-ctl.error{background:#fde2e1;color:#9b1c1c;border-color:#f0aaa6}
 .op-ctl-caja{border-radius:6px;padding:8px 10px;font-size:12.5px}.op-ctl-caja.ok{background:#f1f8ef}.op-ctl-caja.aviso{background:#fffaeb}.op-ctl-caja.error{background:#fdf0ef}
-.cont-lista{display:flex;flex-direction:column;gap:8px;padding:4px 12px 12px}
-.cont-card{border:1px solid #dfe3e8;border-left:4px solid #9aa4b1;border-radius:6px;padding:8px 12px;font-size:13px;line-height:1.55;cursor:pointer;background:#fff}
-.cont-card:hover{background:#f7f9fc}.cont-card.ambos,.cont-card.quitada{border-left-color:#c62828}.cont-card.persona,.cont-card.turno{border-left-color:#e0a800}.cont-card.vuelos{border-left-color:#6a4fb3}.cont-card.nueva{border-left-color:#1b6fd1}
-.cont-t{margin-bottom:3px}.cont-l b,.cont-v>b{color:#33373d}.cont-v{margin-top:4px}.cont-v>div{padding-left:14px}.cont-v .ok{color:#1d5b17}.cont-v .mal{color:#9b1c1c}.cont-x{margin-top:3px;color:#4a5260}
-.cont-dia{display:flex;flex-direction:column;gap:6px}.cont-fecha{font-weight:700;font-size:13px;color:var(--suave);margin-top:6px;text-transform:capitalize}
+.cad-h{margin:14px 12px 6px;font-size:14px;font-weight:600}
+.cad-lista{display:flex;flex-direction:column;gap:10px;padding:0 12px}
+.cad{border:1px solid #dfe3e8;border-radius:8px;padding:10px 12px;background:#fff}
+.cad p{margin:0 0 8px;font-size:14px;line-height:1.5}
+.cad-fila{display:flex;flex-wrap:wrap;align-items:stretch;gap:8px}
+.cad-n{flex:1 1 200px;border:1px solid #dfe3e8;border-radius:8px;padding:8px 12px;background:#f7f9fb;display:flex;flex-direction:column;gap:2px;font-size:13px;color:#4a5568}
+.cad-n[data-contidx]{cursor:pointer}.cad-n[data-contidx]:hover,.cad-n[data-contidx]:focus-visible{background:#eef3fa}
+.cad-nom{font-size:14px;color:#1b2433}
+.cad-f{display:flex;align-items:center;color:#8a97a8}
+.cad-mal{color:#a12020;font-weight:500}
+.cad-nota{margin:6px 12px 0}
+.cad-t th a{color:inherit}
+.cad-t td small{color:#5b6573}
+.cad-cortos{margin:14px 12px 12px;border:1px solid #efc2c2;background:#fdf3f3;border-radius:8px;padding:10px 14px}
+.cad-cortos h4{margin:0 0 6px;font-size:13px;color:#a12020}
+.cad-cortos ul{margin:0;padding-left:18px;font-size:14px;line-height:1.6}
 .cmp-det{margin:12px 0}.cmp-det>summary{cursor:pointer;font-weight:600;padding:8px 4px;color:#33373d}
 .prog.prog-cmp td.pc{min-width:112px;height:46px;font-size:12px;line-height:1.25;white-space:normal}
 .prog-cmp .pv{display:block;font-size:10.5px;color:#1b4f9c;font-weight:600}
@@ -681,7 +705,10 @@ table.det-v{width:100%;border-collapse:collapse;font-size:13px}.det-v th{text-al
 <header class="barra">
   <h1>Shift<span class="sl-acento">Link</span></h1>
   <span class="ventana-n" id="ventanaN" hidden></span>
+  <button class="btn nav-b" id="bVolver" title="Volver a la pantalla anterior (Esc)" disabled>← Volver</button>
+  <span class="ruta-w" id="rutaIni"></span>
   <div class="ctx" id="ctx">Sin manning cargado</div>
+  <span class="ruta-w ruta-fin" id="ruta"></span>
   <button class="btn oculto" id="bCarpeta" title="Carpeta general"></button>
   <span class="guardado" id="guardado"></span>
   <button class="btn" id="bDeshacer" title="Deshacer (Ctrl+Z)" disabled>Deshacer</button>
@@ -724,6 +751,7 @@ table.det-v{width:100%;border-collapse:collapse;font-size:13px}.det-v th{text-al
       <button data-acc="expBases">Exportar el mes de varias bases…</button>
     </div>
   </div>
+  <button class="btn salir-b" id="bSalir" title="Guarda todo y vuelve al inicio" hidden>Salir</button>
 </header>
 <nav class="dias oculto" id="dias" aria-label="Días del mes"></nav>
 <main id="main"></main>
