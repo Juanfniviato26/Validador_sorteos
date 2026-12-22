@@ -111,7 +111,9 @@ function esquemaEnHoras(fl, txt) {
 }
 
 // Tarjeta flotante con destino, ETD y esquema de un vuelo al hacer clic en su pieza.
-function tarjetaVuelo(d, fid, k, fila, x, y) {
+// opts.oper = interpretación del día de la operación (capítulo 33): la validación dice cómo quedó el vuelo en la
+// operación. Con la proyección congelada, el historial o la operación la tarjeta es solo para ver.
+function tarjetaVuelo(d, fid, k, fila, x, y, opts = {}) {
   cerrarTarjeta();
   const fl = (APP.rec.vuelos[d] || []).find(v => v.id === fid);
   if (!fl) return;
@@ -138,12 +140,12 @@ function tarjetaVuelo(d, fid, k, fila, x, y) {
         return `<dt>Esta posición</dt><dd>${k} de ${info.reqMax ?? "—"} · ${fila !== null && fila !== undefined ? `fila ${fila + 1}` : "sin asignar"}
         <br><span class="num">${SC.hhmm(p.ini * 15)} a ${SC.hhmm(p.fin * 15)}</span> <small>(${n} cuadrito${n > 1 ? "s" : ""}${cambios ? `, ${cambios}` : ""})</small></dd>`;
       })() : ""}
-      ${p && !soloLectura() && !fl.cancelado ? htmlAjustePosicion(d, fl, k) : ""}
-      <dt>Validación</dt><dd class="${info.ok ? "tv-ok" : "tv-mal"}">${esc(info.estado || "")}${info.reqMax && info.total ? ` <small class="num">(${info.cob} de ${info.reqMax})</small>` : ""}</dd>
+      ${p && !soloLectura() && !opts.oper && !fl.cancelado ? htmlAjustePosicion(d, fl, k) : ""}
+      ${opts.oper ? htmlValidacionOper(fl, opts.oper) : `<dt>Validación</dt><dd class="${info.ok ? "tv-ok" : "tv-mal"}">${esc(info.estado || "")}${info.reqMax && info.total ? ` <small class="num">(${info.cob} de ${info.reqMax})</small>` : ""}</dd>`}
       ${fl.cambio ? `<dt>Novedad</dt><dd>${esc(fl.cambio.tipo)} ${fl.cambio.min} min (antes ${esc(fl.cambio.antes)})<br><small>${esc(textoOrigen(fl.cambio))}</small></dd>` : fl.novedad === "NUEVO" ? `<dt>Novedad</dt><dd>Vuelo nuevo<br><small>${esc(textoOrigen(fl.origenNov || { fuente: fl.fuente }))}</small></dd>` : fl.cancelado ? `<dt>Novedad</dt><dd class="tv-mal">Cancelado<br><small>${esc(textoOrigen(fl.cancelado))}</small></dd>` : ""}
       ${tr ? `<dt>Tránsito</dt><dd>${SC.hhmm(tr.min)} desde ${esc(tr.llega)} · llega ${SC.hhmm(tr.desde)}${tr.archivo ? `<br><small>Archivo: ${esc(tr.archivo)}</small>` : ""}<br>
         <span class="tv-cuad">${tr.extra ? `+${tr.extra * 15} min antes` : "sin cuadritos agregados"}
-        ${soloHistorial() ? "" : `<button class="btn claro" data-cuad="-1" ${tr.extra ? "" : "disabled"} title="Quitar un cuadrito de 15 min">−</button><button class="btn prim" data-cuad="1" title="Agregar un cuadrito de 15 min antes, en todas las posiciones">+ cuadrito</button>`}</span></dd>` : ""}
+        ${soloLectura() || opts.oper ? "" : `<button class="btn claro" data-cuad="-1" ${tr.extra ? "" : "disabled"} title="Quitar un cuadrito de 15 min">−</button><button class="btn prim" data-cuad="1" title="Agregar un cuadrito de 15 min antes, en todas las posiciones">+ cuadrito</button>`}</span></dd>` : ""}
     </dl>`;
   document.body.appendChild(t);
   const w = t.offsetWidth, h = t.offsetHeight;
@@ -240,9 +242,23 @@ function quitarPieza(d, r, fid, k) {
   APP.sel = null;
 }
 
+// Validación del vuelo en la operación (sin OJT), para la tarjeta abierta desde la capa Operación.
+function htmlValidacionOper(fl, I) {
+  if (fl.cancelado) return `<dt>En la operación</dt><dd>Vuelo cancelado</dd>`;
+  const need = fl.need || [], op = I.conteo[fl.id] || [], menos = tramos(s => (op[s] || 0) < (need[s] || 0));
+  const req = Math.max(0, ...need), cob = need.reduce((m, n, s) => (n ? Math.min(m, Math.min(op[s] || 0, n)) : m), req);
+  return `<dt>En la operación</dt><dd class="${menos.length ? "tv-mal" : "tv-ok"}">${menos.length ? `Faltan posiciones de ${menos.map(([a, b]) => rangoTxt(a, b)).join(", ")}` : "OK, cubierto"}${req ? ` <small class="num">(${cob} de ${req} en el momento más corto)</small>` : ""}</dd>`;
+}
+
 /* arrastre de piezas y selección de celdas */
 function iniciarPuntero(e, d) {
-  if (e.button !== 0 || soloLectura()) return;
+  if (e.button !== 0) return;
+  if (soloLectura()) {                     // congelada o historial: el clic en un vuelo solo abre su ficha (sin arrastrar ni seleccionar)
+    const el = e.target.closest(".pieza, .c.b"); if (!el) return;
+    const fila = el.classList.contains("pieza") ? null : +el.closest(".fila").dataset.r;
+    tarjetaVuelo(d, el.dataset.fid, +el.dataset.k, fila, e.clientX, e.clientY);
+    return;
+  }
   const pieza = e.target.closest(".pieza");
   const celdaB = e.target.closest(".c.b");
   const celda = e.target.closest(".c");
