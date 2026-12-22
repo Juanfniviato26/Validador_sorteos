@@ -65,7 +65,7 @@ with sync_playwright() as p:
     P=pg.evaluate("()=>{const X=__acciones.opProgPersonas();return X.filas.map(f=>[f.nombre,Object.fromEntries(Object.entries(f.celdas).map(([k,c])=>[k,c.tipo+(c.rev?'!':'')]))])}"); print(P)
     assert P[0][1]['2026-11-05']=='ausencia' and P[0][1]['2026-11-06']=='turno!' and P[1][1]['2026-11-05']=='ausencia' and len(P)==2
     pg.click('[data-dia="PROG"]'); pg.wait_for_timeout(500); pg.click('[data-capa="oper"][data-capat="prog"]'); pg.wait_for_timeout(500)
-    assert pg.locator('#gridP table.prog td.novedad').count()==2 and pg.locator('#gridP .op-rev').count()>=1   # mismo diseño de la programación
+    assert pg.locator('#audTabla td.aud-aus').count()==2 and pg.locator('#audTabla .op-rev').count()>=1   # auditoría de la copia (capítulo 41)
     # archivo cambiado: se vuelve a leer
     pg.evaluate("()=>{window.__mod=2000}")
     assert pg.evaluate("async()=>await __acciones.leerCopia('sorteo',false,true)") is True
