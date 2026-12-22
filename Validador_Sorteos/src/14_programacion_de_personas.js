@@ -13,8 +13,13 @@
 const TIPOS_P = ["AGENTE DE VUELO", "CARGA", "PERCNOTA", "TERNA", "SUPERVISOR"];
 const TIPOS_TODOS = ["TODO", ...TIPOS_P, "NO OPERATIVO", "PART TIME"];
 const ESPECIALES = ["TODO", "PART TIME", "NO OPERATIVO"];
-const PROG_DEF = { ptMax: 6, descansoMin: 12, largosMax: 4, largoHoras: 12, topeSemana: 42, ausencias: ["N/A", "AUS", "INC", "VACACIONES", "VAC", "SANCION", "SANCIÓN", "LICENCIA", "CALAMIDAD", "PERMISO", "SUSPENSION", "SUSPENSIÓN"] };
-const progCfg = () => Object.assign({}, PROG_DEF, APP.reglas.progCfg || {});
+const PROG_DEF = { ptMax: 6, descansoMin: 12, descansoD: 24, largosMax: 4, largoHoras: 12, topeSemana: 42, supDias: 6, ausencias: ["N/A", "AUS", "INC", "VACACIONES", "VAC", "SANCION", "SANCIÓN", "LICENCIA", "CALAMIDAD", "PERMISO", "SUSPENSION", "SUSPENSIÓN"] };
+// Base que se está auditando (capítulo 41): mientras se calcula su auditoría, los límites y las palabras salen de ella.
+let AUD_CALC = null;
+const baseLimites = () => AUD_CALC || (APP.rec ? SC.up(APP.rec.base) : "");
+// Límites propios de una base (Auditoría → ficha de la base): tope semanal, descansos, turnos de 12 h seguidos, días de supervisores.
+const limitesBase = (B = baseLimites()) => ((APP.reglas.aud || {})[B] || {}).limites || {};
+const progCfg = () => Object.assign({}, PROG_DEF, APP.reglas.progCfg || {}, limitesBase());
 // Colores para marcar a las personas en la programación (fondo del nombre). El color es de la persona: se ve en
 // todos los meses, en Cobertura, en Restricciones y en el Excel.
 const COLORES_P = [["", "Sin color"], ["#F8C9C4", "Rojo"], ["#FBD9B5", "Naranja"], ["#FCEBA4", "Amarillo"], ["#CDEBC9", "Verde"],
@@ -39,7 +44,7 @@ function elegirColorP(pid, x, y) {
 // Palabras que se escriben en la programación, por base o grupo (Ficha de la base → Palabras de la programación):
 // novedad = la persona no está disponible ese día (vacaciones, incapacidad…); curso = capacitación con horario.
 const CURSO_DEF = ["CURSO", "CAP", "CAPACITACION", "CAPACITACIÓN"];
-function palabrasProg(U = unidad()) {
+function palabrasProg(U = AUD_CALC || unidad()) {
   const g = (APP.reglas.palabrasProg || {})[U] || (APP.reglas.palabrasProg || {})[String(U).split("#")[0]] || {};
   return { novedad: g.novedad || progCfg().ausencias, curso: g.curso || CURSO_DEF };
 }

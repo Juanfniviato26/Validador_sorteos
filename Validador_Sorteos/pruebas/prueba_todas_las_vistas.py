@@ -30,7 +30,7 @@ with sync_playwright() as p:
     print('leer', pg.evaluate(js))
     r=pg.evaluate("""async()=>{
       const out=[]; const A=__APP;
-      const dias=['RES','REG','MAN','PROG','NOV','ITI','TRA',...Array.from({length:30},(_,i)=>String(i+1).padStart(2,'0'))];
+      const dias=['AUD','RES','REG','MAN','PROG','NOV','ITI','TRA',...Array.from({length:30},(_,i)=>String(i+1).padStart(2,'0'))];
       const intento=(etq)=>{ try{ document.querySelector('[data-dia="'+A.dia+'"]'); __acciones.render(); }catch(e){ out.push(etq+' :: '+e.message+' :: '+String(e.stack).split('\\n').slice(1,4).join(' | ')); } };
       for(const d of dias){ A.dia=d;
         for(const c of [undefined,'oper','comp']){ A.capa=c;
