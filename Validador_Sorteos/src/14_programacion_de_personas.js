@@ -97,7 +97,10 @@ function ubicableAuto(p) {
   if (!t.includes("TODO") && reales.length && reales.every(x => x === "SUPERVISOR")) return false;
   return true;
 }
-const activas = () => personas().filter(p => !p.baja);
+// Personas que salen en la programación del mes abierto. prog.fuera: las que se quitaron de este mes con
+// "Borrar programación del mes" pero siguen en la base porque tienen turnos en otros meses.
+const fueraMes = id => !!(APP.rec && APP.rec.prog && (APP.rec.prog.fuera || []).includes(id));
+const activas = () => personas().filter(p => !p.baja && !fueraMes(p.id));
 // Régimen de descansos: quien es solo del grupo PERCNOTA trabaja en tripleta 2 días, 2 noches, 2 libres (4x2);
 // todos los demás van con 6x1 (el descanso se puede correr hasta el día 8) y 24 h libres después del último turno.
 const esPercP = p => { const r = tiposDe(p).filter(x => TIPOS_P.includes(x)); return !tiposDe(p).includes("TODO") && r.length === 1 && r[0] === "PERCNOTA"; };
@@ -540,7 +543,7 @@ function renderProg(main) {
   main.innerHTML = `${avisoHist()}
   <div class="cab-dia"><h2>Programación de ${esc(nombreMes(APP.rec.mes))}</h2>
     <span class="sub">${esc(nombreUnidad(APP.rec.clave))} · ${ps.length} personas · ${totPend ? `<b class="malo">${totPend} turnos sin persona</b>` : "todos los turnos tienen persona"}${rojos ? ` · <b class="malo">${rojos} celdas con error</b>` : ""}${amarillos ? ` · ${amarillos} avisos` : ""}${Object.keys(fil).length ? ` · <b class="filtro-on">Filtro en ${Object.keys(fil).length} día(s): ${psV.length} de ${ps.length} personas</b> <a href="#" id="bSinFiltros">Quitar filtros</a>` : ""}</span>
-    <span class="acciones"><button class="btn claro" id="bAddPersona">Agregar persona</button><button class="btn claro" id="bPersonal" title="Un solo Excel con el personal de todas las bases (columna BASE)">Personal de todas las bases</button><button class="btn claro" id="bImpProg">Importar programación (Excel)</button><button class="btn claro" id="bExpProg">Exportar programación</button><button class="btn claro" id="bDescAuto" title="Pone los D del mes con el ciclo de cada grupo (Restricciones → Descansos automáticos)">Poner descansos</button><button class="btn claro" id="bDescQuitar" title="Quita los D que puso la herramienta; los escritos a mano quedan">Quitar descansos automáticos</button></span></div>
+    <span class="acciones"><button class="btn claro" id="bAddPersona">Agregar persona</button><button class="btn claro" id="bPersonal" title="Un solo Excel con el personal de todas las bases (columna BASE)">Personal de todas las bases</button><button class="btn claro" id="bImpProg">Importar programación (Excel)</button><button class="btn claro" id="bBorrarProg" ${soloLectura() ? "disabled" : ""} title="Deja vacía la programación de este mes: sin turnos y sin personas. No toca el sorteo ni los otros meses.">Borrar programación del mes</button><button class="btn claro" id="bExpProg">Exportar programación</button><button class="btn claro" id="bDescAuto" title="Pone los D del mes con el ciclo de cada grupo (Restricciones → Descansos automáticos)">Poner descansos</button><button class="btn claro" id="bDescQuitar" title="Quita los D que puso la herramienta; los escritos a mano quedan">Quitar descansos automáticos</button></span></div>
   ${htmlBarraOper("prog")}
   <div class="tabs-p"><button data-pvista="plantilla" class="act">Programación</button><button data-pvista="cobertura">Cobertura${V.casos.length ? ` <i class="tab-n" title="Casos de descanso insuficiente">${V.casos.length}</i>` : ""}</button><button data-pvista="restricciones">Restricciones${restriccionesTodas().length ? ` <i class="tab-n gris">${restriccionesTodas().length}</i>` : ""}</button></div>
   <div class="cfg-p">Descanso mínimo entre turnos <input type="number" id="cfgDesc" min="0" max="24" step="0.5" value="${progCfg().descansoMin}"> h
@@ -648,6 +651,7 @@ function bindProg(V) {
   $("#bDescAuto").onclick = ponerDescansos;
   $("#bDescQuitar").onclick = quitarDescansosAuto;
   $("#bImpProg").onclick = () => $("#fProg").click();
+  $("#bBorrarProg").onclick = borrarProgMes;
   $("#bPersonal").onclick = menuPersonal;
   const cfgN = (k, el) => el.onchange = () => { const v = +el.value; if (!(v >= 0)) return; APP.reglas.progCfg = Object.assign({}, APP.reglas.progCfg || {}, { [k]: v }); guardarReglas(); render(); };
   cfgN("descansoMin", $("#cfgDesc")); cfgN("ptMax", $("#cfgPT")); cfgN("largosMax", $("#cfgLMax")); cfgN("largoHoras", $("#cfgLH")); cfgN("topeSemana", $("#cfgTope"));
@@ -927,6 +931,7 @@ async function importarProgExcel(file) {
     if (rep) repetidas.push(`${datos.nombre} y ${rep.nombre}`);
     if (!p) { p = { id: uid(), tipos: ["TODO"], cursos: [] }; lista.push(p); nuevas++; } else actualizadas++;
     Object.assign(p, datos); delete p.baja;
+    if (progRec().fuera) progRec().fuera = progRec().fuera.filter(x => x !== p.id);   // vuelve a este mes
     if (conEtq) { p.tipos = grupoATipos(datos.grupo); p.cursos = habilitacionesACursos(v("hab")); }
     importadas.push(p);
     for (const iso of usar) {
@@ -952,6 +957,41 @@ async function importarProgExcel(file) {
   guardarReglas(); guardar(); render();
   toast(`${nuevas} personas nuevas y ${actualizadas} actualizadas; ${celdasN} celdas cargadas, ${ligadas} ligadas a turnos del sorteo.`);
   if (repetidas.length) dialogo("Cédula o código repetido en el archivo", `<p>Estas personas tienen la misma cédula o el mismo código en tu archivo. Se cargaron por separado, por su nombre; corrige el dato en la persona:</p><ul>${repetidas.map(x => `<li>${esc(x)}</li>`).join("")}</ul>`, [{ t: "Entendido", prim: true }]);
+}
+
+// Borra la programación del mes abierto: celdas (turnos, D, novedades) y personas. Para cuando se importó el archivo
+// equivocado. Solo afecta este mes: quien no tiene turnos en otros meses de la base se borra del personal; quien sí
+// los tiene se queda en la base (para esos meses) y sale de este mes (prog.fuera). Antes: confirmación y respaldo en
+// Excel con el formato de Importar programación; se puede deshacer (programación y personal).
+async function borrarProgMes() {
+  if (soloLectura()) return;
+  const U = unidad(), ps = activas(), mes = nombreMes(APP.rec.mes);
+  const n = Object.values(progRec().celdas || {}).reduce((k, c) => k + Object.values(c || {}).filter(Boolean).length, 0);
+  if (!ps.length && !n) { toast("La programación de este mes ya está vacía."); return; }
+  const otros = (await DB.lista()).filter(r => r.clave !== APP.rec.clave && unidad(r) === U);
+  const usadas = new Set();
+  otros.forEach(r => Object.entries((r.prog || {}).celdas || {}).forEach(([pid, c]) => { if (Object.values(c || {}).some(Boolean)) usadas.add(pid); }));
+  const quitar = ps.filter(p => !usadas.has(p.id)), quedan = ps.filter(p => usadas.has(p.id));
+  const html = `<p>Se borra la programación de <b>${esc(mes)}</b> de ${esc(nombreUnidad(U))}: <b>${n} celdas</b> (turnos, D y novedades) y las <b>${ps.length} personas</b> de este mes.</p>
+    <ul>${quitar.length ? `<li><b>${quitar.length}</b> ${quitar.length === 1 ? "persona solo estaba" : "personas solo estaban"} en este mes: se ${quitar.length === 1 ? "borra" : "borran"} del personal de la base.</li>` : ""}
+    ${quedan.length ? `<li><b>${quedan.length}</b> ${quedan.length === 1 ? "persona tiene" : "personas tienen"} turnos en otros meses: se ${quedan.length === 1 ? "queda" : "quedan"} para esos meses, pero ya no ${quedan.length === 1 ? "sale" : "salen"} en este. Si la importas otra vez, vuelve.</li>` : ""}</ul>
+    <p>No se toca el sorteo, los vuelos, la copia de la operación, las otras bases ni los otros meses.</p>
+    <p class="nota">Antes se guarda un respaldo en Excel con el formato de Importar programación, por si quieres volver a cargarlo. También se puede deshacer.</p>`;
+  if (await dialogo("Borrar programación del mes", html, [{ t: "Cancelar" }, { t: "Borrar", prim: true }]) !== 1) return;
+  try {
+    const sello = new Date().toISOString().slice(0, 16).replace(/[-:T]/g, "");
+    await entregar(await libroProg(), `RESPALDO_${sello}_PROGRAMACION_${U.replace("#", "_")}_${APP.rec.mes}.xlsx`, `${APP.rec.base}/RESPALDOS`, TIPO_XLSX, true);
+  } catch (e) {
+    console.error(e);
+    if (await dialogo("No se pudo guardar el respaldo", `<p>${esc(e.message)}</p><p>¿Borrar de todas formas? Se puede deshacer mientras ShiftLink siga abierto.</p>`, [{ t: "Cancelar" }, { t: "Borrar igual", prim: true }]) !== 1) return;
+  }
+  APP.undo.push({ prog: clon(APP.rec.prog), reglas: clon(APP.reglas) }); if (APP.undo.length > 60) APP.undo.shift();
+  const fuera = quitar.map(p => p.id), lista = personas();
+  for (let i = lista.length - 1; i >= 0; i--) if (fuera.includes(lista[i].id)) lista.splice(i, 1);
+  APP.rec.prog = { celdas: {}, fuera: quedan.map(p => p.id) };
+  APP.progOrden = null; APP.sel = null;
+  guardarReglas(); guardar(); render();
+  toast(`Programación de ${mes} borrada: ${n} celdas y ${ps.length} personas. Respaldo guardado; también puedes deshacer.`, 8000);
 }
 
 /* ---------- listado maestro: el personal de todas las bases en un Excel (columna BASE) ---------- */
