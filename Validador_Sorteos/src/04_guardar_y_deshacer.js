@@ -126,7 +126,7 @@ function ampliarHorario(d, f, fid, k) {
 function deshacer() {
   const u = APP.undo.pop();
   if (!u) return;
-  if (u.prog) { APP.rec.prog = u.prog; APP.dia = "PROG"; guardar(); render(); return; }
+  if (u.prog) { APP.rec.prog = u.prog; if (u.reglas) { APP.reglas = u.reglas; guardarReglas(); } APP.dia = "PROG"; guardar(); render(); return; }   // reglas: Borrar programación del mes también devuelve el personal
   if (u.reglas) { APP.reglas = u.reglas; APP.dia = "PROG"; guardarReglas(); render(); return; }
   if (u.todo) { APP.rec.charters = u.todo.charters; APP.rec.dias = u.todo.dias; if (u.novedades) APP.rec.novedades = u.novedades; if (u.transitos) APP.rec.transitos = u.transitos; if (u.ajustes) APP.rec.ajustes = u.ajustes; prepararRegistro(APP.rec); APP.dia = u.todo.dia; cacheVal = {}; guardar(); render(); return; }
   APP.rec.dias[u.d] = u.dia;

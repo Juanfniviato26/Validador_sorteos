@@ -121,7 +121,7 @@ const turnoSinPersona = (d, f, quien = undefined) => hayNombresProg() && SC.up(f
 // Turno que se quitó a propósito en la programación ("Borrar solo en programación"): sigue en el sorteo, sin persona, en gris oscuro
 const turnoQuitado = (d, f, quien = undefined) => hayNombresProg() && SC.up(f.marca) !== "ANTERIOR" && !!tiempos(f.horario || "")
   && esQuitado(d, f.id) && !(quien === undefined ? personaDeFila(d, f.id) : quien);
-const hayNombresProg = () => !!(APP.rec && APP.rec.prog && personas().some(p => !p.baja));
+const hayNombresProg = () => !!(APP.rec && APP.rec.prog && activas().length > 0);
 function htmlTablero(d, v, dia) {
   const cw = ANCHO_CUADRITO;
   // eje de horas

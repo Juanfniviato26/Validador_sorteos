@@ -70,7 +70,7 @@ function renderRestricciones(main) {
   if (!APP.rec.prog) APP.rec.prog = { celdas: {} };
   const V = validarProg(), lista = restriccionesTodas();
   const q = SC.up(APP.restBusca || "");
-  const ps = personas().filter(p => !p.baja && (!q || SC.up(p.nombre).includes(q)));
+  const ps = activas().filter(p => (!q || SC.up(p.nombre).includes(q)));
   const incumple = V.ps.reduce((n, p) => n + V.cols.filter(iso => (V.celdas[`${p.id}|${iso}`].al || []).some(a => /^Restricción/.test(a[1]))).length, 0);
   const filas = ps.map(p => {
     const rs = lista.filter(r => r.pid === p.id);
