@@ -4960,7 +4960,15 @@ function ubicableAuto(p) {
 // Personas que salen en la programación del mes abierto. prog.fuera: las que se quitaron de este mes con
 // "Borrar programación del mes" pero siguen en la base porque tienen turnos en otros meses.
 const fueraMes = id => !!(APP.rec && APP.rec.prog && (APP.rec.prog.fuera || []).includes(id));
-const activas = () => personas().filter(p => !p.baja && !fueraMes(p.id));
+// Orden: el de cada mes (prog.orden, el orden del último archivo cargado en ese mes); quien no está ahí va
+// después, en el orden de la lista de la base. Un mes sin orden propio usa el de la lista de la base.
+function activas() {
+  const l = personas().filter(p => !p.baja && !fueraMes(p.id));
+  const o = APP.rec && APP.rec.prog && APP.rec.prog.orden;
+  if (!o || !o.length) return l;
+  const pos = new Map(o.map((id, i) => [id, i]));
+  return l.map((p, i) => [p, pos.has(p.id) ? pos.get(p.id) : 1e6 + i]).sort((a, b) => a[1] - b[1]).map(x => x[0]);
+}
 // Régimen de descansos: quien es solo del grupo PERCNOTA trabaja en tripleta 2 días, 2 noches, 2 libres (4x2);
 // todos los demás van con 6x1 (el descanso se puede correr hasta el día 8) y 24 h libres después del último turno.
 const esPercP = p => { const r = tiposDe(p).filter(x => TIPOS_P.includes(x)); return !tiposDe(p).includes("TODO") && r.length === 1 && r[0] === "PERCNOTA"; };
@@ -5814,6 +5822,7 @@ async function importarProgExcel(file) {
       ponerCelda(p.id, iso, Object.assign({ fila: m.f.id }, extra ? { nota: `En el archivo: ${c.t}` } : {}));
     }
   }
+  progRec().orden = [...new Set(importadas.map(p => p.id))];   // el mes queda en el orden del archivo
   guardarReglas(); guardar(); render();
   toast(`${nuevas} personas nuevas y ${actualizadas} actualizadas; ${celdasN} celdas cargadas, ${ligadas} ligadas a turnos del sorteo.`);
   if (repetidas.length) dialogo("Cédula o código repetido en el archivo", `<p>Estas personas tienen la misma cédula o el mismo código en tu archivo. Se cargaron por separado, por su nombre; corrige el dato en la persona:</p><ul>${repetidas.map(x => `<li>${esc(x)}</li>`).join("")}</ul>`, [{ t: "Entendido", prim: true }]);
@@ -5953,9 +5962,9 @@ async function importarPersonal(file) {
     <p class="nota">Quien cambia de base sale de la anterior (queda de baja allá, con nota del traslado) y conserva su historial de programación en los meses ya hechos.</p>`;
   if (await dialogo("Cargar personal de todas las bases", html, [{ t: "Cancelar" }, { t: "Cargar", prim: true }]) !== 1) return;
   const conEtq = $("#perEtq").checked, conBaja = $("#perBaja").checked;
-  APP.undo.push({ reglas: clon(APP.reglas) });
+  APP.undo.push(APP.rec ? { prog: clon(progRec()), reglas: clon(APP.reglas) } : { reglas: clon(APP.reglas) });
   let nuevas = 0, act = 0, tras = 0, bajas = 0;
-  const quedan = new Set();
+  const quedan = new Set(), U = APP.rec ? unidad() : "", ordenMes = [];
   for (const { d, p: p0, de } of plan) {
     let p = p0;
     if (de) {                                            // traslado: queda una copia de baja en la base anterior
@@ -5968,8 +5977,11 @@ async function importarPersonal(file) {
     if (conEtq) { if (d.grupo) p.tipos = grupoATipos(d.grupo); if (d.cursos) p.cursos = habilitacionesACursos(d.cursos); }
     delete p.baja; delete p.trasladado;
     quedan.add(p);
+    if (d.base === U) ordenMes.push(p.id);
   }
   if (conBaja) for (const b of bases) for (const p of personas(b)) if (!p.baja && !quedan.has(p)) { p.baja = new Date().toISOString(); bajas++; }
+  // el mes abierto queda en el orden del archivo (solo ese mes; los otros meses conservan el suyo)
+  if (ordenMes.length) { progRec().orden = [...new Set(ordenMes)]; APP.progOrden = null; guardar(); }
   guardarReglas(); render();
   toast(`Personal cargado: ${nuevas} nuevas, ${act} actualizadas${tras ? `, ${tras} trasladadas` : ""}${bajas ? `, ${bajas} de baja` : ""}.`);
 }
