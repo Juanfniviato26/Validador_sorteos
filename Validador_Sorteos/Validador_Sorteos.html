@@ -1339,6 +1339,25 @@ const SC = (() => {
   const cubreFijo = (fj, proyecto) => /^\s*(\*|TODAS?)\s*$/i.test(String(fj.cubre || "")) || String(fj.cubre || "").split(/[,;]+/).map(x => norm(x).toUpperCase().replace(/[\s.\-]/g, ""))
     .filter(Boolean).some(x => up(proyecto).replace(/[\s.\-]/g, "").startsWith(x));
 
+  // Percnota de una aerolínea: hora (minutos) en que sale su avión, el primero de su aerolínea dentro del turno. Desde ahí
+  // la persona queda libre y puede tomar vuelos de cualquier aerolínea. null si en ese turno no sale ningún avión suyo, o si no es percnota.
+  function salidaPercnota(fj, h, vuelos) {
+    if (!fj || fj.tipo !== "PERC" || !h || !h.valido) return null;
+    let m = null;
+    for (const v of vuelos) {
+      if (v.cancelado || v.excluido || v.etd === null || v.etd === undefined || !cubreFijo(fj, v.proyecto)) continue;
+      if (enTurno(h, Math.min(NF - 1, Math.max(0, Math.ceil(v.etd / 15) - 1))) && (m === null || v.etd < m)) m = v.etd;
+    }
+    return m;
+  }
+  // ¿El puesto fijo puede llevar esta posición? Las de su aerolínea siempre; la percnota, además, las de cualquier otra
+  // que empiecen después de que sale su avión.
+  function puedeFijo(fj, fl, pieza, h, vuelos) {
+    if (cubreFijo(fj, fl.proyecto)) return true;
+    const m = salidaPercnota(fj, h, vuelos);
+    return m !== null && !!pieza && pieza.ini * 15 >= m;
+  }
+
   /* ---------------- validación de un día ---------------- */
   // vuelos: lista del manning del día. dia: { filas: [{id, marca, estado, horario, asig:[{fid,k}], texto:{s:txt}}] }
   function validarDia(vuelos, dia, cfg = CONFIG_DEFECTO) {
@@ -1368,8 +1387,8 @@ const SC = (() => {
       let huerfanas = 0, enFijo = 0;
       for (const a of (fila.asig || [])) {
         const fl = porId[a.fid];
-        if (fj && fl && !cubreFijo(fj, fl.proyecto)) { enFijo++; continue; }
         const p = (pz[a.fid] || []).find(x => x.k === a.k);
+        if (fj && fl && !puedeFijo(fj, fl, p, h, vuelos)) { enFijo++; continue; }
         if (!fl || !p) { huerfanas++; continue; }
         for (const s of p.slots) { celdas[s].codigos.push(fl.codigo); celdas[s].fids.push(fl.id); }
       }
@@ -1501,8 +1520,8 @@ const SC = (() => {
     // piezas sin asignar
     const usadas = new Set();
     // una pieza puesta sobre un puesto fijo cuenta como usada solo si ese puesto puede llevar ese proyecto (ej. COPA sobre la percnota)
-    dia.filas.forEach(f => (f.asig || []).forEach(a => {
-      if (f.fijo && !(porId[a.fid] && cubreFijo(f.fijo, porId[a.fid].proyecto))) return;
+    dia.filas.forEach((f, i) => (f.asig || []).forEach(a => {
+      if (f.fijo && !(porId[a.fid] && puedeFijo(f.fijo, porId[a.fid], (pz[a.fid] || []).find(x => x.k === a.k), filas[i].horario, vuelos))) return;
       usadas.add(`${a.fid}|${a.k}`);
     }));
     const pendientes = [];
@@ -1545,7 +1564,7 @@ const SC = (() => {
 
   return { NF, norm, up, hhmm, aMinutos, aFecha, valorCelda, CONFIG_DEFECTO, numeroDe, numerosCelda, codigoVuelo,
            REGLAS_DEFECTO, leerTramos, explicarTramos, needDesdeTramos, migrarTramos, tramosDesdeNeed, primeraFranja, tipoDestino, buscarRegla, aplicarReglas,
-           leerManning, recodificar, convertirTextoEnPiezas, piezas, needDePiezas, leerHorario, enTurno, cubreFijo, validarDia, turnosQueCruzan, compararDias };
+           leerManning, recodificar, convertirTextoEnPiezas, piezas, needDePiezas, leerHorario, enTurno, cubreFijo, salidaPercnota, puedeFijo, validarDia, turnosQueCruzan, compararDias };
 })();
 if (typeof module !== "undefined") module.exports = SC;
 </script>
@@ -3200,8 +3219,9 @@ function armarDia(d, fuente) {
         .sort((a, b) => Math.abs((a.etd ?? 0) - (y.etd ?? 0)) - Math.abs((b.etd ?? 0) - (y.etd ?? 0)));
       const fl = cand.find(v => v.codigo === y.codigo) || cand[0];
       if (!fl) continue;                                   // vuelo retirado: se informa abajo
-      if (f.fijo && !SC.cubreFijo(f.fijo, fl.proyecto)) { if (!exacta) inf.noCaben.push({ codigo: fl.codigo, motivo: `${f.fijo.etiqueta} no lleva ${fl.proyecto}` }); continue; }
-      const libres = SC.piezas(fl).filter(p => !usadas.has(`${fl.id}|${p.k}`) && (!exacta || p.k === y.k)).sort((a, b) => (b.k === y.k) - (a.k === y.k));
+      const llevaP = p => !f.fijo || SC.puedeFijo(f.fijo, fl, p, h, vs);    // la percnota, de otras aerolíneas solo cuando salió su avión
+      if (!SC.piezas(fl).some(llevaP)) { if (!exacta) inf.noCaben.push({ codigo: fl.codigo, motivo: `${f.fijo.etiqueta} no lleva ${fl.proyecto}` }); continue; }
+      const libres = SC.piezas(fl).filter(p => !usadas.has(`${fl.id}|${p.k}`) && (!exacta || p.k === y.k) && llevaP(p)).sort((a, b) => (b.k === y.k) - (a.k === y.k));
       if (!libres.length) continue;                        // el esquema pide menos personas: la posición sobra
       const p = libres.find(p => (f.horAuto ? cabeAuto(f, sf, p) : h.valido && p.slots.every(s => SC.enTurno(h, s))));
       if (!p) { if (!exacta) inf.noCaben.push({ codigo: fl.codigo, motivo: `ya no cabe en el turno ${f.horario || "sin horario"}` }); continue; }
@@ -3636,7 +3656,7 @@ function arrastrar(e, d, fid, k, origen) {
     if (destino.r === origen) return;
     const dia = diaDe(d);
     const fjD = dia.filas[destino.r].fijo;
-    if (fjD && !SC.cubreFijo(fjD, fl.proyecto)) { toast(`La fila ${destino.r + 1} es ${fjD.etiqueta}: ${fjD.cubre === "-" ? "no recibe vuelos" : "solo lleva posiciones de " + (fjD.cubre || "ningún proyecto")}. Cámbialo en Ficha de la base → Puestos fijos.`); return; }
+    if (fjD && !SC.puedeFijo(fjD, fl, SC.piezas(fl).find(x => x.k === k), SC.leerHorario(dia.filas[destino.r].horario, SC.up(dia.filas[destino.r].marca) === "ANTERIOR", cfg()), vuelosDia(d))) { toast(`La fila ${destino.r + 1} ${porQueNoFijo(fjD, dia.filas[destino.r], d)}. Cámbialo en Ficha de la base → Puestos fijos.`); return; }
     if (dia.filas[destino.r].asig.some(a => a.fid === fid)) { toast(`La fila ${destino.r + 1} ya tiene una posición del ${fl.codigo}.`); return; }
     let ampliado = null;
     cambio(d, dd => {
@@ -3673,6 +3693,14 @@ function seleccionarRango(e, d, r, s0) {
   document.addEventListener("pointermove", mover);
   document.addEventListener("pointerup", soltar);
 }
+// Por qué un puesto fijo no recibe un vuelo ("es PER CM: solo lleva vuelos de COPA hasta que sale su avión, a las 07:00…").
+function porQueNoFijo(fj, fila, d) {
+  if (fj.cubre === "-") return `es ${fj.etiqueta}: no recibe vuelos`;
+  const base = `es ${fj.etiqueta}: solo lleva posiciones de ${fj.cubre || "ningún proyecto"}`;
+  if (fj.tipo !== "PERC") return base;
+  const m = SC.salidaPercnota(fj, SC.leerHorario(fila.horario, SC.up(fila.marca) === "ANTERIOR", cfg()), vuelosDia(d));
+  return m === null ? `${base}; en este turno no sale ningún avión suyo` : `${base} hasta que sale su avión, a las ${SC.hhmm(m)}; desde ahí recibe vuelos de cualquier aerolínea`;
+}
 // Si lo escrito es el código de un vuelo del día, se ubica la pieza en sus franjas (por su ETD), no donde se seleccionó.
 function ubicarEscrito(d, r, t) {
   const nums = SC.numerosCelda(t);
@@ -3680,7 +3708,7 @@ function ubicarEscrito(d, r, t) {
   const vs = vuelosDia(d).filter(v => v.num === nums[0]);
   if (!vs.length) return false;
   const dia = diaDe(d), fila = dia.filas[r];
-  if (fila.fijo && !SC.cubreFijo(fila.fijo, vs[0].proyecto)) { toast(`La fila ${r + 1} es ${fila.fijo.etiqueta}: ${fila.fijo.cubre === "-" ? "no recibe vuelos" : "solo lleva posiciones de " + (fila.fijo.cubre || "ningún proyecto")}.`); return true; }
+  if (fila.fijo && !vs.some(fl => SC.piezas(fl).some(p => SC.puedeFijo(fila.fijo, fl, p, SC.leerHorario(fila.horario, SC.up(fila.marca) === "ANTERIOR", cfg()), vuelosDia(d))))) { toast(`La fila ${r + 1} ${porQueNoFijo(fila.fijo, fila, d)}.`); return true; }
   const v = val(d);
   for (const fl of vs) {
     if (fila.asig.some(x => x.fid === fl.id)) continue;
@@ -4107,7 +4135,7 @@ function renderReglas(main) {
     <div class="desliza" style="max-height:none"><table class="t-fijos"><thead><tr><th>Tipo</th><th>Texto en el sorteo</th><th>Aerolínea</th><th>Entrada</th><th>Salida</th><th>Personas</th><th>Días de la semana</th><th>Turno</th><th></th></tr></thead>
       <tbody id="tFijos">${filasF || `<tr><td colspan="9" style="color:var(--suave);padding:10px">Sin puestos fijos. Agrega las percnotas y la carga de ${esc(nU)}; quedan para todos los meses.</td></tr>`}</tbody></table></div>
     <div style="padding:8px 12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button class="btn claro" id="bAddPerc">Agregar percnota</button><button class="btn claro" id="bAddCarga">Agregar carga</button><button class="btn claro" id="bAddTerna">Agregar terna</button><button class="btn claro" id="bAddOtro" title="Un puesto fijo con el nombre que quieras; los vuelos se le ponen a mano">Agregar otro puesto fijo</button>
-      <span class="sub" style="color:var(--suave)">${lf.length ? `Este mes: ${totPers} turnos fijos, ${totHoras.toFixed(1)} h. ` : ""}Estos puestos aparecen solos todos los días que marques, con su horario. Cada puesto (percnota, carga o terna) recibe vuelos de la aerolínea que le escojas, o de todas. En un día puntual del sorteo les puedes cambiar el horario o quitarlas.</span></div></div>
+      <span class="sub" style="color:var(--suave)">${lf.length ? `Este mes: ${totPers} turnos fijos, ${totHoras.toFixed(1)} h. ` : ""}Estos puestos aparecen solos todos los días que marques, con su horario. Cada puesto (percnota, carga o terna) recibe vuelos de la aerolínea que le escojas, o de todas. <b>La percnota, cuando sale su avión, recibe vuelos de cualquier aerolínea en el resto del turno.</b> En un día puntual del sorteo les puedes cambiar el horario o quitarlas.</span></div></div>
   </section>
   <section class="ficha-sec" id="f-auto">
   ${htmlTurnosAuto(U)}
@@ -7802,7 +7830,9 @@ function llenarFijos(d, ps, tc = turnosCfg(), soloMedir = false) {
   for (const f of filas) {
     const fj = f.fijo, ant = SC.up(f.marca) === "ANTERIOR";
     const h = SC.leerHorario(f.horario, ant, cfg()); if (!h.valido) continue;
-    const delPuesto = p => libres.has(p.i) && porId[p.fid] && SC.cubreFijo(fj, porId[p.fid].proyecto);
+    // su aerolínea; y en la percnota, cualquier otra desde que sale su avión
+    const sale = SC.salidaPercnota(fj, h, Object.values(porId));
+    const delPuesto = p => libres.has(p.i) && porId[p.fid] && (SC.cubreFijo(fj, porId[p.fid].proyecto) || (sale !== null && p.ini * 15 >= sale));
     const puestas = yaEn(f), nuevas = [];
     if (fj.tipo !== "CARGA") {
       const cands = ps.filter(p => delPuesto(p) && v.piezas[p.fid].find(x => x.k === p.k).slots.every(sl => SC.enTurno(h, sl))).sort((a, b) => a.fin - b.fin || a.ini - b.ini);
@@ -7938,7 +7968,7 @@ async function ubicarVuelosAuto(dActual) {
     <li>Se aceptan hasta ${tc.equilibrio.grasaPersona} h sin vuelos para ahorrar una persona${tc.partido.activo ? "; los turnos partidos se usan cuando evitan pagar tiempo sin vuelos" : ""}.</li>
     ${tc.partido.activo ? `<li>Partidos: hasta ${tc.partido.cantidad} por día; tramos de ${tc.partido.minTramo} h o más, pausa de ${tc.partido.pausaMin} a ${tc.partido.pausaMax} h, máximo ${tc.partido.maxHoras} h trabajadas.</li>` : ""}
     ${tc.partime.activo ? `<li>Part time: hasta ${tc.partime.cantidad} por día, de ${tc.partime.min} a ${tc.partime.max} h.</li>` : ""}
-    <li>Primero llena las percnotas, las ternas y la carga; con los vuelos que sobren arma turnos nuevos. "Otro puesto" no recibe vuelos.</li>
+    <li>Primero llena las percnotas, las ternas y la carga (cuando sale el avión de la percnota, el resto de su turno toma vuelos de cualquier aerolínea); con los vuelos que sobren arma turnos nuevos. "Otro puesto" no recibe vuelos.</li>
     <li>Una persona hace un vuelo detrás de otro, nunca dos al mismo tiempo (solo se cruzan 15 min si el otro vuelo tiene 3 personas o más).</li>
     <li>Se cambia en Ficha de ${esc(nombreUnidad(APP.rec.clave))} → Ubicación automática.</li></ul>
     <label class="fila-f"><input type="radio" name="uvA" value="dia" checked> Solo este día (${+dActual})</label>
@@ -9842,10 +9872,10 @@ function filaParaReubicar(d, dia, fl, k, pz, menos) {
   let mejor = -1, clave = null;
   dia.filas.forEach((f, r) => {
     if (r === menos || SC.up(f.marca) === "ANTERIOR") return;
-    if (f.fijo && !SC.cubreFijo(f.fijo, fl.proyecto)) return;
     if ((f.asig || []).some(a => a.fid === fl.id)) return;
     const h = SC.leerHorario(f.horario, false, cfg());
     if (!h.valido || !slots.every(s => SC.enTurno(h, s))) return;
+    if (f.fijo && !SC.puedeFijo(f.fijo, fl, { ini: slots[0] }, h, vuelosDia(d))) return;
     const c = f.fijo ? { n: 0 } : cruceMaximo(f, fl.id, k, pz, slots);
     if (c.n > CRUCE_MAX) return;
     const kk = [c.n, f.fijo ? 1 : 0, r];

@@ -226,8 +226,9 @@ function armarDia(d, fuente) {
         .sort((a, b) => Math.abs((a.etd ?? 0) - (y.etd ?? 0)) - Math.abs((b.etd ?? 0) - (y.etd ?? 0)));
       const fl = cand.find(v => v.codigo === y.codigo) || cand[0];
       if (!fl) continue;                                   // vuelo retirado: se informa abajo
-      if (f.fijo && !SC.cubreFijo(f.fijo, fl.proyecto)) { if (!exacta) inf.noCaben.push({ codigo: fl.codigo, motivo: `${f.fijo.etiqueta} no lleva ${fl.proyecto}` }); continue; }
-      const libres = SC.piezas(fl).filter(p => !usadas.has(`${fl.id}|${p.k}`) && (!exacta || p.k === y.k)).sort((a, b) => (b.k === y.k) - (a.k === y.k));
+      const llevaP = p => !f.fijo || SC.puedeFijo(f.fijo, fl, p, h, vs);    // la percnota, de otras aerolíneas solo cuando salió su avión
+      if (!SC.piezas(fl).some(llevaP)) { if (!exacta) inf.noCaben.push({ codigo: fl.codigo, motivo: `${f.fijo.etiqueta} no lleva ${fl.proyecto}` }); continue; }
+      const libres = SC.piezas(fl).filter(p => !usadas.has(`${fl.id}|${p.k}`) && (!exacta || p.k === y.k) && llevaP(p)).sort((a, b) => (b.k === y.k) - (a.k === y.k));
       if (!libres.length) continue;                        // el esquema pide menos personas: la posición sobra
       const p = libres.find(p => (f.horAuto ? cabeAuto(f, sf, p) : h.valido && p.slots.every(s => SC.enTurno(h, s))));
       if (!p) { if (!exacta) inf.noCaben.push({ codigo: fl.codigo, motivo: `ya no cabe en el turno ${f.horario || "sin horario"}` }); continue; }

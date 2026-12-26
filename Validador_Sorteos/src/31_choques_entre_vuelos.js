@@ -44,10 +44,10 @@ function filaParaReubicar(d, dia, fl, k, pz, menos) {
   let mejor = -1, clave = null;
   dia.filas.forEach((f, r) => {
     if (r === menos || SC.up(f.marca) === "ANTERIOR") return;
-    if (f.fijo && !SC.cubreFijo(f.fijo, fl.proyecto)) return;
     if ((f.asig || []).some(a => a.fid === fl.id)) return;
     const h = SC.leerHorario(f.horario, false, cfg());
     if (!h.valido || !slots.every(s => SC.enTurno(h, s))) return;
+    if (f.fijo && !SC.puedeFijo(f.fijo, fl, { ini: slots[0] }, h, vuelosDia(d))) return;
     const c = f.fijo ? { n: 0 } : cruceMaximo(f, fl.id, k, pz, slots);
     if (c.n > CRUCE_MAX) return;
     const kk = [c.n, f.fijo ? 1 : 0, r];

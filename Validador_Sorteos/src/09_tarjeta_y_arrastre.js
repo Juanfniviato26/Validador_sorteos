@@ -346,7 +346,7 @@ function arrastrar(e, d, fid, k, origen) {
     if (destino.r === origen) return;
     const dia = diaDe(d);
     const fjD = dia.filas[destino.r].fijo;
-    if (fjD && !SC.cubreFijo(fjD, fl.proyecto)) { toast(`La fila ${destino.r + 1} es ${fjD.etiqueta}: ${fjD.cubre === "-" ? "no recibe vuelos" : "solo lleva posiciones de " + (fjD.cubre || "ningún proyecto")}. Cámbialo en Ficha de la base → Puestos fijos.`); return; }
+    if (fjD && !SC.puedeFijo(fjD, fl, SC.piezas(fl).find(x => x.k === k), SC.leerHorario(dia.filas[destino.r].horario, SC.up(dia.filas[destino.r].marca) === "ANTERIOR", cfg()), vuelosDia(d))) { toast(`La fila ${destino.r + 1} ${porQueNoFijo(fjD, dia.filas[destino.r], d)}. Cámbialo en Ficha de la base → Puestos fijos.`); return; }
     if (dia.filas[destino.r].asig.some(a => a.fid === fid)) { toast(`La fila ${destino.r + 1} ya tiene una posición del ${fl.codigo}.`); return; }
     let ampliado = null;
     cambio(d, dd => {
@@ -383,6 +383,14 @@ function seleccionarRango(e, d, r, s0) {
   document.addEventListener("pointermove", mover);
   document.addEventListener("pointerup", soltar);
 }
+// Por qué un puesto fijo no recibe un vuelo ("es PER CM: solo lleva vuelos de COPA hasta que sale su avión, a las 07:00…").
+function porQueNoFijo(fj, fila, d) {
+  if (fj.cubre === "-") return `es ${fj.etiqueta}: no recibe vuelos`;
+  const base = `es ${fj.etiqueta}: solo lleva posiciones de ${fj.cubre || "ningún proyecto"}`;
+  if (fj.tipo !== "PERC") return base;
+  const m = SC.salidaPercnota(fj, SC.leerHorario(fila.horario, SC.up(fila.marca) === "ANTERIOR", cfg()), vuelosDia(d));
+  return m === null ? `${base}; en este turno no sale ningún avión suyo` : `${base} hasta que sale su avión, a las ${SC.hhmm(m)}; desde ahí recibe vuelos de cualquier aerolínea`;
+}
 // Si lo escrito es el código de un vuelo del día, se ubica la pieza en sus franjas (por su ETD), no donde se seleccionó.
 function ubicarEscrito(d, r, t) {
   const nums = SC.numerosCelda(t);
@@ -390,7 +398,7 @@ function ubicarEscrito(d, r, t) {
   const vs = vuelosDia(d).filter(v => v.num === nums[0]);
   if (!vs.length) return false;
   const dia = diaDe(d), fila = dia.filas[r];
-  if (fila.fijo && !SC.cubreFijo(fila.fijo, vs[0].proyecto)) { toast(`La fila ${r + 1} es ${fila.fijo.etiqueta}: ${fila.fijo.cubre === "-" ? "no recibe vuelos" : "solo lleva posiciones de " + (fila.fijo.cubre || "ningún proyecto")}.`); return true; }
+  if (fila.fijo && !vs.some(fl => SC.piezas(fl).some(p => SC.puedeFijo(fila.fijo, fl, p, SC.leerHorario(fila.horario, SC.up(fila.marca) === "ANTERIOR", cfg()), vuelosDia(d))))) { toast(`La fila ${r + 1} ${porQueNoFijo(fila.fijo, fila, d)}.`); return true; }
   const v = val(d);
   for (const fl of vs) {
     if (fila.asig.some(x => x.fid === fl.id)) continue;
