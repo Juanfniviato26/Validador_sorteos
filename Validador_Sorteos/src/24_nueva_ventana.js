@@ -100,6 +100,7 @@ function iniciarVentanaHija() {
   APP.dia = window.__VENTANA_DIA || "PROG";
   pintarVentana();
   render();
+  cargarTransitos();                                       // para ver el tránsito en la ficha del vuelo
   // si la original se cierra o se recarga, esta ventana ya no tiene datos
   setInterval(() => {
     let viva = false;

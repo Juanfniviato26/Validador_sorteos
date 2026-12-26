@@ -133,7 +133,7 @@ function bindEspeciales(base, reaplicar) {
 // qué aerolíneas cuentan → cuántas personas pide cada vuelo → excepciones → puestos fijos → cómo ubica la
 // máquina → configuración general → colores del Excel.
 const SECCIONES_FICHA = [["f-aero", "Aerolíneas"], ["f-grp", "Grupos"], ["f-esq", "Esquemas"], ["f-esp", "Reglas especiales"], ["f-excl", "Exclusiones"],
-  ["f-fijos", "Puestos fijos"], ["f-auto", "Ubicación automática"], ["f-cfg", "Configuración general"], ["f-pal", "Palabras"], ["f-col", "Colores"]];
+  ["f-fijos", "Puestos fijos"], ["f-pos", "Posiciones"], ["f-auto", "Ubicación automática"], ["f-cfg", "Configuración general"], ["f-pal", "Palabras"], ["f-col", "Colores"]];
 
 // Abre la ficha de la base en una sección (desde los menús o desde una tarjeta del resumen).
 function irAFicha(seccion) {
@@ -165,6 +165,7 @@ function htmlResumenFicha(base) {
       `Partidos: ${tc.partido.activo ? `hasta ${tc.partido.cantidad} por día` : "no"} · Part time: ${tc.partime.activo ? `hasta ${tc.partime.cantidad}` : "no"}`,
       `Llega ${tc.equilibrio.margen} min antes · acepta ${tc.equilibrio.grasaPersona} h sin vuelos por persona ahorrada`])}
     ${tarjeta("f-cfg", "Configuración general", [`Tolerancia: ${c.tolActiva ? `${c.tolMin} min en vuelos de ${c.tolDesdeH} h o más` : "apagada"}`, `Alerta de horas extras desde ${c.horasAlerta} h`, `${c.filasPorDia} filas por día`])}
+    ${tarjeta("f-pos", "Nombres de las posiciones", [`2 personas: ${esc((posConf()[2] || []).join(", "))}`, `4 personas: ${esc((posConf()[4] || []).join(", "))}`])}
     ${tarjeta("f-pal", "Palabras de la programación", [`Novedad: ${palabrasProg(unidad()).novedad.length} palabras`, `Curso: ${esc(palabrasProg(unidad()).curso.join(", "))}`])}
     ${tarjeta("f-col", "Colores del Excel", [`<span class="ficha-sw">${sw(col.turnos.slice(0, 8))}</span>`, `<span class="ficha-sw">${sw([col.perc, col.carga, col.terna, col.otro])}</span> fijos`])}
   </div>
@@ -384,6 +385,9 @@ function renderReglas(main) {
     <div style="padding:8px 12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button class="btn claro" id="bAddPerc">Agregar percnota</button><button class="btn claro" id="bAddCarga">Agregar carga</button><button class="btn claro" id="bAddTerna">Agregar terna</button><button class="btn claro" id="bAddOtro" title="Un puesto fijo con el nombre que quieras; los vuelos se le ponen a mano">Agregar otro puesto fijo</button>
       <span class="sub" style="color:var(--suave)">${lf.length ? `Este mes: ${totPers} turnos fijos, ${totHoras.toFixed(1)} h. ` : ""}Estos puestos aparecen solos todos los días que marques, con su horario. Cada puesto (percnota, carga o terna) recibe vuelos de la aerolínea que le escojas, o de todas. <b>La percnota, cuando sale su avión, recibe vuelos de cualquier aerolínea en el resto del turno.</b> En un día puntual del sorteo les puedes cambiar el horario o quitarlas.</span></div></div>
   </section>
+  <section class="ficha-sec" id="f-pos">
+  ${htmlPosiciones()}
+  </section>
   <section class="ficha-sec" id="f-auto">
   ${htmlTurnosAuto(U)}
   </section>
@@ -472,7 +476,7 @@ function renderReglas(main) {
   $("#tReglas").addEventListener("click", e => { const q = e.target.dataset.quitar; if (q !== undefined) { rc.reglas.splice(+q, 1); reaplicar(); } });
   bindEspeciales(U, reaplicar);
   bindColores();
-  bindConfigGeneral(); bindPalabras();
+  bindConfigGeneral(); bindPalabras(); bindPosiciones();
   bindGrupos(base);
   $("#bAddR").onclick = () => { rc.reglas.push({ base: fb === "TODAS" ? base : fb, proyecto: "", destino: "TODOS", etdDesde: "", etdHasta: "", tramos: "" }); reaplicar(); };
   $("#tExcl").addEventListener("change", e => {

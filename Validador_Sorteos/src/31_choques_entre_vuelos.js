@@ -90,7 +90,7 @@ function resolverChoques(dias, ids) {
 }
 // Texto corto de lo que pasó, para los diálogos y avisos.
 function textoChoques(res) {
-  const li = (x, fin) => `<li><b>${esc(codigoDe(x.d, x.fid))}</b> posición ${x.k} (día ${+x.d}): pisaba ${x.n} cuadritos al ${esc(codigoDe(x.d, x.con))} en la fila ${x.de + 1}; ${fin}</li>`;
+  const li = (x, fin) => `<li><b>${esc(codigoDe(x.d, x.fid))}</b> ${esc(etiquetaPos((APP.rec.vuelos[x.d] || []).find(v => v.id === x.fid) || { need: [] }, x.k))} (día ${+x.d}): pisaba ${x.n} cuadritos al ${esc(codigoDe(x.d, x.con))} en la fila ${x.de + 1}; ${fin}</li>`;
   return `${res.reubicadas.length ? `<p>Se movieron solas a otra fila:</p><ul class="nota">${res.reubicadas.map(x => li(x, `pasó a la fila ${x.a + 1}.`)).join("")}</ul>` : ""}
     ${res.bandeja.length ? `<p><b>Volvieron a la bandeja para ubicarlas a mano</b> (no cupieron en ninguna fila):</p><ul class="nota">${res.bandeja.map(x => li(x, "está en la bandeja.")).join("")}</ul>` : ""}`;
 }
