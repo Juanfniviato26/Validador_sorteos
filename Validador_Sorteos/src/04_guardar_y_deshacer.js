@@ -18,7 +18,7 @@ function guardar(inmediato) {
   clearTimeout(tGuardar);
   const f = async () => {
     APP.rec.actualizado = new Date().toISOString();
-    try { await DB.put(APP.rec); $("#guardado").textContent = "Proyección guardada " + new Date().toLocaleTimeString("es-CO", { hour: "2-digit", minute: "2-digit" }); respaldoCarpeta(APP.rec); autoExcel(APP.rec); if (!(APP.claves || []).includes(APP.rec.clave)) refrescarClaves(); }
+    try { await DB.put(APP.rec); $("#guardado").textContent = "Guardada " + new Date().toLocaleTimeString("es-CO", { hour: "2-digit", minute: "2-digit" }); respaldoCarpeta(APP.rec); autoExcel(APP.rec); if (!(APP.claves || []).includes(APP.rec.clave)) refrescarClaves(); }
     catch (e) { $("#guardado").textContent = "No se pudo guardar"; console.error(e); }
   };
   if (inmediato) { tGuardar = null; return f(); }

@@ -103,6 +103,7 @@ function hojaDia(wb, d, colores = coloresTurnos([d])) {
     }
   });
   // sorteo
+  const codExcel = codigoExcel(d);                              // R5834: inicial de la posición y número (capítulo 44)
   let nConsec = 0;
   dia.filas.forEach((f, r) => {
     const row = ws.getRow(2 + r), vf = v.filas[r];
@@ -130,7 +131,7 @@ function hojaDia(wb, d, colores = coloresTurnos([d])) {
     if ((conVal && vf.kError) || vf.largo) { row.getCell(K.hor).fill = relleno(C.negro); row.getCell(K.hor).font = { bold: true, color: { argb: C.blanco } }; }
     for (let s = 0; s < NF; s++) {
       const c = vf.celdas[s], cel = row.getCell(K.s0 + s);
-      if (c.contenido) cel.value = c.contenido;
+      if (c.contenido) cel.value = contenidoCelda(d, c, codExcel);
       cel.border = borde; cel.alignment = { horizontal: "center", vertical: "middle" };
       if (conVal && (c.fuera || c.raro)) { cel.fill = relleno(C.negro); cel.font = { bold: true, color: { argb: C.blanco } }; }
       else if (c.turno && colorFila) { cel.fill = relleno(colorFila); if (oscuro(colorFila)) cel.font = { color: { argb: C.blanco } }; }

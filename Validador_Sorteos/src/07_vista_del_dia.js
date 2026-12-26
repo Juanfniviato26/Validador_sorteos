@@ -146,7 +146,7 @@ function htmlTablero(d, v, dia) {
       const fl = porId[p.fid];
       pool += `<div class="pieza ${APP.marcado === p.fid ? "marcada" : ""} ${claseNov(d, fl)}" data-fid="${esc(p.fid)}" data-k="${p.k}"
         style="left:${p.ini * cw + 1}px;width:${(p.fin - p.ini + 1) * cw - 2}px;background:${colorProyecto(fl.proyecto)}"
-        title="${esc(fl.codigo)} · ${esc(fl.proyecto)} · ETD ${esc(fl.etdTxt)} · posición ${p.k} · de ${SC.hhmm(p.ini * 15)} a ${SC.hhmm(p.fin * 15)}">${esc(fl.codigo)} · ${p.k}</div>`;
+        title="${esc(fl.codigo)} · ${esc(fl.proyecto)} · ETD ${esc(fl.etdTxt)} · ${esc(etiquetaPos(fl, p.k))} · de ${SC.hhmm(p.ini * 15)} a ${SC.hhmm(p.fin * 15)}">${esc(fl.codigo)} · ${esc(nombrePos(fl, p.k) || p.k)}</div>`;
     }
     pool += `</div></div>`;
   });
@@ -181,10 +181,10 @@ function htmlTablero(d, v, dia) {
       } else if (c.fijo) cls.push("fj");
       else if (c.texto) cls.push("x");
       if (c.fuera || c.raro) cls.push("err");
-      const etiqueta = c.contenido && c.contenido !== prev ? `<span>${esc(c.contenido)}</span>` : "";
-      prev = c.contenido;
+      const dice = contenidoCelda(d, c), etiqueta = dice && dice !== prev ? `<span>${esc(dice)}</span>` : "";
+      prev = dice;
       const datos = tienePieza ? ` data-fid="${esc(pzSlot[s][0].fid)}" data-k="${pzSlot[s][0].k}"` : "";
-      celdas += `<div class="${cls.join(" ")}" data-s="${s}"${datos}${estilo ? ` style="${estilo}"` : ""}${c.contenido ? ` title="${esc(c.contenido)}"` : ""}>${etiqueta}</div>`;
+      celdas += `<div class="${cls.join(" ")}" data-s="${s}"${datos}${estilo ? ` style="${estilo}"` : ""}${dice ? ` title="${esc(dice)}"` : ""}>${etiqueta}</div>`;
     }
     const ro = soloLectura() ? "disabled" : "";
     const cargaHoy = fj && !ant;   // percnota o carga de hoy: horario y quitar solo en este día
