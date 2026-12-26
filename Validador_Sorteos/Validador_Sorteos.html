@@ -2031,8 +2031,13 @@ function ampliarHorario(d, f, fid, k) {
 function deshacer() {
   const u = APP.undo.pop();
   if (!u) return;
+  if (u.rec) { DB.put(u.rec).then(() => { abrirRegistro(u.rec); toast("Se deshizo la carga del archivo."); }); return; }   // recargar el manning o restaurar (capítulo 43)
   if (u.prog) { APP.rec.prog = u.prog; if (u.reglas) { APP.reglas = u.reglas; guardarReglas(); } APP.dia = "PROG"; guardar(); render(); return; }   // reglas: Borrar programación del mes también devuelve el personal
-  if (u.reglas) { APP.reglas = u.reglas; APP.dia = "PROG"; guardarReglas(); render(); return; }
+  if (u.reglas) {                                              // personal sin mes abierto, o reglas importadas
+    APP.reglas = u.reglas; APP.dia = u.dia || "PROG"; guardarReglas();
+    if (APP.rec) { aplicarReglas(); aplicarFijos(); for (const d of diasDelMes()) sincronizarAnterior(d); cacheVal = {}; guardar(); }
+    render(); return;
+  }
   if (u.todo) { APP.rec.charters = u.todo.charters; APP.rec.dias = u.todo.dias; if (u.novedades) APP.rec.novedades = u.novedades; if (u.transitos) APP.rec.transitos = u.transitos; if (u.ajustes) APP.rec.ajustes = u.ajustes; prepararRegistro(APP.rec); APP.dia = u.todo.dia; cacheVal = {}; guardar(); render(); return; }
   APP.rec.dias[u.d] = u.dia;
   if (u.sig && siguiente(u.d)) APP.rec.dias[siguiente(u.d)] = u.sig;
@@ -2207,7 +2212,7 @@ async function cargarManning(entrada) {
   const files = [...(entrada instanceof File ? [entrada] : entrada)];
   if (!files.length) return;
   const porClave = {}, avisos = [], fallidos = [];
-  const brutos = [];                                         // { mes, base, dias, archivo } tal como vienen
+  let brutos = [];                                           // { mes, base, dias, archivo } tal como vienen
   for (const file of files) {
     let wb;
     try { wb = await leerLibro(file); } catch (e) { fallidos.push(`${file.name} (no es un .xlsx)`); continue; }
@@ -2220,6 +2225,12 @@ async function cargarManning(entrada) {
     for (const [mes, bases] of Object.entries(datos.meses))
       for (const [base, dias] of Object.entries(bases)) brutos.push({ mes, base, dias, archivo: file.name });
   }
+  // la misma base y mes en dos archivos: se juntan; si comparten días se pregunta (capítulo 43)
+  const J = juntarBrutos(brutos); brutos = J.brutos;
+  if (J.repetidos.length && await dialogo("Días repetidos en los archivos",
+    `<p>Estos días vienen en más de un archivo. Se usan los vuelos del último y se dejan los del primero:</p>
+     <ul>${J.repetidos.map(x => `<li><b>${esc(x.base)}</b> · ${esc(nombreMes(x.mes))}: ${x.dias.length === 1 ? "día" : "días"} ${x.dias.map(Number).join(", ")}, de <b>${esc(x.archivo)}</b></li>`).join("")}</ul>`,
+    [{ t: "Cancelar" }, { t: "Usar el último", prim: true }]) !== 1) return;
   // Opciones para abrir: la base completa, o una por grupo con vuelos (un manning ya dividido trae uno solo).
   // Se vuelven a calcular si el usuario cambia los grupos desde este mismo diálogo.
   const armarOpciones = () => {
@@ -2277,13 +2288,22 @@ async function cargarManning(entrada) {
     APP.reglas.misBases = [...APP.reglas.misBases, und(opciones[0])]; guardarReglas();
   }
   if (APP.rec) { clearTimeout(tGuardar); await guardar(true); }   // lo que estabas haciendo queda guardado antes de abrir la otra base
-  const previos = await Promise.all(elegidos.map(o => DB.get(o.clave)));
+  let previos = await Promise.all(elegidos.map(o => DB.get(o.clave)));
+  if (previos.some(p => p && p.congelada)) {                      // una proyección congelada no se cambia recargando el manning
+    const cong = elegidos.filter((o, i) => previos[i] && previos[i].congelada);
+    await dialogo("Proyección congelada", `<p>${cong.map(o => `<b>${esc(nombreUnidad(o.clave))}</b> · ${esc(nombreMes(o.mes))}`).join(", ")} ${cong.length === 1 ? "está congelada" : "están congeladas"}: el manning no se cargó ahí. Para cambiarla, ábrela y descongélala primero.</p>`, [{ t: "Entendido", prim: true }]);
+    const deja = elegidos.map((o, i) => !(previos[i] && previos[i].congelada));
+    elegidos = elegidos.filter((o, i) => deja[i]); previos = previos.filter((p, i) => deja[i]);
+    if (!elegidos.length) return;
+  }
+  const antesDe = previos[0] ? clon(previos[0]) : null;            // para poder deshacer la carga
   let conservar = true;
   if (previos.some(Boolean)) {
     const nombres = elegidos.filter((o, i) => previos[i]).map(o => `<b>${esc(nombreUnidad(o.clave))}</b> · ${esc(nombreMes(o.mes))}`).join(", ");
     const r = await dialogo("Ya hay proyecciones guardadas",
       `<p>Ya existe una proyección de ${nombres}.</p>
-       <p class="nota"><b>Conservar</b>: los vuelos se actualizan con este manning y los turnos que ya armaste se quedan. Si un vuelo ya no viene en el manning, te avisa en rojo. <b>Empezar de cero</b>: el sorteo queda vacío.</p>`,
+       <p class="nota"><b>Conservar</b>: los vuelos se actualizan con este manning y los turnos que ya armaste se quedan. Si un vuelo cambió de hora, conserva su puesto. Si ya no viene en el manning, te avisa en rojo.</p>
+       <p class="nota"><b>Empezar de cero</b>: se borra <b>todo</b> lo de ese mes: sorteo, programación de personas, novedades, tránsitos, charter y copias de la operación. El personal y el historial se conservan.</p>`,
       [{ t: "Cancelar" }, { t: "Empezar de cero" }, { t: "Conservar asignaciones", prim: true }]);
     if (r <= 0) return;
     conservar = r === 2;
@@ -2291,6 +2311,8 @@ async function cargarManning(entrada) {
   const recs = elegidos.map((o, i) => {
     const rec = (conservar && previos[i]) || Object.assign({ clave: o.clave, base: o.base, mes: o.mes, cfg: clon(SC.CONFIG_DEFECTO), dias: {}, hist: [] }, o.grupo ? { grupo: o.grupo } : {});
     if (!conservar && previos[i]) rec.hist = previos[i].hist || [];      // el historial no se pierde al empezar de cero
+    SC.recodificar(o.dias, Object.assign(clon(SC.CONFIG_DEFECTO), rec.cfg || {}));
+    if (conservar && previos[i]) remapearVuelos(rec, o.dias);          // vuelos que cambiaron de hora (capítulo 43)
     rec.vuelos = o.dias;
     rec.manning = { archivo: o.archivo, cargado: new Date().toISOString() };
     rec.cfg = Object.assign(clon(SC.CONFIG_DEFECTO), rec.cfg || {});
@@ -2298,8 +2320,10 @@ async function cargarManning(entrada) {
     return rec;
   });
   for (const rec of recs.slice(1)) { rec.actualizado = new Date().toISOString(); await DB.put(rec); }
-  abrirRegistro(recs[0]);
+  const aviso = abrirRegistro(recs[0]);
+  if (antesDe) { APP.undo.push({ rec: antesDe }); render(); }
   await guardar(true);
+  if (aviso) await dialogo("Manning actualizado", aviso + (antesDe ? `<p class="nota">Si no era lo que querías, usa Deshacer.</p>` : ""), [{ t: "Entendido", prim: true }]);
   if (recs.length > 1) toast(`${recs.length} proyecciones cargadas: ${recs.map(r => nombreUnidad(r.clave)).join(", ")}. Cambia en las pestañas de arriba.`);
   else if (avisos.length) toast(avisos[0]);
 }
@@ -2321,10 +2345,12 @@ function prepararRegistro(rec) {
 function abrirRegistro(rec, dia = "RES") {
   prepararRegistro(rec);
   APP.undo = []; APP.marcado = null; APP.sel = null;
+  const aviso = acomodarRecarga();                          // vuelos que cambiaron de hora al recargar (capítulo 43)
   APP.dia = /^\d+$/.test(dia) && !rec.vuelos[dia] ? "RES" : dia;
   render();
   refrescarClaves();
   avisarVentanas(true);                                    // las otras ventanas pasan a la base que se abrió
+  return aviso;
 }
 /* ---------------- varias bases: selector de la barra ---------------- */
 async function refrescarClaves() {
@@ -4145,21 +4171,30 @@ function renderReglas(main) {
   $("#bImpR").onclick = () => $("#fReglas").click();
 }
 // Importa reglas desde un CONFIGURACION_VALIDADOR.json (por ejemplo, para pasarlas a otro computador).
+// Por defecto solo trae las reglas (esquemas, puestos, turnos…): el personal, las restricciones, los modos de auditoría y los
+// nombres decididos de este equipo se conservan. Si el archivo trae personal, se pregunta. Se puede deshacer.
+const DEL_EQUIPO = ["personas", "restricciones", "aud", "aliasNombres", "misBases", "inicioHecho"];
 async function importarReglas(file) {
+  let r;
   try {
     const j = JSON.parse(await file.text());
-    const r = j.reglas && j.reglas.reglas ? j.reglas : j;
+    r = j.reglas && j.reglas.reglas ? j.reglas : j;
     if (!Array.isArray(r.reglas)) throw new Error();
-    const fj = APP.reglas.fijos, fjp = APP.reglas.fijosPropios;
-    APP.reglas = Object.assign(clon(SC.REGLAS_DEFECTO), r);
-    if (!r.conteoA) migrarReglasA(APP.reglas);                 // archivo de reglas de antes del 30/11/2026
-    if (!r.fijos) { APP.reglas.fijos = fj; APP.reglas.fijosPropios = fjp; }
-    guardarReglas(); aplicarReglas();
-    if (APP.rec) { aplicarFijos(); for (const d of diasDelMes()) sincronizarAnterior(d); }
-    guardar(); render(); toast("Reglas importadas.");
-  } catch (e) { toast("El archivo no tiene reglas del validador."); }
+  } catch (e) { toast("El archivo no tiene reglas del validador."); return; }
+  const nP = Object.values(r.personas || {}).reduce((n, l) => n + (l || []).length, 0);
+  const q = await dialogo("Importar reglas", `<p>Los esquemas y ajustes de <b>${esc(file.name)}</b> reemplazan los de este equipo. Tu personal, sus restricciones y los modos de auditoría se conservan.</p>
+    ${nP ? `<p>El archivo también trae <b>${nP} personas</b>. Si las traes, las que ya tienes se actualizan y las nuevas se agregan; no se borra a nadie.</p>` : ""}<p class="nota">Si no era lo que querías, usa Deshacer.</p>`,
+    nP ? [{ t: "Cancelar" }, { t: "Reglas y personal" }, { t: "Solo las reglas", prim: true }] : [{ t: "Cancelar" }, { t: "Importar", prim: true }]);
+  if (q < 1) return;
+  const antes = clon(APP.reglas), conPersonal = nP && q === 1;
+  APP.reglas = Object.assign(clon(APP.reglas), clon(SC.REGLAS_DEFECTO), Object.fromEntries(Object.entries(clon(r)).filter(([k]) => !DEL_EQUIPO.includes(k))));
+  if (!r.conteoA) migrarReglasA(APP.reglas);                       // archivo de reglas de antes del 30/11/2026
+  if (conPersonal) for (const [U, l] of Object.entries(r.personas)) traerRestricciones(U, (r.restricciones || {})[U], traerPersonal(U, l));
+  APP.undo.push({ reglas: antes, dia: APP.dia });
+  guardarReglas();
+  if (APP.rec) { aplicarReglas(); aplicarFijos(); for (const d of diasDelMes()) sincronizarAnterior(d); cacheVal = {}; guardar(); }
+  render(); toast(conPersonal ? "Reglas y personal importados." : "Reglas importadas. El personal quedó igual.");
 }
-
 
 // Revisión de esquemas: para cada esquema que usa este manning, cuántos vuelos se pintan igual que en el manning
 // de la macro y, si no coinciden, qué esquema los dejaría iguales (el que más vuelos explica).
@@ -4710,7 +4745,7 @@ function respaldoCarpeta(rec, ya) {
   const espera = ya ? 0 : Math.max(0, 15000 - (Date.now() - (ultResp[rec.clave] || 0)));
   tResp[rec.clave] = setTimeout(async () => {
     ultResp[rec.clave] = Date.now();
-    if (await escribirEnCarpeta(rec.base, `RESPALDO_SORTEO_${sufijoUnidad(rec)}_${rec.mes}.json`, JSON.stringify(rec)))
+    if (await escribirEnCarpeta(rec.base, `RESPALDO_SORTEO_${sufijoUnidad(rec)}_${rec.mes}.json`, jsonRespaldo(rec)))
       { CARPETA.ultimoJson = `Respaldo en ${CARPETA.h.name}/${rec.base} a las ${new Date().toLocaleTimeString("es-CO", { hour: "2-digit", minute: "2-digit" })}`; pintarCarpeta(); }
     else if (CARPETA.ok) { ultResp[rec.clave] = Date.now() + 45000; respaldoCarpeta(rec); }   // ocupado: otro intento en ~1 min
   }, espera);
@@ -4740,6 +4775,7 @@ async function pedirCarpetaGeneral() {
 /* ===================== IMPORTAR UN SORTEO DESDE EXCEL ===================== */
 async function importarSorteo(file) {
   if (!APP.rec) { toast("Primero carga el manning del mes."); return; }
+  if (soloLectura()) { toast(APP.ver ? "Estás viendo el historial: es solo lectura." : AVISO_CONGELADA); return; }
   let wb;
   try { wb = await leerLibro(file); } catch (e) { toast("No pude abrir el archivo."); return; }
   const encontrados = {};
@@ -4775,9 +4811,10 @@ async function importarSorteo(file) {
   if (!dias.length) { toast("El archivo no tiene hojas de día (01, 02…) con la columna HORARIOS."); return; }
   const r = await dialogo("Importar sorteo",
     `<p>Se encontraron ${dias.length} día(s) en <b>${esc(file.name)}</b>: ${dias.map(d => +d).join(", ")}.</p>
-     <p class="nota">Lo que tienes en esos días se cambia por lo del Excel. Los vuelos que coincidan se ponen como vuelos del sorteo; lo demás queda como texto. Si quieres guardar cómo está ahora, primero haz Historial → Guardar copia.</p>`,
+     <p class="nota">Lo que tienes en esos días se cambia por lo del Excel. Los vuelos que coincidan se ponen como vuelos del sorteo; lo demás queda como texto. Si no era lo que querías, usa Deshacer.</p>`,
     [{ t: "Cancelar" }, { t: "Importar", prim: true }]);
   if (r !== 1) return;
+  APP.undo.push({ todo: { charters: clon(APP.rec.charters || []), dias: clon(APP.rec.dias), dia: APP.dia }, ajustes: clon(APP.rec.ajustes || {}) });
   let piezasConv = 0;
   let copiasFijos = 0;
   for (const d of dias) {
@@ -4797,8 +4834,7 @@ async function importarSorteo(file) {
   }
   aplicarFijos();
   for (const d of diasDelMes()) sincronizarAnterior(d);
-  APP.undo = [];
-  guardar(true); render();
+  cacheVal = {}; guardar(true); render();
   toast(`Importados ${dias.length} día(s); ${piezasConv} vuelos reconocidos${copiasFijos ? `; ${copiasFijos} filas reconocidas como puestos fijos` : ""}.`);
 }
 
@@ -4838,7 +4874,7 @@ async function verHistorial() {
 /* ============================== RESPALDO ============================== */
 function respaldo() {
   if (!APP.rec) return;
-  descargar(JSON.stringify(APP.rec), `RESPALDO_SORTEO_${sufijoUnidad()}_${APP.rec.mes}.json`, "application/json");
+  descargar(jsonRespaldo(APP.rec), `RESPALDO_SORTEO_${sufijoUnidad()}_${APP.rec.mes}.json`, "application/json");
 }
 // Carga un respaldo .json de proyección (reemplaza la del mismo mes y base después de confirmar).
 async function restaurar(file) {
@@ -4847,13 +4883,20 @@ async function restaurar(file) {
   if (!rec.clave || !rec.vuelos) { toast("El archivo no es un respaldo del validador."); return; }
   const previo = await DB.get(rec.clave);
   if (previo) {
-    const r = await dialogo("Restaurar respaldo", `<p>Ya hay una proyección de <b>${esc(rec.clave.replace("|", " · "))}</b> en este equipo (actualizada ${esc(fechaHora(previo.actualizado))}). El respaldo la reemplaza.</p>`,
+    const r = await dialogo("Restaurar respaldo", `<p>Ya hay una proyección de <b>${esc(rec.clave.replace("|", " · "))}</b> en este equipo (actualizada ${esc(fechaHora(previo.actualizado))}). El respaldo la reemplaza${previo.congelada ? ", aunque está congelada" : ""}. Si no era lo que querías, usa Deshacer.</p>`,
       [{ t: "Cancelar" }, { t: "Reemplazar", prim: true }]);
     if (r !== 1) return;
   }
+  const eq = rec.equipo; delete rec.equipo;                       // personal y restricciones (capítulo 43)
+  const U = unidad(rec);
+  if (eq) { const mapa = traerPersonal(U, eq.personas); cambiarPids(rec, mapa); traerRestricciones(U, eq.restricciones, mapa); await guardarReglas(); }
+  const sin = Object.entries((rec.prog || {}).celdas || {}).filter(([id, c]) => Object.keys(c || {}).length && !personas(U).some(p => p.id === id)).length;
   await DB.put(rec);
   abrirRegistro(rec);
-  toast("Respaldo restaurado.");
+  if (previo) APP.undo.push({ rec: previo });
+  render();
+  if (sin) await dialogo("Falta el personal", `<p>El respaldo trae la programación de <b>${sin} persona(s)</b> que no están en este equipo. Es de una versión anterior, que no guardaba el personal.</p><p>En el otro equipo, haz un respaldo nuevo con esta versión y restáuralo aquí.</p>`, [{ t: "Entendido", prim: true }]);
+  else toast("Respaldo restaurado.");
 }
 
 
@@ -12715,6 +12758,109 @@ document.addEventListener("click", e => {
   if (e.target.closest("#bVolver")) volver();
   else if (e.target.closest("#bSalir")) salir();
 });
+
+/* ───────── 43_proteger_el_trabajo.js ───────── */
+/* ══════════════════════════════════════════════════════════════════════════
+   CAPÍTULO 43 · Proteger el trabajo
+   ──────────────────────────────────────────────────────────────────────────
+   Lo que evita perder trabajo al cargar archivos:
+   - Recargar el manning: un vuelo se reconoce por su número y aerolínea aunque cambie de hora; conserva su puesto en
+     el sorteo y sus novedades. Lo que ya no cabe en un turno escrito a mano vuelve a la bandeja y se avisa.
+   - Dos archivos de la misma base y mes: se juntan sus días; si un día viene en los dos, se pregunta.
+   - Proyección congelada: ni el manning ni la importación de un sorteo la cambian.
+   - Respaldo: lleva también el personal y sus restricciones. Al traer personal de otro equipo, cada persona se
+     reconoce por cédula, código o nombre y conserva la identidad que tiene aquí.
+   Usa:  claveV (18), devolverPiezas (18), resolverChoques (31), personas (14), dialogo (4).
+   Deja: remapearVuelos, acomodarRecarga, juntarBrutos, jsonRespaldo, traerPersonal, cambiarPids.
+   ══════════════════════════════════════════════════════════════════════════ */
+
+/* ---------------- recargar el manning ---------------- */
+// Empareja los vuelos que cambiaron de hora entre el manning anterior y el nuevo, y pasa sus asignaciones y novedades al
+// vuelo nuevo. Deja en rec.porAcomodar lo que hay que revisar al abrirla. Se llama con rec todavía sin los vuelos nuevos.
+function remapearVuelos(rec, nuevos) {
+  const mapa = {}, cambios = [];
+  for (const [d, viejos] of Object.entries(rec.vuelos || {})) {
+    const ln = nuevos[d] || [], idsN = new Set(ln.map(v => v.id)), idsV = new Set(viejos.map(v => v.id));
+    const libres = ln.filter(v => !idsV.has(v.id));
+    const horaDe = v => (v.etdManning !== undefined ? v.etdManning : v.etd) ?? 0;
+    const pares = [];
+    for (const v of viejos) {
+      if (v.charter || v.novedad === "NUEVO" || idsN.has(v.id)) continue;
+      for (const n of libres) if (claveV(n) === claveV(v) && SC.up(n.proyecto) === SC.up(v.proyecto)) pares.push({ v, n, dif: Math.abs((n.etd ?? 0) - horaDe(v)) });
+    }
+    const usados = new Set();
+    for (const p of pares.sort((a, b) => a.dif - b.dif)) {
+      if (mapa[p.v.id] || usados.has(p.n.id)) continue;
+      mapa[p.v.id] = p.n.id; usados.add(p.n.id);
+      cambios.push({ d, id: p.n.id, codigo: p.v.codigo, antes: SC.hhmm(horaDe(p.v)), ahora: p.n.etdTxt });
+    }
+  }
+  if (!cambios.length) return cambios;
+  const enDias = dias => { for (const x of Object.values(dias || {})) for (const f of x.filas || []) for (const a of f.asig || []) if (mapa[a.fid]) a.fid = mapa[a.fid]; };
+  enDias(rec.dias); (rec.hist || []).forEach(h => enDias(h.dias));
+  for (const nv of rec.novedades || []) for (const c of nv.cambios || []) if (c.id && mapa[c.id]) c.id = mapa[c.id];
+  rec.porAcomodar = cambios;
+  return cambios;
+}
+// Al abrir una proyección recién recargada: los turnos automáticos se mueven con el vuelo; de los escritos a mano sale lo
+// que ya no cabe, y nada queda encima de otro vuelo. Devuelve el texto para el aviso (vacío si no había nada).
+function acomodarRecarga() {
+  const l = APP.rec.porAcomodar; if (!l) return "";
+  delete APP.rec.porAcomodar;
+  const dias = [...new Set(l.map(x => x.d))].filter(d => APP.rec.vuelos[d]), ids = new Set(l.map(x => x.id));
+  const n = devolverPiezas(dias, ids), ch = resolverChoques(dias, ids);
+  for (const d of dias) if (siguiente(d)) sincronizarAnterior(siguiente(d));
+  cacheVal = {};
+  const bandeja = n + ch.bandeja.length;
+  return `<p><b>${l.length} vuelo(s) cambiaron de hora</b> y conservaron su puesto en el sorteo y sus novedades.</p>
+    ${bandeja ? `<p>${bandeja} posición(es) ya no cabían en su turno y volvieron a la bandeja.</p>` : ""}
+    <ul class="nota">${l.slice(0, 12).map(x => `<li>Día ${+x.d} · ${esc(x.codigo)}: ${esc(x.antes)} → ${esc(x.ahora)}</li>`).join("")}${l.length > 12 ? `<li>y ${l.length - 12} más</li>` : ""}</ul>`;
+}
+// Junta lo leído de varios archivos cuando es la misma base y mes. Los días repetidos quedan con el último archivo; se
+// devuelven para preguntar. brutos: [{ mes, base, dias, archivo }]
+function juntarBrutos(brutos) {
+  const out = [], por = {}, repetidos = [];
+  for (const b of brutos) {
+    const k = `${b.base}|${b.mes}`, y = por[k];
+    if (!y) { por[k] = Object.assign({}, b, { dias: Object.assign({}, b.dias) }); out.push(por[k]); continue; }
+    const dup = Object.keys(b.dias).filter(d => (b.dias[d] || []).length && (y.dias[d] || []).length);
+    if (dup.length) repetidos.push({ base: b.base, mes: b.mes, dias: dup.sort(), archivo: b.archivo });
+    for (const [d, vs] of Object.entries(b.dias)) if (vs.length || !y.dias[d]) y.dias[d] = vs;
+    y.archivo = `${y.archivo} + ${b.archivo}`;
+  }
+  return { brutos: out, repetidos };
+}
+
+/* ---------------- personal de un equipo a otro ---------------- */
+const soloLetras = x => SC.up(x || "").replace(/[^A-Z0-9Ñ]/g, "");
+// Trae personas a una base: las que ya están (cédula, código o nombre) se actualizan y conservan su identidad de aquí.
+// Devuelve { idDeAllá: idDeAquí }.
+function traerPersonal(U, lista) {
+  const aqui = personas(U), mapa = {}, usadas = new Set();
+  const busca = (p, k) => (soloLetras(p[k]) ? aqui.find(x => !usadas.has(x.id) && soloLetras(x[k]) === soloLetras(p[k])) : null);
+  for (const p of lista || []) {
+    const y = aqui.find(x => x.id === p.id && !usadas.has(x.id) && soloLetras(x.nombre) === soloLetras(p.nombre)) || busca(p, "cedula") || busca(p, "codigo") || busca(p, "nombre");
+    if (y) { const id = y.id; Object.assign(y, clon(p), { id }); mapa[p.id] = id; usadas.add(id); }
+    else { const n = clon(p); if (aqui.some(x => x.id === n.id)) n.id = uid(); aqui.push(n); mapa[p.id] = n.id; usadas.add(n.id); }
+  }
+  return mapa;
+}
+// Cambia las identidades de las personas dentro de la programación de una proyección.
+function cambiarPids(rec, mapa) {
+  const g = rec.prog; if (!g) return;
+  const id = x => mapa[x] || x;
+  g.celdas = Object.fromEntries(Object.entries(g.celdas || {}).map(([k, v]) => [id(k), v]));
+  for (const k of ["orden", "fuera"]) if (g[k]) g[k] = g[k].map(id);
+  if (g.avisosDesc) g.avisosDesc = Object.fromEntries(Object.entries(g.avisosDesc).map(([k, v]) => { const i = k.lastIndexOf("|"); return [id(k.slice(0, i)) + k.slice(i), v]; }));
+}
+// Restricciones que llegan de otro equipo, con las personas de aquí; las que ya están no se repiten.
+function traerRestricciones(U, lista, mapa) {
+  const aqui = restriccionesTodas(U), firma = r => JSON.stringify([r.pid, r.tipo, r.a, r.b, r.n, r.aero, r.texto, r.cuando]);
+  const ya = new Set(aqui.map(firma));
+  for (const r of lista || []) { const n = Object.assign(clon(r), { id: uid(), pid: mapa[r.pid] || r.pid }); if (!ya.has(firma(n))) { aqui.push(n); ya.add(firma(n)); } }
+}
+// Respaldo de una proyección: todo lo suyo más el personal y las restricciones de su base.
+const jsonRespaldo = rec => JSON.stringify(Object.assign({}, rec, { equipo: { personas: personas(unidad(rec)), restricciones: restriccionesTodas(unidad(rec)) } }));
 })();
 </script>
 </body>
