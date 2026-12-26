@@ -57,6 +57,11 @@ function filasComunes(tipo, filas) {
   });
 }
 
+// Un cuadrito del sorteo dice lo mismo si nombra los mismos vuelos: "JA-5834", "S5834" y "S JA-5834" son iguales.
+function mismosVuelos(a, b) {
+  const f = t => { const n = SC.numerosCelda(t || ""); return n.length && !/\bOJT\b/.test(SC.up(t)) ? n.sort().join() : normCelda(t); };
+  return f(a) === f(b);
+}
 // Compara las filas de la proyección con las de la copia: cambios por fila y celda.
 function compararFilas(tipo, fp, fo) {
   const P = new Map(filasComunes(tipo, fp).map(x => [x.llave, x])), O = filasComunes(tipo, fo);
@@ -66,7 +71,8 @@ function compararFilas(tipo, fp, fo) {
     if (!p) { out.push({ estado: "nueva", etq: o.etq, nombre: o.nombre, idx: o.idx, cambios: agruparCambios(tipo, llenas(o.celdas), {}, o.celdas) }); continue; }
     vistas.add(o.llave);
     const campos = [...new Set([...Object.keys(p.celdas), ...Object.keys(o.celdas)])];
-    const dist = campos.filter(c => normCelda(p.celdas[c]) !== normCelda(o.celdas[c]));
+    const igual = (c, a, b) => normCelda(a) === normCelda(b) || (tipo === "sorteo" && /^s\d/.test(c) && mismosVuelos(a, b));
+    const dist = campos.filter(c => !igual(c, p.celdas[c], o.celdas[c]));
     if (dist.length) out.push({ estado: "cambiada", etq: o.etq, nombre: o.nombre || p.nombre, idx: o.idx, cambios: agruparCambios(tipo, dist, p.celdas, o.celdas), celdas: dist.length });
   }
   for (const [k, p] of P) if (!vistas.has(k)) out.push({ estado: "borrada", etq: p.etq, nombre: p.nombre, idx: null, cambios: agruparCambios(tipo, llenas(p.celdas), p.celdas, {}) });

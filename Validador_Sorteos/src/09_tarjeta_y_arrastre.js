@@ -40,40 +40,50 @@ function limpiarAjustes(d) {
 }
 const txtCuad = n => (n ? `${n > 0 ? "+" : "−"}${Math.abs(n) * 15} min` : "0");
 // Fila "Cuadritos" de la tarjeta: − / + antes y después de esta posición
-function htmlAjustePosicion(d, fl, k) {
-  if (!posEnSorteo(d, fl.id, k)) return `<dt>Cuadritos</dt><dd><small>Primero ubica la posición en el sorteo.</small></dd>`;
-  const a = (APP.rec.ajustes || {})[claveAjuste(d, fl, k)] || {};
-  const b = (lado, n, t) => `<button class="btn claro mini" data-aj="${lado}|${n}" title="${t}">${n > 0 ? "+" : "−"}</button>`;
-  return `<dt>Cuadritos</dt><dd class="tv-aj">Antes ${b("antes", -1, "Quitar 15 min al inicio de esta posición")}<b class="num">${txtCuad(a.antes || 0)}</b>${b("antes", 1, "Agregar 15 min antes del inicio de esta posición")}
-    · Después ${b("despues", -1, "Quitar 15 min al final de esta posición")}<b class="num">${txtCuad(a.despues || 0)}</b>${b("despues", 1, "Agregar 15 min después del final de esta posición")}
-    ${a.antes || a.despues ? `<br><a href="#" data-aj="volver">Volver al esquema</a>` : ""}<br><small>Solo esta posición.</small></dd>`;
+// Cuadritos de todas las posiciones del vuelo, con su nombre, y una fila "Todas". Sin botones si solo se mira.
+function htmlAjustePosicion(d, fl, k, ver = false) {
+  const ps = SC.piezas(fl); if (!ps.length) return "";
+  const aj = APP.rec.ajustes || {}, puesta = q => posEnSorteo(d, fl.id, q), n = ps.filter(p => puesta(p.k)).length;
+  const b = (q, lado, x, t) => (ver ? "" : `<button class="btn claro mini" data-aj="${q}|${lado}|${x}" title="${t}" aria-label="${t}">${x > 0 ? "+" : "−"}</button>`);
+  const cel = (q, lado, v, de) => `<td class="tv-aj">${b(q, lado, -1, `Quitar 15 min ${lado === "antes" ? "al inicio" : "al final"} de ${de}`)}<b class="num">${v}</b>${b(q, lado, 1, `Agregar 15 min ${lado === "antes" ? "antes del inicio" : "después del final"} de ${de}`)}</td>`;
+  const fila = p => { const a = aj[claveAjuste(d, fl, p.k)] || {}, nom = etiquetaPos(fl, p.k);
+    return `<tr class="${p.k === k ? "esta" : ""}"><th scope="row">${esc(nom[0].toUpperCase() + nom.slice(1))}<small class="num">${SC.hhmm(p.ini * 15)} a ${SC.hhmm(p.fin * 15)}</small></th>
+      ${puesta(p.k) ? cel(p.k, "antes", txtCuad(a.antes || 0), esc(nom)) + cel(p.k, "despues", txtCuad(a.despues || 0), esc(nom)) : `<td colspan="2"><small>Por ubicar en el sorteo</small></td>`}</tr>`; };
+  const hay = ps.some(p => aj[claveAjuste(d, fl, p.k)]);
+  return `<div class="tv-pos"><table><thead><tr><th>Cuadritos</th><th>Antes</th><th>Después</th></tr></thead><tbody>${ps.map(fila).join("")}
+    ${!ver && n > 1 ? `<tr class="todas"><th scope="row">Todas</th>${cel("todas", "antes", "", "todas las posiciones")}${cel("todas", "despues", "", "todas las posiciones")}</tr>` : ""}</tbody></table>
+    ${!ver && hay ? `<a href="#" data-aj="todas|volver">Volver al esquema</a>` : ""}</div>`;
 }
 // Suma o resta un cuadrito a un lado de la posición (o la devuelve al esquema) y recalcula el turno de su fila.
+// k: la posición, o "todas" (todas las que ya están en el sorteo, en un solo paso de Deshacer).
 function ajustarPosicion(d, fid, k, que) {
   if (soloLectura()) return;
   const rec = APP.rec, v = (rec.vuelos[d] || []).find(x => x.id === fid); if (!v) return;
-  if (!posEnSorteo(d, fid, k)) { toast("Primero ubica esta posición en el sorteo."); return; }
+  const ks = (k === "todas" ? SC.piezas(v).map(p => p.k) : [k]).filter(q => posEnSorteo(d, fid, q));
+  if (!ks.length) { toast("Primero ubica esta posición en el sorteo."); return; }
   rec.ajustes ||= {};
-  const key = claveAjuste(d, v, k), a = Object.assign({ antes: 0, despues: 0 }, rec.ajustes[key]);
-  if (que === "volver") { a.antes = 0; a.despues = 0; }
-  else {
-    const [lado, n] = que.split("|");
-    const base = SC.piezas(Object.assign({}, v, { ajPiezas: null })).find(p => p.k === k); if (!base) return;
-    const largo = base.fin - base.ini + 1;
-    const nuevo = (a[lado] || 0) + +n;
-    const otro = lado === "antes" ? a.despues : a.antes;
-    if (largo + nuevo + otro < 1) { toast("La posición no puede quedar sin cuadritos."); return; }
-    if (lado === "antes" && base.ini - nuevo < 0) { toast("No se puede alargar antes de las 00:00."); return; }
-    if (lado === "despues" && base.fin + nuevo > SC.NF - 1) { toast("No se puede alargar después de las 23:45."); return; }
-    a[lado] = nuevo;
+  const bases = SC.piezas(Object.assign({}, v, { ajPiezas: null })), nuevos = {};
+  for (const q of ks) {
+    const a = Object.assign({ antes: 0, despues: 0 }, rec.ajustes[claveAjuste(d, v, q)]);
+    if (que === "volver") { a.antes = 0; a.despues = 0; }
+    else {
+      const [lado, n] = que.split("|"), base = bases.find(p => p.k === q); if (!base) return;
+      const nuevo = (a[lado] || 0) + +n, otro = lado === "antes" ? a.despues : a.antes;
+      if (base.fin - base.ini + 1 + nuevo + otro < 1) { toast("La posición no puede quedar sin cuadritos."); return; }
+      if (lado === "antes" && base.ini - nuevo < 0) { toast("No se puede alargar antes de las 00:00."); return; }
+      if (lado === "despues" && base.fin + nuevo > SC.NF - 1) { toast("No se puede alargar después de las 23:45."); return; }
+      a[lado] = nuevo;
+    }
+    nuevos[claveAjuste(d, v, q)] = a;
   }
   APP.undo.push({ todo: { charters: clon(rec.charters || []), dias: clon(rec.dias), dia: APP.dia }, novedades: clon(rec.novedades || []), transitos: clon(rec.transitos || {}), ajustes: clon(rec.ajustes) });
   if (APP.undo.length > 60) APP.undo.shift();
-  if (a.antes || a.despues) rec.ajustes[key] = a; else delete rec.ajustes[key];
+  for (const [key, a] of Object.entries(nuevos)) if (a.antes || a.despues) rec.ajustes[key] = a; else delete rec.ajustes[key];
   aplicarReglas(); cacheVal = {};
-  // la fila con horario escrito a mano se amplía si la posición ahora se sale (las automáticas se recalculan solas)
-  const fila = diaDe(d, rec.dias).filas.find(f => (f.asig || []).some(x => x.fid === fid && x.k === k));
-  if (fila && fila.horario && !fila.horAuto && !fila.fijo) ampliarHorario(d, fila, fid, k);
+  for (const q of ks) {
+    const fila = diaDe(d, rec.dias).filas.find(f => (f.asig || []).some(x => x.fid === fid && x.k === q));
+    if (fila && fila.horario && !fila.horAuto && !fila.fijo) ampliarHorario(d, fila, fid, q);
+  }
   autoHorarios(d, diaDe(d, rec.dias));
   if (siguiente(d)) sincronizarAnterior(siguiente(d));
   guardar(); render();
@@ -137,23 +147,23 @@ function tarjetaVuelo(d, fid, k, fila, x, y, opts = {}) {
         const aj = (APP.rec.ajustes || {})[claveAjuste(d, fl, k)] || {};
         const cambios = [aj.antes ? `${txtCuad(aj.antes)} al inicio` : "", aj.despues ? `${txtCuad(aj.despues)} al final` : ""].filter(Boolean).join(" y ");
         const n = p.fin - p.ini + 1;
-        return `<dt>Esta posición</dt><dd>${k} de ${info.reqMax ?? "—"} · ${fila !== null && fila !== undefined ? `fila ${fila + 1}` : "sin asignar"}
+        return `<dt>Esta posición</dt><dd><b>${esc(etiquetaPos(fl, k))}</b> <small>(${k} de ${info.reqMax ?? "—"})</small> · ${fila !== null && fila !== undefined ? `fila ${fila + 1}` : "sin asignar"}
         <br><span class="num">${SC.hhmm(p.ini * 15)} a ${SC.hhmm(p.fin * 15)}</span> <small>(${n} cuadrito${n > 1 ? "s" : ""}${cambios ? `, ${cambios}` : ""})</small></dd>`;
       })() : ""}
-      ${p && !soloLectura() && !opts.oper && !fl.cancelado ? htmlAjustePosicion(d, fl, k) : ""}
       ${opts.oper ? htmlValidacionOper(fl, opts.oper) : `<dt>Validación</dt><dd class="${info.ok ? "tv-ok" : "tv-mal"}">${esc(info.estado || "")}${info.reqMax && info.total ? ` <small class="num">(${info.cob} de ${info.reqMax})</small>` : ""}</dd>`}
       ${fl.cambio ? `<dt>Novedad</dt><dd>${esc(fl.cambio.tipo)} ${fl.cambio.min} min (antes ${esc(fl.cambio.antes)})<br><small>${esc(textoOrigen(fl.cambio))}</small></dd>` : fl.novedad === "NUEVO" ? `<dt>Novedad</dt><dd>Vuelo nuevo<br><small>${esc(textoOrigen(fl.origenNov || { fuente: fl.fuente }))}</small></dd>` : fl.cancelado ? `<dt>Novedad</dt><dd class="tv-mal">Cancelado<br><small>${esc(textoOrigen(fl.cancelado))}</small></dd>` : ""}
-      ${tr ? `<dt>Tránsito</dt><dd>${SC.hhmm(tr.min)} desde ${esc(tr.llega)} · llega ${SC.hhmm(tr.desde)}${tr.archivo ? `<br><small>Archivo: ${esc(tr.archivo)}</small>` : ""}<br>
+      ${htmlTransitoArchivo(d, fl)}
+      ${tr ? `<dt>Tránsito aplicado</dt><dd>${SC.hhmm(tr.min)} desde ${esc(tr.llega)} · llega ${SC.hhmm(tr.desde)}${tr.archivo ? `<br><small>Archivo: ${esc(tr.archivo)}</small>` : ""}<br>
         <span class="tv-cuad">${tr.extra ? `+${tr.extra * 15} min antes` : "sin cuadritos agregados"}
         ${soloLectura() || opts.oper ? "" : `<button class="btn claro" data-cuad="-1" ${tr.extra ? "" : "disabled"} title="Quitar un cuadrito de 15 min">−</button><button class="btn prim" data-cuad="1" title="Agregar un cuadrito de 15 min antes, en todas las posiciones">+ cuadrito</button>`}</span></dd>` : ""}
-    </dl>`;
+    </dl>${fl.cancelado ? "" : htmlAjustePosicion(d, fl, k, soloLectura() || !!opts.oper)}`;
   document.body.appendChild(t);
   const w = t.offsetWidth, h = t.offsetHeight;
   t.style.left = Math.max(8, Math.min(x + 12, innerWidth - w - 8)) + "px";
   t.style.top = Math.max(8, y + 14 + h > innerHeight ? y - h - 10 : y + 14) + "px";
   t.querySelector("button").onclick = cerrarTarjeta;
   t.querySelectorAll("[data-cuad]").forEach(b => b.onclick = () => { cerrarTarjeta(); cuadritoTransito(d, fid, +b.dataset.cuad); tarjetaVuelo(d, fid, k, fila, x, y); });
-  t.querySelectorAll("[data-aj]").forEach(b => b.onclick = ev => { ev.preventDefault(); cerrarTarjeta(); ajustarPosicion(d, fid, k, b.dataset.aj); tarjetaVuelo(d, fid, k, fila, x, y); });
+  t.querySelectorAll("[data-aj]").forEach(b => b.onclick = ev => { ev.preventDefault(); cerrarTarjeta(); const [q, ...que] = b.dataset.aj.split("|"); ajustarPosicion(d, fid, q === "todas" ? q : +q, que.join("|")); tarjetaVuelo(d, fid, k, fila, x, y); });
   setTimeout(() => document.addEventListener("pointerdown", function fuera(ev) {
     if (!t.contains(ev.target)) { t.remove(); document.removeEventListener("pointerdown", fuera); }
   }), 0);
@@ -290,7 +300,7 @@ function arrastrar(e, d, fid, k, origen) {
       fantasma = document.createElement("div"); fantasma.className = "fantasma";
       fantasma.style.background = colorProyecto(fl.proyecto);
       fantasma.style.width = Math.min(260, (p.fin - p.ini + 1) * ANCHO_CUADRITO) + "px";
-      fantasma.textContent = `${fl.codigo} · ${k}`;
+      fantasma.textContent = `${fl.codigo} · ${etiquetaPos(fl, k)}`;
       document.body.appendChild(fantasma);
     }
     limpiar();
@@ -312,7 +322,7 @@ function arrastrar(e, d, fid, k, origen) {
         }
         const r2 = c0.getBoundingClientRect();
         fantasma.style.left = r2.left + "px"; fantasma.style.top = r2.top + 1 + "px"; fantasma.style.width = w + "px";
-        fantasma.textContent = `${fl.codigo} · ${k} · ${SC.hhmm(p.ini * 15)} a ${SC.hhmm(p.fin * 15)}`;
+        fantasma.textContent = `${fl.codigo} · ${etiquetaPos(fl, k)} · ${SC.hhmm(p.ini * 15)} a ${SC.hhmm(p.fin * 15)}`;
         fantasma.classList.add("encaja");
         const fuera = !fila.classList.contains("anterior") && p.slots.some(s => { const c = fila.querySelector(`.c[data-s="${s}"]`); return c && !c.classList.contains("t"); });
         fantasma.classList.toggle("fuera", fuera);
@@ -321,7 +331,7 @@ function arrastrar(e, d, fid, k, origen) {
       ultimaFila = null;
       fantasma.style.left = ev.clientX + 10 + "px"; fantasma.style.top = ev.clientY - 9 + "px";
       fantasma.style.width = Math.min(260, (p.fin - p.ini + 1) * ANCHO_CUADRITO) + "px";
-      fantasma.textContent = `${fl.codigo} · ${k}`;
+      fantasma.textContent = `${fl.codigo} · ${etiquetaPos(fl, k)}`;
       if (pool) { pool.classList.add("sobre"); destino = { pool: true }; }
     }
     // desplazamiento automático cerca de los bordes del tablero
@@ -405,7 +415,7 @@ function ubicarEscrito(d, r, t) {
     const p = v.pendientes.find(x => x.fid === fl.id);
     if (!p) continue;
     cambio(d, dd => { dd.filas[r].asig.push({ fid: fl.id, k: p.k }); });
-    toast(`${fl.codigo} posición ${p.k} ubicada de ${SC.hhmm(p.ini * 15)} a ${SC.hhmm(p.fin * 15)} (sale a las ${fl.etdTxt}).`);
+    toast(`${fl.codigo} ${etiquetaPos(fl, p.k)} ubicada de ${SC.hhmm(p.ini * 15)} a ${SC.hhmm(p.fin * 15)} (sale a las ${fl.etdTxt}).`);
     return true;
   }
   toast(vs.some(fl => fila.asig.some(x => x.fid === fl.id)) ? `La fila ${r + 1} ya tiene una posición del ${vs[0].codigo}.` : `Todas las posiciones del ${vs[0].codigo} ya están asignadas.`);

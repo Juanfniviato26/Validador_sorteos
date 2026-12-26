@@ -174,7 +174,8 @@ const SC = (() => {
 
   /* ---------------- texto importado -> piezas ---------------- */
   // Convierte en piezas los tramos de texto que cubren exactamente las franjas de una posición
-  function convertirTextoEnPiezas(vuelos, dia) {
+  // ini(v, k, texto): opcional; true si el texto trae la inicial del nombre de esa posición ("R5834")
+  function convertirTextoEnPiezas(vuelos, dia, ini) {
     const porNum = {};
     vuelos.forEach(v => { if (v.num !== null) (porNum[v.num] ||= []).push(v); });
     const usadas = new Set();
@@ -186,7 +187,8 @@ const SC = (() => {
       Object.values(f.texto).forEach(t => numerosCelda(t).forEach(x => nums.add(x)));
       for (const num of nums) for (const v of porNum[num] || []) {        // dos vuelos con el mismo número: cada uno por sus horas
         const slotsTxt = new Set(Object.entries(f.texto).filter(([, t]) => numerosCelda(t).includes(num)).map(([s]) => +s));
-        for (const p of piezas(v)) {
+        const txt0 = ini ? Object.values(f.texto).find(t => numerosCelda(t).includes(num)) : "";
+        for (const p of piezas(v).sort((a, b) => (ini ? ini(v, b.k, txt0) - ini(v, a.k, txt0) : 0) || a.k - b.k)) {
           if (usadas.has(`${v.id}|${p.k}`)) continue;
           if (!p.slots.every(s => slotsTxt.has(s))) continue;
           f.asig.push({ fid: v.id, k: p.k }); usadas.add(`${v.id}|${p.k}`); n++;
@@ -566,7 +568,7 @@ const SC = (() => {
       if (fj && !ant) fijosPers++;
       if (!ant && h.valido && h.segs.length) { if (!fj) tVuelo++; else if (fj.tipo === "CARGA") tCarga++; else tPerc++; }   // turnos que empiezan este día
       const celdas = [];
-      for (let s = 0; s < NF; s++) celdas.push({ codigos: [], texto: "", fids: [], fuera: false, raro: false, turno: enTurno(h, s) });
+      for (let s = 0; s < NF; s++) celdas.push({ codigos: [], pos: [], texto: "", fids: [], fuera: false, raro: false, turno: enTurno(h, s) });
       // asignaciones hechas con piezas
       let huerfanas = 0, enFijo = 0;
       for (const a of (fila.asig || [])) {
@@ -578,7 +580,7 @@ const SC = (() => {
         }
         if (fj && fl && !puedeFijo(fj, fl, p, h, vuelos)) { enFijo++; continue; }
         if (!fl || !p) { huerfanas++; continue; }
-        for (const s of p.slots) { celdas[s].codigos.push(fl.codigo); celdas[s].fids.push(fl.id); }
+        for (const s of p.slots) { celdas[s].codigos.push(fl.codigo); celdas[s].pos.push({ fid: fl.id, k: a.k }); celdas[s].fids.push(fl.id); }
       }
       // texto libre (PER CM, códigos escritos a mano o importados)
       for (const [sk, txt] of Object.entries(fila.texto || {})) {
