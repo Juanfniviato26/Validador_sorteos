@@ -198,15 +198,30 @@ async function copiarSemanaAnterior(d) {
     if (!prev) { toast(`No hay proyección guardada de ${nombreMes(isoSrc.slice(0, 7))} para copiar el ${dSem} ${+isoSrc.slice(8)}.`); return; }
     prepararFuenteRegistro(prev, fuente);
   }
-  const vacio = diaSinTrabajo(diaDe(d));
-  if (!vacio && await dialogo(`Copiar del ${dSem} anterior`, `<p>Los turnos de hoy se reemplazan por los del ${dSem} ${+isoSrc.slice(8)}. Los vuelos que cambiaron de hora se corren; los nuevos quedan por poner. Si te equivocas, usa Deshacer.</p>`, [{ t: "Cancelar" }, { t: "Copiar", prim: true }]) !== 1) return;
-  APP.undo.push({ todo: { charters: clon(APP.rec.charters || []), dias: clon(APP.rec.dias), dia: APP.dia } });
-  const inf = armarDia(d, fuente);
-  aplicarFijos(); sincronizarAnterior(d); if (siguiente(d)) sincronizarAnterior(siguiente(d));
-  APP.rec.armado ||= { fuente: "semana anterior", fecha: new Date().toISOString(), dias: {} };
-  (APP.rec.armado.dias ||= {})[d] = inf;
+  const vacio = diaSinTrabajo(diaDe(d)), ds = diasDelMes(), ayer = ds[ds.indexOf(d) - 1];
+  // vuelos de madrugada que cubre quien viene de la noche anterior: si ayer no se ha armado, no tendrían quién los cubra
+  const src = isoSrc.slice(0, 7) === APP.rec.mes ? plantillaDeRegistro(APP.rec, isoSrc.slice(8)) : fuente[isoSrc];
+  const deNoche = ayer && src && diaSinTrabajo(diaDe(ayer)) ? src.filas.filter(f => f.ant && !f.fijoClave && f.vuelos.length) : [];
+  let dias = [d];
+  if (!vacio || deNoche.length) {
+    const r = await dialogo(`Copiar del ${dSem} anterior`, `${vacio ? "" : `<p>Los turnos de hoy se reemplazan por los del ${dSem} ${+isoSrc.slice(8)}. Los vuelos que cambiaron de hora se corren; los nuevos quedan por poner. Las personas conservan su turno si sigue igual.</p>`}
+      ${deNoche.length ? `<p><b>El día ${+ayer} todavía no está armado.</b> De ahí vienen ${deNoche.length} turno(s) de noche que cubren ${esc([...new Set(deNoche.flatMap(f => f.vuelos.map(y => y.codigo)))].join(", "))} en la madrugada. Si no lo copias primero, esos vuelos quedan por asignar.</p>` : ""}
+      <p class="nota">Si te equivocas, usa Deshacer.</p>`,
+      deNoche.length ? [{ t: "Cancelar" }, { t: "Copiar solo este día" }, { t: `Copiar el ${+ayer} y el ${+d}`, prim: true }] : [{ t: "Cancelar" }, { t: "Copiar", prim: true }]);
+    if (r < 1) return;
+    if (r === 2) dias = [ayer, d];
+  }
+  APP.undo.push({ todo: { charters: clon(APP.rec.charters || []), dias: clon(APP.rec.dias), dia: APP.dia }, ajustes: clon(APP.rec.ajustes || {}), progDia: APP.rec.prog ? clon(APP.rec.prog) : null });
+  let inf;
+  for (const x of dias) {
+    inf = armarDia(x, fuente);
+    aplicarFijos(); sincronizarAnterior(x); if (siguiente(x)) sincronizarAnterior(siguiente(x));
+    APP.rec.armado ||= { fuente: "semana anterior", fecha: new Date().toISOString(), dias: {} };
+    (APP.rec.armado.dias ||= {})[x] = inf;
+  }
   cacheVal = {}; guardar(); render();
-  toast(`Día copiado del ${dSem} ${+isoSrc.slice(8)}: ${inf.nuevos.length} vuelo(s) nuevo(s), ${inf.noCaben.length} sin caber.`);
+  const pend = val(d).pendientes.length;
+  toast(`Día copiado del ${dSem} ${+isoSrc.slice(8)}: ${pend ? `${pend} posición(es) por asignar` : "todo quedó puesto"}${inf.nuevos.length ? `, ${inf.nuevos.length} vuelo(s) nuevo(s)` : ""}${inf.personas.length ? `, ${inf.personas.length} persona(s) con el turno cambiado` : ""}. El detalle está en Resumen del día.`, 7000);
 }
 // Lleva el sorteo hasta la columna del cuadrito s (y la hace destellar).
 function irAColumna(s) {
