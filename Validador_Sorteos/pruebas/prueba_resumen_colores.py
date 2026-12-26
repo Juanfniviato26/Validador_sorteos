@@ -12,10 +12,10 @@ with sync_playwright() as p:
     V("async()=>{await __acciones.ubicarVuelosDia('05',12);__acciones.render()}"); pg.wait_for_timeout(400)
     L = lambda k: [x.replace('\n', ' ') for x in pg.locator(f'#panelResumen .pr-i:has(.pr-ic.{k})').all_inner_texts()]
     # 1. todo bien: verde, y se puede marcar como revisado
-    assert pg.locator('#bResumenDia').inner_text() == '✓ Todo está perfecto' and not L('rojo') and not L('ama') and pg.locator('#panelResumen .pr-i.ok').count() >= 5
+    assert pg.locator('#bResumenDia').inner_text() == 'Resumen · todo está perfecto' and not L('rojo') and not L('ama') and pg.locator('#panelResumen .pr-i.ok').count() >= 5
     # 2. solo alertas: amarillo
     V("()=>{const c=__APP.rec.vuelos['05'].find(x=>x.codigo==='JA-5535');c.cambio={tipo:'ATRASO',antes:'19:20'};__acciones.render()}"); pg.wait_for_timeout(300)
-    assert pg.locator('#bResumenDia').inner_text() == '1 alerta por revisar' and len(L('ama')) == 1 and '19:20' in L('ama')[0] and pg.locator('.pr-t.ama').count() == 1
+    assert pg.locator('#bResumenDia').inner_text() == 'Resumen · 1 alerta por revisar' and len(L('ama')) == 1 and '19:20' in L('ama')[0] and pg.locator('.pr-t.ama').count() == 1
     pg.click('#bResRev'); pg.wait_for_timeout(300); assert V("()=>__APP.rec.dias['05'].avance") == 'revisado' and 'Día revisado' in pg.locator('#panelResumen').inner_text()
     # 3. un turno corto que daña dos vuelos es UN problema, y no se repite por vuelo
     V("()=>__acciones.cambio('05',dd=>{const f=dd.filas.find(x=>x.asig.length>=2&&!x.fijo);f.horario='23:00 A 23:45';delete f.horAuto})"); pg.wait_for_timeout(300)
@@ -31,7 +31,7 @@ with sync_playwright() as p:
     malos = V("()=>{const v=__acciones.val('05');return __APP.rec.vuelos['05'].filter(x=>!x.excluido&&!x.cancelado&&v.infoV[x.id]&&(!v.infoV[x.id].ok||v.infoV[x.id].encimado)).map(x=>x.codigo)}")
     print('   vuelos con problema:', malos); assert all(m in ' '.join(r) for m in malos)
     filas = V("()=>[...new Set(__acciones.val('05').avisos.map(a=>a.r+1))]"); assert all(f'Fila {n} ' in ' '.join(r + a) for n in filas), filas
-    assert f'{len(r)} cosas por corregir' == pg.locator('#bResumenDia').inner_text()
+    assert f'Resumen · {len(r)} cosas por corregir' == pg.locator('#bResumenDia').inner_text()
     # 5. Ir lleva a la fila y al vuelo
     pg.locator('#panelResumen [data-rfila]').first.click(); pg.wait_for_timeout(400); assert pg.locator('#tablero .destello').count() >= 1
     pg.locator('#panelResumen [data-rfid]').first.click(); pg.wait_for_timeout(400); assert V("()=>!!__APP.marcado")

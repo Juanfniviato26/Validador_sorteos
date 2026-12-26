@@ -17,7 +17,7 @@ with sync_playwright() as p:
     V("ids=>{__APP.reglas.personas={CLO:['p1','p2','p3'].map((id,i)=>({id,nombre:'PERSONA '+(i+1),tipos:['TODO'],cursos:[]}))};__APP.rec.prog={celdas:{p1:{'2026-11-05':{fila:ids[0]}},p2:{'2026-11-05':{fila:ids[1]}},p3:{'2026-11-05':{fila:ids[3]}}}}}", ids)
     pg.click('[data-dia="05"]'); pg.wait_for_timeout(500)
     # el botón Resumen está junto a Horas grasa y muestra pendientes
-    txt = pg.locator('#bResumenDia').inner_text(); print('botón:', txt); assert 'por corregir' in txt and pg.locator('.tablero-cab #bGrasa').count() == 1
+    txt = pg.locator('#bResumenDia').inner_text(); print('botón:', txt); assert 'por corregir' in txt and pg.locator('.tablero-cab #bGrasa').count() == 1 and pg.locator('.burbujas #bResumenDia').count() == 1
     # quitar solo en programación: el normal (p3, 14:00 A 22:00) y el largo (p2, 05:00 A 19:00)
     pg.click('[data-dia="PROG"]'); pg.wait_for_timeout(600)
     for pid in ['p3', 'p2']:
