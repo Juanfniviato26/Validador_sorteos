@@ -130,7 +130,7 @@ async function cargarManning(entrada) {
   const files = [...(entrada instanceof File ? [entrada] : entrada)];
   if (!files.length) return;
   const porClave = {}, avisos = [], fallidos = [];
-  const brutos = [];                                         // { mes, base, dias, archivo } tal como vienen
+  let brutos = [];                                           // { mes, base, dias, archivo } tal como vienen
   for (const file of files) {
     let wb;
     try { wb = await leerLibro(file); } catch (e) { fallidos.push(`${file.name} (no es un .xlsx)`); continue; }
@@ -143,6 +143,12 @@ async function cargarManning(entrada) {
     for (const [mes, bases] of Object.entries(datos.meses))
       for (const [base, dias] of Object.entries(bases)) brutos.push({ mes, base, dias, archivo: file.name });
   }
+  // la misma base y mes en dos archivos: se juntan; si comparten días se pregunta (capítulo 43)
+  const J = juntarBrutos(brutos); brutos = J.brutos;
+  if (J.repetidos.length && await dialogo("Días repetidos en los archivos",
+    `<p>Estos días vienen en más de un archivo. Se usan los vuelos del último y se dejan los del primero:</p>
+     <ul>${J.repetidos.map(x => `<li><b>${esc(x.base)}</b> · ${esc(nombreMes(x.mes))}: ${x.dias.length === 1 ? "día" : "días"} ${x.dias.map(Number).join(", ")}, de <b>${esc(x.archivo)}</b></li>`).join("")}</ul>`,
+    [{ t: "Cancelar" }, { t: "Usar el último", prim: true }]) !== 1) return;
   // Opciones para abrir: la base completa, o una por grupo con vuelos (un manning ya dividido trae uno solo).
   // Se vuelven a calcular si el usuario cambia los grupos desde este mismo diálogo.
   const armarOpciones = () => {
@@ -200,13 +206,22 @@ async function cargarManning(entrada) {
     APP.reglas.misBases = [...APP.reglas.misBases, und(opciones[0])]; guardarReglas();
   }
   if (APP.rec) { clearTimeout(tGuardar); await guardar(true); }   // lo que estabas haciendo queda guardado antes de abrir la otra base
-  const previos = await Promise.all(elegidos.map(o => DB.get(o.clave)));
+  let previos = await Promise.all(elegidos.map(o => DB.get(o.clave)));
+  if (previos.some(p => p && p.congelada)) {                      // una proyección congelada no se cambia recargando el manning
+    const cong = elegidos.filter((o, i) => previos[i] && previos[i].congelada);
+    await dialogo("Proyección congelada", `<p>${cong.map(o => `<b>${esc(nombreUnidad(o.clave))}</b> · ${esc(nombreMes(o.mes))}`).join(", ")} ${cong.length === 1 ? "está congelada" : "están congeladas"}: el manning no se cargó ahí. Para cambiarla, ábrela y descongélala primero.</p>`, [{ t: "Entendido", prim: true }]);
+    const deja = elegidos.map((o, i) => !(previos[i] && previos[i].congelada));
+    elegidos = elegidos.filter((o, i) => deja[i]); previos = previos.filter((p, i) => deja[i]);
+    if (!elegidos.length) return;
+  }
+  const antesDe = previos[0] ? clon(previos[0]) : null;            // para poder deshacer la carga
   let conservar = true;
   if (previos.some(Boolean)) {
     const nombres = elegidos.filter((o, i) => previos[i]).map(o => `<b>${esc(nombreUnidad(o.clave))}</b> · ${esc(nombreMes(o.mes))}`).join(", ");
     const r = await dialogo("Ya hay proyecciones guardadas",
       `<p>Ya existe una proyección de ${nombres}.</p>
-       <p class="nota"><b>Conservar</b>: los vuelos se actualizan con este manning y los turnos que ya armaste se quedan. Si un vuelo ya no viene en el manning, te avisa en rojo. <b>Empezar de cero</b>: el sorteo queda vacío.</p>`,
+       <p class="nota"><b>Conservar</b>: los vuelos se actualizan con este manning y los turnos que ya armaste se quedan. Si un vuelo cambió de hora, conserva su puesto. Si ya no viene en el manning, te avisa en rojo.</p>
+       <p class="nota"><b>Empezar de cero</b>: se borra <b>todo</b> lo de ese mes: sorteo, programación de personas, novedades, tránsitos, charter y copias de la operación. El personal y el historial se conservan.</p>`,
       [{ t: "Cancelar" }, { t: "Empezar de cero" }, { t: "Conservar asignaciones", prim: true }]);
     if (r <= 0) return;
     conservar = r === 2;
@@ -214,6 +229,8 @@ async function cargarManning(entrada) {
   const recs = elegidos.map((o, i) => {
     const rec = (conservar && previos[i]) || Object.assign({ clave: o.clave, base: o.base, mes: o.mes, cfg: clon(SC.CONFIG_DEFECTO), dias: {}, hist: [] }, o.grupo ? { grupo: o.grupo } : {});
     if (!conservar && previos[i]) rec.hist = previos[i].hist || [];      // el historial no se pierde al empezar de cero
+    SC.recodificar(o.dias, Object.assign(clon(SC.CONFIG_DEFECTO), rec.cfg || {}));
+    if (conservar && previos[i]) remapearVuelos(rec, o.dias);          // vuelos que cambiaron de hora (capítulo 43)
     rec.vuelos = o.dias;
     rec.manning = { archivo: o.archivo, cargado: new Date().toISOString() };
     rec.cfg = Object.assign(clon(SC.CONFIG_DEFECTO), rec.cfg || {});
@@ -221,8 +238,10 @@ async function cargarManning(entrada) {
     return rec;
   });
   for (const rec of recs.slice(1)) { rec.actualizado = new Date().toISOString(); await DB.put(rec); }
-  abrirRegistro(recs[0]);
+  const aviso = abrirRegistro(recs[0]);
+  if (antesDe) { APP.undo.push({ rec: antesDe }); render(); }
   await guardar(true);
+  if (aviso) await dialogo("Manning actualizado", aviso + (antesDe ? `<p class="nota">Si no era lo que querías, usa Deshacer.</p>` : ""), [{ t: "Entendido", prim: true }]);
   if (recs.length > 1) toast(`${recs.length} proyecciones cargadas: ${recs.map(r => nombreUnidad(r.clave)).join(", ")}. Cambia en las pestañas de arriba.`);
   else if (avisos.length) toast(avisos[0]);
 }
@@ -244,10 +263,12 @@ function prepararRegistro(rec) {
 function abrirRegistro(rec, dia = "RES") {
   prepararRegistro(rec);
   APP.undo = []; APP.marcado = null; APP.sel = null;
+  const aviso = acomodarRecarga();                          // vuelos que cambiaron de hora al recargar (capítulo 43)
   APP.dia = /^\d+$/.test(dia) && !rec.vuelos[dia] ? "RES" : dia;
   render();
   refrescarClaves();
   avisarVentanas(true);                                    // las otras ventanas pasan a la base que se abrió
+  return aviso;
 }
 /* ---------------- varias bases: selector de la barra ---------------- */
 async function refrescarClaves() {
