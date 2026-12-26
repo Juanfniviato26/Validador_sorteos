@@ -133,7 +133,7 @@ function deshacer() {
     if (APP.rec) { aplicarReglas(); aplicarFijos(); for (const d of diasDelMes()) sincronizarAnterior(d); cacheVal = {}; guardar(); }
     render(); return;
   }
-  if (u.todo) { APP.rec.charters = u.todo.charters; APP.rec.dias = u.todo.dias; if (u.novedades) APP.rec.novedades = u.novedades; if (u.transitos) APP.rec.transitos = u.transitos; if (u.ajustes) APP.rec.ajustes = u.ajustes; prepararRegistro(APP.rec); APP.dia = u.todo.dia; cacheVal = {}; guardar(); render(); return; }
+  if (u.todo) { APP.rec.charters = u.todo.charters; APP.rec.dias = u.todo.dias; if (u.novedades) APP.rec.novedades = u.novedades; if (u.transitos) APP.rec.transitos = u.transitos; if (u.ajustes) APP.rec.ajustes = u.ajustes; if (u.progDia) APP.rec.prog = u.progDia; prepararRegistro(APP.rec); APP.dia = u.todo.dia; cacheVal = {}; guardar(); render(); return; }
   APP.rec.dias[u.d] = u.dia;
   if (u.sig && siguiente(u.d)) APP.rec.dias[siguiente(u.d)] = u.sig;
   APP.dia = u.d; guardar(); render();
