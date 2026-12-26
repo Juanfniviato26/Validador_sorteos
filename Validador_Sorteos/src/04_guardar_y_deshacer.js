@@ -126,8 +126,13 @@ function ampliarHorario(d, f, fid, k) {
 function deshacer() {
   const u = APP.undo.pop();
   if (!u) return;
+  if (u.rec) { DB.put(u.rec).then(() => { abrirRegistro(u.rec); toast("Se deshizo la carga del archivo."); }); return; }   // recargar el manning o restaurar (capítulo 43)
   if (u.prog) { APP.rec.prog = u.prog; if (u.reglas) { APP.reglas = u.reglas; guardarReglas(); } APP.dia = "PROG"; guardar(); render(); return; }   // reglas: Borrar programación del mes también devuelve el personal
-  if (u.reglas) { APP.reglas = u.reglas; APP.dia = "PROG"; guardarReglas(); render(); return; }
+  if (u.reglas) {                                              // personal sin mes abierto, o reglas importadas
+    APP.reglas = u.reglas; APP.dia = u.dia || "PROG"; guardarReglas();
+    if (APP.rec) { aplicarReglas(); aplicarFijos(); for (const d of diasDelMes()) sincronizarAnterior(d); cacheVal = {}; guardar(); }
+    render(); return;
+  }
   if (u.todo) { APP.rec.charters = u.todo.charters; APP.rec.dias = u.todo.dias; if (u.novedades) APP.rec.novedades = u.novedades; if (u.transitos) APP.rec.transitos = u.transitos; if (u.ajustes) APP.rec.ajustes = u.ajustes; prepararRegistro(APP.rec); APP.dia = u.todo.dia; cacheVal = {}; guardar(); render(); return; }
   APP.rec.dias[u.d] = u.dia;
   if (u.sig && siguiente(u.d)) APP.rec.dias[siguiente(u.d)] = u.sig;

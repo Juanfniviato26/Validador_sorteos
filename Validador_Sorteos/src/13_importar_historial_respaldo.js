@@ -10,6 +10,7 @@
 /* ===================== IMPORTAR UN SORTEO DESDE EXCEL ===================== */
 async function importarSorteo(file) {
   if (!APP.rec) { toast("Primero carga el manning del mes."); return; }
+  if (soloLectura()) { toast(APP.ver ? "Estás viendo el historial: es solo lectura." : AVISO_CONGELADA); return; }
   let wb;
   try { wb = await leerLibro(file); } catch (e) { toast("No pude abrir el archivo."); return; }
   const encontrados = {};
@@ -45,9 +46,10 @@ async function importarSorteo(file) {
   if (!dias.length) { toast("El archivo no tiene hojas de día (01, 02…) con la columna HORARIOS."); return; }
   const r = await dialogo("Importar sorteo",
     `<p>Se encontraron ${dias.length} día(s) en <b>${esc(file.name)}</b>: ${dias.map(d => +d).join(", ")}.</p>
-     <p class="nota">Lo que tienes en esos días se cambia por lo del Excel. Los vuelos que coincidan se ponen como vuelos del sorteo; lo demás queda como texto. Si quieres guardar cómo está ahora, primero haz Historial → Guardar copia.</p>`,
+     <p class="nota">Lo que tienes en esos días se cambia por lo del Excel. Los vuelos que coincidan se ponen como vuelos del sorteo; lo demás queda como texto. Si no era lo que querías, usa Deshacer.</p>`,
     [{ t: "Cancelar" }, { t: "Importar", prim: true }]);
   if (r !== 1) return;
+  APP.undo.push({ todo: { charters: clon(APP.rec.charters || []), dias: clon(APP.rec.dias), dia: APP.dia }, ajustes: clon(APP.rec.ajustes || {}) });
   let piezasConv = 0;
   let copiasFijos = 0;
   for (const d of dias) {
@@ -67,8 +69,7 @@ async function importarSorteo(file) {
   }
   aplicarFijos();
   for (const d of diasDelMes()) sincronizarAnterior(d);
-  APP.undo = [];
-  guardar(true); render();
+  cacheVal = {}; guardar(true); render();
   toast(`Importados ${dias.length} día(s); ${piezasConv} vuelos reconocidos${copiasFijos ? `; ${copiasFijos} filas reconocidas como puestos fijos` : ""}.`);
 }
 
@@ -108,7 +109,7 @@ async function verHistorial() {
 /* ============================== RESPALDO ============================== */
 function respaldo() {
   if (!APP.rec) return;
-  descargar(JSON.stringify(APP.rec), `RESPALDO_SORTEO_${sufijoUnidad()}_${APP.rec.mes}.json`, "application/json");
+  descargar(jsonRespaldo(APP.rec), `RESPALDO_SORTEO_${sufijoUnidad()}_${APP.rec.mes}.json`, "application/json");
 }
 // Carga un respaldo .json de proyección (reemplaza la del mismo mes y base después de confirmar).
 async function restaurar(file) {
@@ -117,12 +118,19 @@ async function restaurar(file) {
   if (!rec.clave || !rec.vuelos) { toast("El archivo no es un respaldo del validador."); return; }
   const previo = await DB.get(rec.clave);
   if (previo) {
-    const r = await dialogo("Restaurar respaldo", `<p>Ya hay una proyección de <b>${esc(rec.clave.replace("|", " · "))}</b> en este equipo (actualizada ${esc(fechaHora(previo.actualizado))}). El respaldo la reemplaza.</p>`,
+    const r = await dialogo("Restaurar respaldo", `<p>Ya hay una proyección de <b>${esc(rec.clave.replace("|", " · "))}</b> en este equipo (actualizada ${esc(fechaHora(previo.actualizado))}). El respaldo la reemplaza${previo.congelada ? ", aunque está congelada" : ""}. Si no era lo que querías, usa Deshacer.</p>`,
       [{ t: "Cancelar" }, { t: "Reemplazar", prim: true }]);
     if (r !== 1) return;
   }
+  const eq = rec.equipo; delete rec.equipo;                       // personal y restricciones (capítulo 43)
+  const U = unidad(rec);
+  if (eq) { const mapa = traerPersonal(U, eq.personas); cambiarPids(rec, mapa); traerRestricciones(U, eq.restricciones, mapa); await guardarReglas(); }
+  const sin = Object.entries((rec.prog || {}).celdas || {}).filter(([id, c]) => Object.keys(c || {}).length && !personas(U).some(p => p.id === id)).length;
   await DB.put(rec);
   abrirRegistro(rec);
-  toast("Respaldo restaurado.");
+  if (previo) APP.undo.push({ rec: previo });
+  render();
+  if (sin) await dialogo("Falta el personal", `<p>El respaldo trae la programación de <b>${sin} persona(s)</b> que no están en este equipo. Es de una versión anterior, que no guardaba el personal.</p><p>En el otro equipo, haz un respaldo nuevo con esta versión y restáuralo aquí.</p>`, [{ t: "Entendido", prim: true }]);
+  else toast("Respaldo restaurado.");
 }
 

@@ -154,7 +154,7 @@ function respaldoCarpeta(rec, ya) {
   const espera = ya ? 0 : Math.max(0, 15000 - (Date.now() - (ultResp[rec.clave] || 0)));
   tResp[rec.clave] = setTimeout(async () => {
     ultResp[rec.clave] = Date.now();
-    if (await escribirEnCarpeta(rec.base, `RESPALDO_SORTEO_${sufijoUnidad(rec)}_${rec.mes}.json`, JSON.stringify(rec)))
+    if (await escribirEnCarpeta(rec.base, `RESPALDO_SORTEO_${sufijoUnidad(rec)}_${rec.mes}.json`, jsonRespaldo(rec)))
       { CARPETA.ultimoJson = `Respaldo en ${CARPETA.h.name}/${rec.base} a las ${new Date().toLocaleTimeString("es-CO", { hour: "2-digit", minute: "2-digit" })}`; pintarCarpeta(); }
     else if (CARPETA.ok) { ultResp[rec.clave] = Date.now() + 45000; respaldoCarpeta(rec); }   // ocupado: otro intento en ~1 min
   }, espera);
