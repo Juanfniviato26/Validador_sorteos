@@ -268,6 +268,7 @@ function abrirRegistro(rec, dia = "RES") {
   render();
   refrescarClaves();
   avisarVentanas(true);                                    // las otras ventanas pasan a la base que se abrió
+  traerNochePrevia(rec);                                   // turnos de noche del último día del mes anterior (capítulo 43)
   return aviso;
 }
 /* ---------------- varias bases: selector de la barra ---------------- */

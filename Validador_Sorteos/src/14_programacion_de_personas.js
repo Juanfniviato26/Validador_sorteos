@@ -44,9 +44,10 @@ function elegirColorP(pid, x, y) {
 // Palabras que se escriben en la programación, por base o grupo (Ficha de la base → Palabras de la programación):
 // novedad = la persona no está disponible ese día (vacaciones, incapacidad…); curso = capacitación con horario.
 const CURSO_DEF = ["CURSO", "CAP", "CAPACITACION", "CAPACITACIÓN"];
+const CURSO_DIA_DEF = ["CEA", "AVSEC", "MMP"];                 // cursos de todo el día, sin horario escrito
 function palabrasProg(U = AUD_CALC || unidad()) {
   const g = (APP.reglas.palabrasProg || {})[U] || (APP.reglas.palabrasProg || {})[String(U).split("#")[0]] || {};
-  return { novedad: g.novedad || progCfg().ausencias, curso: g.curso || CURSO_DEF };
+  return { novedad: g.novedad || progCfg().ausencias, curso: g.curso || CURSO_DEF, cursoDia: g.cursoDia || CURSO_DIA_DEF };
 }
 const tienePalabra = (txt, lista) => lista.some(w => new RegExp(`(^|[^A-ZÁÉÍÓÚÑ0-9])${SC.up(w).replace(/[.*+?^${}()|[\]\\/]/g, "\\$&")}($|[^A-ZÁÉÍÓÚÑ0-9])`).test(SC.up(txt)));
 // Horas escritas con o sin dos puntos: "8 A 13", "08:00 A 13:00", "8:30a13". Devuelve [[ini, fin], …] en minutos.
@@ -58,23 +59,77 @@ function paresHoras(txt) {
   }
   return out;
 }
-// Celda con curso: "CURSO JA 8 A 13 - 13:00 A 17:00". La parte con la palabra de curso es el curso; lo que va
-// separado por el guion es un turno. Para descansos y horas cuenta de la primera entrada a la última salida.
-function leerCurso(t) {
-  const P = palabrasProg();
-  if (!tienePalabra(t, P.curso)) return null;
-  const partes = SC.up(t).split(/\s+[-–]\s+|\s*\/\/\s*/);
-  const tramos = [];
-  for (const parte of partes) for (const [a, b] of paresHoras(parte)) tramos.push({ a, b, curso: tienePalabra(parte, P.curso) || partes.length === 1 });
-  if (!tramos.length) return { soloCurso: true, t: null };
-  // minutos corridos: cada tramo después del anterior
-  let off = 0, prev = -1;
-  const abs = tramos.map(x => { let a = x.a + off; if (a < prev) { off += 1440; a += 1440; } let b = x.b + off; if (b <= a) b += 1440; prev = b; return Object.assign({}, x, { a, b }); });
-  const ini = abs[0].a, fin = Math.max(...abs.map(x => x.b));
-  const dur = abs.reduce((n, x) => n + (x.b - x.a), 0);
-  const turno = abs.filter(x => !x.curso);
-  return { soloCurso: !turno.length, t: { ini, fin, dur, partido: abs.length > 1 }, horasCurso: abs.filter(x => x.curso).reduce((n, x) => n + x.b - x.a, 0) / 60 };
+// ---------- lector único de lo que se escribe en un día de la programación ----------
+// Lo usan la Programación (infoCelda) y la Auditoría, Comparar y el Resumen (claseProg, metricasProg): así un mismo texto
+// vale lo mismo en todas las pantallas. Devuelve { clase, t, turno, cruce, curso }:
+//   clase: vacio · descanso · ausencia · curso (solo curso) · turno (con o sin curso al lado) · otro
+//   t:     { ini, fin, dur, partido } de toda la jornada, en minutos (para horas y descansos); null si no hay horas
+//   turno: texto de la parte que es turno, sin el curso ("05:00 A 13:00")
+//   cruce: el curso se monta sobre el turno o sobre otro curso (es un error de programación)
+// Los cursos con horario suman a la jornada. CEA, AVSEC y MMP son de todo el día: de 8 a 17, y cuentan 8 horas.
+const DESCANSO_DEF = /^(D|DESCANSO|DIA LIBRE|DÍA LIBRE|LIBRE|COMPENSATORIO)$/;
+const DIA_CURSO = { a: 8 * 60, b: 17 * 60, dur: 8 * 60 };
+const JORNADA_MAX = 12 * 60;                                    // turno más curso, en un día
+const memoDia = new Map();
+// Horas de una parte: "8 A 13", "08:00 A 13:00" y también "13:00 17:00" (sin la A).
+function horasParte(txt) {
+  const p = paresHoras(txt); if (p.length) return p;
+  const h = [...SC.up(txt).matchAll(/(?<![\d:])(\d{1,2}):(\d{2})(?![\d:])/g)].map(m => +m[1] * 60 + +m[2]);
+  return (h.length === 2 || h.length === 4) && h.every(x => x <= 1440) ? h.reduce((o, x, i) => { if (i % 2) o.push([h[i - 1] % 1440, x % 1440]); return o; }, []) : [];
 }
+function leerDia(txt) {
+  const u = SC.up(String(txt ?? "").replace(/\s+/g, " ").trim());
+  const nada = { clase: "vacio", t: null, turno: "", cruce: false, curso: false };
+  if (!u || u === "SIN ASIGNAR") return nada;
+  const P = palabrasProg(), k = `${u}|${P.novedad.join()}|${P.curso.join()}|${P.cursoDia.join()}`;
+  if (memoDia.has(k)) return memoDia.get(k);
+  const r = leerDiaTexto(u, P, nada);
+  if (memoDia.size > 5000) memoDia.clear();
+  memoDia.set(k, r); return r;
+}
+function leerDiaTexto(u, P, nada) {
+  if (DESCANSO_DEF.test(u)) return Object.assign({}, nada, { clase: "descanso" });
+  if (P.novedad.some(a => u.startsWith(SC.up(a)))) return Object.assign({}, nada, { clase: "ausencia" });
+  const deDia = x => tienePalabra(x, P.cursoDia), esCurso = x => tienePalabra(x, P.curso) || deDia(x);
+  if (!esCurso(u)) {
+    let t = tiempos(u);
+    if (!t && /^\d{1,2}(:\d{2})?\s*A\s*\d{1,2}(:\d{2})?$/.test(u)) {             // "6 A 14", sin los dos puntos
+      const p = paresHoras(u)[0];
+      if (p) { const f = p[1] <= p[0] ? p[1] + 1440 : p[1]; t = { ini: p[0], fin: f, dur: f - p[0], partido: false }; }
+    }
+    return Object.assign({}, nada, t ? { clase: "turno", t, turno: u } : { clase: "otro" });
+  }
+  const partes = u.split(/\s+[-–]\s+|\s*\/\/\s*|\s*\|\|?\s*/).filter(Boolean), tramos = [], deTurno = [];
+  for (const parte of partes) {
+    const curso = esCurso(parte), hs = horasParte(parte);
+    if (!curso && hs.length) deTurno.push(parte);
+    for (const [a, b] of hs) tramos.push({ a, b: b <= a ? b + 1440 : b, curso });
+    if (!hs.length && deDia(parte)) tramos.push({ a: DIA_CURSO.a, b: DIA_CURSO.b, dur: DIA_CURSO.dur, curso: true });
+  }
+  if (!tramos.length) return Object.assign({}, nada, { clase: "curso", curso: true });
+  tramos.sort((x, y) => x.a - y.a);
+  let cruce = false, fin = tramos[0].b;
+  for (const x of tramos.slice(1)) { if (x.a < fin) cruce = true; fin = Math.max(fin, x.b); }
+  const t = { ini: tramos[0].a, fin, dur: tramos.reduce((n, x) => n + (x.dur ?? x.b - x.a), 0), partido: tramos.length > 1 };
+  return { clase: deTurno.length ? "turno" : "curso", t, turno: deTurno.join(" "), cruce, curso: true,
+    horasCurso: tramos.filter(x => x.curso).reduce((n, x) => n + (x.dur ?? x.b - x.a), 0) / 60 };
+}
+// Lo que está mal en un día con curso, en palabras (vacío si está bien).
+function malCurso(L) {
+  if (!L.curso || !L.t) return "";
+  if (L.cruce) return "El curso se cruza con el turno o con otro curso.";
+  return L.t.dur > JORNADA_MAX ? `El turno más el curso suman ${hTxt(L.t.dur / 60)}: máximo ${JORNADA_MAX / 60} h en el día.` : "";
+}
+// Celda con curso (para la Programación): null si no tiene curso.
+function leerCurso(t) {
+  const L = leerDia(t); if (!L.curso) return null;
+  return { soloCurso: L.clase === "curso", t: L.t, horasCurso: L.horasCurso || 0, turno: L.turno, mal: malCurso(L) };
+}
+// Días seguidos de trabajo permitidos: percnota 4 (ciclo 4x2), supervisores lo de la ficha, los demás 6 (6x1). El día
+// siguiente al límite sale en amarillo; desde el segundo, en rojo.
+const limiteSeguidos = g => (/^percnota$/i.test(g) ? 4 : /^supervisor$/i.test(g) ? Math.max(1, +progCfg().supDias || 6) : 6);
+const optsMetricas = g => (/^percnota$/i.test(g) ? { limSeg: 4, minLibres: 2 } : { limSeg: limiteSeguidos(g) });
+
 // Personas guardadas de una base (APP.reglas.personas[BASE]); migra las etiquetas del formato viejo a tipos y cursos.
 function personas(base = unidad()) {
   APP.reglas.personas ||= {};
@@ -110,7 +165,7 @@ function activas() {
   return l.map((p, i) => [p, pos.has(p.id) ? pos.get(p.id) : 1e6 + i]).sort((a, b) => a[1] - b[1]).map(x => x[0]);
 }
 // Régimen de descansos: quien es solo del grupo PERCNOTA trabaja en tripleta 2 días, 2 noches, 2 libres (4x2);
-// todos los demás van con 6x1 (el descanso se puede correr hasta el día 8) y 24 h libres después del último turno.
+// todos los demás van con 6x1 (el 7.º día seguido sale en amarillo y el 8.º en rojo) y 24 h libres después del último turno.
 const esPercP = p => { const r = tiposDe(p).filter(x => TIPOS_P.includes(x)); return !tiposDe(p).includes("TODO") && r.length === 1 && r[0] === "PERCNOTA"; };
 const esNoche = t => t && (t.ini % 1440) >= 12 * 60;        // turno que entra desde el mediodía: noche
 const progRec = () => (APP.rec.prog ||= { celdas: {} });
@@ -191,18 +246,12 @@ function infoCelda(pid, iso) {
   }
   const t = SC.norm(c.t || "");
   if (!t) return { tipo: "vacio", texto: "", c };
-  if (SC.up(t) === "D") return { tipo: "D", texto: "D", c };
-  const P = palabrasProg();
-  if (P.novedad.some(a => SC.up(t).startsWith(SC.up(a)))) return { tipo: "ausencia", texto: t, c, trabaja: false };
+  const L = leerDia(t);
+  if (L.clase === "descanso") return { tipo: "D", texto: SC.up(t) === "D" ? "D" : t, c };
+  if (L.clase === "ausencia") return { tipo: "ausencia", texto: t, c, trabaja: false };
   const cu = leerCurso(t);
-  if (cu) return cu.soloCurso ? { tipo: "curso", texto: t, t: cu.t, c, trabaja: true, curso: true }
-                              : { tipo: "manual", texto: t, t: cu.t, c, trabaja: true, curso: true };
-  let ti = tiempos(t);
-  if (!ti && /^\s*\d{1,2}(:\d{2})?\s*A\s*\d{1,2}(:\d{2})?\s*$/i.test(t)) {        // "8 A 13" sin dos puntos
-    const [[a, b]] = paresHoras(t).length ? paresHoras(t) : [[null, null]];
-    if (a !== null) { const f = b <= a ? b + 1440 : b; ti = { ini: a, fin: f, dur: f - a, partido: false }; }
-  }
-  if (ti) return { tipo: "manual", texto: t, t: ti, c, trabaja: true };
+  if (cu) return { tipo: cu.soloCurso ? "curso" : "manual", texto: t, t: cu.t, tTurno: cu.soloCurso ? null : leerDia(cu.turno).t, mal: cu.mal, c, trabaja: true, curso: true };
+  if (L.t) return { tipo: "manual", texto: t, t: L.t, c, trabaja: true };
   return { tipo: "novedad", texto: t, c, trabaja: true };
 }
 // Horarios escritos a mano que coinciden con un turno del sorteo de ese día (hasta 30 min de diferencia en la
@@ -223,10 +272,11 @@ function enlacesManuales(cols = columnasProg(), ps = activas()) {
       const c = celda(p.id, iso);
       if (!c || c.fila || !SC.norm(c.t || "")) continue;
       const inf = infoCelda(p.id, iso);
-      if (inf.tipo !== "manual" || inf.curso || !inf.t) continue;
+      const T = inf.curso ? inf.tTurno : inf.t;                 // con curso al lado, el turno del sorteo es solo la parte de turno
+      if (inf.tipo !== "manual" || !T) continue;
       const tp = tiposDe(p);
-      const ok = cands.filter(x => !tomadas.has(x.f.id) && Math.abs(x.t.ini - inf.t.ini) <= 30 && Math.abs(x.t.fin - inf.t.fin) <= 30)
-        .sort((a, b) => ((a.t.ini !== inf.t.ini || a.t.fin !== inf.t.fin) - (b.t.ini !== inf.t.ini || b.t.fin !== inf.t.fin))
+      const ok = cands.filter(x => !tomadas.has(x.f.id) && Math.abs(x.t.ini - T.ini) <= 30 && Math.abs(x.t.fin - T.fin) <= 30)
+        .sort((a, b) => ((a.t.ini !== T.ini || a.t.fin !== T.fin) - (b.t.ini !== T.ini || b.t.fin !== T.fin))
           || (!tp.includes(a.req.tipo) - !tp.includes(b.req.tipo)) || (ORDEN_ENLACE[a.req.tipo] ?? 9) - (ORDEN_ENLACE[b.req.tipo] ?? 9));
       if (ok.length) { out.set(`${p.id}|${iso}`, ok[0].f); tomadas.add(ok[0].f.id); }
     }
@@ -241,13 +291,16 @@ function validarProg() {
   for (const iso of cols) porDia[iso] = { total: ps.length, turno: 0, disp: 0, desc: 0, nov: 0, sinPersona: 0 };
   // casos de descanso insuficiente, para el resumen de Cobertura y la hoja DESCANSOS del Excel
   const casos = [];
-  const enlaces = enlacesManuales(cols, ps), cfgD = cfgDescansos();
+  const enlaces = enlacesManuales(cols, ps), cfgD = cfgDescansos(), pcV = progCfg();
+  const semDe = {}; for (const s of semanasMes()) for (const i of s.dias) semDe[i] = s;      // semanas del mes con su tope
   for (const p of ps) {
     let racha = 0, prev = null, ult = null, huboD = false, libres = 0, bloque = [], casoRacha = null;
     let racha12 = 0, caso12 = null;                          // turnos largos (12 h o más) en días seguidos
-    const perc = esPercP(p);
+    const perc = esPercP(p), lim = perc ? 4 : limiteSeguidos(grupoCob(p));
+    let semAct = null, hSem = 0, casoSem = null;                // horas que lleva en la semana
     cols.forEach((iso, ci) => {
       let inf = infoCelda(p.id, iso); const al = [];
+      if (inf.mal) al.push(["rojo", inf.mal]);
       const avD = inf.tipo === "D" && (progRec().avisosDesc || {})[`${p.id}|${iso}`];
       if (avD) al.push(["amarillo", "Descanso automático: " + avD]);
       const enl = enlaces.get(`${p.id}|${iso}`);
@@ -276,10 +329,10 @@ function validarProg() {
       }
       // 6x1: después del descanso, 24 h libres entre la salida del último turno y la entrada del siguiente
       if (!perc && inf.t && ult && huboD) {
-        const libre = (ci - ult.ci) * 1440 + inf.t.ini - ult.t.fin;
-        if (libre < 24 * 60) {
-          al.push(["rojo", `Solo ${Math.max(0, libre / 60).toFixed(1)} h libres desde la salida del último turno antes del descanso (${ult.texto}); deben ser 24 h.`]);
-          if (enMes(iso)) casos.push({ p, iso, desde: cols[ult.ci], tipo: "descanso", texto: "Turno, descanso y turno", antes: ult.texto, despues: inf.texto, horas: Math.max(0, libre / 60), debe: 24 });
+        const libre = (ci - ult.ci) * 1440 + inf.t.ini - ult.t.fin, dD = pcV.descansoD;
+        if (libre < dD * 60) {
+          al.push(["rojo", `Solo ${Math.max(0, libre / 60).toFixed(1)} h libres desde la salida del último turno antes del descanso (${ult.texto}); deben ser ${dD} h.`]);
+          if (enMes(iso)) casos.push({ p, iso, desde: cols[ult.ci], tipo: "descanso", texto: "Turno, descanso y turno", antes: ult.texto, despues: inf.texto, horas: Math.max(0, libre / 60), debe: dD });
         }
       }
       // percnota 4x2: 2 días, 2 noches y 2 libres
@@ -291,17 +344,26 @@ function validarProg() {
       if (inf.tipo === "D") huboD = true;
       if (inf.t) { ult = { ci, t: inf.t, texto: inf.texto }; huboD = false; }
       racha = inf.trabaja ? racha + 1 : 0;
-      if (!perc && racha > 8 && enMes(iso)) {                 // más de 8 días seguidos: un caso por racha, con su largo
-        if (!casoRacha) { casoRacha = { p, iso, desde: cols[ci - racha + 1], tipo: "racha", texto: "Más de 8 días seguidos sin descanso", dias: racha, horas: 0, debe: 0 }; casos.push(casoRacha); }
+      // horas de la semana (lunes a domingo): se avisa el día en que se pasa del tope. Las percnotas no: su ciclo 4x2 lo pasa
+      if (enMes(iso)) {
+        const s = semDe[iso]; if (s !== semAct) { semAct = s; hSem = 0; casoSem = null; }
+        if (inf.t && !perc) {
+          hSem += inf.t.dur / 60;
+          if (hSem > s.tope + 1e-6) {
+            al.push(["rojo", `Lleva ${hTxt(hSem)} en la semana: el tope es ${hTxt(s.tope)}${s.dias.length < 7 ? ` (semana de ${s.dias.length} día${s.dias.length === 1 ? "" : "s"} en este mes)` : ""}.`]);
+            if (!casoSem) { casoSem = { p, iso, desde: s.dias[0], tipo: "semana", texto: "Más horas que el tope de la semana", horas: hSem, debe: s.tope }; casos.push(casoSem); }
+            else { casoSem.horas = hSem; casoSem.iso = iso; }
+          }
+        }
+      }
+      if (!perc && racha > lim + 1 && enMes(iso)) {           // desde el segundo día por encima del límite: un caso por racha, con su largo
+        if (!casoRacha) { casoRacha = { p, iso, desde: cols[ci - racha + 1], tipo: "racha", texto: `Más de ${lim + 1} días seguidos sin descanso`, dias: racha, horas: 0, debe: lim + 1 }; casos.push(casoRacha); }
         else { casoRacha.dias = racha; casoRacha.iso = iso; }
       }
       if (!racha) casoRacha = null;
       if (perc && inf.trabaja && racha > 4) al.push(["amarillo", `Percnota: día ${racha} seguido; el ciclo es 4 de trabajo y 2 libres.`]);
-      else if (!perc && inf.trabaja && racha > 6) {
-        if (racha <= 8) al.push(["amarillo", `Día ${racha} seguido sin descanso: descanso corrido.`]);
-        else if (!SC.norm(inf.c.nota || "")) al.push(["rojo", `Día ${racha} seguido sin descanso: pasa de 8, escribe en la nota por qué.`]);
-        else al.push(["amarillo", `Día ${racha} seguido sin descanso (con nota).`]);
-      }
+      else if (!perc && inf.trabaja && racha > lim)
+        al.push(racha === lim + 1 ? ["amarillo", `Día ${racha} seguido sin descanso: descanso corrido.`] : ["rojo", `Día ${racha} seguido sin descanso: máximo ${lim + 1}.`]);
       // más de 4 turnos seguidos de 12 h (configurable): rojo
       const pcL = progCfg();
       if (inf.t && inf.t.dur >= pcL.largoHoras * 60) racha12++; else racha12 = 0;
@@ -341,6 +403,9 @@ function personaDeFila(d, filaId) {
   return null;
 }
 
+// Personas que pasan el tope de alguna semana del mes en la programación (sin las percnotas).
+function pasanTope(V = validarProg()) { return new Set(V.casos.filter(c => c.tipo === "semana").map(c => c.p.id)).size; }
+
 /* ---------- ubicación automática ---------- */
 function ubicarPersonas() {
   const cols = columnasProg(), ps = activas(), auto = ps.filter(ubicableAuto), minimo = progCfg().descansoMin * 60;
@@ -349,6 +414,8 @@ function ubicarPersonas() {
   const racha = pid => { let n = 0; return (idx) => { n = 0; for (let i = idx - 1; i >= 0; i--) { if (infoCelda(pid, cols[i]).trabaja) n++; else break; } return n; }; };
   const libre = (p, iso) => { const c = celda(p.id, iso); return !c || (!c.fila && !SC.norm(c.t || "")); };
   let puestos = 0, corridos = 0, sinPersona = 0;
+  const semDe = {}; for (const s of semanasMes()) for (const i of s.dias) semDe[i] = s;
+  const horasSem = (p, iso) => semDe[iso].dias.reduce((n, i) => n + horasInf(infoCelda(p.id, i)), 0);
   cols.forEach((iso, idx) => {
     if (!enMes(iso)) return;
     const d = iso.slice(8);
@@ -395,18 +462,20 @@ function ubicarPersonas() {
       };
       let cand = auto.filter(p => libre(p, iso) && !noCumple(p, x.req) && doce(p, x.req.t) && !violaRestr(p, iso, x.req.t, { aeros: aerosX }).length && (!largo || seguidos12(p) <= pcL.largosMax));
       let corrido = false;
-      if (!cand.length) {                                      // corre un descanso: hasta 8 días seguidos
-        cand = auto.filter(p => { const c = celda(p.id, iso); return c && c.auto && c.t === "D" && rachas[p.id] < 8 && !noCumple(p, x.req) && doce(p, x.req.t); });
+      if (!cand.length) {                                      // corre un descanso: hasta 7 días seguidos
+        cand = auto.filter(p => { const c = celda(p.id, iso); return c && c.auto && c.t === "D" && rachas[p.id] < 7 && !noCumple(p, x.req) && doce(p, x.req.t); });
         corrido = true;
       }
       if (!cand.length) { sinPersona++; continue; }
       cand.sort((a, b) => puntaje(b, x) - puntaje(a, x));
-      const p = cand[0], nota = (celda(p.id, iso) || {}).nota;
+      // primero quien no pasa el tope de la semana; si nadie queda por debajo, se pone igual y sale en rojo
+      const dentro = cand.filter(p => esPercP(p) || horasSem(p, iso) + x.req.t.dur / 60 <= semDe[iso].tope + 1e-6);
+      const p = (dentro.length ? dentro : cand)[0], nota = (celda(p.id, iso) || {}).nota;
       ponerCelda(p.id, iso, Object.assign({ fila: x.f.id, auto: true }, nota ? { nota } : {}));
       puestos++; if (corrido) corridos++;
     }
   });
-  return { puestos, corridos, sinPersona };
+  return { puestos, corridos, sinPersona, sobreTope: pasanTope() };
 }
 
 /* ---------- pantalla ---------- */
@@ -653,7 +722,7 @@ function bindProg(V) {
       APP.undo.push({ prog: antes }); if (APP.undo.length > 60) APP.undo.shift();
       guardar(); render();
     }
-    toast(`${r.puestos} turnos ubicados${r.corridos ? `, ${r.corridos} con descanso corrido` : ""}${r.sinPersona ? `; ${r.sinPersona} siguen sin persona disponible` : ""}${r.metodo ? ` · ${r.metodo === "HiGHS" ? "repartido lo mejor posible" : "se usó la opción rápida, que dio mejor resultado"} (${r.segundos} s)` : ""}.`);
+    toast(`${r.puestos} turnos ubicados${r.corridos ? `, ${r.corridos} con descanso corrido` : ""}${r.sinPersona ? `; ${r.sinPersona} siguen sin persona disponible` : ""}${r.sobreTope ? `; ${r.sobreTope} persona(s) pasan de ${progCfg().topeSemana} h en alguna semana (en rojo)` : ""}${r.metodo ? ` · ${r.metodo === "HiGHS" ? "repartido lo mejor posible" : "se usó la opción rápida, que dio mejor resultado"} (${r.segundos} s)` : ""}.`);
   };
   $("#bExpProg").onclick = exportarProg;
   $("#bDescAuto").onclick = ponerDescansos;
@@ -953,8 +1022,8 @@ async function importarProgExcel(file) {
     const libres = filasSorteo(iso.slice(8)).map(f => ({ f, t: tiempos(f.horario) }));
     const usados = new Set(personas().map(p => (celda(p.id, iso) || {}).fila).filter(Boolean));
     for (const p of importadas) {
-      const c = celda(p.id, iso); if (!c || !c.t) continue;
-      const t = tiempos(c.t); if (!t) continue;
+      const c = celda(p.id, iso); if (!c || !c.t || leerDia(c.t).curso) continue;   // con curso al lado se deja como está: se empareja solo
+      const t = leerDia(c.t).t; if (!t) continue;
       const m = libres.find(x => !usados.has(x.f.id) && x.t.ini === t.ini && x.t.fin === t.fin && x.t.partido === t.partido);
       if (!m) continue;
       usados.add(m.f.id); ligadas++;

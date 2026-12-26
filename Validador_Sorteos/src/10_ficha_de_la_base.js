@@ -183,7 +183,10 @@ function htmlPalabras() {
         <p class="nota">Una celda que empieza con una de estas palabras cuenta como novedad en la cobertura (ej. "VAC", "INC 3 DÍAS").</p></div>
       <div><b>Curso</b> <span class="sub">(capacitación con horario)</span><p>${chips("curso", P.curso)}</p>
         <input type="text" id="palCur" placeholder="Nueva palabra, ej. ENTRENAMIENTO" style="width:200px"> <button class="btn claro" id="bPalCur">Agregar</button>
-        <p class="nota">Ejemplo: <b>CURSO JA 8 A 13</b>. Si además tuvo turno, sepáralo con un guion: <b>CURSO JA 8 A 13 - 13:00 A 17:00</b>. Para los descansos cuenta de la primera entrada a la última salida.</p></div>
+        <p class="nota">Ejemplo: <b>CURSO JA 8 A 13</b>. Si además tuvo turno, sepáralo con un guion: <b>CURSO JA 8 A 13 - 13:00 A 17:00</b> (también sirve // o ||). El curso suma a la jornada: turno más curso, máximo 12 h y sin cruzarse. Para los descansos cuenta de la primera entrada a la última salida.</p></div>
+      <div><b>Curso de todo el día</b> <span class="sub">(de 8 a 17; cuenta 8 horas)</span><p>${chips("cursoDia", P.cursoDia)}</p>
+        <input type="text" id="palDia" placeholder="Nueva palabra, ej. AVSEC" style="width:200px"> <button class="btn claro" id="bPalDia">Agregar</button>
+        <p class="nota">Se escribe solo la palabra, sin horas. Si le escribes un horario, se usa ese.</p></div>
     </div><div style="padding:0 12px 10px"><button class="btn claro" id="bPalDef">Volver a las palabras de fábrica</button></div></div>`;
 }
 function bindPalabras() {
@@ -193,6 +196,8 @@ function bindPalabras() {
   $("#bPalNov").onclick = () => agregar("novedad", "#palNov");
   $("#bPalCur").onclick = () => agregar("curso", "#palCur");
   $("#palNov").onkeydown = e => { if (e.key === "Enter") agregar("novedad", "#palNov"); };
+  $("#bPalDia").onclick = () => agregar("cursoDia", "#palDia");
+  $("#palDia").onkeydown = e => { if (e.key === "Enter") agregar("cursoDia", "#palDia"); };
   $("#palCur").onkeydown = e => { if (e.key === "Enter") agregar("curso", "#palCur"); };
   document.querySelectorAll("[data-quitapal]").forEach(b => b.onclick = () => { const k = b.dataset.quitapal; guardarP(k, palabrasProg(U)[k].filter(w => w !== b.dataset.w)); });
   $("#bPalDef").onclick = () => { if (APP.reglas.palabrasProg) delete APP.reglas.palabrasProg[U]; guardarReglas(); render(); setTimeout(() => irAFicha("f-pal"), 0); };

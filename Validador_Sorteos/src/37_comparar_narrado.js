@@ -187,13 +187,13 @@ function personasDia(d, X = baseCmpDia(d)) {                              // X: 
 function contarProg() {
   const P = proyLista("prog"), op = opRec().prog;
   if (!P || !op || !op.filas) return null;
-  const clase = t => { const c = claseProg(t); return c === "curso" ? (tiempos(t) ? "turno" : "otro") : c; };   // aquí un curso con horas cuenta como turno
+  const clase = t => { const L = leerDia(t); return L.clase === "curso" ? (L.t ? "turno" : "otro") : L.clase; };   // aquí un curso con horas cuenta como turno
   const kP = filasComunes("prog", P.filas), kO = filasComunes("prog", op.filas), mapP = new Map(kP.map(x => [x.llave, x]));
   const pares = kO.map(o => ({ o, p: mapP.get(o.llave) || null }));
   const out = [];
   for (const iso of diasDelMes().map(d => fechaISO(APP.rec.mes, d))) {
     const dia = pares.map(({ o, p }) => ({ nombre: o.nombre || o.etq, idx: o.idx, tp: p ? p.celdas["d" + iso] || "" : "", to: o.celdas["d" + iso] || "" }))
-      .map(x => Object.assign(x, { cp: clase(x.tp), co: clase(x.to), Tp: tiempos(x.tp), To: tiempos(x.to) }));
+      .map(x => Object.assign(x, { cp: clase(x.tp), co: clase(x.to), Tp: leerDia(x.tp).t, To: leerDia(x.to).t }));
     const cambiados = dia.filter(x => normCelda(x.tp) !== normCelda(x.to));
     for (const x of cambiados) {
       const que = x.co === "ausencia" ? "Ausencia" : x.cp === "turno" && x.co === "turno" ? "Cambió de turno" : x.cp === "ausencia" && x.co === "turno" ? "Trabajó (tenía novedad en la proyección)" : x.cp !== "turno" && x.co === "turno" ? "Trabajó (no estaba proyectado)" : x.cp === "turno" && x.co === "descanso" ? "Quedó en descanso" : x.cp === "turno" && x.co === "vacio" ? "Sin turno en la operación" : "Cambió";
