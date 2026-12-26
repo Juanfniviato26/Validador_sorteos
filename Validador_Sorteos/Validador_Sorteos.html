@@ -55,19 +55,20 @@ button{cursor:pointer}
 .menu-pop hr{border:0;border-top:1px solid var(--linea-2);margin:4px 0}
 
 /* tablero de días (como pantalla de salidas) */
-.dias{display:flex;gap:4px;padding:10px 16px;background:var(--asfalto-2);overflow-x:auto;position:sticky;top:48px;z-index:35}
-.dia-t{flex:0 0 auto;width:52px;border:0;border-radius:4px;background:#2a2f37;color:#e8ebef;padding:4px 0 5px;text-align:center;line-height:1.1}
+.dias{display:flex;gap:10px;align-items:center;padding:5px 16px;background:var(--asfalto-2);position:sticky;top:48px;z-index:35;min-height:52px;box-sizing:border-box}
+.dias-p{display:flex;gap:2px;align-items:center;flex:0 0 auto}.dias-l{display:flex;gap:1px;flex:1 1 auto;min-width:0;overflow-x:auto;scrollbar-width:thin;border-left:1px solid #4a525e;padding-left:10px}
+.dia-t{flex:1 1 0;min-width:26px;max-width:46px;border:0;border-radius:4px;background:none;color:#e8ebef;padding:4px 0 5px;text-align:center;line-height:1.1;cursor:pointer}.dia-t:hover{background:#3a414c}
 .dia-t span{display:block}
-.dia-t .d{font-size:18px;font-weight:600}
-.dia-t .s{font-size:11px;color:#9aa3ae}
-.dia-t .e{display:block;height:4px;margin:4px 8px 0;border-radius:2px;background:#4a525e}
+.dia-t .d{font-size:14px;font-weight:700}
+.dia-t .s{font-size:10px;color:#aab2bd}
+.dia-t .e{display:block;height:3px;margin:3px 5px 0;border-radius:2px;background:#77808c}
 .dia-t.ok .e{background:#4fb27a}
-.dia-t.mal .e{background:#e05a5a}
+.dia-t.mal .e{background:#e0a526}.dia-t.act.ok .e{background:#1e7a48}.dia-t.act.mal .e{background:#8a5a00}.dia-t.act.nada .e{background:#6b6040}
 .dia-t.act{background:var(--pista);color:#1d2229}
 .dia-t.act .s{color:#5a4a10}
-.dia-t.res{width:auto;padding:4px 12px;font-weight:600}
+.dia-t.res{flex:0 0 auto;max-width:none;padding:9px 12px;font-weight:600;font:600 14px/1.2 inherit;font-family:inherit;white-space:nowrap}
 .dia-t{position:relative}
-.dia-t.av-armado::after,.dia-t.av-revisado::after{position:absolute;top:2px;right:3px;width:14px;height:14px;border-radius:50%;font-size:10px;line-height:14px;font-weight:700;color:#fff}
+.dia-t.av-armado::after,.dia-t.av-revisado::after{position:absolute;top:0;right:0;width:12px;height:12px;border-radius:50%;font-size:9px;line-height:12px;font-weight:700;color:#fff}
 .dia-t.av-armado::after{content:"A";background:#d08b1c}
 .dia-t.av-revisado::after{content:"✓";background:#2e9d5b}
 .avance{display:inline-flex;align-items:center;gap:4px;flex-wrap:wrap;margin-left:auto}
@@ -649,7 +650,7 @@ table.det-v{width:100%;border-collapse:collapse;font-size:13px}.det-v th{text-al
 .ficha-t:hover{border-color:var(--marino)}.ficha-t b{font-size:13.5px;margin-bottom:2px}.ficha-t span{color:var(--suave)}
 .ficha-t.aviso{border-color:#e0a100;background:#fffaf0}.ficha-t .ficha-aviso{color:#8a5a00;font-weight:600}
 .ficha-sw{display:inline-flex;vertical-align:middle;border-radius:3px;overflow:hidden;margin-right:4px}.ficha-sw i{width:12px;height:12px;display:block}
-.ficha-nav{position:sticky;top:117px;z-index:30;display:flex;gap:4px;flex-wrap:wrap;background:var(--papel);padding:6px 0 8px;margin-bottom:6px;border-bottom:1px solid var(--linea)}
+.ficha-nav{position:sticky;top:100px;z-index:30;display:flex;gap:4px;flex-wrap:wrap;background:var(--papel);padding:6px 0 8px;margin-bottom:6px;border-bottom:1px solid var(--linea)}
 .ficha-nav button{border:1px solid var(--linea);background:#fff;border-radius:14px;padding:3px 11px;font:inherit;font-size:12.5px;cursor:pointer}.ficha-nav button:hover{border-color:var(--marino);color:var(--marino)}
 .ficha-sec{scroll-margin-top:170px}
 .cfg-gen{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;padding:10px 12px}.cfg-gen label{display:block;margin:6px 0 3px}.cfg-gen input[type=number],.cfg-gen input[type=text]{width:100%;max-width:260px}.cfg-gen textarea{width:100%;min-height:90px}.cfg-gen .nota{color:var(--suave);font-size:12px;margin:2px 0 8px}
@@ -703,6 +704,29 @@ table.det-v{width:100%;border-collapse:collapse;font-size:13px}.det-v th{text-al
 .aud-sep{border-left:2px solid #9aa6b8!important}
 .aud-p .aud-lec{text-align:left;white-space:normal;min-width:260px}
 .aud-lista{max-height:220px;overflow:auto;font-size:13px}
+/* rediseño, Propuesta C (capítulo 45) */
+[hidden]{display:none!important}.menu-c>.dia-t span{display:inline}
+.menu-c{display:inline-block}.menu-c .menu-pop{color:var(--texto);text-align:left;font-weight:400}.menu-pop.a-izq{left:0;right:auto}.menu-c .menu-pop button{font:inherit;color:inherit;cursor:pointer}.menu-c .menu-pop button.act{background:#eef3fa;font-weight:600}
+.menu-c .menu-pop button:disabled{opacity:.5;cursor:default}.menu-pop .peligro{color:var(--rojo)}.menu-nota{display:block;padding:7px 10px 4px;color:var(--suave);font-size:12px;border-top:1px solid var(--linea-2);margin-top:4px}
+.dias .menu-pop{min-width:260px}.dias .menu-pop .dia-t{display:block;width:100%;max-width:none;background:none;color:var(--texto);text-align:left;padding:8px 10px;font-weight:600;font-size:14px}.dias .menu-pop .dia-t small{display:block;font-weight:400;color:var(--suave);font-size:12px;margin-top:1px}
+.dias .menu-pop .dia-t:hover{background:var(--linea-2)}.dias .menu-pop .dia-t.act{background:#fdf3d0}
+.cab-c{display:flex;align-items:center;gap:10px 12px;flex-wrap:wrap;margin:-4px 0 10px}.cab-c h2{font-size:21px;margin:0;font-weight:600;white-space:nowrap}.cab-c .der{margin-left:auto;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.cab-c .op-capas{flex:0 0 auto}.cab-c .copia{background:none;border:0;padding:4px 0;font:inherit;color:var(--marino);text-decoration:underline;cursor:pointer}
+.av-m.armado{background:#fbeccc;border-color:#d08b1c}.av-m.revisado{background:#d8f0e1;border-color:#2e9d5b}
+.paso{background:#fff;border:1px solid var(--linea);border-radius:6px;margin:0 0 8px}.paso>summary{display:flex;align-items:center;gap:10px;padding:7px 12px;cursor:pointer;list-style:none;min-height:26px}.paso>summary::-webkit-details-marker{display:none}
+.paso>summary b{font-size:15px;font-weight:600;white-space:nowrap}.paso-r{color:var(--suave);display:flex;gap:4px 10px;flex-wrap:wrap;align-items:center}.paso-ab{margin-left:auto;color:var(--suave);white-space:nowrap}.paso-ab::after{content:"Abrir ▾"}.paso[open]>summary .paso-ab::after{content:"Cerrar ▴"}
+.paso[open]>summary{border-bottom:1px solid var(--linea-2)}.paso>summary:focus-visible,.dia-t:focus-visible{outline:2px solid #F2C230;outline-offset:1px}
+.paso-ok{color:#1e6b43;font-weight:600}.paso-mal{color:var(--rojo);font-weight:600}.paso-c>.panel,.paso-c>.arriba{border:0;margin:0}.paso-c .arriba .panel{border:0}
+.paso .desliza.v-dia{max-height:240px}
+.s-cab{display:flex;align-items:center;gap:8px 10px;flex-wrap:wrap;padding:2px 12px 0;margin:0 0 8px}.s-cab>b{font-size:15px;font-weight:600}.s-cab .der{margin-left:auto;display:flex;gap:8px;align-items:center;flex-wrap:wrap}.s-cab .busca-s .buscador{width:170px;margin:0}
+.s-lk{background:none;border:0;padding:4px 2px;font:inherit;font-weight:600;color:var(--rojo);cursor:pointer;text-decoration:underline;text-decoration-color:transparent}.s-lk:hover{text-decoration-color:currentColor}.s-lk.ok{color:#1e6b43}.s-lk.gris{color:var(--suave);font-weight:400}
+.plan-dia .pl-lista{flex:1 1 520px}.pl-filas{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:0 24px}.pl-fila{grid-template-columns:128px 92px 1fr;border:0;border-bottom:1px solid var(--linea-2);border-radius:0;margin:0;padding:4px 0}.pl-fila input{width:120px}.pl-fila .num.sub{text-align:right;white-space:nowrap}.pl-fila.fijo{border-style:solid;background:none}
+.plan-dia .cd-kpis{display:flex;flex-wrap:wrap;gap:4px 20px;padding:10px 12px 6px}.plan-dia .cd-k{border:0;padding:0;display:block;font-size:13px}.plan-dia .cd-k b{font-size:14px;margin:0 3px}.plan-dia .cd-k span,.plan-dia .cd-k small{font-size:13px}.plan-dia .cd-barras{height:158px}.plan-dia .t-cd td,.plan-dia .t-cd th{white-space:normal}.plan-dia .cd-graf{padding:0 0 8px}.plan-dia .pl-acc{border:0;border-top:1px solid var(--linea-2)}
+.prog-fila{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 8px}.prog-fila .tabs-p{margin:0 8px 0 0;border:0}.prog-fila .tabs-p button{margin:0;padding:6px 12px}.ch-rojo{color:var(--rojo);border-color:#e3a3a0}
+.reglas-p .cfg-p{margin:8px 12px;font-size:13px}.reglas-p .pasos-p{margin:0 12px 10px}.sin-previa .previa{display:none}
+.det-p{min-height:0;margin:8px 0 0}.det-p.abajo .det-cuerpo{align-items:center;padding:8px 14px;gap:16px}.det-quien{flex:0 0 auto;min-width:170px}.det-quien b{display:block}.det-quien span{color:var(--suave)}.det-p.abajo .det-info{flex:1 1 300px}.det-p.abajo .det-info .malo{background:#fdeaea;border-radius:4px;padding:5px 10px}.det-p.abajo textarea{flex:0 1 260px;min-height:38px}
+.congelar-b{margin:0 0 8px}
+@media (prefers-reduced-motion:reduce){.destello,.col-destello{animation:none}}
 </style>
 </head>
 <body>
@@ -716,9 +740,8 @@ table.det-v{width:100%;border-collapse:collapse;font-size:13px}.det-v th{text-al
   <button class="btn oculto" id="bCarpeta" title="Carpeta general"></button>
   <span class="guardado" id="guardado"></span>
   <button class="btn" id="bDeshacer" title="Deshacer (Ctrl+Z)" disabled>Deshacer</button>
-  <button class="btn" id="bVentana" title="Abre otra ventana de la herramienta con los mismos datos, como Vista → Nueva ventana en Excel: lo que cambies en una se ve al instante en la otra">Nueva ventana</button>
   <div class="menu">
-    <button class="btn" id="bArchivo">Archivo</button>
+    <button class="btn" id="bArchivo">Archivo <span aria-hidden="true">▾</span></button>
     <div class="menu-pop" id="mArchivo">
       <button data-acc="cargar">Cargar manning (uno o varios)…</button>
       <button data-acc="generar">Generar manning desde el consolidado…</button>
@@ -732,6 +755,10 @@ table.det-v{width:100%;border-collapse:collapse;font-size:13px}.det-v th{text-al
       <button data-acc="respaldo">Descargar copia de seguridad</button>
       <button data-acc="restaurar">Cargar copia de seguridad…</button>
       <hr>
+      <button data-acc="congelar">Guardar copia en el historial…</button>
+      <button data-acc="verHist">Ver historial…</button>
+      <button id="bVentana" title="Abre otra ventana de la herramienta con los mismos datos, como Vista → Nueva ventana en Excel: lo que cambies en una se ve al instante en la otra">Nueva ventana</button>
+      <hr>
       <button data-acc="inicio">Configuración inicial…</button>
       <button data-acc="config">Ajustes de la base…</button>
       <button data-acc="colores">Colores del Excel…</button>
@@ -739,14 +766,7 @@ table.det-v{width:100%;border-collapse:collapse;font-size:13px}.det-v th{text-al
     </div>
   </div>
   <div class="menu">
-    <button class="btn" id="bHist">Historial</button>
-    <div class="menu-pop" id="mHist">
-      <button data-acc="congelar">Guardar copia en el historial…</button>
-      <button data-acc="verHist">Ver historial…</button>
-    </div>
-  </div>
-  <div class="menu">
-    <button class="btn prim" id="bExportar">Exportar Excel</button>
+    <button class="btn" id="bExportar">Exportar Excel <span aria-hidden="true">▾</span></button>
     <div class="menu-pop" id="mExportar">
       <button data-acc="expDia">Exportar este día</button>
       <button data-acc="expMes">Exportar el mes completo</button>
@@ -1357,11 +1377,11 @@ const SC = (() => {
     return m;
   }
   // ¿El puesto fijo puede llevar esta posición? Las de su aerolínea siempre; la percnota, además, las de cualquier otra
-  // que empiecen después de que sale su avión.
+  // que empiecen después de que sale su avión y quepan en lo que le queda del turno.
   function puedeFijo(fj, fl, pieza, h, vuelos) {
     if (cubreFijo(fj, fl.proyecto)) return true;
     const m = salidaPercnota(fj, h, vuelos);
-    return m !== null && !!pieza && pieza.ini * 15 >= m;
+    return m !== null && !!pieza && pieza.ini * 15 >= m && (pieza.slots || [pieza.ini]).every(s => enTurno(h, s));
   }
 
   /* ---------------- validación de un día ---------------- */
@@ -1580,7 +1600,7 @@ const SC = (() => {
 })();
 if (typeof module !== "undefined") module.exports = SC;
 </script>
-<script>/* INTERFAZ DEL VALIDADOR DE SORTEOS: capítulos 02 a 40 de src/, en orden (ver INDICE.md) */
+<script>/* INTERFAZ DEL VALIDADOR DE SORTEOS: capítulos 02 en adelante de src/, en orden (ver INDICE.md) */
 (() => {
 /* ───────── 02_herramientas_y_estado.js ───────── */
 /* ══════════════════════════════════════════════════════════════════════════
@@ -2549,23 +2569,23 @@ function renderInicio() {
 // Barra de pestañas en el orden del trabajo y un botón por día (verde u rojo según alertas).
 function renderDias() {
   const nav = $("#dias"); nav.classList.remove("oculto");
-  // orden del trabajo: Ficha → Itinerario (con Generar manning) → Manning → Novedades → Tránsitos → Programación → Resumen del mes → días
-  const html = [`<button class="dia-t res ${APP.dia === "REG" ? "act" : ""}" data-dia="REG">Ficha de ${esc(nombreUnidad(APP.rec.clave))}</button>`,
-                `<button class="dia-t res ${APP.dia === "ITI" ? "act" : ""}" data-dia="ITI" title="Todos los vuelos del mes; aquí se carga el consolidado y se genera el manning">Itinerario</button>`,
-                `<button class="dia-t res ${APP.dia === "MAN" ? "act" : ""}" data-dia="MAN" title="El manning del mes con los números pintados por las reglas (solo ver)">Manning</button>`,
-                `<button class="dia-t res ${APP.dia === "NOV" ? "act" : ""}" data-dia="NOV" title="Comparar con la actualización de Wingo o JetSMART">Novedades${(APP.rec.novedades || []).length ? ` (${APP.rec.novedades.length})` : ""}</button>`,
-                `<button class="dia-t res ${APP.dia === "TRA" ? "act" : ""} ${Object.values(APP.rec.transitos || {}).some(t => t.dorado) ? "dorado" : ""}" data-dia="TRA" title="Tránsitos largos de JetSMART">Tránsitos</button>`,
-                `<button class="dia-t res ${APP.dia === "PROG" ? "act" : ""}" data-dia="PROG">Programación</button>`,
-                `<button class="dia-t res ${APP.dia === "RES" ? "act" : ""}" data-dia="RES">Resumen del mes</button>`,
-                `<button class="dia-t res ${APP.dia === "AUD" ? "act" : ""}" data-dia="AUD" title="Auditoría de las programaciones que hacen las bases">Auditoría</button>`];
-  for (const d of diasDelMes()) {
-    const v = val(d);
-    const n = v.alertas.length;
-    const av = (APP.rec.dias[d] || {}).avance || "";
-    html.push(`<button class="dia-t ${n ? "mal" : "ok"} ${APP.dia === d ? "act" : ""} ${av ? "av-" + av : ""}" data-dia="${d}" title="${n} alerta(s)${av ? ` · ${av === "revisado" ? "Revisado" : "Armado"}` : ""}">
-      <span class="s">${diaSemana(APP.rec.mes, d)}</span><span class="d num">${+d}</span><span class="e"></span></button>`);
-  }
-  nav.innerHTML = html.join("");
+  // Vuelos ▾ (Itinerario, Manning, Novedades, Tránsitos) → Programación → Resumen → Auditoría → Ficha │ los días del mes
+  const nNov = (APP.rec.novedades || []).length, dorado = Object.values(APP.rec.transitos || {}).some(t => t.dorado), deVuelos = ["ITI", "MAN", "NOV", "TRA"].includes(APP.dia);
+  const p = (k, t, sub = "", tit = "") => `<button class="dia-t res ${APP.dia === k ? "act" : ""}" data-dia="${k}"${tit ? ` title="${tit}"` : ""}>${t}${sub ? `<small>${sub}</small>` : ""}</button>`;
+  const pest = [menuC(`Vuelos${nNov ? ` (${nNov})` : ""}`, [p("ITI", "Itinerario", "Todos los vuelos del mes y generar el manning"), p("MAN", "Manning", "Cuántas personas pide cada vuelo"),
+      p("NOV", `Novedades${nNov ? ` (${nNov})` : ""}`, "Actualización de Wingo, JetSMART o COPA"), p("TRA", "Tránsitos", dorado ? "Hay vuelos en dorado por guardar" : "Tiempo en tierra de los aviones de JetSMART")].join(""),
+      { cls: `dia-t res ${deVuelos ? "act" : ""} ${dorado ? "dorado" : ""}`, izq: true }),
+    p("PROG", "Programación"), p("RES", "Resumen", "", "Resumen del mes"), p("AUD", "Auditoría", "", "Auditoría de las programaciones que hacen las bases"), p("REG", "Ficha", "", `Ficha de ${esc(nombreUnidad(APP.rec.clave))}`)];
+  // color de cada día: verde = listo, ámbar = empezado con pendientes, gris = sin empezar
+  const dias = diasDelMes().map(d => {
+    const dd = APP.rec.dias[d] || {}, sp = hayNombresProg() ? (dd.filas || []).filter(f => turnoSinPersona(d, f)).length : 0, n = val(d).alertas.length + sp, av = dd.avance || "", est = !n ? "ok" : !av && (!dd.filas || diaSinTrabajo(dd)) ? "nada" : "mal";
+    return `<button class="dia-t ${est} ${APP.dia === d ? "act" : ""} ${av ? "av-" + av : ""}" data-dia="${d}" title="${est === "nada" ? "Sin empezar" : n ? `${n} pendiente(s)` : "Listo"}${av ? ` · ${av === "revisado" ? "Revisado" : "Armado"}` : ""}">
+      <span class="s">${diaSemana(APP.rec.mes, d)}</span><span class="d num">${+d}</span><span class="e"></span></button>`;
+  });
+  const x0 = (nav.querySelector(".dias-l") || {}).scrollLeft || 0;
+  nav.innerHTML = `<div class="dias-p">${pest.join("")}</div><div class="dias-l">${dias.join("")}</div>`;
+  const l = nav.querySelector(".dias-l"), act = l.querySelector(".act"); l.scrollLeft = x0;
+  if (act && (act.offsetLeft - l.offsetLeft < l.scrollLeft || act.offsetLeft - l.offsetLeft + act.offsetWidth > l.scrollLeft + l.clientWidth)) l.scrollLeft = act.offsetLeft - l.offsetLeft - l.clientWidth / 2;
 }
 
 /* ---------------- buscador del sorteo: busca un vuelo en todos los días y lleva hasta él ---------------- */
@@ -2827,33 +2847,26 @@ function renderDia(main) {
       <td class="marca ${i.ok ? "est-ok" : ""}">${esc(i.estado)}</td><td class="num" style="color:var(--suave)">${pendPorV[x.id] ? pendPorV[x.id] + " sin asignar" : ""}</td></tr>`;
   }).join("");
 
-  const c = v.cont;
+  const cuentan = vuelos.filter(x => !x.cancelado && v.infoV[x.id].reqMax), nVal = cuentan.length, nMal = cuentan.filter(x => !v.infoV[x.id].ok).length, nExc = excluidosDia(d).length;
   main.innerHTML = `${avisoHist()}
-  <div class="cab-dia"><h2>${esc(titulo[0].toUpperCase() + titulo.slice(1))}</h2>
-    <span class="sub">${(dia.fijosQuitados || []).length ? `<a href="#" id="bRestCarga" title="Volver a poner las percnotas y cargas quitadas en este día">${dia.fijosQuitados.length} puesto(s) fijo(s) quitado(s) este día · restaurar</a> · ` : ""}${dia.filasDia ? `<a href="#" id="bRestFilas" title="Volver a ${cfg().filasPorDia} filas; solo se quitan las filas vacías">${dia.filas.length} filas en este día · volver a ${cfg().filasPorDia}</a> · ` : ""}${vuelos.length} vuelos · ${c.piezasPendientes} posiciones sin asignar${excluidosDia(d).length ? ` · ${excluidosDia(d).length} vuelos que no cuentan en ${esc(APP.rec.base)}` : ""}${cmpTxt}</span>${htmlAvance(d, dia)}</div>
-  ${htmlBarraOper("dia")}
+  ${htmlBarraOper("dia", esc(titulo[0].toUpperCase() + titulo.slice(1)), htmlDiaMarca(d, dia))}
   ${htmlChartersDia(d)}
-  ${pasoDia(1, "Vuelos del día", "lo que pide el manning")}
-  <div class="arriba solo">
+  ${htmlPaso(1, "Vuelos del día", `${nMal ? `<span class="paso-mal">${nMal} de ${nVal} vuelos sin completar</span>` : nVal ? `<span class="paso-ok">✓ ${nVal} vuelos completos</span>` : "Sin vuelos"}${nExc ? `<span>${nExc} no cuentan en ${esc(APP.rec.base)}</span>` : ""}${cmpTxt ? `<span>${cmpTxt.replace(/^ · /, "")}</span>` : ""}`, nMal && !diaSinTrabajo(dia), `<div class="arriba solo">
     <div class="panel"><h3>Vuelos del manning <input type="search" id="busqV" class="buscador" placeholder="Buscar vuelo o proyecto" value="${esc(APP.busqV || "")}"> <span>clic en un vuelo para verlo en el sorteo</span></h3>
       <div class="desliza v-dia"><table class="t-vdia"><thead><tr><th>Vuelo</th><th>Proyecto</th><th>ETD</th><th>Destino</th><th>Posiciones</th><th>Validación del vuelo</th><th></th></tr></thead>
       <tbody id="tVuelos">${filasV}</tbody></table></div></div>
-    <!-- novedades, cambios y alertas del día: en el botón Resumen (capítulo 26); el plan de turnos va debajo (capítulo 29) -->
-  </div>
+    <!-- novedades, cambios y alertas del día: en el botón junto al título Sorteo (capítulo 26); el plan de turnos va debajo (capítulo 29) -->
+  </div>`)}
   ${htmlPlanDia(d)}
-  ${pasoDia(3, "Sorteo", "una fila por persona: escribir el horario de una fila cambia el plan de arriba")}
-  <div class="tablero-cab"><h3>Sorteo</h3>
-    <span class="busca-s"><input type="search" id="busqS" class="buscador" placeholder="Buscar vuelo en el sorteo (todos los días)" autocomplete="off" value="${esc(APP.busqS || "")}"><div id="resS" class="res-busca" hidden></div></span>
-    <span class="ayuda">Escribe el horario de cada fila. Arrastra cada vuelo de arriba a la fila de la persona que lo cubre: se acomoda solo en su hora, la sueltes donde la sueltes. También puedes escribir el número del vuelo en una celda.</span>
-    ${Object.values(APP.rec.transitos || {}).some(t => t.dorado) ? `<button class="btn prim" id="bGuardarTrD" title="Quita el dorado de los vuelos con tránsito largo y deja los cuadritos agregados">Guardar cambios de tránsitos</button>` : ""}
-    <button class="btn prim" id="bAutoV" ${soloLectura() || !v.pendientes.length ? "disabled" : ""} title="La herramienta arma los turnos con los vuelos que faltan por poner">Ubicar vuelos automáticamente</button>
+  <div class="s-cab tablero-cab"><span class="paso-n">3</span><b>Sorteo</b>${htmlBotonResumen(d)}<button class="s-lk gris" id="bGrasa" title="Horas grasa: tiempo de turno sin vuelos asignados">${(() => { const g = horasGrasa(d); return g.total ? `${g.pct.toFixed(0)} % de horas grasa` : "Sin horas grasa"; })()}</button>
+    <span class="der"><span class="busca-s"><input type="search" id="busqS" class="buscador" placeholder="Buscar vuelo" title="Busca un vuelo en el sorteo de todos los días" autocomplete="off" value="${esc(APP.busqS || "")}"><div id="resS" class="res-busca" hidden></div></span>
+    ${Object.values(APP.rec.transitos || {}).some(t => t.dorado) ? `<button class="btn claro" id="bGuardarTrD" title="Quita el dorado de los vuelos con tránsito largo y deja los cuadritos agregados">Guardar cambios de tránsitos</button>` : ""}
     <button class="btn claro" id="bCharter" ${soloLectura() ? "disabled" : ""} title="Agregar un vuelo que no viene en el manning">+ Vuelo charter</button>
-    <button class="btn claro" id="bMasFilas" ${soloLectura() ? "disabled" : ""}>Agregar 5 filas</button>
-    <button class="btn claro" id="bLimpiar" ${soloLectura() ? "disabled" : ""}>Vaciar el día</button></div>
-  <div class="tablero ${hayNombresProg() ? "con-nombres" : ""}" id="tablero">${htmlTablero(d, v, dia)}</div>
-  <div class="burbujas">${htmlBotonResumen(d)}<button class="burbuja-grasa" id="bGrasa" title="Horas grasa: tiempo de turno sin vuelos asignados">${(() => { const g = horasGrasa(d); return g.total ? `Horas grasa ${g.pct.toFixed(0)}%` : "Horas grasa"; })()}</button></div>
+    <button class="btn claro" id="bLimpiar" ${soloLectura() ? "disabled" : ""}>Vaciar el día</button>
+    <button class="btn prim" id="bAutoV" ${soloLectura() || !v.pendientes.length ? "disabled" : ""} title="La herramienta arma los turnos con los vuelos que faltan por poner">Ubicar vuelos automáticamente</button></span></div>
   ${APP.verGrasa ? htmlGrasa(d) : ""}${APP.verResumen ? htmlResumenDia(d) : ""}
-  ${soloLectura() ? "" : `<div class="pie-tablero"><button class="btn claro" id="bAddFila" title="Agrega una fila de turno solo en este día">+ Agregar fila</button><span class="sub">Para quitar una fila usa la × de la izquierda. ${dia.filasDia ? "Este día tiene su propio número de filas." : `Todos los días empiezan con ${cfg().filasPorDia} filas (Archivo → Configuración).`}</span></div>`}
+  <div class="tablero ${hayNombresProg() ? "con-nombres" : ""}" id="tablero">${htmlTablero(d, v, dia)}</div>
+  ${soloLectura() ? "" : `<div class="pie-tablero"><button class="btn claro" id="bAddFila" title="Agrega una fila de turno solo en este día">+ Agregar fila</button><button class="btn claro" id="bMasFilas">+ 5 filas</button>${dia.filasDia ? `<a href="#" id="bRestFilas" title="Volver a ${cfg().filasPorDia} filas; solo se quitan las filas vacías">${dia.filas.length} filas en este día · volver a ${cfg().filasPorDia}</a>` : ""}${(dia.fijosQuitados || []).length ? `<a href="#" id="bRestCarga" title="Volver a poner las percnotas y cargas quitadas en este día">${dia.fijosQuitados.length} puesto(s) fijo(s) quitado(s) este día · restaurar</a>` : ""}<span class="sub">Arrastra cada vuelo a la fila de la persona: se acomoda solo en su hora. Para quitar una fila usa la × de la izquierda. ${dia.filasDia ? "Este día tiene su propio número de filas." : `Todos los días empiezan con ${cfg().filasPorDia} filas (Archivo → Configuración).`}</span></div>`}
   `;
   bindAvisoHist();
   bindDia(d);
@@ -2888,13 +2901,6 @@ function renderDia(main) {
 // Avance del trabajo en cada día, para no perderse: sin marcar → armado (ya se pusieron los turnos) → revisado
 // (alguien lo revisó). Lo marca la persona; si después cambia algo en un día revisado, vuelve a "armado" (autoHorarios).
 const AVANCES = [["", "Sin marcar"], ["armado", "Armado"], ["revisado", "Revisado"]];
-function htmlAvance(d, dia) {
-  const a = dia.avance || "", ds = diasDelMes();
-  const n = k => ds.filter(x => ((APP.rec.dias[x] || {}).avance || "") === k).length;
-  return `<span class="avance" title="Marca hasta dónde vas con este día. Si cambias algo en un día revisado, vuelve a quedar como armado.">
-    <span class="av-lab">Este día está:</span>${AVANCES.map(([k, t]) => `<button type="button" class="av-b ${k || "nada"} ${a === k ? "act" : ""}" data-avance="${k}" ${soloLectura() ? "disabled" : ""}>${t}</button>`).join("")}
-    <span class="av-cuenta">Mes: ${n("revisado")} revisados · ${n("armado")} armados · ${ds.length - n("revisado") - n("armado")} sin marcar</span></span>`;
-}
 function marcarAvance(d, k) {
   if (soloLectura()) return;
   const dia = diaDe(d, APP.rec.dias);
@@ -3510,7 +3516,7 @@ function bindDia(d) {
   });
   $("#bCharter").onclick = () => editarCharter(null, d);
   document.querySelectorAll("[data-charter]").forEach(b => b.onclick = ev => { ev.preventDefault(); editarCharter(b.dataset.charter, d); });
-  $("#bMasFilas").onclick = () => cambio(d, dia => { dia.filasDia = dia.filas.length + 5; ordenarDia(dia); });
+  if ($("#bMasFilas")) $("#bMasFilas").onclick = () => cambio(d, dia => { dia.filasDia = dia.filas.length + 5; ordenarDia(dia); });
   $("#bLimpiar").onclick = async () => {
     const r = await dialogo("Vaciar el día", "<p>Se borran los turnos y vuelos puestos en este día. Las percnotas y la carga se vuelven a poner solas. Si te equivocas, usa Deshacer.</p>", [{ t: "Cancelar" }, { t: "Vaciar", prim: true }]);
     if (r === 1) cambio(d, dia => { dia.filas = Array.from({ length: cfg().filasPorDia }, filaVacia); aplicarFijos(); sincronizarAnterior(d); });
@@ -3723,7 +3729,7 @@ function porQueNoFijo(fj, fila, d) {
   const base = `es ${fj.etiqueta}: solo lleva posiciones de ${fj.cubre || "ningún proyecto"}`;
   if (fj.tipo !== "PERC") return base;
   const m = SC.salidaPercnota(fj, SC.leerHorario(fila.horario, SC.up(fila.marca) === "ANTERIOR", cfg()), vuelosDia(d));
-  return m === null ? `${base}; en este turno no sale ningún avión suyo` : `${base} hasta que sale su avión, a las ${SC.hhmm(m)}; desde ahí recibe vuelos de cualquier aerolínea`;
+  return m === null ? `${base}; en este turno no sale ningún avión suyo` : `${base} hasta que sale su avión, a las ${SC.hhmm(m)}; desde ahí recibe vuelos de cualquier aerolínea que quepan en su turno`;
 }
 // Si lo escrito es el código de un vuelo del día, se ubica la pieza en sus franjas (por su ETD), no donde se seleccionó.
 function ubicarEscrito(d, r, t) {
@@ -5625,7 +5631,7 @@ function renderProg(main) {
     return `<tr><td class="pn num">${i + 1}</td><td class="pnom" data-editp="${p.id}" title="Clic para editar los datos de la persona"${estiloColorP(p)}><b class="p-color" data-colorp="${p.id}" title="Color de la persona"></b>${esc(p.nombre || "(sin nombre)")}<small>${esc([p.posicion, p.grupo].filter(Boolean).join(" · "))}</small></td>
       <td class="ptipo" data-tagsp="${p.id}">${htmlTags(p, "tipos")}</td><td class="pcur" data-tagsp="${p.id}">${htmlTags(p, "cursos")}</td>${tds}</tr>`;
   }).join("");
-  const fila = (t, k, malo) => `<tr class="cont-p"><td class="pn"></td><td class="pnom" colspan="3">${t}</td>${cols.map(iso => `<td class="num ${malo && porDia[iso][k] ? "malo" : ""}">${k === "sinPersona" && !enMes(iso) ? "" : porDia[iso][k]}</td>`).join("")}</tr>`;
+  const fila = (t, k, malo) => `<tr class="cont-p"><td class="pn"></td><td class="pnom" colspan="3">${t}</td>${cols.map(iso => `<td class="num ${malo && porDia[iso][k] ? "malo" : ""} ${enMes(iso) ? "" : "previa"}">${k === "sinPersona" && !enMes(iso) ? "" : porDia[iso][k]}</td>`).join("")}</tr>`;
   // bandeja: los turnos del sorteo de cada día que aún no tienen persona, debajo de su día
   const bandeja = cols.map(iso => {
     if (!enMes(iso)) return `<td class="bj previa"></td>`;
@@ -5640,12 +5646,9 @@ function renderProg(main) {
   const sel = APP.progSel && celdas[`${APP.progSel.pid}|${APP.progSel.iso}`];
   const pSel = sel && ps.find(p => p.id === APP.progSel.pid);
   main.innerHTML = `${avisoHist()}
-  <div class="cab-dia"><h2>Programación de ${esc(nombreMes(APP.rec.mes))}</h2>
-    <span class="sub">${esc(nombreUnidad(APP.rec.clave))} · ${ps.length} personas · ${totPend ? `<b class="malo">${totPend} turnos sin persona</b>` : "todos los turnos tienen persona"}${rojos ? ` · <b class="malo">${rojos} celdas con error</b>` : ""}${amarillos ? ` · ${amarillos} avisos` : ""}${Object.keys(fil).length ? ` · <b class="filtro-on">Filtro en ${Object.keys(fil).length} día(s): ${psV.length} de ${ps.length} personas</b> <a href="#" id="bSinFiltros">Quitar filtros</a>` : ""}</span>
-    <span class="acciones"><button class="btn claro" id="bAddPersona">Agregar persona</button><button class="btn claro" id="bPersonal" title="Un solo Excel con el personal de todas las bases (columna BASE)">Personal de todas las bases</button><button class="btn claro" id="bImpProg">Importar programación (Excel)</button><button class="btn claro" id="bBorrarProg" ${soloLectura() ? "disabled" : ""} title="Deja vacía la programación de este mes: sin turnos y sin personas. No toca el sorteo ni los otros meses.">Borrar programación del mes</button><button class="btn claro" id="bExpProg">Exportar programación</button><button class="btn claro" id="bDescAuto" title="Pone los D del mes con el ciclo de cada grupo (Restricciones → Descansos automáticos)">Poner descansos</button><button class="btn claro" id="bDescQuitar" title="Quita los D que puso la herramienta; los escritos a mano quedan">Quitar descansos automáticos</button></span></div>
-  ${htmlBarraOper("prog")}
-  <div class="tabs-p"><button data-pvista="plantilla" class="act">Programación</button><button data-pvista="cobertura">Cobertura${V.casos.length ? ` <i class="tab-n" title="Casos de descanso insuficiente">${V.casos.length}</i>` : ""}</button><button data-pvista="restricciones">Restricciones${restriccionesTodas().length ? ` <i class="tab-n gris">${restriccionesTodas().length}</i>` : ""}</button></div>
-  <div class="cfg-p">Descanso mínimo entre turnos <input type="number" id="cfgDesc" min="0" max="24" step="0.5" value="${progCfg().descansoMin}"> h
+  ${htmlCabProg(V)}
+  ${Object.keys(fil).length ? `<p class="fil-aviso"><b class="filtro-on">Filtro en ${Object.keys(fil).length} día(s): ${psV.length} de ${ps.length} personas</b> <a href="#" id="bSinFiltros">Quitar filtros</a></p>` : ""}
+  ${htmlReglasProg(`<div class="cfg-p">Descanso mínimo entre turnos <input type="number" id="cfgDesc" min="0" max="24" step="0.5" value="${progCfg().descansoMin}"> h
     <span title="Más turnos largos seguidos que este número sale en rojo, y la asignación automática no los pone">· Máximo <input type="number" id="cfgLMax" min="1" max="14" step="1" value="${progCfg().largosMax}" style="width:46px"> turnos seguidos de <input type="number" id="cfgLH" min="6" max="16" step="0.5" value="${progCfg().largoHoras}" style="width:52px"> h o más</span>
     <span title="Horas máximas de un turno para las personas PART TIME">· Part time: máximo <input type="number" id="cfgPT" min="1" max="12" step="0.5" value="${progCfg().ptMax}"> h por turno</span>
     <span title="Horas de turno por semana (lunes a domingo) que se pueden programar. 42 h es la jornada máxima legal en Colombia desde el 15 de julio de 2026. Las semanas partidas del mes se cuentan por días.">· Tope por semana <input type="number" id="cfgTope" min="1" max="84" step="0.5" value="${progCfg().topeSemana}" style="width:52px"> h</span>
@@ -5657,23 +5660,25 @@ function renderProg(main) {
     <li><b>Ubícalos automáticamente</b> o arrástralos a la persona, en la misma columna.</li>
     <li>Ajusta: arrastra una celda a otra persona, devuélvela a la bandeja, o haz doble clic para escribir (D, INC, VAC…). Un curso se escribe así: <b>CURSO JA 8 A 13</b>; si después tuvo turno: <b>CURSO JA 8 A 13 - 13:00 A 17:00</b>.</li>
   </ol>
-  <div class="leyenda-p"><span class="pc tv">Vuelo</span><span class="pc tc">Carga</span><span class="pc tp">Percnota</span><span class="pc tv auto">Puesto por el validador</span><span class="pc manual">Escrito a mano ✎</span><span class="pc D">D Descanso</span><span class="pc curso">Curso</span><span class="pc novedad">Novedad</span><span class="pc warn">Aviso</span><span class="pc err">Error</span><span class="pc previa">7 días del mes anterior</span></div>
+`)}
+  <div class="leyenda-p" ${APP.verLeyenda ? "" : "hidden"}><span class="pc tv">Vuelo</span><span class="pc tc">Carga</span><span class="pc tp">Percnota</span><span class="pc tv auto">Puesto por el validador</span><span class="pc manual">Escrito a mano ✎</span><span class="pc D">D Descanso</span><span class="pc curso">Curso</span><span class="pc novedad">Novedad</span><span class="pc warn">Aviso</span><span class="pc err">Error</span><span class="pc previa">7 días del mes anterior</span></div>
   ${ps.length ? "" : `<div class="panel" style="padding:16px;margin-bottom:12px">Primero agrega las personas de ${esc(nombreUnidad(APP.rec.clave))} con <b>Agregar persona</b>. Quedan guardadas para todos los meses.</div>`}
-${sel ? `<div class="det-p panel"><h3>${selP.length > 1 ? `${selP.length} personas` : esc(pSel.nombre)} · ${selIsos.length > 1 ? `${fmt(selIsos[0])} a ${fmt(selIsos[selIsos.length - 1])} (${selIsos.length} días)` : `${DSEM_L[dowISO(APP.progSel.iso)].toLowerCase()} ${fmt(APP.progSel.iso)}`} <span>${sel.racha ? `${sel.racha} día(s) seguidos trabajando` : ""}</span></h3>
-     <div class="det-cuerpo">
-       <div class="det-info"><p>${sel.inf.tipo === "turno" ? `Turno del sorteo <b>${esc(sel.inf.texto)}</b> (${esc(sel.inf.req.tipo.toLowerCase())}${sel.inf.req.codigos.length ? ": " + esc(sel.inf.req.codigos.join(", ")) : ""})${sel.inf.c.auto ? " · lo puso el validador" : ""}` : sel.inf.texto ? `<b>${esc(sel.inf.texto)}</b>` : "Sin asignar"}</p>
-       ${sel.al.map(a => `<p class="${a[0] === "rojo" ? "malo" : "aviso-am"}">${esc(a[1])}</p>`).join("")}
-       ${sel.inf.tipo === "roto" && rotos[APP.progSel.iso] ? `<p><button class="btn claro" id="bRotosDet">Limpiar los turnos borrados de este día (${rotos[APP.progSel.iso]})</button></p>` : ""}</div>
-       <textarea id="notaP" rows="2" placeholder="Nota del día: novedades, por qué se corrió el descanso…">${esc(sel.inf.c.nota || "")}</textarea>
-       <div class="det-bot"><button class="btn claro" id="bPD">Descanso (D)</button><button class="btn claro" id="bPCopiar" title="Ctrl+C">Copiar</button><button class="btn claro" id="bPPegar" title="Ctrl+V">Pegar</button><button class="btn claro" id="bPVaciar">Vaciar</button><button class="btn claro" id="bPEditar">Escribir…</button><button class="btn claro" id="bPCerrar">Cerrar</button></div>
-     </div></div>` : `<div class="det-p panel det-vacio">Haz clic en una celda de la plantilla para ver su detalle, escribir una nota o ponerle descanso.</div>`}
-  <div class="grid-p" id="gridP"><table class="prog"><thead><tr><th class="pn">#</th><th class="pnom">Persona <input type="search" id="busqP" class="busq-p" placeholder="Buscar por nombre" value="${esc(APP.progBuscar || "")}" autocomplete="off" aria-label="Buscar persona por nombre"></th><th class="ptipo">Grupo de personal</th><th class="pcur">Cursos</th>${cab}</tr></thead>
+  <div class="grid-p ${APP.verPrevia ? "" : "sin-previa"}" id="gridP"><table class="prog"><thead><tr><th class="pn">#</th><th class="pnom">Persona <input type="search" id="busqP" class="busq-p" placeholder="Buscar por nombre" value="${esc(APP.progBuscar || "")}" autocomplete="off" aria-label="Buscar persona por nombre"></th><th class="ptipo">Grupo de personal</th><th class="pcur">Cursos</th>${cab}</tr></thead>
     <tbody>${filas}</tbody>
     <tbody class="conts">${fila("Personas con turno", "turno")}${fila("Disponibles (sin asignar)", "disp")}${fila("Descansando (D)", "desc")}${fila("Con novedad", "nov")}${fila("Total de personas", "total")}</tbody>
     <tfoot><tr class="bandeja" id="bandeja"><td class="pn"></td><td class="pnom" colspan="3"><b>Turnos por asignar</b><small>${totPend} sin persona · arrástralos hacia arriba</small>
       <button class="btn prim" id="bUbicar" ${ps.length && totPend ? "" : "disabled"}>Ubicar turnos automáticamente</button></td>${bandeja}</tr></tfoot></table></div>
+${sel ? `<div class="det-p panel abajo" id="detP"><div class="det-cuerpo">
+       <div class="det-quien"><b>${selP.length > 1 ? `${selP.length} personas` : esc(pSel.nombre)}</b><span>${selIsos.length > 1 ? `${fmt(selIsos[0])} a ${fmt(selIsos[selIsos.length - 1])} (${selIsos.length} días)` : `${DSEM_L[dowISO(APP.progSel.iso)][0]}${DSEM_L[dowISO(APP.progSel.iso)].slice(1).toLowerCase()} ${fmt(APP.progSel.iso)}`}${sel.racha ? ` · ${sel.racha} día(s) seguidos` : ""}</span></div>
+       <div class="det-info"><p>${sel.inf.tipo === "turno" ? `Turno del sorteo <b>${esc(sel.inf.texto)}</b> (${esc(sel.inf.req.tipo.toLowerCase())}${sel.inf.req.codigos.length ? ": " + esc(sel.inf.req.codigos.join(", ")) : ""})${sel.inf.c.auto ? " · lo puso el validador" : ""}` : sel.inf.texto ? `<b>${esc(sel.inf.texto)}</b>` : "Sin asignar"}</p>
+       ${sel.al.map(a => `<p class="${a[0] === "rojo" ? "malo" : "aviso-am"}">${esc(a[1])}</p>`).join("")}
+       ${sel.inf.tipo === "roto" && rotos[APP.progSel.iso] ? `<p><button class="btn claro" id="bRotosDet">Limpiar los turnos borrados de este día (${rotos[APP.progSel.iso]})</button></p>` : ""}</div>
+       <textarea id="notaP" rows="2" placeholder="Nota del día">${esc(sel.inf.c.nota || "")}</textarea>
+       <div class="det-bot"><button class="btn claro" id="bPEditar">Cambiar turno</button><button class="btn claro" id="bPD">Poner descanso</button><button class="btn claro" id="bPVaciar">Vaciar</button><button class="btn claro" id="bPCopiar" title="Ctrl+C">Copiar</button><button class="btn claro" id="bPPegar" title="Ctrl+V">Pegar</button><button class="btn claro" id="bPCerrar" aria-label="Cerrar el detalle">×</button></div>
+     </div></div>` : `<div class="det-p panel det-vacio" id="detP">Haz clic en una celda para ver su detalle, escribir una nota o ponerle descanso.</div>`}
 `;
-  bindProg(V); bindTabsProg();
+  bindProg(V); bindTabsProg(); bindCabProg();
+  $("#detReglas").ontoggle = e => { APP.verReglas = e.target.open; APP.arribaGrid = 0; ajustarAltoGrid(); };
   if (APP.progDiaMarcado) document.querySelectorAll(`#gridP [data-iso="${APP.progDiaMarcado}"]`).forEach(x => x.classList.add("dia-marcado"));
   const bq = $("#busqP");                                   // buscador por nombre: filtra las filas y deja el cursor donde estaba
   if (bq) {
@@ -5692,7 +5697,7 @@ ${sel ? `<div class="det-p panel"><h3>${selP.length > 1 ? `${selP.length} person
 // personas). Se usa la última medida y se corrige después de pintar, cuando medir ya no cuesta.
 function ajustarAltoGrid() {
   const g = $("#gridP"); if (!g) return;
-  const poner = arriba => { g.style.height = Math.max(360, window.innerHeight - arriba - 14) + "px"; };
+  const poner = arriba => { g.style.height = Math.max(330, window.innerHeight - arriba - 16 - (($("#detP") || {}).offsetHeight || 0) - 8) + "px"; };   // deja ver la franja de detalle de abajo
   if (APP.arribaGrid) poner(APP.arribaGrid);
   window.scrollTo(0, 0);
   requestAnimationFrame(() => {
@@ -8199,7 +8204,7 @@ function bindTurnosAuto(base) {
 
 /* ============================== MENÚS ============================== */
 function menus() {
-  const pares = [["#bArchivo", "#mArchivo"], ["#bHist", "#mHist"], ["#bExportar", "#mExportar"]];
+  const pares = [["#bArchivo", "#mArchivo"], ["#bExportar", "#mExportar"]];
   for (const [b, m] of pares) {
     $(b).onclick = e => {
       e.stopPropagation();
@@ -8407,12 +8412,7 @@ function renderCobertura(main) {
 const gravedad = c => c.tipo === "racha" ? (c.dias - c.debe) * 3 : c.tipo === "semana" ? c.horas - c.debe : c.tipo === "largos" ? (c.dias - progCfg().largosMax) * 4 : c.debe - c.horas;
 
 // Encabezado común de Programación y Cobertura, con las dos pestañas.
-function cabProg(V) {
-  const vista = ["cobertura", "restricciones"].includes(APP.progVista) ? APP.progVista : "plantilla";
-  return `<div class="cab-dia"><h2>Programación de ${esc(nombreMes(APP.rec.mes))}</h2><span class="sub">${esc(nombreUnidad(APP.rec.clave))} · ${V.ps.length} personas</span></div>
-    ${htmlBarraOper("prog")}
-    <div class="tabs-p"><button data-pvista="plantilla" class="${vista === "plantilla" ? "act" : ""}">Programación</button><button data-pvista="cobertura" class="${vista === "cobertura" ? "act" : ""}">Cobertura${V.casos.length ? ` <i class="tab-n" title="Casos de descanso insuficiente">${V.casos.length}</i>` : ""}</button><button data-pvista="restricciones" class="${vista === "restricciones" ? "act" : ""}">Restricciones${restriccionesTodas().length ? ` <i class="tab-n gris">${restriccionesTodas().length}</i>` : ""}</button></div>`;
-}
+function cabProg(V) { return htmlCabProg(V); }                    // el mismo de la plantilla (capítulo 45)
 function bindTabsProg() {
   bindBarraOper();
   document.querySelectorAll("[data-pvista]").forEach(b => b.onclick = () => { APP.progVista = b.dataset.pvista; render(); window.scrollTo(0, 0); });
@@ -9275,8 +9275,9 @@ function datosResumen(d) {
 }
 // Botón junto a Horas grasa: amarillo con el número de pendientes, verde si no hay ninguno.
 function htmlBotonResumen(d) {
-  const r = datosResumen(d);
-  return `<button class="burbuja-res ${r.pendientes ? "" : "ok"}" id="bResumenDia" title="Lo que falta en este día: vuelos sin meter, posiciones incompletas, turnos sin persona y novedades">${r.pendientes ? `Resumen · ${r.pendientes} pendiente${r.pendientes === 1 ? "" : "s"}` : "Resumen · todo en orden"}</button>`;
+  const r = datosResumen(d), sp = r.sinPersona.length, otros = r.pendientes - sp, pl = (n, a, b) => `${n} ${n === 1 ? a : b}`;
+  const t = !r.pendientes ? "✓ Sin pendientes" : [sp ? pl(sp, "turno sin persona", "turnos sin persona") : "", otros ? pl(otros, sp ? "pendiente más" : "pendiente", sp ? "pendientes más" : "pendientes") : ""].filter(Boolean).join(" · ");
+  return `<button class="s-lk ${r.pendientes ? "" : "ok"}" id="bResumenDia" aria-expanded="${!!APP.verResumen}" title="Lo que falta en este día: vuelos sin meter, posiciones incompletas, turnos sin persona, alertas y novedades">${t}</button>`;
 }
 // Panel del resumen.
 function htmlResumenDia(d) {
@@ -9606,8 +9607,6 @@ function aceptarPropuesta(d) {
 }
 
 /* ---------------- pantalla: plan de turnos (entre los vuelos y el sorteo) ---------------- */
-// Encabezado de cada paso del día (1 vuelos, 2 plan de turnos, 3 sorteo)
-const pasoDia = (n, t, sub) => `<div class="paso-dia"><span class="paso-n">${n}</span><b>${t}</b><span class="sub">${sub}</span></div>`;
 function htmlPlanDia(d) {
   const x = datosPlan(d), v = val(d), dia = diaDe(d), hf = n => n.toFixed(2).replace(/\.?0+$/, ""), ro = soloLectura();
   const kpi = (t, val_, s, cls = "") => `<div class="cd-k"><span>${t}</span><b class="${cls}">${val_}</b><small>${s}</small></div>`;
@@ -9637,12 +9636,12 @@ function htmlPlanDia(d) {
     ? `<tr class="cd-com"><td><b>Comodines</b> <small>sin grupo (TODO)</small></td><td>—</td><td class="num">${gg.disp}</td><td>Pueden cubrir cualquier grupo</td></tr>`
     : `<tr><td><b>${esc(NOMBRE_GRUPO[gg.g] || gg.g)}</b><small>${gg.personas} personas − ${gg.desc} descansan − ${gg.curso} en curso − ${gg.nov} con novedad</small></td><td class="num">${gg.req ?? "—"}</td><td class="num">${gg.disp}</td>
       <td class="${gg.dif === null ? "" : gg.dif < 0 ? "cd-mal" : "cd-ok"}">${gg.dif === null ? "—" : gg.dif < 0 ? `Faltan ${-gg.dif}` : gg.noDesc ? `Completo · hoy este grupo no descansa${gg.dif ? ` (sobran ${gg.dif})` : ""}` : gg.dif ? `Pueden descansar ${gg.dif}` : "Completo"}</td></tr>`;
-  return `${pasoDia(2, "Plan de turnos", "cuántas personas y en qué horarios para cubrir los vuelos · lo que cambies aquí arma el sorteo de abajo")}
-  <div class="panel plan-dia" id="planDia">
-    ${ro ? "" : `<div class="pl-acc"><span class="sub">Empieza con una propuesta, cópiala o arma el plan tú mismo:</span><span style="flex:1"></span>
-      <button class="btn prim" id="plProponer" ${v.pendientes.length ? "" : "disabled"} title="${v.pendientes.length ? "La herramienta arma los turnos para las posiciones que faltan (lo que ya está puesto no se toca)" : "Todas las posiciones ya tienen turno"}">Proponer plan desde el manning</button>
+  const acc = `${ro ? "" : `<div class="pl-acc"><span class="sub">Empieza con una propuesta, cópiala o arma el plan tú mismo:</span>
+      <button class="btn claro" id="plProponer" ${v.pendientes.length ? "" : "disabled"} title="${v.pendientes.length ? "La herramienta arma los turnos para las posiciones que faltan (lo que ya está puesto no se toca)" : "Todas las posiciones ya tienen turno"}">Proponer plan desde el manning</button>
       <button class="btn claro" id="plCopiar" title="Arma este día desde el ${esc(dSem)} de la semana anterior (reemplaza los turnos de hoy)">Copiar del ${esc(dSem)} anterior</button>
-      <button class="btn claro" id="plBlanco" title="Vacía los turnos de vuelos de hoy (las percnotas y la carga vuelven solas)">Empezar en blanco</button></div>`}
+      <button class="btn claro" id="plBlanco" title="Vacía los turnos de vuelos de hoy (las percnotas y la carga vuelven solas)">Empezar en blanco</button></div>`}`;
+  const res = `${v.pendientes.length || x.falta ? `<span class="paso-mal">${v.pendientes.length ? `${v.pendientes.length} ${v.pendientes.length === 1 ? "posición" : "posiciones"} sin turno` : `${x.falta} cuadritos sin cubrir`}</span>` : `<span class="paso-ok">✓ Cubre todo el manning</span>`}<span>${nVuelos + nFijos} ${nVuelos + nFijos === 1 ? "persona" : "personas"} · ${hf(g.total)} h de vuelos · ${g.pct.toFixed(0)} % de horas grasa</span>`;
+  return htmlPaso(2, "Plan de turnos", res, v.pendientes.length, `<div class="panel plan-dia" id="planDia">
     <div class="cd-kpis">
       ${kpi("Pide el manning", hf(x.demanda) + " h", "suma de las posiciones de los vuelos")}
       ${kpi("Turnos de vuelos", hf(g.total) + " h", `${nVuelos} ${nVuelos === 1 ? "persona" : "personas"} en ${gl.length} ${gl.length === 1 ? "horario" : "horarios"}`)}
@@ -9652,18 +9651,16 @@ function htmlPlanDia(d) {
     </div>
     <div class="cd-cuerpo">
       <div class="cd-col pl-lista">
-        <div class="pl-cab"><span>Horario</span><span>Personas</span><span>Origen</span><span>Grasa</span></div>
-        ${gl.map(y => `<div class="pl-fila">${ro ? `<b>${esc(y.h)}</b>` : `<input value="${esc(y.h)}" data-tdh="${esc(y.h)}" aria-label="Horario">`}
+        <div class="pl-filas">${gl.map(y => `<div class="pl-fila">${ro ? `<b>${esc(y.h)}</b>` : `<input value="${esc(y.h)}" data-tdh="${esc(y.h)}" aria-label="Horario">`}
           <span class="pl-n">${ro ? `<b>${y.n}</b>` : `<button class="btn claro mini" data-tdm="${esc(y.h)}" aria-label="Una persona menos">−</button><b>${y.n}</b><button class="btn claro mini" data-tdp="${esc(y.h)}" aria-label="Una persona más">+</button>`}</span>
-          <span><span class="pl-o ${y.auto === y.n ? "prop" : "mano"}">${y.auto === y.n ? "propuesto" : y.auto ? "propuesto y a mano" : "a mano"}</span></span>
-          <span class="num sub">${y.turno ? Math.round((y.turno - y.conV) / y.turno * 100) + "%" : "—"}</span></div>`).join("") || `<p class="sub" style="padding:6px 0">Todavía no hay turnos de vuelos. Pide una propuesta o crea el primer turno.</p>`}
-        ${fl.map(y => `<div class="pl-fila fijo"><b>${esc(y.h)}</b><span class="pl-n"><b>${y.n}</b></span><span><span class="pl-o fijo">${esc(NOMBRE_TF[y.t])}</span> <small class="sub">viene de la Ficha · en función todo el turno</small></span><span class="num sub">—</span></div>`).join("")}
+          <span class="num sub" title="${y.auto === y.n ? "Horario propuesto por la herramienta" : y.auto ? "Unos propuestos y otros a mano" : "Horario escrito a mano"}">${y.turno ? Math.round((y.turno - y.conV) / y.turno * 100) + " % grasa" : "—"}</span></div>`).join("") || `<p class="sub" style="padding:6px 0">Todavía no hay turnos de vuelos. Pide una propuesta o crea el primer turno.</p>`}
+        ${fl.map(y => `<div class="pl-fila fijo"><b>${esc(y.h)}</b><span class="pl-n"><b>${y.n}</b></span><span class="num sub"><span class="pl-o fijo" title="Viene de la Ficha · en función todo el turno">${esc(NOMBRE_TF[y.t])}</span></span></div>`).join("")}</div>
         ${ro ? "" : `<div class="pl-nuevo"><input id="tdNuevoH" placeholder="05:00 A 13:00" aria-label="Horario del turno nuevo"><input type="number" min="1" max="60" value="1" id="tdNuevoN" aria-label="Personas del turno nuevo"><button class="btn claro" id="tdAgregar">+ Crear turno</button></div>`}
       </div>
       <div class="cd-col" style="flex:2 1 520px">
-        <div class="cd-graf"><b>Manning contra el plan, cuarto de hora por cuarto de hora</b> <span class="sub">clic en una barra para ir a esa columna del sorteo</span>
+        <div class="cd-graf"><b title="Clic en una barra para ir a esa columna del sorteo">Personas que pide el manning y personas en turno</b>
           <div class="cd-barras">${barras}</div><div class="cd-eje">${[0, 3, 6, 9, 12, 15, 18, 21].map(h => `<span>${String(h).padStart(2, "0")}:00</span>`).join("")}<span>23:45</span></div>
-          <div class="cd-ley"><span><i class="cu"></i>cubierto</span><span><i class="mo"></i>cubierto montándose 15 min entre dos vuelos</span><span><i class="fa"></i>falta gente</span><span><i class="so"></i>turno de vuelos sin vuelo (grasa)</span></div></div>
+          <div class="cd-ley"><span><i class="cu"></i>cubierto</span><span><i class="mo"></i>una persona une dos vuelos</span><span><i class="fa"></i>falta gente</span><span><i class="so"></i>sin vuelo (grasa)</span></div></div>
         ${pr ? `<div class="pl-prop"><b>${v.pendientes.length} ${v.pendientes.length === 1 ? "posición sin turno" : "posiciones sin turno"}</b>
           <span>La herramienta propone 1 persona de <b>${esc(pr.horario)}</b> para ${esc(pr.vuelos.join(", "))}${pr.quedan ? ` (después quedan ${pr.quedan} por poner)` : ""}.</span>
           ${ro ? "" : `<span class="pl-prop-b"><button class="btn prim" id="plAceptar">Agregar ${esc(pr.horario)}</button><button class="btn claro" id="plLoCreo" data-h="${esc(pr.horario)}">Lo creo yo</button></span>`}</div>`
@@ -9672,7 +9669,8 @@ function htmlPlanDia(d) {
         ${x.personasG ? `<b style="display:block;margin-top:12px">Personas del día</b><table class="t-cd"><thead><tr><th>Grupo</th><th>Requeridos</th><th>Disponibles</th><th>Resultado</th></tr></thead><tbody>${x.personasG.map(filaG).join("")}</tbody></table>` : ""}
       </div>
     </div>
-  </div>`;
+    ${acc}
+  </div>`);
 }
 function bindPlanDia(d) {
   const root = $("#planDia"); if (!root) return;
@@ -10103,7 +10101,7 @@ const AVISO_CONGELADA = "La proyección está congelada: lo de la operación se 
 function htmlCongelar() {
   if (!APP.rec || APP.ver) return "";
   const c = APP.rec.congelada;
-  if (!c) return `<div class="congelar-b"><span class="sub">Cuando copies el libro a la carpeta compartida con la base, congela la proyección.</span><button class="btn claro" id="bCongelar">Congelar proyección</button></div>`;
+  if (!c) return "";                                            // el botón va en el encabezado (htmlBarraOper)
   return `<div class="congelar-b on"><span class="cg-chip"><svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="7" width="10" height="7" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>
     Proyección congelada el ${esc(fechaHora(c.fecha))}${c.origen ? ` · desde la copia "${esc(c.origen)}"` : ""}</span>
     <span class="sub">solo cambia con novedades y tránsitos</span><button class="btn claro" id="bDescongelar">Descongelar</button></div>`;
@@ -10590,17 +10588,19 @@ function htmlSenalLectura(tipo) {
 /* ---------------- barra de capas y ventana de copias ---------------- */
 const REV_HTML = `<span class="op-rev" title="Revisar">!</span>`;
 // Proyección | Operación | Comparar, la hora de la última lectura y el botón de las copias.
-function htmlBarraOper(tipo) {
-  if (!APP.rec || APP.ver) return htmlCongelar();
+// Con título, es el encabezado completo de la pantalla en un renglón (capítulo 45): título, capas, copia y acciones.
+function htmlBarraOper(tipo, titulo = "", acciones = "") {
+  const h2 = titulo ? `<h2>${titulo}</h2>` : "";
+  if (!APP.rec || APP.ver) return (titulo ? `<div class="cab-dia cab-c">${h2}<span class="der">${acciones}</span></div>` : "") + htmlCongelar();
   const capa = (tipo === "prog" ? APP.capaProg : APP.capa) || "proy";
   const o = opRec()[tipo === "prog" ? "prog" : "sorteo"];
   const b = (k, t) => tipo === "prog" && modoBase() !== 1 && k !== "oper" ? "" : `<button data-capa="${k}" data-capat="${tipo}" class="${capa === k ? "act" : ""}">${t}</button>`;
-  const estado = o && o.leido ? `Copia de la base leída a las <b>${horaOp(o.leido)}</b>` : `<span class="sub">Sin copia de la base enlazada</span>`;
+  const estado = o && o.leido ? `Copia de la base leída a las <b>${horaOp(o.leido)}</b>` : "Enlazar la copia de la base";
   const rep = tipo !== "prog" && o && o.alertaReemplazo ? `<div class="aviso-tr"><b>La copia de la base perdió sus cambios</b> (se leyó a las ${horaOp(o.alertaReemplazo.fecha)} igual a la proyección en todos los días). ¿Se reemplazó el archivo? Revisa la carpeta compartida.</div>` : "";
-  return `<div class="op-barra"><span class="op-capas">${b("proy", "Proyección")}${b("oper", "Operación")}${b("comp", "Comparar")}</span>
-    <span>${estado}</span>${htmlSenalLectura(tipo === "prog" ? "prog" : "sorteo")}<span style="flex:1"></span>
-    ${o && o.link ? `<a class="btn claro" href="${esc(o.link)}" target="_blank" rel="noopener">Abrir en Excel en línea</a>` : ""}
-    <button class="btn claro" data-copias="1">Copias de la operación</button></div>${rep}${htmlCongelar()}`;
+  const cong = APP.rec.congelada ? "" : `<button class="btn claro" id="bCongelar" title="Cuando copies el libro a la carpeta compartida con la base, congela la proyección: queda fija para comparar.">Congelar proyección</button>`;
+  return `<div class="${titulo ? "cab-dia cab-c" : "op-barra"}">${h2}<span class="op-capas">${b("proy", "Proyección")}${b("oper", "Operación")}${b("comp", "Comparar")}</span>
+    <button type="button" class="copia" data-copias="1" title="Copias de la operación: enlazar, leer y revisar la lectura">${estado}</button>${htmlSenalLectura(tipo === "prog" ? "prog" : "sorteo")}
+    ${o && o.link ? `<a class="btn claro" href="${esc(o.link)}" target="_blank" rel="noopener">Abrir en Excel en línea</a>` : ""}<span class="der">${acciones}${cong}</span></div>${rep}${htmlCongelar()}`;
 }
 function bindBarraOper() {
   document.querySelectorAll("[data-capa]").forEach(b => b.onclick = () => {
@@ -13203,6 +13203,83 @@ function htmlTransitoArchivo(d, fl) {
   const que = t.obs === "pernocta" ? `<b class="tv-am">Pernocta</b>` : t.obs === "noConecta" ? `<b class="tv-mal">No conecta</b> <small>${esc(t.nota)}</small>` : t.obs === "revisar" ? `<b class="tv-mal">Revisar</b> <small>${esc(t.nota)}</small>`
     : t.min === null ? "Sin hora de llegada" : `<b class="num">${durTxt(t.min)}</b> en tierra${largo || t.obs === "mas6" ? ` <span class="tv-largo">Tránsito largo</span>` : ""}`;
   return `<dt>Tránsito</dt><dd class="tv-tr">${que}<br><small>Avión ${esc(t.reg)} · sale ${SC.hhmm(t.std)}</small><br><small>Llega: ${llega}</small></dd>`;
+}
+
+/* ───────── 45_pantallas_recogidas.js ───────── */
+/* ══════════════════════════════════════════════════════════════════════════
+   CAPÍTULO 45 · Pantallas recogidas (rediseño, Propuesta C)
+   ──────────────────────────────────────────────────────────────────────────
+   Piezas comunes del rediseño de diciembre de 2026. El tablero del sorteo no cambió.
+   - Encabezado de un renglón: título, Proyección / Operación / Comparar, la copia leída y las acciones.
+   - Pasos 1 y 2 del día en un renglón de resumen que se abre y se cierra. Se abren solos cuando falta algo; si la persona
+     los abre o los cierra, se respeta esa decisión en todos los días.
+   - Menús ("Vuelos ▾", "Día: sin marcar ▾", "Personas y descansos ▾").
+   Usa:  htmlBarraOper (33), htmlCongelar (32), datosResumen (26).
+   Deja: menuC, htmlPaso, htmlDiaMarca, htmlCabProg, htmlReglasProg, htmlDetalleProg.
+   ══════════════════════════════════════════════════════════════════════════ */
+
+// Botón con menú debajo. cont: botones del menú. izq: el menú se abre hacia la derecha.
+function menuC(txt, cont, { cls = "btn claro", izq = false, tit = "" } = {}) {
+  return `<span class="menu menu-c"><button type="button" class="${cls}" data-menuc aria-haspopup="true" aria-expanded="false"${tit ? ` title="${esc(tit)}"` : ""}>${txt} <span aria-hidden="true">▾</span></button><span class="menu-pop${izq ? " a-izq" : ""}">${cont}</span></span>`;
+}
+function cerrarMenusC() { document.querySelectorAll(".menu-c .menu-pop.abierto").forEach(m => { m.classList.remove("abierto"); const b = m.parentElement.querySelector("[data-menuc]"); if (b) b.setAttribute("aria-expanded", "false"); }); }
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-menuc]"), m = b && b.parentElement.querySelector(".menu-pop"), abierto = m && m.classList.contains("abierto");
+  cerrarMenusC();
+  if (m && !abierto) { m.classList.add("abierto"); b.setAttribute("aria-expanded", "true"); }
+});
+
+/* ---------------- pasos del día ---------------- */
+let PASOS = {}; try { PASOS = JSON.parse(localStorage.getItem("sl_pasos") || "{}") || {}; } catch (e) { PASOS = {}; }
+const pasoAbierto = (n, falta) => (PASOS[n] === undefined ? !!falta : !!PASOS[n]);
+// n: número del paso. res: resumen en el renglón. falta: hay algo por hacer (se abre solo). cont: lo que se ve abierto.
+function htmlPaso(n, t, res, falta, cont) {
+  return `<details class="paso" data-paso="${n}" ${pasoAbierto(n, falta) ? "open" : ""}><summary><span class="paso-n">${n}</span><b>${t}</b><span class="paso-r">${res}</span><span class="paso-ab" aria-hidden="true"></span></summary><div class="paso-c">${cont}</div></details>`;
+}
+document.addEventListener("click", e => {                      // solo la decisión de la persona se recuerda
+  const s = e.target.closest(".paso>summary"); if (!s) return;
+  const d = s.parentElement; PASOS[d.dataset.paso] = !d.open;
+  try { localStorage.setItem("sl_pasos", JSON.stringify(PASOS)); } catch (err) {}
+});
+// "Día: sin marcar ▾"
+function htmlDiaMarca(d, dia) {
+  const a = dia.avance || "", ds = diasDelMes(), n = k => ds.filter(x => ((APP.rec.dias[x] || {}).avance || "") === k).length;
+  return menuC(`Día: ${(AVANCES.find(([k]) => k === a) || AVANCES[0])[1].toLowerCase()}`, `${AVANCES.map(([k, t]) => `<button type="button" class="${a === k ? "act" : ""}" data-avance="${k}" ${soloLectura() ? "disabled" : ""}>${t}</button>`).join("")}
+    <span class="menu-nota">Mes: ${n("revisado")} revisados · ${n("armado")} armados · ${ds.length - n("revisado") - n("armado")} sin marcar</span>`,
+    { cls: `btn claro av-m ${a}`, tit: "Marca hasta dónde vas con este día. Si cambias algo en un día revisado, vuelve a quedar como armado." });
+}
+
+/* ---------------- encabezado de la programación ---------------- */
+function htmlCabProg(V) {
+  const vista = ["cobertura", "restricciones"].includes(APP.progVista) ? APP.progVista : "plantilla", ro = soloLectura();
+  const nPend = Object.values(V.pendientes).reduce((n, l) => n + l.length, 0);
+  let rojos = 0; for (const x of Object.values(V.celdas)) if (x.al.some(a => a[0] === "rojo")) rojos++;
+  const m = APP.rec.mes, prev = nombreMes(mesAnterior(m)).split(" ")[0];
+  const acc = `<button class="btn prim" id="bImpProg" ${ro ? "disabled" : ""}>Importar programación</button><button class="btn claro" id="bExpProg">Exportar programación</button>
+    ${menuC("Personas y descansos", `<button type="button" id="bAddPersona">Agregar persona…</button><button type="button" id="bPersonal" title="Un solo Excel con el personal de todas las bases (columna BASE)">Personal de todas las bases…</button><hr>
+      <button type="button" id="bDescAuto" title="Pone los D del mes con el ciclo de cada grupo (Restricciones → Descansos automáticos)">Poner descansos…</button><button type="button" id="bDescQuitar" title="Quita los D que puso la herramienta; los escritos a mano quedan">Quitar descansos automáticos</button><hr>
+      <button type="button" class="peligro" id="bBorrarProg" ${ro ? "disabled" : ""} title="Deja vacía la programación de este mes: sin turnos y sin personas. No toca el sorteo ni los otros meses.">Borrar programación del mes…</button>`)}`;
+  const t = (k, txt, n = "") => `<button data-pvista="${k}" class="${vista === k ? "act" : ""}">${txt}${n}</button>`;
+  return `${htmlBarraOper("prog", `Programación de ${esc(nombreMes(m).split(" ")[0])}`, vista === "plantilla" ? acc : "")}
+  <div class="prog-fila"><div class="tabs-p">${t("plantilla", "Programación")}${t("cobertura", "Cobertura", V.casos.length ? ` <i class="tab-n" title="Descansos y horas por revisar">${V.casos.length}</i>` : "")}${t("restricciones", "Restricciones", restriccionesTodas().length ? ` <i class="tab-n gris">${restriccionesTodas().length}</i>` : "")}</div>
+    ${vista !== "plantilla" ? `<span class="sub">${V.ps.length} personas</span>` : `${rojos ? `<button class="btn claro ch-rojo" id="bIrRojo" title="Lleva a la siguiente celda con una regla rota">${rojos} ${rojos === 1 ? "regla rota" : "reglas rotas"}</button>` : ""}
+      ${nPend ? `<button class="btn claro" id="bIrPend" title="Lleva al primer día con turnos sin persona">${nPend} ${nPend === 1 ? "turno sin persona" : "turnos sin persona"}</button>` : V.ps.length ? `<span class="paso-ok">✓ Todos los turnos tienen persona</span>` : ""}
+      <span style="flex:1"></span><span class="sub">${V.ps.length} personas</span>
+      <button class="btn claro" id="bPrevia" aria-pressed="${!!APP.verPrevia}">${APP.verPrevia ? "Ocultar" : "Ver"} 7 días de ${esc(prev)}</button><button class="btn claro" id="bLeyenda" aria-pressed="${!!APP.verLeyenda}">Colores</button>`}</div>`;
+}
+function bindCabProg() {
+  const on = (id, fn) => { const b = $(id); if (b) b.onclick = fn; };
+  on("#bPrevia", () => { APP.verPrevia = !APP.verPrevia; if (APP.progScroll) APP.progScroll.x = 0; render(); });
+  on("#bLeyenda", () => { APP.verLeyenda = !APP.verLeyenda; render(); });
+  const irA = td => { const g = $("#gridP"); if (!td || !g) return; td.scrollIntoView({ block: "center", inline: "center" }); td.classList.remove("destello"); void td.offsetWidth; td.classList.add("destello"); };
+  let i = -1;
+  on("#bIrRojo", () => { const l = [...document.querySelectorAll("#gridP td.pc.err")].filter(x => x.offsetWidth); i = (i + 1) % Math.max(1, l.length); irA(l[i]); });
+  on("#bIrPend", () => irA(document.querySelector("#gridP th.pd .pend") && document.querySelector("#gridP th.pd .pend").closest("th")));
+}
+// Reglas en un renglón; abiertas, los campos de siempre.
+function htmlReglasProg(campos) {
+  const c = progCfg();
+  return `<details class="paso reglas-p" ${APP.verReglas ? "open" : ""} id="detReglas"><summary><b>Reglas</b><span class="paso-r">${c.descansoMin} h de descanso · máximo ${c.largosMax} turnos seguidos de ${c.largoHoras} h · ${c.topeSemana} h por semana</span><span class="paso-ab" aria-hidden="true"></span></summary><div class="paso-c">${campos}</div></details>`;
 }
 })();
 </script>

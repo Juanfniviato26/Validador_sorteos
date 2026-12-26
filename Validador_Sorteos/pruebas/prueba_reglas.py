@@ -18,7 +18,7 @@ with sync_playwright() as p:
     print('LATAM tras desactivar:', pg.locator('.panel table tbody tr').first.inner_text())
     pg.locator('#tExcl tr').first.locator('input[data-k="activa"]').check(); pg.wait_for_timeout(600)
     pg.click('[data-dia="01"]'); pg.wait_for_timeout(400)
-    print('cabecera día:', pg.locator('.cab-dia .sub').inner_text())
+    print('cabecera día:', pg.locator('[data-paso="1"]>summary').inner_text())
     pg.screenshot(path='/home/claude/sorteo_app/pruebas/salidas/8_dia_reglas.png')
     # persistencia de reglas al recargar
     pg.reload(); pg.wait_for_timeout(2300)   # al recargar abre sola la última proyección

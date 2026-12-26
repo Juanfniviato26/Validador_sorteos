@@ -36,33 +36,26 @@ function renderDia(main) {
       <td class="marca ${i.ok ? "est-ok" : ""}">${esc(i.estado)}</td><td class="num" style="color:var(--suave)">${pendPorV[x.id] ? pendPorV[x.id] + " sin asignar" : ""}</td></tr>`;
   }).join("");
 
-  const c = v.cont;
+  const cuentan = vuelos.filter(x => !x.cancelado && v.infoV[x.id].reqMax), nVal = cuentan.length, nMal = cuentan.filter(x => !v.infoV[x.id].ok).length, nExc = excluidosDia(d).length;
   main.innerHTML = `${avisoHist()}
-  <div class="cab-dia"><h2>${esc(titulo[0].toUpperCase() + titulo.slice(1))}</h2>
-    <span class="sub">${(dia.fijosQuitados || []).length ? `<a href="#" id="bRestCarga" title="Volver a poner las percnotas y cargas quitadas en este día">${dia.fijosQuitados.length} puesto(s) fijo(s) quitado(s) este día · restaurar</a> · ` : ""}${dia.filasDia ? `<a href="#" id="bRestFilas" title="Volver a ${cfg().filasPorDia} filas; solo se quitan las filas vacías">${dia.filas.length} filas en este día · volver a ${cfg().filasPorDia}</a> · ` : ""}${vuelos.length} vuelos · ${c.piezasPendientes} posiciones sin asignar${excluidosDia(d).length ? ` · ${excluidosDia(d).length} vuelos que no cuentan en ${esc(APP.rec.base)}` : ""}${cmpTxt}</span>${htmlAvance(d, dia)}</div>
-  ${htmlBarraOper("dia")}
+  ${htmlBarraOper("dia", esc(titulo[0].toUpperCase() + titulo.slice(1)), htmlDiaMarca(d, dia))}
   ${htmlChartersDia(d)}
-  ${pasoDia(1, "Vuelos del día", "lo que pide el manning")}
-  <div class="arriba solo">
+  ${htmlPaso(1, "Vuelos del día", `${nMal ? `<span class="paso-mal">${nMal} de ${nVal} vuelos sin completar</span>` : nVal ? `<span class="paso-ok">✓ ${nVal} vuelos completos</span>` : "Sin vuelos"}${nExc ? `<span>${nExc} no cuentan en ${esc(APP.rec.base)}</span>` : ""}${cmpTxt ? `<span>${cmpTxt.replace(/^ · /, "")}</span>` : ""}`, nMal && !diaSinTrabajo(dia), `<div class="arriba solo">
     <div class="panel"><h3>Vuelos del manning <input type="search" id="busqV" class="buscador" placeholder="Buscar vuelo o proyecto" value="${esc(APP.busqV || "")}"> <span>clic en un vuelo para verlo en el sorteo</span></h3>
       <div class="desliza v-dia"><table class="t-vdia"><thead><tr><th>Vuelo</th><th>Proyecto</th><th>ETD</th><th>Destino</th><th>Posiciones</th><th>Validación del vuelo</th><th></th></tr></thead>
       <tbody id="tVuelos">${filasV}</tbody></table></div></div>
-    <!-- novedades, cambios y alertas del día: en el botón Resumen (capítulo 26); el plan de turnos va debajo (capítulo 29) -->
-  </div>
+    <!-- novedades, cambios y alertas del día: en el botón junto al título Sorteo (capítulo 26); el plan de turnos va debajo (capítulo 29) -->
+  </div>`)}
   ${htmlPlanDia(d)}
-  ${pasoDia(3, "Sorteo", "una fila por persona: escribir el horario de una fila cambia el plan de arriba")}
-  <div class="tablero-cab"><h3>Sorteo</h3>
-    <span class="busca-s"><input type="search" id="busqS" class="buscador" placeholder="Buscar vuelo en el sorteo (todos los días)" autocomplete="off" value="${esc(APP.busqS || "")}"><div id="resS" class="res-busca" hidden></div></span>
-    <span class="ayuda">Escribe el horario de cada fila. Arrastra cada vuelo de arriba a la fila de la persona que lo cubre: se acomoda solo en su hora, la sueltes donde la sueltes. También puedes escribir el número del vuelo en una celda.</span>
-    ${Object.values(APP.rec.transitos || {}).some(t => t.dorado) ? `<button class="btn prim" id="bGuardarTrD" title="Quita el dorado de los vuelos con tránsito largo y deja los cuadritos agregados">Guardar cambios de tránsitos</button>` : ""}
-    <button class="btn prim" id="bAutoV" ${soloLectura() || !v.pendientes.length ? "disabled" : ""} title="La herramienta arma los turnos con los vuelos que faltan por poner">Ubicar vuelos automáticamente</button>
+  <div class="s-cab tablero-cab"><span class="paso-n">3</span><b>Sorteo</b>${htmlBotonResumen(d)}<button class="s-lk gris" id="bGrasa" title="Horas grasa: tiempo de turno sin vuelos asignados">${(() => { const g = horasGrasa(d); return g.total ? `${g.pct.toFixed(0)} % de horas grasa` : "Sin horas grasa"; })()}</button>
+    <span class="der"><span class="busca-s"><input type="search" id="busqS" class="buscador" placeholder="Buscar vuelo" title="Busca un vuelo en el sorteo de todos los días" autocomplete="off" value="${esc(APP.busqS || "")}"><div id="resS" class="res-busca" hidden></div></span>
+    ${Object.values(APP.rec.transitos || {}).some(t => t.dorado) ? `<button class="btn claro" id="bGuardarTrD" title="Quita el dorado de los vuelos con tránsito largo y deja los cuadritos agregados">Guardar cambios de tránsitos</button>` : ""}
     <button class="btn claro" id="bCharter" ${soloLectura() ? "disabled" : ""} title="Agregar un vuelo que no viene en el manning">+ Vuelo charter</button>
-    <button class="btn claro" id="bMasFilas" ${soloLectura() ? "disabled" : ""}>Agregar 5 filas</button>
-    <button class="btn claro" id="bLimpiar" ${soloLectura() ? "disabled" : ""}>Vaciar el día</button></div>
-  <div class="tablero ${hayNombresProg() ? "con-nombres" : ""}" id="tablero">${htmlTablero(d, v, dia)}</div>
-  <div class="burbujas">${htmlBotonResumen(d)}<button class="burbuja-grasa" id="bGrasa" title="Horas grasa: tiempo de turno sin vuelos asignados">${(() => { const g = horasGrasa(d); return g.total ? `Horas grasa ${g.pct.toFixed(0)}%` : "Horas grasa"; })()}</button></div>
+    <button class="btn claro" id="bLimpiar" ${soloLectura() ? "disabled" : ""}>Vaciar el día</button>
+    <button class="btn prim" id="bAutoV" ${soloLectura() || !v.pendientes.length ? "disabled" : ""} title="La herramienta arma los turnos con los vuelos que faltan por poner">Ubicar vuelos automáticamente</button></span></div>
   ${APP.verGrasa ? htmlGrasa(d) : ""}${APP.verResumen ? htmlResumenDia(d) : ""}
-  ${soloLectura() ? "" : `<div class="pie-tablero"><button class="btn claro" id="bAddFila" title="Agrega una fila de turno solo en este día">+ Agregar fila</button><span class="sub">Para quitar una fila usa la × de la izquierda. ${dia.filasDia ? "Este día tiene su propio número de filas." : `Todos los días empiezan con ${cfg().filasPorDia} filas (Archivo → Configuración).`}</span></div>`}
+  <div class="tablero ${hayNombresProg() ? "con-nombres" : ""}" id="tablero">${htmlTablero(d, v, dia)}</div>
+  ${soloLectura() ? "" : `<div class="pie-tablero"><button class="btn claro" id="bAddFila" title="Agrega una fila de turno solo en este día">+ Agregar fila</button><button class="btn claro" id="bMasFilas">+ 5 filas</button>${dia.filasDia ? `<a href="#" id="bRestFilas" title="Volver a ${cfg().filasPorDia} filas; solo se quitan las filas vacías">${dia.filas.length} filas en este día · volver a ${cfg().filasPorDia}</a>` : ""}${(dia.fijosQuitados || []).length ? `<a href="#" id="bRestCarga" title="Volver a poner las percnotas y cargas quitadas en este día">${dia.fijosQuitados.length} puesto(s) fijo(s) quitado(s) este día · restaurar</a>` : ""}<span class="sub">Arrastra cada vuelo a la fila de la persona: se acomoda solo en su hora. Para quitar una fila usa la × de la izquierda. ${dia.filasDia ? "Este día tiene su propio número de filas." : `Todos los días empiezan con ${cfg().filasPorDia} filas (Archivo → Configuración).`}</span></div>`}
   `;
   bindAvisoHist();
   bindDia(d);
@@ -97,13 +90,6 @@ function renderDia(main) {
 // Avance del trabajo en cada día, para no perderse: sin marcar → armado (ya se pusieron los turnos) → revisado
 // (alguien lo revisó). Lo marca la persona; si después cambia algo en un día revisado, vuelve a "armado" (autoHorarios).
 const AVANCES = [["", "Sin marcar"], ["armado", "Armado"], ["revisado", "Revisado"]];
-function htmlAvance(d, dia) {
-  const a = dia.avance || "", ds = diasDelMes();
-  const n = k => ds.filter(x => ((APP.rec.dias[x] || {}).avance || "") === k).length;
-  return `<span class="avance" title="Marca hasta dónde vas con este día. Si cambias algo en un día revisado, vuelve a quedar como armado.">
-    <span class="av-lab">Este día está:</span>${AVANCES.map(([k, t]) => `<button type="button" class="av-b ${k || "nada"} ${a === k ? "act" : ""}" data-avance="${k}" ${soloLectura() ? "disabled" : ""}>${t}</button>`).join("")}
-    <span class="av-cuenta">Mes: ${n("revisado")} revisados · ${n("armado")} armados · ${ds.length - n("revisado") - n("armado")} sin marcar</span></span>`;
-}
 function marcarAvance(d, k) {
   if (soloLectura()) return;
   const dia = diaDe(d, APP.rec.dias);

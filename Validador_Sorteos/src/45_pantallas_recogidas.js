@@ -1,0 +1,75 @@
+/* ══════════════════════════════════════════════════════════════════════════
+   CAPÍTULO 45 · Pantallas recogidas (rediseño, Propuesta C)
+   ──────────────────────────────────────────────────────────────────────────
+   Piezas comunes del rediseño de diciembre de 2026. El tablero del sorteo no cambió.
+   - Encabezado de un renglón: título, Proyección / Operación / Comparar, la copia leída y las acciones.
+   - Pasos 1 y 2 del día en un renglón de resumen que se abre y se cierra. Se abren solos cuando falta algo; si la persona
+     los abre o los cierra, se respeta esa decisión en todos los días.
+   - Menús ("Vuelos ▾", "Día: sin marcar ▾", "Personas y descansos ▾").
+   Usa:  htmlBarraOper (33), htmlCongelar (32), datosResumen (26).
+   Deja: menuC, htmlPaso, htmlDiaMarca, htmlCabProg, htmlReglasProg, htmlDetalleProg.
+   ══════════════════════════════════════════════════════════════════════════ */
+
+// Botón con menú debajo. cont: botones del menú. izq: el menú se abre hacia la derecha.
+function menuC(txt, cont, { cls = "btn claro", izq = false, tit = "" } = {}) {
+  return `<span class="menu menu-c"><button type="button" class="${cls}" data-menuc aria-haspopup="true" aria-expanded="false"${tit ? ` title="${esc(tit)}"` : ""}>${txt} <span aria-hidden="true">▾</span></button><span class="menu-pop${izq ? " a-izq" : ""}">${cont}</span></span>`;
+}
+function cerrarMenusC() { document.querySelectorAll(".menu-c .menu-pop.abierto").forEach(m => { m.classList.remove("abierto"); const b = m.parentElement.querySelector("[data-menuc]"); if (b) b.setAttribute("aria-expanded", "false"); }); }
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-menuc]"), m = b && b.parentElement.querySelector(".menu-pop"), abierto = m && m.classList.contains("abierto");
+  cerrarMenusC();
+  if (m && !abierto) { m.classList.add("abierto"); b.setAttribute("aria-expanded", "true"); }
+});
+
+/* ---------------- pasos del día ---------------- */
+let PASOS = {}; try { PASOS = JSON.parse(localStorage.getItem("sl_pasos") || "{}") || {}; } catch (e) { PASOS = {}; }
+const pasoAbierto = (n, falta) => (PASOS[n] === undefined ? !!falta : !!PASOS[n]);
+// n: número del paso. res: resumen en el renglón. falta: hay algo por hacer (se abre solo). cont: lo que se ve abierto.
+function htmlPaso(n, t, res, falta, cont) {
+  return `<details class="paso" data-paso="${n}" ${pasoAbierto(n, falta) ? "open" : ""}><summary><span class="paso-n">${n}</span><b>${t}</b><span class="paso-r">${res}</span><span class="paso-ab" aria-hidden="true"></span></summary><div class="paso-c">${cont}</div></details>`;
+}
+document.addEventListener("click", e => {                      // solo la decisión de la persona se recuerda
+  const s = e.target.closest(".paso>summary"); if (!s) return;
+  const d = s.parentElement; PASOS[d.dataset.paso] = !d.open;
+  try { localStorage.setItem("sl_pasos", JSON.stringify(PASOS)); } catch (err) {}
+});
+// "Día: sin marcar ▾"
+function htmlDiaMarca(d, dia) {
+  const a = dia.avance || "", ds = diasDelMes(), n = k => ds.filter(x => ((APP.rec.dias[x] || {}).avance || "") === k).length;
+  return menuC(`Día: ${(AVANCES.find(([k]) => k === a) || AVANCES[0])[1].toLowerCase()}`, `${AVANCES.map(([k, t]) => `<button type="button" class="${a === k ? "act" : ""}" data-avance="${k}" ${soloLectura() ? "disabled" : ""}>${t}</button>`).join("")}
+    <span class="menu-nota">Mes: ${n("revisado")} revisados · ${n("armado")} armados · ${ds.length - n("revisado") - n("armado")} sin marcar</span>`,
+    { cls: `btn claro av-m ${a}`, tit: "Marca hasta dónde vas con este día. Si cambias algo en un día revisado, vuelve a quedar como armado." });
+}
+
+/* ---------------- encabezado de la programación ---------------- */
+function htmlCabProg(V) {
+  const vista = ["cobertura", "restricciones"].includes(APP.progVista) ? APP.progVista : "plantilla", ro = soloLectura();
+  const nPend = Object.values(V.pendientes).reduce((n, l) => n + l.length, 0);
+  let rojos = 0; for (const x of Object.values(V.celdas)) if (x.al.some(a => a[0] === "rojo")) rojos++;
+  const m = APP.rec.mes, prev = nombreMes(mesAnterior(m)).split(" ")[0];
+  const acc = `<button class="btn prim" id="bImpProg" ${ro ? "disabled" : ""}>Importar programación</button><button class="btn claro" id="bExpProg">Exportar programación</button>
+    ${menuC("Personas y descansos", `<button type="button" id="bAddPersona">Agregar persona…</button><button type="button" id="bPersonal" title="Un solo Excel con el personal de todas las bases (columna BASE)">Personal de todas las bases…</button><hr>
+      <button type="button" id="bDescAuto" title="Pone los D del mes con el ciclo de cada grupo (Restricciones → Descansos automáticos)">Poner descansos…</button><button type="button" id="bDescQuitar" title="Quita los D que puso la herramienta; los escritos a mano quedan">Quitar descansos automáticos</button><hr>
+      <button type="button" class="peligro" id="bBorrarProg" ${ro ? "disabled" : ""} title="Deja vacía la programación de este mes: sin turnos y sin personas. No toca el sorteo ni los otros meses.">Borrar programación del mes…</button>`)}`;
+  const t = (k, txt, n = "") => `<button data-pvista="${k}" class="${vista === k ? "act" : ""}">${txt}${n}</button>`;
+  return `${htmlBarraOper("prog", `Programación de ${esc(nombreMes(m).split(" ")[0])}`, vista === "plantilla" ? acc : "")}
+  <div class="prog-fila"><div class="tabs-p">${t("plantilla", "Programación")}${t("cobertura", "Cobertura", V.casos.length ? ` <i class="tab-n" title="Descansos y horas por revisar">${V.casos.length}</i>` : "")}${t("restricciones", "Restricciones", restriccionesTodas().length ? ` <i class="tab-n gris">${restriccionesTodas().length}</i>` : "")}</div>
+    ${vista !== "plantilla" ? `<span class="sub">${V.ps.length} personas</span>` : `${rojos ? `<button class="btn claro ch-rojo" id="bIrRojo" title="Lleva a la siguiente celda con una regla rota">${rojos} ${rojos === 1 ? "regla rota" : "reglas rotas"}</button>` : ""}
+      ${nPend ? `<button class="btn claro" id="bIrPend" title="Lleva al primer día con turnos sin persona">${nPend} ${nPend === 1 ? "turno sin persona" : "turnos sin persona"}</button>` : V.ps.length ? `<span class="paso-ok">✓ Todos los turnos tienen persona</span>` : ""}
+      <span style="flex:1"></span><span class="sub">${V.ps.length} personas</span>
+      <button class="btn claro" id="bPrevia" aria-pressed="${!!APP.verPrevia}">${APP.verPrevia ? "Ocultar" : "Ver"} 7 días de ${esc(prev)}</button><button class="btn claro" id="bLeyenda" aria-pressed="${!!APP.verLeyenda}">Colores</button>`}</div>`;
+}
+function bindCabProg() {
+  const on = (id, fn) => { const b = $(id); if (b) b.onclick = fn; };
+  on("#bPrevia", () => { APP.verPrevia = !APP.verPrevia; if (APP.progScroll) APP.progScroll.x = 0; render(); });
+  on("#bLeyenda", () => { APP.verLeyenda = !APP.verLeyenda; render(); });
+  const irA = td => { const g = $("#gridP"); if (!td || !g) return; td.scrollIntoView({ block: "center", inline: "center" }); td.classList.remove("destello"); void td.offsetWidth; td.classList.add("destello"); };
+  let i = -1;
+  on("#bIrRojo", () => { const l = [...document.querySelectorAll("#gridP td.pc.err")].filter(x => x.offsetWidth); i = (i + 1) % Math.max(1, l.length); irA(l[i]); });
+  on("#bIrPend", () => irA(document.querySelector("#gridP th.pd .pend") && document.querySelector("#gridP th.pd .pend").closest("th")));
+}
+// Reglas en un renglón; abiertas, los campos de siempre.
+function htmlReglasProg(campos) {
+  const c = progCfg();
+  return `<details class="paso reglas-p" ${APP.verReglas ? "open" : ""} id="detReglas"><summary><b>Reglas</b><span class="paso-r">${c.descansoMin} h de descanso · máximo ${c.largosMax} turnos seguidos de ${c.largoHoras} h · ${c.topeSemana} h por semana</span><span class="paso-ab" aria-hidden="true"></span></summary><div class="paso-c">${campos}</div></details>`;
+}

@@ -24,7 +24,7 @@ with sync_playwright() as p:
     # la tarjeta muestra los botones de esta posición
     V(f"()=>__acciones.tarjetaVuelo('06','{fid}',2,0,300,300)"); pg.wait_for_timeout(200)
     tj = pg.locator('.tarjeta-v .tv-pos').inner_text(); print('  tarjeta:', ' '.join(tj.split())[:120]); assert '+30 min' in tj
-    pg.locator('.tarjeta-v [data-aj="despues|1"]').click(); pg.wait_for_timeout(300)
+    pg.locator('.tarjeta-v [data-aj="2|despues|1"]').click(); pg.wait_for_timeout(300)
     assert V(PZ)[1] == [2, base[1][1] - 2, base[1][2] + 1]
     pg.keyboard.press('Escape')
     # deshacer devuelve el ajuste anterior
@@ -35,7 +35,7 @@ with sync_playwright() as p:
     assert q[1] == base[1] and q[0][2] == base[0][2] - 1 and len(V("()=>Object.keys(__APP.rec.ajustes)")) == 1
     pg.click('[data-dia="06"]'); pg.wait_for_timeout(400)
     V(f"()=>__acciones.tarjetaVuelo('06','{fid}',2,null,300,300)"); pg.wait_for_timeout(200)
-    t2 = pg.locator('.tarjeta-v').inner_text(); assert 'Primero ubica la posición' in t2 and pg.locator('.tarjeta-v [data-aj]').count() == 0
+    t2 = pg.locator('.tarjeta-v').inner_text(); assert 'Por ubicar en el sorteo' in t2 and pg.locator('.tarjeta-v [data-aj^="2|"]').count() == 0
     pg.screenshot(path=os.path.join(SAL, 'cuadritos.png'))
     # un cambio no devuelve el sorteo a las 00:00: queda en la misma hora
     pg.keyboard.press('Escape'); V("()=>{document.querySelector('#tablero').scrollLeft=1800}"); pg.wait_for_timeout(100)

@@ -31,6 +31,7 @@ with sync_playwright() as p:
     # pieza no COPA -> rechazada
     otra=pg.evaluate(f"""()=>{{const v=__acciones.val('{d}');const p=v.pendientes.find(p=>{{const fl=__APP.rec.vuelos['{d}'].find(x=>x.id===p.fid);return fl.proyecto!=='COPA'&&p.ini>=66}});return p&&{{fid:p.fid,k:p.k,ini:p.ini}}}}""")
     drag(f'.pieza[data-fid="{otra["fid"]}"][data-k="{otra["k"]}"]', info['r'], otra['ini'])
+    assert len(pg.evaluate(f"()=>__APP.rec.dias['{d}'].filas[{info['r']}].asig")) == 1, 'un vuelo de otra aerolínea fuera del turno no entra en la percnota'
     print('no copa asignada?', len(pg.evaluate(f"()=>__APP.rec.dias['{d}'].filas[{info['r']}].asig")), pg.locator('.toast').last.inner_text())
     pg.evaluate(f"()=>{{const t=document.getElementById('tablero');t.scrollLeft={info['ini']}*22-500;}}")
     pg.locator('#tablero').screenshot(path='/home/claude/sorteo_app/pruebas/salidas/c1_copa.png')

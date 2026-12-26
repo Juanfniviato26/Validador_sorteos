@@ -29,7 +29,7 @@ with sync_playwright() as p:
     # 4. marcador
     pg.click(f'[data-dia="{d}"]'); pg.wait_for_timeout(300)
     pg.click('[data-avance="revisado"]'); pg.wait_for_timeout(300)
-    print('3 avance:', V(f"()=>__APP.rec.dias['{d}'].avance"), pg.locator('.av-cuenta').inner_text())
+    print('3 avance:', V(f"()=>__APP.rec.dias['{d}'].avance"), pg.locator('.menu-nota').first.text_content())
     assert V(f"()=>__APP.rec.dias['{d}'].avance") == 'revisado' and pg.locator(f'.dia-t.av-revisado[data-dia="{d}"]').count() == 1
     V(f"()=>__acciones.cambio('{d}',dd=>{{dd.filas[{r}].asig.pop()}})"); pg.wait_for_timeout(300)
     print('  tras un cambio:', V(f"()=>__APP.rec.dias['{d}'].avance")); assert V(f"()=>__APP.rec.dias['{d}'].avance") == 'armado'
