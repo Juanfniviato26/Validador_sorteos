@@ -489,21 +489,30 @@ function renderReglas(main) {
   $("#bImpR").onclick = () => $("#fReglas").click();
 }
 // Importa reglas desde un CONFIGURACION_VALIDADOR.json (por ejemplo, para pasarlas a otro computador).
+// Por defecto solo trae las reglas (esquemas, puestos, turnos…): el personal, las restricciones, los modos de auditoría y los
+// nombres decididos de este equipo se conservan. Si el archivo trae personal, se pregunta. Se puede deshacer.
+const DEL_EQUIPO = ["personas", "restricciones", "aud", "aliasNombres", "misBases", "inicioHecho"];
 async function importarReglas(file) {
+  let r;
   try {
     const j = JSON.parse(await file.text());
-    const r = j.reglas && j.reglas.reglas ? j.reglas : j;
+    r = j.reglas && j.reglas.reglas ? j.reglas : j;
     if (!Array.isArray(r.reglas)) throw new Error();
-    const fj = APP.reglas.fijos, fjp = APP.reglas.fijosPropios;
-    APP.reglas = Object.assign(clon(SC.REGLAS_DEFECTO), r);
-    if (!r.conteoA) migrarReglasA(APP.reglas);                 // archivo de reglas de antes del 30/11/2026
-    if (!r.fijos) { APP.reglas.fijos = fj; APP.reglas.fijosPropios = fjp; }
-    guardarReglas(); aplicarReglas();
-    if (APP.rec) { aplicarFijos(); for (const d of diasDelMes()) sincronizarAnterior(d); }
-    guardar(); render(); toast("Reglas importadas.");
-  } catch (e) { toast("El archivo no tiene reglas del validador."); }
+  } catch (e) { toast("El archivo no tiene reglas del validador."); return; }
+  const nP = Object.values(r.personas || {}).reduce((n, l) => n + (l || []).length, 0);
+  const q = await dialogo("Importar reglas", `<p>Los esquemas y ajustes de <b>${esc(file.name)}</b> reemplazan los de este equipo. Tu personal, sus restricciones y los modos de auditoría se conservan.</p>
+    ${nP ? `<p>El archivo también trae <b>${nP} personas</b>. Si las traes, las que ya tienes se actualizan y las nuevas se agregan; no se borra a nadie.</p>` : ""}<p class="nota">Si no era lo que querías, usa Deshacer.</p>`,
+    nP ? [{ t: "Cancelar" }, { t: "Reglas y personal" }, { t: "Solo las reglas", prim: true }] : [{ t: "Cancelar" }, { t: "Importar", prim: true }]);
+  if (q < 1) return;
+  const antes = clon(APP.reglas), conPersonal = nP && q === 1;
+  APP.reglas = Object.assign(clon(APP.reglas), clon(SC.REGLAS_DEFECTO), Object.fromEntries(Object.entries(clon(r)).filter(([k]) => !DEL_EQUIPO.includes(k))));
+  if (!r.conteoA) migrarReglasA(APP.reglas);                       // archivo de reglas de antes del 30/11/2026
+  if (conPersonal) for (const [U, l] of Object.entries(r.personas)) traerRestricciones(U, (r.restricciones || {})[U], traerPersonal(U, l));
+  APP.undo.push({ reglas: antes, dia: APP.dia });
+  guardarReglas();
+  if (APP.rec) { aplicarReglas(); aplicarFijos(); for (const d of diasDelMes()) sincronizarAnterior(d); cacheVal = {}; guardar(); }
+  render(); toast(conPersonal ? "Reglas y personal importados." : "Reglas importadas. El personal quedó igual.");
 }
-
 
 // Revisión de esquemas: para cada esquema que usa este manning, cuántos vuelos se pintan igual que en el manning
 // de la macro y, si no coinciden, qué esquema los dejaría iguales (el que más vuelos explica).
