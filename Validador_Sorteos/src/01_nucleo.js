@@ -536,11 +536,11 @@ const SC = (() => {
     return m;
   }
   // ¿El puesto fijo puede llevar esta posición? Las de su aerolínea siempre; la percnota, además, las de cualquier otra
-  // que empiecen después de que sale su avión.
+  // que empiecen después de que sale su avión y quepan en lo que le queda del turno.
   function puedeFijo(fj, fl, pieza, h, vuelos) {
     if (cubreFijo(fj, fl.proyecto)) return true;
     const m = salidaPercnota(fj, h, vuelos);
-    return m !== null && !!pieza && pieza.ini * 15 >= m;
+    return m !== null && !!pieza && pieza.ini * 15 >= m && (pieza.slots || [pieza.ini]).every(s => enTurno(h, s));
   }
 
   /* ---------------- validación de un día ---------------- */

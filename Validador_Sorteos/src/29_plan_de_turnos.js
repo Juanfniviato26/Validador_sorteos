@@ -103,8 +103,6 @@ function aceptarPropuesta(d) {
 }
 
 /* ---------------- pantalla: plan de turnos (entre los vuelos y el sorteo) ---------------- */
-// Encabezado de cada paso del día (1 vuelos, 2 plan de turnos, 3 sorteo)
-const pasoDia = (n, t, sub) => `<div class="paso-dia"><span class="paso-n">${n}</span><b>${t}</b><span class="sub">${sub}</span></div>`;
 function htmlPlanDia(d) {
   const x = datosPlan(d), v = val(d), dia = diaDe(d), hf = n => n.toFixed(2).replace(/\.?0+$/, ""), ro = soloLectura();
   const kpi = (t, val_, s, cls = "") => `<div class="cd-k"><span>${t}</span><b class="${cls}">${val_}</b><small>${s}</small></div>`;
@@ -134,12 +132,12 @@ function htmlPlanDia(d) {
     ? `<tr class="cd-com"><td><b>Comodines</b> <small>sin grupo (TODO)</small></td><td>—</td><td class="num">${gg.disp}</td><td>Pueden cubrir cualquier grupo</td></tr>`
     : `<tr><td><b>${esc(NOMBRE_GRUPO[gg.g] || gg.g)}</b><small>${gg.personas} personas − ${gg.desc} descansan − ${gg.curso} en curso − ${gg.nov} con novedad</small></td><td class="num">${gg.req ?? "—"}</td><td class="num">${gg.disp}</td>
       <td class="${gg.dif === null ? "" : gg.dif < 0 ? "cd-mal" : "cd-ok"}">${gg.dif === null ? "—" : gg.dif < 0 ? `Faltan ${-gg.dif}` : gg.noDesc ? `Completo · hoy este grupo no descansa${gg.dif ? ` (sobran ${gg.dif})` : ""}` : gg.dif ? `Pueden descansar ${gg.dif}` : "Completo"}</td></tr>`;
-  return `${pasoDia(2, "Plan de turnos", "cuántas personas y en qué horarios para cubrir los vuelos · lo que cambies aquí arma el sorteo de abajo")}
-  <div class="panel plan-dia" id="planDia">
-    ${ro ? "" : `<div class="pl-acc"><span class="sub">Empieza con una propuesta, cópiala o arma el plan tú mismo:</span><span style="flex:1"></span>
-      <button class="btn prim" id="plProponer" ${v.pendientes.length ? "" : "disabled"} title="${v.pendientes.length ? "La herramienta arma los turnos para las posiciones que faltan (lo que ya está puesto no se toca)" : "Todas las posiciones ya tienen turno"}">Proponer plan desde el manning</button>
+  const acc = `${ro ? "" : `<div class="pl-acc"><span class="sub">Empieza con una propuesta, cópiala o arma el plan tú mismo:</span>
+      <button class="btn claro" id="plProponer" ${v.pendientes.length ? "" : "disabled"} title="${v.pendientes.length ? "La herramienta arma los turnos para las posiciones que faltan (lo que ya está puesto no se toca)" : "Todas las posiciones ya tienen turno"}">Proponer plan desde el manning</button>
       <button class="btn claro" id="plCopiar" title="Arma este día desde el ${esc(dSem)} de la semana anterior (reemplaza los turnos de hoy)">Copiar del ${esc(dSem)} anterior</button>
-      <button class="btn claro" id="plBlanco" title="Vacía los turnos de vuelos de hoy (las percnotas y la carga vuelven solas)">Empezar en blanco</button></div>`}
+      <button class="btn claro" id="plBlanco" title="Vacía los turnos de vuelos de hoy (las percnotas y la carga vuelven solas)">Empezar en blanco</button></div>`}`;
+  const res = `${v.pendientes.length || x.falta ? `<span class="paso-mal">${v.pendientes.length ? `${v.pendientes.length} ${v.pendientes.length === 1 ? "posición" : "posiciones"} sin turno` : `${x.falta} cuadritos sin cubrir`}</span>` : `<span class="paso-ok">✓ Cubre todo el manning</span>`}<span>${nVuelos + nFijos} ${nVuelos + nFijos === 1 ? "persona" : "personas"} · ${hf(g.total)} h de vuelos · ${g.pct.toFixed(0)} % de horas grasa</span>`;
+  return htmlPaso(2, "Plan de turnos", res, v.pendientes.length, `<div class="panel plan-dia" id="planDia">
     <div class="cd-kpis">
       ${kpi("Pide el manning", hf(x.demanda) + " h", "suma de las posiciones de los vuelos")}
       ${kpi("Turnos de vuelos", hf(g.total) + " h", `${nVuelos} ${nVuelos === 1 ? "persona" : "personas"} en ${gl.length} ${gl.length === 1 ? "horario" : "horarios"}`)}
@@ -149,18 +147,16 @@ function htmlPlanDia(d) {
     </div>
     <div class="cd-cuerpo">
       <div class="cd-col pl-lista">
-        <div class="pl-cab"><span>Horario</span><span>Personas</span><span>Origen</span><span>Grasa</span></div>
-        ${gl.map(y => `<div class="pl-fila">${ro ? `<b>${esc(y.h)}</b>` : `<input value="${esc(y.h)}" data-tdh="${esc(y.h)}" aria-label="Horario">`}
+        <div class="pl-filas">${gl.map(y => `<div class="pl-fila">${ro ? `<b>${esc(y.h)}</b>` : `<input value="${esc(y.h)}" data-tdh="${esc(y.h)}" aria-label="Horario">`}
           <span class="pl-n">${ro ? `<b>${y.n}</b>` : `<button class="btn claro mini" data-tdm="${esc(y.h)}" aria-label="Una persona menos">−</button><b>${y.n}</b><button class="btn claro mini" data-tdp="${esc(y.h)}" aria-label="Una persona más">+</button>`}</span>
-          <span><span class="pl-o ${y.auto === y.n ? "prop" : "mano"}">${y.auto === y.n ? "propuesto" : y.auto ? "propuesto y a mano" : "a mano"}</span></span>
-          <span class="num sub">${y.turno ? Math.round((y.turno - y.conV) / y.turno * 100) + "%" : "—"}</span></div>`).join("") || `<p class="sub" style="padding:6px 0">Todavía no hay turnos de vuelos. Pide una propuesta o crea el primer turno.</p>`}
-        ${fl.map(y => `<div class="pl-fila fijo"><b>${esc(y.h)}</b><span class="pl-n"><b>${y.n}</b></span><span><span class="pl-o fijo">${esc(NOMBRE_TF[y.t])}</span> <small class="sub">viene de la Ficha · en función todo el turno</small></span><span class="num sub">—</span></div>`).join("")}
+          <span class="num sub" title="${y.auto === y.n ? "Horario propuesto por la herramienta" : y.auto ? "Unos propuestos y otros a mano" : "Horario escrito a mano"}">${y.turno ? Math.round((y.turno - y.conV) / y.turno * 100) + " % grasa" : "—"}</span></div>`).join("") || `<p class="sub" style="padding:6px 0">Todavía no hay turnos de vuelos. Pide una propuesta o crea el primer turno.</p>`}
+        ${fl.map(y => `<div class="pl-fila fijo"><b>${esc(y.h)}</b><span class="pl-n"><b>${y.n}</b></span><span class="num sub"><span class="pl-o fijo" title="Viene de la Ficha · en función todo el turno">${esc(NOMBRE_TF[y.t])}</span></span></div>`).join("")}</div>
         ${ro ? "" : `<div class="pl-nuevo"><input id="tdNuevoH" placeholder="05:00 A 13:00" aria-label="Horario del turno nuevo"><input type="number" min="1" max="60" value="1" id="tdNuevoN" aria-label="Personas del turno nuevo"><button class="btn claro" id="tdAgregar">+ Crear turno</button></div>`}
       </div>
       <div class="cd-col" style="flex:2 1 520px">
-        <div class="cd-graf"><b>Manning contra el plan, cuarto de hora por cuarto de hora</b> <span class="sub">clic en una barra para ir a esa columna del sorteo</span>
+        <div class="cd-graf"><b title="Clic en una barra para ir a esa columna del sorteo">Personas que pide el manning y personas en turno</b>
           <div class="cd-barras">${barras}</div><div class="cd-eje">${[0, 3, 6, 9, 12, 15, 18, 21].map(h => `<span>${String(h).padStart(2, "0")}:00</span>`).join("")}<span>23:45</span></div>
-          <div class="cd-ley"><span><i class="cu"></i>cubierto</span><span><i class="mo"></i>cubierto montándose 15 min entre dos vuelos</span><span><i class="fa"></i>falta gente</span><span><i class="so"></i>turno de vuelos sin vuelo (grasa)</span></div></div>
+          <div class="cd-ley"><span><i class="cu"></i>cubierto</span><span><i class="mo"></i>una persona une dos vuelos</span><span><i class="fa"></i>falta gente</span><span><i class="so"></i>sin vuelo (grasa)</span></div></div>
         ${pr ? `<div class="pl-prop"><b>${v.pendientes.length} ${v.pendientes.length === 1 ? "posición sin turno" : "posiciones sin turno"}</b>
           <span>La herramienta propone 1 persona de <b>${esc(pr.horario)}</b> para ${esc(pr.vuelos.join(", "))}${pr.quedan ? ` (después quedan ${pr.quedan} por poner)` : ""}.</span>
           ${ro ? "" : `<span class="pl-prop-b"><button class="btn prim" id="plAceptar">Agregar ${esc(pr.horario)}</button><button class="btn claro" id="plLoCreo" data-h="${esc(pr.horario)}">Lo creo yo</button></span>`}</div>`
@@ -169,7 +165,8 @@ function htmlPlanDia(d) {
         ${x.personasG ? `<b style="display:block;margin-top:12px">Personas del día</b><table class="t-cd"><thead><tr><th>Grupo</th><th>Requeridos</th><th>Disponibles</th><th>Resultado</th></tr></thead><tbody>${x.personasG.map(filaG).join("")}</tbody></table>` : ""}
       </div>
     </div>
-  </div>`;
+    ${acc}
+  </div>`);
 }
 function bindPlanDia(d) {
   const root = $("#planDia"); if (!root) return;

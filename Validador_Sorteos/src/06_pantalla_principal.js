@@ -104,23 +104,23 @@ function renderInicio() {
 // Barra de pestañas en el orden del trabajo y un botón por día (verde u rojo según alertas).
 function renderDias() {
   const nav = $("#dias"); nav.classList.remove("oculto");
-  // orden del trabajo: Ficha → Itinerario (con Generar manning) → Manning → Novedades → Tránsitos → Programación → Resumen del mes → días
-  const html = [`<button class="dia-t res ${APP.dia === "REG" ? "act" : ""}" data-dia="REG">Ficha de ${esc(nombreUnidad(APP.rec.clave))}</button>`,
-                `<button class="dia-t res ${APP.dia === "ITI" ? "act" : ""}" data-dia="ITI" title="Todos los vuelos del mes; aquí se carga el consolidado y se genera el manning">Itinerario</button>`,
-                `<button class="dia-t res ${APP.dia === "MAN" ? "act" : ""}" data-dia="MAN" title="El manning del mes con los números pintados por las reglas (solo ver)">Manning</button>`,
-                `<button class="dia-t res ${APP.dia === "NOV" ? "act" : ""}" data-dia="NOV" title="Comparar con la actualización de Wingo o JetSMART">Novedades${(APP.rec.novedades || []).length ? ` (${APP.rec.novedades.length})` : ""}</button>`,
-                `<button class="dia-t res ${APP.dia === "TRA" ? "act" : ""} ${Object.values(APP.rec.transitos || {}).some(t => t.dorado) ? "dorado" : ""}" data-dia="TRA" title="Tránsitos largos de JetSMART">Tránsitos</button>`,
-                `<button class="dia-t res ${APP.dia === "PROG" ? "act" : ""}" data-dia="PROG">Programación</button>`,
-                `<button class="dia-t res ${APP.dia === "RES" ? "act" : ""}" data-dia="RES">Resumen del mes</button>`,
-                `<button class="dia-t res ${APP.dia === "AUD" ? "act" : ""}" data-dia="AUD" title="Auditoría de las programaciones que hacen las bases">Auditoría</button>`];
-  for (const d of diasDelMes()) {
-    const v = val(d);
-    const n = v.alertas.length;
-    const av = (APP.rec.dias[d] || {}).avance || "";
-    html.push(`<button class="dia-t ${n ? "mal" : "ok"} ${APP.dia === d ? "act" : ""} ${av ? "av-" + av : ""}" data-dia="${d}" title="${n} alerta(s)${av ? ` · ${av === "revisado" ? "Revisado" : "Armado"}` : ""}">
-      <span class="s">${diaSemana(APP.rec.mes, d)}</span><span class="d num">${+d}</span><span class="e"></span></button>`);
-  }
-  nav.innerHTML = html.join("");
+  // Vuelos ▾ (Itinerario, Manning, Novedades, Tránsitos) → Programación → Resumen → Auditoría → Ficha │ los días del mes
+  const nNov = (APP.rec.novedades || []).length, dorado = Object.values(APP.rec.transitos || {}).some(t => t.dorado), deVuelos = ["ITI", "MAN", "NOV", "TRA"].includes(APP.dia);
+  const p = (k, t, sub = "", tit = "") => `<button class="dia-t res ${APP.dia === k ? "act" : ""}" data-dia="${k}"${tit ? ` title="${tit}"` : ""}>${t}${sub ? `<small>${sub}</small>` : ""}</button>`;
+  const pest = [menuC(`Vuelos${nNov ? ` (${nNov})` : ""}`, [p("ITI", "Itinerario", "Todos los vuelos del mes y generar el manning"), p("MAN", "Manning", "Cuántas personas pide cada vuelo"),
+      p("NOV", `Novedades${nNov ? ` (${nNov})` : ""}`, "Actualización de Wingo, JetSMART o COPA"), p("TRA", "Tránsitos", dorado ? "Hay vuelos en dorado por guardar" : "Tiempo en tierra de los aviones de JetSMART")].join(""),
+      { cls: `dia-t res ${deVuelos ? "act" : ""} ${dorado ? "dorado" : ""}`, izq: true }),
+    p("PROG", "Programación"), p("RES", "Resumen", "", "Resumen del mes"), p("AUD", "Auditoría", "", "Auditoría de las programaciones que hacen las bases"), p("REG", "Ficha", "", `Ficha de ${esc(nombreUnidad(APP.rec.clave))}`)];
+  // color de cada día: verde = listo, ámbar = empezado con pendientes, gris = sin empezar
+  const dias = diasDelMes().map(d => {
+    const dd = APP.rec.dias[d] || {}, sp = hayNombresProg() ? (dd.filas || []).filter(f => turnoSinPersona(d, f)).length : 0, n = val(d).alertas.length + sp, av = dd.avance || "", est = !n ? "ok" : !av && (!dd.filas || diaSinTrabajo(dd)) ? "nada" : "mal";
+    return `<button class="dia-t ${est} ${APP.dia === d ? "act" : ""} ${av ? "av-" + av : ""}" data-dia="${d}" title="${est === "nada" ? "Sin empezar" : n ? `${n} pendiente(s)` : "Listo"}${av ? ` · ${av === "revisado" ? "Revisado" : "Armado"}` : ""}">
+      <span class="s">${diaSemana(APP.rec.mes, d)}</span><span class="d num">${+d}</span><span class="e"></span></button>`;
+  });
+  const x0 = (nav.querySelector(".dias-l") || {}).scrollLeft || 0;
+  nav.innerHTML = `<div class="dias-p">${pest.join("")}</div><div class="dias-l">${dias.join("")}</div>`;
+  const l = nav.querySelector(".dias-l"), act = l.querySelector(".act"); l.scrollLeft = x0;
+  if (act && (act.offsetLeft - l.offsetLeft < l.scrollLeft || act.offsetLeft - l.offsetLeft + act.offsetWidth > l.scrollLeft + l.clientWidth)) l.scrollLeft = act.offsetLeft - l.offsetLeft - l.clientWidth / 2;
 }
 
 /* ---------------- buscador del sorteo: busca un vuelo en todos los días y lleva hasta él ---------------- */
