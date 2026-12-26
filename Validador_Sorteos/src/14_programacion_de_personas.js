@@ -603,7 +603,7 @@ function renderProg(main) {
     return `<tr><td class="pn num">${i + 1}</td><td class="pnom" data-editp="${p.id}" title="Clic para editar los datos de la persona"${estiloColorP(p)}><b class="p-color" data-colorp="${p.id}" title="Color de la persona"></b>${esc(p.nombre || "(sin nombre)")}<small>${esc([p.posicion, p.grupo].filter(Boolean).join(" · "))}</small></td>
       <td class="ptipo" data-tagsp="${p.id}">${htmlTags(p, "tipos")}</td><td class="pcur" data-tagsp="${p.id}">${htmlTags(p, "cursos")}</td>${tds}</tr>`;
   }).join("");
-  const fila = (t, k, malo) => `<tr class="cont-p"><td class="pn"></td><td class="pnom" colspan="3">${t}</td>${cols.map(iso => `<td class="num ${malo && porDia[iso][k] ? "malo" : ""}">${k === "sinPersona" && !enMes(iso) ? "" : porDia[iso][k]}</td>`).join("")}</tr>`;
+  const fila = (t, k, malo) => `<tr class="cont-p"><td class="pn"></td><td class="pnom" colspan="3">${t}</td>${cols.map(iso => `<td class="num ${malo && porDia[iso][k] ? "malo" : ""} ${enMes(iso) ? "" : "previa"}">${k === "sinPersona" && !enMes(iso) ? "" : porDia[iso][k]}</td>`).join("")}</tr>`;
   // bandeja: los turnos del sorteo de cada día que aún no tienen persona, debajo de su día
   const bandeja = cols.map(iso => {
     if (!enMes(iso)) return `<td class="bj previa"></td>`;
@@ -618,12 +618,9 @@ function renderProg(main) {
   const sel = APP.progSel && celdas[`${APP.progSel.pid}|${APP.progSel.iso}`];
   const pSel = sel && ps.find(p => p.id === APP.progSel.pid);
   main.innerHTML = `${avisoHist()}
-  <div class="cab-dia"><h2>Programación de ${esc(nombreMes(APP.rec.mes))}</h2>
-    <span class="sub">${esc(nombreUnidad(APP.rec.clave))} · ${ps.length} personas · ${totPend ? `<b class="malo">${totPend} turnos sin persona</b>` : "todos los turnos tienen persona"}${rojos ? ` · <b class="malo">${rojos} celdas con error</b>` : ""}${amarillos ? ` · ${amarillos} avisos` : ""}${Object.keys(fil).length ? ` · <b class="filtro-on">Filtro en ${Object.keys(fil).length} día(s): ${psV.length} de ${ps.length} personas</b> <a href="#" id="bSinFiltros">Quitar filtros</a>` : ""}</span>
-    <span class="acciones"><button class="btn claro" id="bAddPersona">Agregar persona</button><button class="btn claro" id="bPersonal" title="Un solo Excel con el personal de todas las bases (columna BASE)">Personal de todas las bases</button><button class="btn claro" id="bImpProg">Importar programación (Excel)</button><button class="btn claro" id="bBorrarProg" ${soloLectura() ? "disabled" : ""} title="Deja vacía la programación de este mes: sin turnos y sin personas. No toca el sorteo ni los otros meses.">Borrar programación del mes</button><button class="btn claro" id="bExpProg">Exportar programación</button><button class="btn claro" id="bDescAuto" title="Pone los D del mes con el ciclo de cada grupo (Restricciones → Descansos automáticos)">Poner descansos</button><button class="btn claro" id="bDescQuitar" title="Quita los D que puso la herramienta; los escritos a mano quedan">Quitar descansos automáticos</button></span></div>
-  ${htmlBarraOper("prog")}
-  <div class="tabs-p"><button data-pvista="plantilla" class="act">Programación</button><button data-pvista="cobertura">Cobertura${V.casos.length ? ` <i class="tab-n" title="Casos de descanso insuficiente">${V.casos.length}</i>` : ""}</button><button data-pvista="restricciones">Restricciones${restriccionesTodas().length ? ` <i class="tab-n gris">${restriccionesTodas().length}</i>` : ""}</button></div>
-  <div class="cfg-p">Descanso mínimo entre turnos <input type="number" id="cfgDesc" min="0" max="24" step="0.5" value="${progCfg().descansoMin}"> h
+  ${htmlCabProg(V)}
+  ${Object.keys(fil).length ? `<p class="fil-aviso"><b class="filtro-on">Filtro en ${Object.keys(fil).length} día(s): ${psV.length} de ${ps.length} personas</b> <a href="#" id="bSinFiltros">Quitar filtros</a></p>` : ""}
+  ${htmlReglasProg(`<div class="cfg-p">Descanso mínimo entre turnos <input type="number" id="cfgDesc" min="0" max="24" step="0.5" value="${progCfg().descansoMin}"> h
     <span title="Más turnos largos seguidos que este número sale en rojo, y la asignación automática no los pone">· Máximo <input type="number" id="cfgLMax" min="1" max="14" step="1" value="${progCfg().largosMax}" style="width:46px"> turnos seguidos de <input type="number" id="cfgLH" min="6" max="16" step="0.5" value="${progCfg().largoHoras}" style="width:52px"> h o más</span>
     <span title="Horas máximas de un turno para las personas PART TIME">· Part time: máximo <input type="number" id="cfgPT" min="1" max="12" step="0.5" value="${progCfg().ptMax}"> h por turno</span>
     <span title="Horas de turno por semana (lunes a domingo) que se pueden programar. 42 h es la jornada máxima legal en Colombia desde el 15 de julio de 2026. Las semanas partidas del mes se cuentan por días.">· Tope por semana <input type="number" id="cfgTope" min="1" max="84" step="0.5" value="${progCfg().topeSemana}" style="width:52px"> h</span>
@@ -635,23 +632,25 @@ function renderProg(main) {
     <li><b>Ubícalos automáticamente</b> o arrástralos a la persona, en la misma columna.</li>
     <li>Ajusta: arrastra una celda a otra persona, devuélvela a la bandeja, o haz doble clic para escribir (D, INC, VAC…). Un curso se escribe así: <b>CURSO JA 8 A 13</b>; si después tuvo turno: <b>CURSO JA 8 A 13 - 13:00 A 17:00</b>.</li>
   </ol>
-  <div class="leyenda-p"><span class="pc tv">Vuelo</span><span class="pc tc">Carga</span><span class="pc tp">Percnota</span><span class="pc tv auto">Puesto por el validador</span><span class="pc manual">Escrito a mano ✎</span><span class="pc D">D Descanso</span><span class="pc curso">Curso</span><span class="pc novedad">Novedad</span><span class="pc warn">Aviso</span><span class="pc err">Error</span><span class="pc previa">7 días del mes anterior</span></div>
+`)}
+  <div class="leyenda-p" ${APP.verLeyenda ? "" : "hidden"}><span class="pc tv">Vuelo</span><span class="pc tc">Carga</span><span class="pc tp">Percnota</span><span class="pc tv auto">Puesto por el validador</span><span class="pc manual">Escrito a mano ✎</span><span class="pc D">D Descanso</span><span class="pc curso">Curso</span><span class="pc novedad">Novedad</span><span class="pc warn">Aviso</span><span class="pc err">Error</span><span class="pc previa">7 días del mes anterior</span></div>
   ${ps.length ? "" : `<div class="panel" style="padding:16px;margin-bottom:12px">Primero agrega las personas de ${esc(nombreUnidad(APP.rec.clave))} con <b>Agregar persona</b>. Quedan guardadas para todos los meses.</div>`}
-${sel ? `<div class="det-p panel"><h3>${selP.length > 1 ? `${selP.length} personas` : esc(pSel.nombre)} · ${selIsos.length > 1 ? `${fmt(selIsos[0])} a ${fmt(selIsos[selIsos.length - 1])} (${selIsos.length} días)` : `${DSEM_L[dowISO(APP.progSel.iso)].toLowerCase()} ${fmt(APP.progSel.iso)}`} <span>${sel.racha ? `${sel.racha} día(s) seguidos trabajando` : ""}</span></h3>
-     <div class="det-cuerpo">
-       <div class="det-info"><p>${sel.inf.tipo === "turno" ? `Turno del sorteo <b>${esc(sel.inf.texto)}</b> (${esc(sel.inf.req.tipo.toLowerCase())}${sel.inf.req.codigos.length ? ": " + esc(sel.inf.req.codigos.join(", ")) : ""})${sel.inf.c.auto ? " · lo puso el validador" : ""}` : sel.inf.texto ? `<b>${esc(sel.inf.texto)}</b>` : "Sin asignar"}</p>
-       ${sel.al.map(a => `<p class="${a[0] === "rojo" ? "malo" : "aviso-am"}">${esc(a[1])}</p>`).join("")}
-       ${sel.inf.tipo === "roto" && rotos[APP.progSel.iso] ? `<p><button class="btn claro" id="bRotosDet">Limpiar los turnos borrados de este día (${rotos[APP.progSel.iso]})</button></p>` : ""}</div>
-       <textarea id="notaP" rows="2" placeholder="Nota del día: novedades, por qué se corrió el descanso…">${esc(sel.inf.c.nota || "")}</textarea>
-       <div class="det-bot"><button class="btn claro" id="bPD">Descanso (D)</button><button class="btn claro" id="bPCopiar" title="Ctrl+C">Copiar</button><button class="btn claro" id="bPPegar" title="Ctrl+V">Pegar</button><button class="btn claro" id="bPVaciar">Vaciar</button><button class="btn claro" id="bPEditar">Escribir…</button><button class="btn claro" id="bPCerrar">Cerrar</button></div>
-     </div></div>` : `<div class="det-p panel det-vacio">Haz clic en una celda de la plantilla para ver su detalle, escribir una nota o ponerle descanso.</div>`}
-  <div class="grid-p" id="gridP"><table class="prog"><thead><tr><th class="pn">#</th><th class="pnom">Persona <input type="search" id="busqP" class="busq-p" placeholder="Buscar por nombre" value="${esc(APP.progBuscar || "")}" autocomplete="off" aria-label="Buscar persona por nombre"></th><th class="ptipo">Grupo de personal</th><th class="pcur">Cursos</th>${cab}</tr></thead>
+  <div class="grid-p ${APP.verPrevia ? "" : "sin-previa"}" id="gridP"><table class="prog"><thead><tr><th class="pn">#</th><th class="pnom">Persona <input type="search" id="busqP" class="busq-p" placeholder="Buscar por nombre" value="${esc(APP.progBuscar || "")}" autocomplete="off" aria-label="Buscar persona por nombre"></th><th class="ptipo">Grupo de personal</th><th class="pcur">Cursos</th>${cab}</tr></thead>
     <tbody>${filas}</tbody>
     <tbody class="conts">${fila("Personas con turno", "turno")}${fila("Disponibles (sin asignar)", "disp")}${fila("Descansando (D)", "desc")}${fila("Con novedad", "nov")}${fila("Total de personas", "total")}</tbody>
     <tfoot><tr class="bandeja" id="bandeja"><td class="pn"></td><td class="pnom" colspan="3"><b>Turnos por asignar</b><small>${totPend} sin persona · arrástralos hacia arriba</small>
       <button class="btn prim" id="bUbicar" ${ps.length && totPend ? "" : "disabled"}>Ubicar turnos automáticamente</button></td>${bandeja}</tr></tfoot></table></div>
+${sel ? `<div class="det-p panel abajo" id="detP"><div class="det-cuerpo">
+       <div class="det-quien"><b>${selP.length > 1 ? `${selP.length} personas` : esc(pSel.nombre)}</b><span>${selIsos.length > 1 ? `${fmt(selIsos[0])} a ${fmt(selIsos[selIsos.length - 1])} (${selIsos.length} días)` : `${DSEM_L[dowISO(APP.progSel.iso)][0]}${DSEM_L[dowISO(APP.progSel.iso)].slice(1).toLowerCase()} ${fmt(APP.progSel.iso)}`}${sel.racha ? ` · ${sel.racha} día(s) seguidos` : ""}</span></div>
+       <div class="det-info"><p>${sel.inf.tipo === "turno" ? `Turno del sorteo <b>${esc(sel.inf.texto)}</b> (${esc(sel.inf.req.tipo.toLowerCase())}${sel.inf.req.codigos.length ? ": " + esc(sel.inf.req.codigos.join(", ")) : ""})${sel.inf.c.auto ? " · lo puso el validador" : ""}` : sel.inf.texto ? `<b>${esc(sel.inf.texto)}</b>` : "Sin asignar"}</p>
+       ${sel.al.map(a => `<p class="${a[0] === "rojo" ? "malo" : "aviso-am"}">${esc(a[1])}</p>`).join("")}
+       ${sel.inf.tipo === "roto" && rotos[APP.progSel.iso] ? `<p><button class="btn claro" id="bRotosDet">Limpiar los turnos borrados de este día (${rotos[APP.progSel.iso]})</button></p>` : ""}</div>
+       <textarea id="notaP" rows="2" placeholder="Nota del día">${esc(sel.inf.c.nota || "")}</textarea>
+       <div class="det-bot"><button class="btn claro" id="bPEditar">Cambiar turno</button><button class="btn claro" id="bPD">Poner descanso</button><button class="btn claro" id="bPVaciar">Vaciar</button><button class="btn claro" id="bPCopiar" title="Ctrl+C">Copiar</button><button class="btn claro" id="bPPegar" title="Ctrl+V">Pegar</button><button class="btn claro" id="bPCerrar" aria-label="Cerrar el detalle">×</button></div>
+     </div></div>` : `<div class="det-p panel det-vacio" id="detP">Haz clic en una celda para ver su detalle, escribir una nota o ponerle descanso.</div>`}
 `;
-  bindProg(V); bindTabsProg();
+  bindProg(V); bindTabsProg(); bindCabProg();
+  $("#detReglas").ontoggle = e => { APP.verReglas = e.target.open; APP.arribaGrid = 0; ajustarAltoGrid(); };
   if (APP.progDiaMarcado) document.querySelectorAll(`#gridP [data-iso="${APP.progDiaMarcado}"]`).forEach(x => x.classList.add("dia-marcado"));
   const bq = $("#busqP");                                   // buscador por nombre: filtra las filas y deja el cursor donde estaba
   if (bq) {
@@ -670,7 +669,7 @@ ${sel ? `<div class="det-p panel"><h3>${selP.length > 1 ? `${selP.length} person
 // personas). Se usa la última medida y se corrige después de pintar, cuando medir ya no cuesta.
 function ajustarAltoGrid() {
   const g = $("#gridP"); if (!g) return;
-  const poner = arriba => { g.style.height = Math.max(360, window.innerHeight - arriba - 14) + "px"; };
+  const poner = arriba => { g.style.height = Math.max(330, window.innerHeight - arriba - 16 - (($("#detP") || {}).offsetHeight || 0) - 8) + "px"; };   // deja ver la franja de detalle de abajo
   if (APP.arribaGrid) poner(APP.arribaGrid);
   window.scrollTo(0, 0);
   requestAnimationFrame(() => {

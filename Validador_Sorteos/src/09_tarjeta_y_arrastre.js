@@ -186,7 +186,7 @@ function bindDia(d) {
   });
   $("#bCharter").onclick = () => editarCharter(null, d);
   document.querySelectorAll("[data-charter]").forEach(b => b.onclick = ev => { ev.preventDefault(); editarCharter(b.dataset.charter, d); });
-  $("#bMasFilas").onclick = () => cambio(d, dia => { dia.filasDia = dia.filas.length + 5; ordenarDia(dia); });
+  if ($("#bMasFilas")) $("#bMasFilas").onclick = () => cambio(d, dia => { dia.filasDia = dia.filas.length + 5; ordenarDia(dia); });
   $("#bLimpiar").onclick = async () => {
     const r = await dialogo("Vaciar el día", "<p>Se borran los turnos y vuelos puestos en este día. Las percnotas y la carga se vuelven a poner solas. Si te equivocas, usa Deshacer.</p>", [{ t: "Cancelar" }, { t: "Vaciar", prim: true }]);
     if (r === 1) cambio(d, dia => { dia.filas = Array.from({ length: cfg().filasPorDia }, filaVacia); aplicarFijos(); sincronizarAnterior(d); });
@@ -399,7 +399,7 @@ function porQueNoFijo(fj, fila, d) {
   const base = `es ${fj.etiqueta}: solo lleva posiciones de ${fj.cubre || "ningún proyecto"}`;
   if (fj.tipo !== "PERC") return base;
   const m = SC.salidaPercnota(fj, SC.leerHorario(fila.horario, SC.up(fila.marca) === "ANTERIOR", cfg()), vuelosDia(d));
-  return m === null ? `${base}; en este turno no sale ningún avión suyo` : `${base} hasta que sale su avión, a las ${SC.hhmm(m)}; desde ahí recibe vuelos de cualquier aerolínea`;
+  return m === null ? `${base}; en este turno no sale ningún avión suyo` : `${base} hasta que sale su avión, a las ${SC.hhmm(m)}; desde ahí recibe vuelos de cualquier aerolínea que quepan en su turno`;
 }
 // Si lo escrito es el código de un vuelo del día, se ubica la pieza en sus franjas (por su ETD), no donde se seleccionó.
 function ubicarEscrito(d, r, t) {

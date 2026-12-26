@@ -27,7 +27,7 @@ with sync_playwright() as p:
     assert valores[0].startswith('(Vacías)')
     pg.uncheck('#mfTodo'); pg.check('.menu-fil label[data-v="(VACÍAS)"] input'); pg.click('#mfAceptar'); pg.wait_for_timeout(400)
     vis = pg.locator('table.prog tbody:not(.conts) tr').count(); print('  solo vacías:', vis, 'de', tot, '(esperado', vacias, ')')
-    assert vis == vacias and vis < tot and pg.locator('.fil-b.on').count() == 1 and 'Filtro en 1 día' in pg.locator('.cab-dia .sub').inner_text()
+    assert vis == vacias and vis < tot and pg.locator('.fil-b.on').count() == 1 and 'Filtro en 1 día' in pg.locator('.filtro-on').inner_text()
     pg.screenshot(path=os.path.join(SAL, 'prog_filtro.png'))
     # buscador del filtro
     pg.click(f'[data-fil="{iso1}"]'); pg.wait_for_timeout(200); pg.fill('#mfBusca', '05:30'); pg.wait_for_timeout(100)

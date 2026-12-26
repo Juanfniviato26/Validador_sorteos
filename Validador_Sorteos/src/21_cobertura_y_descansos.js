@@ -137,12 +137,7 @@ function renderCobertura(main) {
 const gravedad = c => c.tipo === "racha" ? (c.dias - c.debe) * 3 : c.tipo === "semana" ? c.horas - c.debe : c.tipo === "largos" ? (c.dias - progCfg().largosMax) * 4 : c.debe - c.horas;
 
 // Encabezado común de Programación y Cobertura, con las dos pestañas.
-function cabProg(V) {
-  const vista = ["cobertura", "restricciones"].includes(APP.progVista) ? APP.progVista : "plantilla";
-  return `<div class="cab-dia"><h2>Programación de ${esc(nombreMes(APP.rec.mes))}</h2><span class="sub">${esc(nombreUnidad(APP.rec.clave))} · ${V.ps.length} personas</span></div>
-    ${htmlBarraOper("prog")}
-    <div class="tabs-p"><button data-pvista="plantilla" class="${vista === "plantilla" ? "act" : ""}">Programación</button><button data-pvista="cobertura" class="${vista === "cobertura" ? "act" : ""}">Cobertura${V.casos.length ? ` <i class="tab-n" title="Casos de descanso insuficiente">${V.casos.length}</i>` : ""}</button><button data-pvista="restricciones" class="${vista === "restricciones" ? "act" : ""}">Restricciones${restriccionesTodas().length ? ` <i class="tab-n gris">${restriccionesTodas().length}</i>` : ""}</button></div>`;
-}
+function cabProg(V) { return htmlCabProg(V); }                    // el mismo de la plantilla (capítulo 45)
 function bindTabsProg() {
   bindBarraOper();
   document.querySelectorAll("[data-pvista]").forEach(b => b.onclick = () => { APP.progVista = b.dataset.pvista; render(); window.scrollTo(0, 0); });

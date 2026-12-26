@@ -9,7 +9,7 @@
 
 /* ============================== MENÚS ============================== */
 function menus() {
-  const pares = [["#bArchivo", "#mArchivo"], ["#bHist", "#mHist"], ["#bExportar", "#mExportar"]];
+  const pares = [["#bArchivo", "#mArchivo"], ["#bExportar", "#mExportar"]];
   for (const [b, m] of pares) {
     $(b).onclick = e => {
       e.stopPropagation();
