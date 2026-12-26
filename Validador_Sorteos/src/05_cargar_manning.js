@@ -205,7 +205,7 @@ async function cargarManning(entrada) {
   if (opciones.length === 1 && (APP.reglas.misBases || []).length && !mias.has(und(opciones[0]))) {
     APP.reglas.misBases = [...APP.reglas.misBases, und(opciones[0])]; guardarReglas();
   }
-  if (APP.rec) { clearTimeout(tGuardar); await guardar(true); }   // lo que estabas haciendo queda guardado antes de abrir la otra base
+  if (APP.rec) { clearTimeout(tGuardar); await guardar(true); if (!elegidos.some(o => o.clave === APP.rec.clave)) await excelPendiente(); }   // lo que estabas haciendo queda guardado antes de abrir la otra base
   let previos = await Promise.all(elegidos.map(o => DB.get(o.clave)));
   if (previos.some(p => p && p.congelada)) {                      // una proyección congelada no se cambia recargando el manning
     const cong = elegidos.filter((o, i) => previos[i] && previos[i].congelada);
@@ -300,7 +300,7 @@ function pintarCtx() {
 async function cambiarRegistro(clave) {
   if (APP.rec && clave === APP.rec.clave) return;
   const dia = APP.dia;
-  clearTimeout(tGuardar); await guardar(true);
+  clearTimeout(tGuardar); await guardar(true); await excelPendiente();
   const r = await DB.get(clave);
   if (r) abrirRegistro(r, dia); else { toast("No encontré esa proyección."); refrescarClaves(); }
 }

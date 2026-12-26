@@ -37,7 +37,7 @@ async function volver() {
   const v = NAV.pila[NAV.pila.length - 1];
   if (v.inicio) { await salir(true); return; }
   if (v.clave && (!APP.rec || APP.rec.clave !== v.clave)) {          // la vista anterior era de otra base o mes
-    clearTimeout(tGuardar); if (APP.rec) await guardar(true);
+    clearTimeout(tGuardar); if (APP.rec) { await guardar(true); await excelPendiente(); }
     const r = await DB.get(v.clave);
     if (!r) { NAV.pila.pop(); toast("Esa proyección ya no está guardada."); return volver(); }
     NAV.volviendo = true; abrirRegistro(r, v.dia);
@@ -50,7 +50,7 @@ async function volver() {
 // Guarda y deja el inicio. desdeVolver: no borra el recorrido (Volver ya lo dejó en el inicio).
 async function salir(desdeVolver = false) {
   if (VENTANA.P) { window.close(); return; }                      // otra ventana: se cierra
-  clearTimeout(tGuardar); if (APP.rec) await guardar(true);
+  clearTimeout(tGuardar); if (APP.rec) { await guardar(true); await excelPendiente(); }
   const habia = !!APP.rec || APP.dia === "AUD" || APP.dia === "GEN";
   APP.rec = null; APP.ver = null; APP.comparar = null; APP.dia = null; APP.sel = null;
   AUD.base = null; AUD.ficha = false;

@@ -482,7 +482,7 @@ async function ubicarVuelosAuto(dActual) {
   const todos = document.querySelector('[name="uvA"][value="mes"]').checked;
   if (r !== 1) return;
   const dias = todos ? diasDelMes() : [dActual];
-  APP.undo.push({ todo: { charters: clon(APP.rec.charters || []), dias: clon(APP.rec.dias), dia: APP.dia }, novedades: clon(APP.rec.novedades || []), transitos: clon(APP.rec.transitos || {}) });
+  APP.undo.push({ todo: { charters: clon(APP.rec.charters || []), dias: clon(APP.rec.dias), dia: APP.dia }, ajustes: clon(APP.rec.ajustes || {}), novedades: clon(APP.rec.novedades || []), transitos: clon(APP.rec.transitos || {}) });
   let t = 0, p = 0, pa = 0, pt = 0, fx = 0, ultimo = null; const metodos = new Set();
   for (const [i, d] of dias.entries()) {
     if (dias.length > 1) toast(`Ubicando día ${+d} (${i + 1} de ${dias.length})…`);

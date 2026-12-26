@@ -130,11 +130,19 @@ async function escribirEnCarpeta(sub, nombre, datos) {
   }
 }
 const tResp = {}, ultResp = {}, tExcel = {};
+// Al salir de una base con el Excel pendiente (los 30 s no se han cumplido), se guarda antes de abrir otra.
+async function excelPendiente(rec = APP.rec) {
+  const f = rec && tExcel[rec.clave] && tExcel[rec.clave].f; if (!f || !CARPETA.ok) return;
+  clearTimeout(tExcel[rec.clave].t);
+  toast(`Guardando los Excel de ${nombreUnidad(rec.clave)}…`);
+  await f(true);
+}
 // cada vez que hay cambios, a los 30 s se rehacen en la carpeta el Excel del sorteo del mes y el de la programación
 function autoExcel(rec) {
   if (!CARPETA.ok || !rec) return;
-  clearTimeout(tExcel[rec.clave]);
-  tExcel[rec.clave] = setTimeout(async () => {
+  if (tExcel[rec.clave]) clearTimeout(tExcel[rec.clave].t);
+  const f = async ultimo => {
+    delete tExcel[rec.clave];
     if (APP.rec !== rec || APP.ver) return;
     try {
       const hora = () => new Date().toLocaleTimeString("es-CO", { hour: "2-digit", minute: "2-digit" });
@@ -143,9 +151,10 @@ function autoExcel(rec) {
       let ok2 = true;
       if (rec.prog && personas(unidad(rec)).length) ok2 = await escribirEnCarpeta(carpetaProg(rec), nombreProg(rec), await libroProg(rec.expProg || null));
       if (ok1 && ok2) { CARPETA.ultimo = `Excel guardados en ${CARPETA.h.name}/${rec.base} a las ${hora()}`; pintarCarpeta(); }
-      else if (CARPETA.ok) setTimeout(() => autoExcel(rec), 30000);   // archivo ocupado: otro intento en ~1 min
+      else if (CARPETA.ok && !ultimo) setTimeout(() => autoExcel(rec), 30000);   // archivo ocupado: otro intento en ~1 min
     } catch (e) { console.error(e); }
-  }, 30000);
+  };
+  tExcel[rec.clave] = { f, t: setTimeout(f, 30000) };
 }
 // Escribe el respaldo JSON de la proyección en la carpeta, como mucho cada 15 s (ya = sin esperar).
 function respaldoCarpeta(rec, ya) {

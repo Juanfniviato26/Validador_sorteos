@@ -1001,9 +1001,7 @@ const SC = (() => {
       f.asig ||= []; f.texto ||= {};
       const nums = new Set();
       Object.values(f.texto).forEach(t => numerosCelda(t).forEach(x => nums.add(x)));
-      for (const num of nums) {
-        const v = (porNum[num] || [])[0];
-        if (!v) continue;
+      for (const num of nums) for (const v of porNum[num] || []) {        // dos vuelos con el mismo número: cada uno por sus horas
         const slotsTxt = new Set(Object.entries(f.texto).filter(([, t]) => numerosCelda(t).includes(num)).map(([s]) => +s));
         for (const p of piezas(v)) {
           if (usadas.has(`${v.id}|${p.k}`)) continue;
@@ -1203,10 +1201,12 @@ const SC = (() => {
     return `${e.proyecto} ${quien}: ${que}${cuando}`;
   }
   // Esquema general que le toca a un vuelo: base + aerolínea + tipo de destino; la que tiene rango de ETD manda.
+  // "LATAM CARGO" no es LATAM de pasajeros: un vuelo de carga solo toma el esquema de una regla que también diga carga.
+  const mismaAero = (pn, rn) => pn.startsWith(rn) && (!/CARG/.test(pn) || /CARG/.test(rn));
   function buscarRegla(fl, base, rc) {
     const tipo = tipoDestino(fl.destino, rc.nacionales);
     const pn = sinEsp(fl.proyecto);
-    const cand = (rc.reglas || []).filter(r => up(r.base) === up(base) && sinEsp(r.proyecto) && pn.startsWith(sinEsp(r.proyecto)))
+    const cand = (rc.reglas || []).filter(r => up(r.base) === up(base) && sinEsp(r.proyecto) && mismaAero(pn, sinEsp(r.proyecto)))
       .filter(r => { const a = aMin(r.etdDesde), b = aMin(r.etdHasta);
         return (a === null || fl.etd >= a) && (b === null || fl.etd <= b); });
     // una regla con rango de hora de salida (etdDesde/etdHasta) manda sobre la que no lo tiene
@@ -1369,6 +1369,7 @@ const SC = (() => {
 
     const asg = {};                                 // fid -> [96] personas asignadas
     vuelos.forEach(v => { asg[v.id] = new Array(NF).fill(0); });
+    const encimado = new Set();                     // vuelos con una persona que tiene otro vuelo al mismo tiempo
     const fueraTurnoV = {};                         // fid -> celdas fuera de turno
     const fueraDet = {};                            // fid -> [{ r: fila, s: cuadrito }] para explicar cuáles
     const filas = [];
@@ -1388,6 +1389,10 @@ const SC = (() => {
       for (const a of (fila.asig || [])) {
         const fl = porId[a.fid];
         const p = (pz[a.fid] || []).find(x => x.k === a.k);
+        if (!fj && !ant && fl && p) for (const b of fila.asig) {            // la misma persona en dos vuelos a la vez (más de un cuadrito)
+          const q = b.fid !== a.fid && (pz[b.fid] || []).find(x => x.k === b.k);
+          if (q && p.slots.filter(s => q.slots.includes(s)).length > 1) encimado.add(a.fid);
+        }
         if (fj && fl && !puedeFijo(fj, fl, p, h, vuelos)) { enFijo++; continue; }
         if (!fl || !p) { huerfanas++; continue; }
         for (const s of p.slots) { celdas[s].codigos.push(fl.codigo); celdas[s].fids.push(fl.id); }
@@ -1399,7 +1404,7 @@ const SC = (() => {
         celdas[s].texto = t;
         for (const n of numerosCelda(t)) {
           const cands = porNum[n];
-          if (cands) celdas[s].fids.push(cands[0].id);
+          if (cands) celdas[s].fids.push((cands.find(v => v.need[s] > 0) || cands[0]).id);   // el que pide gente a esa hora
           else celdas[s].raro = true;                          // número que no está en el manning
         }
         if (segmentosRaros(t).length) celdas[s].raro = true;   // ej. CM322A
@@ -1517,6 +1522,7 @@ const SC = (() => {
         alertasVuelo.push(`Vuelo ${v.codigo} (${v.etdTxt}): ${p.join("; ")}.`);
       }
     }
+    encimado.forEach(id => { if (infoV[id]) { infoV[id].encimado = true; const v = porId[id]; alertasVuelo.push(`Vuelo ${v.codigo} (${v.etdTxt}): una de sus personas tiene otro vuelo al mismo tiempo; no cuenta como completo.`); } });
     // piezas sin asignar
     const usadas = new Set();
     // una pieza puesta sobre un puesto fijo cuenta como usada solo si ese puesto puede llevar ese proyecto (ej. COPA sobre la percnota)
@@ -1528,7 +1534,7 @@ const SC = (() => {
     vuelos.forEach(v => pz[v.id].forEach(p => { if (!usadas.has(`${v.id}|${p.k}`)) pendientes.push(p); }));
 
     const cont = {
-      completas: vuelos.filter(v => infoV[v.id].total > 0 && infoV[v.id].reqMax > 0 && !infoV[v.id].faltan).length,
+      completas: vuelos.filter(v => infoV[v.id].total > 0 && infoV[v.id].reqMax > 0 && !infoV[v.id].faltan && !infoV[v.id].encimado).length,
       unaPos: vuelos.filter(v => infoV[v.id].reqMax === 1).length,
       noAparecen: vuelos.filter(v => !v.cancelado && !infoV[v.id].total).length,
       horasTurno: franjasTurno / 4,
@@ -1953,7 +1959,7 @@ function guardar(inmediato) {
 /* ---------------- cambios con deshacer ---------------- */
 function cambio(d, fn) {
   if (soloLectura()) { toast(APP.ver ? "Estás viendo el historial: es solo lectura." : AVISO_CONGELADA); return; }
-  APP.undo.push({ d, dia: clon(diaDe(d, APP.rec.dias)), sig: siguiente(d) ? clon(diaDe(siguiente(d), APP.rec.dias)) : null });
+  APP.undo.push({ d, ajustes: clon(APP.rec.ajustes || {}), dia: clon(diaDe(d, APP.rec.dias)), sig: siguiente(d) ? clon(diaDe(siguiente(d), APP.rec.dias)) : null });
   if (APP.undo.length > 60) APP.undo.shift();
   fn(diaDe(d, APP.rec.dias));
   if (limpiarAjustes(d)) { aplicarReglas(); cacheVal = {}; }   // posición que salió del sorteo: vuelve a su esquema
@@ -2058,6 +2064,7 @@ function deshacer() {
     render(); return;
   }
   if (u.todo) { APP.rec.charters = u.todo.charters; APP.rec.dias = u.todo.dias; if (u.novedades) APP.rec.novedades = u.novedades; if (u.transitos) APP.rec.transitos = u.transitos; if (u.ajustes) APP.rec.ajustes = u.ajustes; if (u.progDia) APP.rec.prog = u.progDia; prepararRegistro(APP.rec); APP.dia = u.todo.dia; cacheVal = {}; guardar(); render(); return; }
+  if (u.ajustes) { APP.rec.ajustes = u.ajustes; aplicarReglas(); cacheVal = {}; }     // cuadritos ajustados a mano
   APP.rec.dias[u.d] = u.dia;
   if (u.sig && siguiente(u.d)) APP.rec.dias[siguiente(u.d)] = u.sig;
   APP.dia = u.d; guardar(); render();
@@ -2306,7 +2313,7 @@ async function cargarManning(entrada) {
   if (opciones.length === 1 && (APP.reglas.misBases || []).length && !mias.has(und(opciones[0]))) {
     APP.reglas.misBases = [...APP.reglas.misBases, und(opciones[0])]; guardarReglas();
   }
-  if (APP.rec) { clearTimeout(tGuardar); await guardar(true); }   // lo que estabas haciendo queda guardado antes de abrir la otra base
+  if (APP.rec) { clearTimeout(tGuardar); await guardar(true); if (!elegidos.some(o => o.clave === APP.rec.clave)) await excelPendiente(); }   // lo que estabas haciendo queda guardado antes de abrir la otra base
   let previos = await Promise.all(elegidos.map(o => DB.get(o.clave)));
   if (previos.some(p => p && p.congelada)) {                      // una proyección congelada no se cambia recargando el manning
     const cong = elegidos.filter((o, i) => previos[i] && previos[i].congelada);
@@ -2401,7 +2408,7 @@ function pintarCtx() {
 async function cambiarRegistro(clave) {
   if (APP.rec && clave === APP.rec.clave) return;
   const dia = APP.dia;
-  clearTimeout(tGuardar); await guardar(true);
+  clearTimeout(tGuardar); await guardar(true); await excelPendiente();
   const r = await DB.get(clave);
   if (r) abrirRegistro(r, dia); else { toast("No encontré esa proyección."); refrescarClaves(); }
 }
@@ -4803,11 +4810,19 @@ async function escribirEnCarpeta(sub, nombre, datos) {
   }
 }
 const tResp = {}, ultResp = {}, tExcel = {};
+// Al salir de una base con el Excel pendiente (los 30 s no se han cumplido), se guarda antes de abrir otra.
+async function excelPendiente(rec = APP.rec) {
+  const f = rec && tExcel[rec.clave] && tExcel[rec.clave].f; if (!f || !CARPETA.ok) return;
+  clearTimeout(tExcel[rec.clave].t);
+  toast(`Guardando los Excel de ${nombreUnidad(rec.clave)}…`);
+  await f(true);
+}
 // cada vez que hay cambios, a los 30 s se rehacen en la carpeta el Excel del sorteo del mes y el de la programación
 function autoExcel(rec) {
   if (!CARPETA.ok || !rec) return;
-  clearTimeout(tExcel[rec.clave]);
-  tExcel[rec.clave] = setTimeout(async () => {
+  if (tExcel[rec.clave]) clearTimeout(tExcel[rec.clave].t);
+  const f = async ultimo => {
+    delete tExcel[rec.clave];
     if (APP.rec !== rec || APP.ver) return;
     try {
       const hora = () => new Date().toLocaleTimeString("es-CO", { hour: "2-digit", minute: "2-digit" });
@@ -4816,9 +4831,10 @@ function autoExcel(rec) {
       let ok2 = true;
       if (rec.prog && personas(unidad(rec)).length) ok2 = await escribirEnCarpeta(carpetaProg(rec), nombreProg(rec), await libroProg(rec.expProg || null));
       if (ok1 && ok2) { CARPETA.ultimo = `Excel guardados en ${CARPETA.h.name}/${rec.base} a las ${hora()}`; pintarCarpeta(); }
-      else if (CARPETA.ok) setTimeout(() => autoExcel(rec), 30000);   // archivo ocupado: otro intento en ~1 min
+      else if (CARPETA.ok && !ultimo) setTimeout(() => autoExcel(rec), 30000);   // archivo ocupado: otro intento en ~1 min
     } catch (e) { console.error(e); }
-  }, 30000);
+  };
+  tExcel[rec.clave] = { f, t: setTimeout(f, 30000) };
 }
 // Escribe el respaldo JSON de la proyección en la carpeta, como mucho cada 15 s (ya = sin esperar).
 function respaldoCarpeta(rec, ya) {
@@ -6597,7 +6613,7 @@ async function editarCharter(cid, d) {
     c.percnotas.forEach((x, i) => { if (!SC.leerHorario(x.horario, false, cfg()).valido) fallas.push(`el turno de percnota ${i + 1} no tiene un horario válido`); });
     if (fallas.length) { toast(`No se guardó el charter: ${fallas.join("; ")}.`); return; }
   }
-  APP.undo.push({ todo: { charters: clon(APP.rec.charters || []), dias: clon(APP.rec.dias), dia: APP.dia } });
+  APP.undo.push({ todo: { charters: clon(APP.rec.charters || []), dias: clon(APP.rec.dias), dia: APP.dia }, ajustes: clon(APP.rec.ajustes || {}) });
   if (APP.undo.length > 60) APP.undo.shift();
   if (accion === "quitar") APP.rec.charters = APP.rec.charters.filter(x => x.id !== c.id);
   else if (viejo) Object.assign(viejo, c);
@@ -7167,7 +7183,7 @@ function rehacerVuelos() {
 // novedad aparte en rec.novedades, para poder desaplicarla sola. Al terminar ofrece descargar el resumen en Excel.
 async function aplicarNovedadArchivo(lista) {
   const rec = APP.rec;
-  APP.undo.push({ todo: { charters: clon(rec.charters || []), dias: clon(rec.dias), dia: APP.dia }, novedades: clon(rec.novedades || []), transitos: clon(rec.transitos || {}) });
+  APP.undo.push({ todo: { charters: clon(rec.charters || []), dias: clon(rec.dias), dia: APP.dia }, ajustes: clon(APP.rec.ajustes || {}), novedades: clon(rec.novedades || []), transitos: clon(rec.transitos || {}) });
   const nuevas = lista.map(p => ({ id: uid(), fuente: p.fuente, archivo: p.archivo, aplicado: new Date().toISOString(), cambios: p.res.cambios }));
   rec.novedades.push(...nuevas);
   rehacerVuelos();
@@ -7191,7 +7207,7 @@ async function aplicarNovedadArchivo(lista) {
 // Quita una novedad aplicada: los vuelos vuelven a como estaban en el manning.
 function desaplicarNovedad(id) {
   const rec = APP.rec, nv = rec.novedades.find(x => x.id === id); if (!nv) return;
-  APP.undo.push({ todo: { charters: clon(rec.charters || []), dias: clon(rec.dias), dia: APP.dia }, novedades: clon(rec.novedades), transitos: clon(rec.transitos || {}) });
+  APP.undo.push({ todo: { charters: clon(rec.charters || []), dias: clon(rec.dias), dia: APP.dia }, ajustes: clon(APP.rec.ajustes || {}), novedades: clon(rec.novedades), transitos: clon(rec.transitos || {}) });
   const ids = new Set(nv.cambios.filter(c => c.id).map(c => c.id));
   // piezas de vuelos nuevos que se quitan: salen de sus filas
   const nuevos = new Set((Object.values(rec.vuelos).flat()).filter(v => v.novedad === "NUEVO").map(v => v.id));
@@ -7289,7 +7305,7 @@ function vueloDeTransito(t) {
 // Aplica (o quita) un tránsito: el vuelo queda dorado en el sorteo hasta "Guardar cambios".
 function aplicarTransito(t, si) {
   const rec = APP.rec, k = claveTr(t);
-  APP.undo.push({ todo: { charters: clon(rec.charters || []), dias: clon(rec.dias), dia: APP.dia }, novedades: clon(rec.novedades || []), transitos: clon(rec.transitos || {}) });
+  APP.undo.push({ todo: { charters: clon(rec.charters || []), dias: clon(rec.dias), dia: APP.dia }, ajustes: clon(APP.rec.ajustes || {}), novedades: clon(rec.novedades || []), transitos: clon(rec.transitos || {}) });
   if (si) rec.transitos[k] = { min: t.min, desde: t.desde, llega: t.llega, reg: t.reg, extra: 0, dorado: true, archivo: (TRANSITOS && TRANSITOS.archivo) || "", aplicado: new Date().toISOString() };
   else delete rec.transitos[k];
   rehacerVuelos(); autoHorarios(t.fecha.slice(8), diaDe(t.fecha.slice(8), rec.dias));
@@ -7301,7 +7317,7 @@ function aplicarTransito(t, si) {
 function cuadritoTransito(d, fid, delta) {
   const rec = APP.rec, v = (rec.vuelos[d] || []).find(x => x.id === fid); if (!v) return;
   const t = rec.transitos[`${d}|${claveV(v)}`]; if (!t) return;
-  APP.undo.push({ todo: { charters: clon(rec.charters || []), dias: clon(rec.dias), dia: APP.dia }, novedades: clon(rec.novedades || []), transitos: clon(rec.transitos) });
+  APP.undo.push({ todo: { charters: clon(rec.charters || []), dias: clon(rec.dias), dia: APP.dia }, ajustes: clon(APP.rec.ajustes || {}), novedades: clon(rec.novedades || []), transitos: clon(rec.transitos) });
   t.extra = Math.max(0, (t.extra || 0) + delta);
   rehacerVuelos(); autoHorarios(d, diaDe(d, rec.dias));
   guardar(); render();
@@ -8061,7 +8077,7 @@ async function ubicarVuelosAuto(dActual) {
   const todos = document.querySelector('[name="uvA"][value="mes"]').checked;
   if (r !== 1) return;
   const dias = todos ? diasDelMes() : [dActual];
-  APP.undo.push({ todo: { charters: clon(APP.rec.charters || []), dias: clon(APP.rec.dias), dia: APP.dia }, novedades: clon(APP.rec.novedades || []), transitos: clon(APP.rec.transitos || {}) });
+  APP.undo.push({ todo: { charters: clon(APP.rec.charters || []), dias: clon(APP.rec.dias), dia: APP.dia }, ajustes: clon(APP.rec.ajustes || {}), novedades: clon(APP.rec.novedades || []), transitos: clon(APP.rec.transitos || {}) });
   let t = 0, p = 0, pa = 0, pt = 0, fx = 0, ultimo = null; const metodos = new Set();
   for (const [i, d] of dias.entries()) {
     if (dias.length > 1) toast(`Ubicando día ${+d} (${i + 1} de ${dias.length})…`);
@@ -9220,7 +9236,7 @@ function datosResumen(d) {
   const vuelos = vs.filter(x => !x.excluido && !x.cancelado && v.infoV[x.id]).sort((a, b) => (a.etd ?? 0) - (b.etd ?? 0));
   const fuera = vuelos.filter(x => !v.infoV[x.id].total && v.infoV[x.id].reqMax);
   const incompletos = vuelos.filter(x => v.infoV[x.id].total && !v.infoV[x.id].ok);
-  const completos = vuelos.filter(x => v.infoV[x.id].ok && v.infoV[x.id].reqMax).length;
+  const completos = vuelos.filter(x => v.infoV[x.id].ok && v.infoV[x.id].reqMax && !v.infoV[x.id].encimado).length;
   const sinPersona = [], quitados = [], alertas = [];
   dia.filas.forEach((f, r) => {
     if (turnoSinPersona(d, f)) sinPersona.push({ r, f });
@@ -10482,7 +10498,7 @@ function opProgPersonas() {
   const ps = personas();
   const filas = op.filas.map(f => {
     let per = null, via = "";
-    if (f.cedula) { per = ps.find(p => String(p.cedula || "").trim() === String(f.cedula).trim()) || null; if (per) via = "cedula"; }
+    if (f.cedula) { per = ps.find(p => soloLetras(p.cedula) === soloLetras(f.cedula)) || null; if (per) via = "cedula"; }
     if (!per && f.codigo) { per = ps.find(p => String(p.codigo || "").trim() === String(f.codigo).trim()) || null; if (per) via = "codigo"; }
     const b = per ? { p: per } : buscarPersonaOp(f.nombre);
     via ||= viaPersona(b);
@@ -11353,7 +11369,7 @@ function filasComunes(tipo, filas) {
       celdas = { N: f.nombre || "", H: f.horario || "" };
       for (const [s, t] of Object.entries(f.celdas || {})) celdas["s" + s] = t;
     } else {
-      base = f.cedula ? "CC:" + String(f.cedula).trim() : f.codigo ? "CO:" + String(f.codigo).trim() : f.nombre ? "NO:" + normNombre(f.nombre) : "";
+      base = f.cedula ? "CC:" + (String(f.cedula).replace(/\D/g, "") || String(f.cedula).trim()) : f.codigo ? "CO:" + String(f.codigo).trim() : f.nombre ? "NO:" + normNombre(f.nombre) : "";
       etq = f.nombre || (f.cedula ? `Cédula ${f.cedula}` : "Fila sin nombre");
       celdas = { N: f.nombre || "" };
       for (const [iso, t] of Object.entries(f.celdas || {})) if (enMes(iso)) celdas["d" + iso] = t;
@@ -12870,7 +12886,7 @@ async function volver() {
   const v = NAV.pila[NAV.pila.length - 1];
   if (v.inicio) { await salir(true); return; }
   if (v.clave && (!APP.rec || APP.rec.clave !== v.clave)) {          // la vista anterior era de otra base o mes
-    clearTimeout(tGuardar); if (APP.rec) await guardar(true);
+    clearTimeout(tGuardar); if (APP.rec) { await guardar(true); await excelPendiente(); }
     const r = await DB.get(v.clave);
     if (!r) { NAV.pila.pop(); toast("Esa proyección ya no está guardada."); return volver(); }
     NAV.volviendo = true; abrirRegistro(r, v.dia);
@@ -12883,7 +12899,7 @@ async function volver() {
 // Guarda y deja el inicio. desdeVolver: no borra el recorrido (Volver ya lo dejó en el inicio).
 async function salir(desdeVolver = false) {
   if (VENTANA.P) { window.close(); return; }                      // otra ventana: se cierra
-  clearTimeout(tGuardar); if (APP.rec) await guardar(true);
+  clearTimeout(tGuardar); if (APP.rec) { await guardar(true); await excelPendiente(); }
   const habia = !!APP.rec || APP.dia === "AUD" || APP.dia === "GEN";
   APP.rec = null; APP.ver = null; APP.comparar = null; APP.dia = null; APP.sel = null;
   AUD.base = null; AUD.ficha = false;
