@@ -336,7 +336,9 @@ function llenarFijos(d, ps, tc = turnosCfg(), soloMedir = false) {
   for (const f of filas) {
     const fj = f.fijo, ant = SC.up(f.marca) === "ANTERIOR";
     const h = SC.leerHorario(f.horario, ant, cfg()); if (!h.valido) continue;
-    const delPuesto = p => libres.has(p.i) && porId[p.fid] && SC.cubreFijo(fj, porId[p.fid].proyecto);
+    // su aerolínea; y en la percnota, cualquier otra desde que sale su avión
+    const sale = SC.salidaPercnota(fj, h, Object.values(porId));
+    const delPuesto = p => libres.has(p.i) && porId[p.fid] && (SC.cubreFijo(fj, porId[p.fid].proyecto) || (sale !== null && p.ini * 15 >= sale));
     const puestas = yaEn(f), nuevas = [];
     if (fj.tipo !== "CARGA") {
       const cands = ps.filter(p => delPuesto(p) && v.piezas[p.fid].find(x => x.k === p.k).slots.every(sl => SC.enTurno(h, sl))).sort((a, b) => a.fin - b.fin || a.ini - b.ini);
@@ -472,7 +474,7 @@ async function ubicarVuelosAuto(dActual) {
     <li>Se aceptan hasta ${tc.equilibrio.grasaPersona} h sin vuelos para ahorrar una persona${tc.partido.activo ? "; los turnos partidos se usan cuando evitan pagar tiempo sin vuelos" : ""}.</li>
     ${tc.partido.activo ? `<li>Partidos: hasta ${tc.partido.cantidad} por día; tramos de ${tc.partido.minTramo} h o más, pausa de ${tc.partido.pausaMin} a ${tc.partido.pausaMax} h, máximo ${tc.partido.maxHoras} h trabajadas.</li>` : ""}
     ${tc.partime.activo ? `<li>Part time: hasta ${tc.partime.cantidad} por día, de ${tc.partime.min} a ${tc.partime.max} h.</li>` : ""}
-    <li>Primero llena las percnotas, las ternas y la carga; con los vuelos que sobren arma turnos nuevos. "Otro puesto" no recibe vuelos.</li>
+    <li>Primero llena las percnotas, las ternas y la carga (cuando sale el avión de la percnota, el resto de su turno toma vuelos de cualquier aerolínea); con los vuelos que sobren arma turnos nuevos. "Otro puesto" no recibe vuelos.</li>
     <li>Una persona hace un vuelo detrás de otro, nunca dos al mismo tiempo (solo se cruzan 15 min si el otro vuelo tiene 3 personas o más).</li>
     <li>Se cambia en Ficha de ${esc(nombreUnidad(APP.rec.clave))} → Ubicación automática.</li></ul>
     <label class="fila-f"><input type="radio" name="uvA" value="dia" checked> Solo este día (${+dActual})</label>

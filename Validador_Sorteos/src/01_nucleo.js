@@ -522,6 +522,25 @@ const SC = (() => {
   const cubreFijo = (fj, proyecto) => /^\s*(\*|TODAS?)\s*$/i.test(String(fj.cubre || "")) || String(fj.cubre || "").split(/[,;]+/).map(x => norm(x).toUpperCase().replace(/[\s.\-]/g, ""))
     .filter(Boolean).some(x => up(proyecto).replace(/[\s.\-]/g, "").startsWith(x));
 
+  // Percnota de una aerolínea: hora (minutos) en que sale su avión, el primero de su aerolínea dentro del turno. Desde ahí
+  // la persona queda libre y puede tomar vuelos de cualquier aerolínea. null si en ese turno no sale ningún avión suyo, o si no es percnota.
+  function salidaPercnota(fj, h, vuelos) {
+    if (!fj || fj.tipo !== "PERC" || !h || !h.valido) return null;
+    let m = null;
+    for (const v of vuelos) {
+      if (v.cancelado || v.excluido || v.etd === null || v.etd === undefined || !cubreFijo(fj, v.proyecto)) continue;
+      if (enTurno(h, Math.min(NF - 1, Math.max(0, Math.ceil(v.etd / 15) - 1))) && (m === null || v.etd < m)) m = v.etd;
+    }
+    return m;
+  }
+  // ¿El puesto fijo puede llevar esta posición? Las de su aerolínea siempre; la percnota, además, las de cualquier otra
+  // que empiecen después de que sale su avión.
+  function puedeFijo(fj, fl, pieza, h, vuelos) {
+    if (cubreFijo(fj, fl.proyecto)) return true;
+    const m = salidaPercnota(fj, h, vuelos);
+    return m !== null && !!pieza && pieza.ini * 15 >= m;
+  }
+
   /* ---------------- validación de un día ---------------- */
   // vuelos: lista del manning del día. dia: { filas: [{id, marca, estado, horario, asig:[{fid,k}], texto:{s:txt}}] }
   function validarDia(vuelos, dia, cfg = CONFIG_DEFECTO) {
@@ -551,8 +570,8 @@ const SC = (() => {
       let huerfanas = 0, enFijo = 0;
       for (const a of (fila.asig || [])) {
         const fl = porId[a.fid];
-        if (fj && fl && !cubreFijo(fj, fl.proyecto)) { enFijo++; continue; }
         const p = (pz[a.fid] || []).find(x => x.k === a.k);
+        if (fj && fl && !puedeFijo(fj, fl, p, h, vuelos)) { enFijo++; continue; }
         if (!fl || !p) { huerfanas++; continue; }
         for (const s of p.slots) { celdas[s].codigos.push(fl.codigo); celdas[s].fids.push(fl.id); }
       }
@@ -684,8 +703,8 @@ const SC = (() => {
     // piezas sin asignar
     const usadas = new Set();
     // una pieza puesta sobre un puesto fijo cuenta como usada solo si ese puesto puede llevar ese proyecto (ej. COPA sobre la percnota)
-    dia.filas.forEach(f => (f.asig || []).forEach(a => {
-      if (f.fijo && !(porId[a.fid] && cubreFijo(f.fijo, porId[a.fid].proyecto))) return;
+    dia.filas.forEach((f, i) => (f.asig || []).forEach(a => {
+      if (f.fijo && !(porId[a.fid] && puedeFijo(f.fijo, porId[a.fid], (pz[a.fid] || []).find(x => x.k === a.k), filas[i].horario, vuelos))) return;
       usadas.add(`${a.fid}|${a.k}`);
     }));
     const pendientes = [];
@@ -728,6 +747,6 @@ const SC = (() => {
 
   return { NF, norm, up, hhmm, aMinutos, aFecha, valorCelda, CONFIG_DEFECTO, numeroDe, numerosCelda, codigoVuelo,
            REGLAS_DEFECTO, leerTramos, explicarTramos, needDesdeTramos, migrarTramos, tramosDesdeNeed, primeraFranja, tipoDestino, buscarRegla, aplicarReglas,
-           leerManning, recodificar, convertirTextoEnPiezas, piezas, needDePiezas, leerHorario, enTurno, cubreFijo, validarDia, turnosQueCruzan, compararDias };
+           leerManning, recodificar, convertirTextoEnPiezas, piezas, needDePiezas, leerHorario, enTurno, cubreFijo, salidaPercnota, puedeFijo, validarDia, turnosQueCruzan, compararDias };
 })();
 if (typeof module !== "undefined") module.exports = SC;
