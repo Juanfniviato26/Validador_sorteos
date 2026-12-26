@@ -134,10 +134,12 @@ function semanasDeIsos(isos, tope) {
 }
 // Días de una persona que rompen una regla, con la etiqueta que se muestra en la celda.
 function marcasAud(f, pc, isos) {
-  const mk = {}, pon = (iso, t) => { if (iso && !mk[iso]) mk[iso] = t; };
+  const mk = {}, suaves = new Set(), pon = (iso, t) => { if (iso && (!mk[iso] || suaves.has(iso))) { mk[iso] = t; suaves.delete(iso); } };   // suaves: aviso amarillo
   f.m.cortos.forEach(c => pon(c.iso, `<${pc.descansoMin} h`));
   f.m.dCortos.forEach(c => pon(c.iso, `D <${pc.descansoD} h`));
-  f.m.corridos.forEach(c => { isos.filter(i => i >= c.desde && i <= c.hasta).slice(f.limSeg).forEach(i => pon(i, "días seguidos")); });
+  f.m.corridos.forEach(c => { isos.filter(i => i >= c.desde && i <= c.hasta).slice(f.limSeg).forEach((i, n) => { if (!n && f.grupo !== "percnota") { if (!mk[i]) { mk[i] = `${f.limSeg + 1}.º día seguido`; suaves.add(i); } } else pon(i, "días seguidos"); }); });
+  f.m.mal.forEach(c => pon(c.iso, /cruza/.test(c.txt) ? "curso cruzado" : "más de 12 h"));
+  f.suaves = suaves;
   f.m.libresCortos.forEach(c => pon(c.vuelve, "ciclo 4x2"));
   if (f.aplica12) {
     let run = 0;
@@ -160,8 +162,8 @@ function datosAuditoria(B, D = AUD.datos[B]) {
       const grupo = propio || delArchivo || dePersonal || "vuelo";
       const x = { idx, r: f.r, llave, nombre: f.nombre, cedula: f.cedula, textoGrupo: f.grupo || "", delArchivo, dePersonal, grupo,
         sinGrupo: !propio && !delArchivo && !dePersonal, corregido: !!propio && propio !== delArchivo, celdas: f.celdas || {} };
-      x.limSeg = grupo === "percnota" ? 4 : grupo === "supervisor" ? Math.max(1, +pc.supDias || 6) : 6;
-      x.m = metricasProg(x.celdas, isos, grupo === "percnota" ? { limSeg: 4, minLibres: 2 } : { limSeg: x.limSeg });
+      x.limSeg = limiteSeguidos(grupo);
+      x.m = metricasProg(x.celdas, isos, optsMetricas(grupo));
       x.semanas = sem.map(s => ({ ini: s.ini, tope: s.tope, h: s.dias.reduce((n, i) => n + (x.m.porIso[i] || 0), 0) }));
       x.sobre = x.semanas.filter(s => s.h > s.tope + 1e-6);
       x.sobreH = x.sobre.reduce((n, s) => n + s.h - s.tope, 0);
@@ -171,16 +173,18 @@ function datosAuditoria(B, D = AUD.datos[B]) {
       x.marcas = marcasAud(x, pc, isos);
       return x;
     });
-    const prom = promediosPorGrupo(filas.filter(f => f.m.turnos), { h: f => f.m.horas });
+    const prom = promediosPorGrupo(filas.filter(f => f.m.turnos), { h: f => horasDisponible(f.m.horas, f.m.aus, isos.length) });
     filas.forEach(f => {
       const p = prom[f.grupo];
-      f.difH = p && p.h ? (f.m.horas - p.h) / p.h : 0;
+      f.difH = p && p.h ? (horasDisponible(f.m.horas, f.m.aus, isos.length) - p.h) / p.h : 0;   // sin contar vacaciones ni otras ausencias
       f.equidad = !f.m.turnos ? "Sin turnos" : f.difH > EQUIDAD_TOL ? "De más" : f.difH < -EQUIDAD_TOL ? "De menos" : "Parejo";
       const rojo = [], amar = [];
       if (f.sobre.length) rojo.push(`+${r1(f.sobreH)} h sobre el tope de ${pc.topeSemana} h (${f.sobre.length} ${f.sobre.length === 1 ? "semana" : "semanas"})`);
       if (f.m.cortos.length) rojo.push(`${f.m.cortos.length} de ${f.m.entre} descansos entre turnos de menos de ${pc.descansoMin} h (mín. ${r1(f.minDesc)} h)`);
       if (f.m.dCortos.length) rojo.push(`${f.m.dCortos.length} de ${f.m.dTot} descansos semanales (D) de menos de ${pc.descansoD} h`);
-      if (f.m.corridos.length) rojo.push(`${f.maxCorr} días seguidos de trabajo (máximo ${f.limSeg})`);
+      if (f.m.corridosRojo.length) rojo.push(`${f.maxCorr} días seguidos de trabajo (máximo ${f.limSeg})`);
+      else if (f.m.corridos.length) amar.push(`${f.maxCorr} días seguidos de trabajo (descanso corrido un día)`);
+      if (f.m.mal.length) rojo.push(`${f.m.mal.length} ${f.m.mal.length === 1 ? "día" : "días"} con el curso mal programado (cruzado o más de 12 h)`);
       if (f.m.libresCortos.length) rojo.push(`${f.m.libresCortos.length === 1 ? "1 vez" : `${f.m.libresCortos.length} veces`} con menos de 2 días libres entre bloques (ciclo 4x2)`);
       if (f.pasa12) rojo.push(`${f.m.max12} turnos de ${pc.largoHoras} h seguidos (máximo ${pc.largosMax})`);
       if (f.equidad === "De más" || f.equidad === "De menos") amar.push(`${pctSigno(f.difH)} de horas frente a su grupo`);
@@ -197,14 +201,14 @@ function resumenAud(A) {
   const F = A.filas, n = (k) => F.filter(k).length;
   const r = {
     sobre: n(f => f.sobre.length), cortos: F.reduce((s, f) => s + f.m.cortos.length, 0), dCortos: F.reduce((s, f) => s + f.m.dCortos.length, 0),
-    corridos: n(f => f.m.corridos.length), d12: n(f => f.pasa12), ciclo: n(f => f.m.libresCortos.length),
+    corridos: n(f => f.m.corridosRojo.length), mal: n(f => f.m.mal.length), d12: n(f => f.pasa12), ciclo: n(f => f.m.libresCortos.length),
     equidad: n(f => f.equidad === "De más" || f.equidad === "De menos"), sinGrupo: n(f => f.sinGrupo),
   };
   r.rojo = n(f => f.rojo.length); r.amar = n(f => !f.rojo.length && f.amar.length);
   return r;
 }
 const txtResumenAud = r => [r.sobre && `${r.sobre} sobre el tope`, r.cortos && `${r.cortos} descansos entre turnos cortos`, r.dCortos && `${r.dCortos} D cortos`,
-  r.corridos && `${r.corridos} con días seguidos de más`, r.d12 && `${r.d12} con turnos de 12 h seguidos de más`, r.ciclo && `${r.ciclo} percnotas fuera del ciclo 4x2`,
+  r.corridos && `${r.corridos} con días seguidos de más`, r.mal && `${r.mal} con cursos mal programados`, r.d12 && `${r.d12} con turnos de 12 h seguidos de más`, r.ciclo && `${r.ciclo} percnotas fuera del ciclo 4x2`,
   r.equidad && `${r.equidad} fuera de ±15 % de su grupo`, r.sinGrupo && `${r.sinGrupo} sin grupo`].filter(Boolean).join(" · ") || "Sin hallazgos";
 
 /* ---------------- escribir la columna GRUPO en el Excel de la base ---------------- */
@@ -293,9 +297,9 @@ function hojaAuditoria(wb, A) {
     if (f.sinGrupo) { row.getCell(4).fill = relleno(AMAR.fill); row.getCell(4).font = { color: { argb: AMAR.font } }; }
     isos.forEach((iso, j) => {
       const t = f.celdas[iso] || "", c = row.getCell(5 + j), mk = f.marcas[iso], cl = claseProg(t);
-      c.value = mk ? { richText: [{ text: (t || "—") + "\n", font: { bold: true } }, { text: mk, font: { size: 8, color: { argb: ROJO.font } } }] } : t;
+      c.value = mk ? { richText: [{ text: (t || "—") + "\n", font: { bold: true } }, { text: mk, font: { size: 8, color: { argb: f.suaves.has(iso) ? AMAR.font : ROJO.font } } }] } : t;
       c.alignment = { horizontal: "center", vertical: "middle", wrapText: true }; c.border = borde;
-      if (mk) c.fill = relleno(ROJO.fill);
+      if (mk) c.fill = relleno(f.suaves.has(iso) ? AMAR.fill : ROJO.fill);
       else if (cl === "descanso") { c.fill = relleno("FFEAF4E0"); c.font = { bold: true, color: { argb: "FF375623" } }; }
       else if (cl === "ausencia") c.fill = relleno("FFFCE4E4");
     });
@@ -303,7 +307,7 @@ function hojaAuditoria(wb, A) {
       `${f.m.cortos.length} de ${f.m.entre}`, f.minDesc === null ? "" : f.minDesc, `${f.m.dCortos.length} de ${f.m.dTot}`, `${f.maxCorr} (límite ${f.limSeg})`,
       f.grupo === "percnota" ? (f.m.libresCortos.length ? `${f.m.libresCortos.length} con menos de 2 libres` : "Bien") : "No aplica",
       f.m.turnos ? pctSigno(f.difH) : "", f.equidad, f.rojo.concat(f.amar).join(" · ") || (f.m.turnos ? "Sin hallazgos" : "Sin turnos en el mes")];
-    const rojoEn = new Set([f.sobre.length && 1, f.sobre.length && 2, f.pasa12 && 5, f.m.cortos.length && 6, f.m.cortos.length && 7, f.m.dCortos.length && 8, f.m.corridos.length && 9, f.m.libresCortos.length && 10].filter(Boolean));
+    const rojoEn = new Set([f.sobre.length && 1, f.sobre.length && 2, f.pasa12 && 5, f.m.cortos.length && 6, f.m.cortos.length && 7, f.m.dCortos.length && 8, f.m.corridosRojo.length && 9, f.m.libresCortos.length && 10].filter(Boolean));
     const amarEn = new Set((f.equidad === "De más" || f.equidad === "De menos") ? [11, 12] : []);
     v.forEach((x, j) => {
       const c = row.getCell(c0 + j); c.value = x; c.border = borde; c.alignment = { horizontal: j === v.length - 1 ? "left" : "center", vertical: "middle", wrapText: true };
@@ -348,7 +352,7 @@ function htmlCuerpoAud(A, F, opt = {}) {
   const q = SC.up(SC.norm(AUD.busca || "")).normalize("NFD").replace(/[\u0300-\u036f]/g, "");
   const vis = A.filas.filter(f => (!solo || f.rojo.length || f.amar.length) && (!q || SC.up(f.nombre).normalize("NFD").replace(/[\u0300-\u036f]/g, "").includes(q)));
   const chips = [[R.sobre, `personas sobre el tope de ${pc.topeSemana} h`, "rojo"], [R.cortos, `descansos de menos de ${pc.descansoMin} h entre turnos`, "rojo"], [R.dCortos, `D de menos de ${pc.descansoD} h`, "rojo"],
-    [R.corridos, "personas con días seguidos de más", "rojo"], [R.d12, `personas con más de ${pc.largosMax} turnos de ${pc.largoHoras} h seguidos`, "rojo"], [R.ciclo, "percnotas fuera del ciclo 4x2", "rojo"],
+    [R.corridos, "personas con días seguidos de más", "rojo"], [R.mal, "personas con el curso cruzado o más de 12 h en el día", "rojo"], [R.d12, `personas con más de ${pc.largosMax} turnos de ${pc.largoHoras} h seguidos`, "rojo"], [R.ciclo, "percnotas fuera del ciclo 4x2", "rojo"],
     [R.equidad, "personas fuera de ±15 % de horas de su grupo", "amar"], [R.sinGrupo, "personas sin grupo", "amar"]];
   const opts = f => Object.entries(GRUPOS_AUD).map(([k, t]) => `<option value="${k}" ${f.grupo === k ? "selected" : ""}>${t}</option>`).join("");
   const origen = f => f.corregido ? `<small class="aud-azul">Corregido · el Excel dice ${esc(f.textoGrupo || "vacío")}</small>` : f.sinGrupo ? `<small class="aud-amar"><b>Sin grupo · revisar</b></small>`
@@ -358,7 +362,7 @@ function htmlCuerpoAud(A, F, opt = {}) {
     const t = f.celdas[iso] || "", mk = f.marcas[iso], cl = claseProg(t), x = opt.celda ? opt.celda(f, iso) || {} : {};
     const tit = [t, mk ? "Regla: " + mk : "", x.rev ? "Revisar: " + x.rev : "", x.origen || ""].filter(Boolean).join("\n");
     const ti = tit ? ` title="${esc(tit)}"` : "", rv = x.rev ? REV_HTML : "";
-    if (mk) return `<td class="aud-mk" data-iso="${iso}"${ti}>${rv}<span>${esc(t || "—")}</span><small>${esc(mk)}</small></td>`;
+    if (mk) return `<td class="aud-mk${f.suaves.has(iso) ? " suave" : ""}" data-iso="${iso}"${ti}>${rv}<span>${esc(t || "—")}</span><small>${esc(mk)}</small></td>`;
     return `<td class="${cl === "descanso" ? "aud-D" : cl === "ausencia" ? "aud-aus" : ""}${x.rev ? " warn" : ""}" data-iso="${iso}"${ti}>${rv}${esc(t)}</td>`;
   };
   const rc = (v, est, prim) => `<td class="aud-r ${est || ""} ${prim ? "aud-sep" : ""}">${esc(String(v))}</td>`;
@@ -367,7 +371,7 @@ function htmlCuerpoAud(A, F, opt = {}) {
     ${dias ? A.isos.map(i => cel(f, i)).join("") : ""}
     ${rc(redondear1(f.m.horas), "", true)}${rc(`${f.sobre.length} de ${f.semanas.length}`, f.sobre.length ? "rojo" : "")}${rc(f.aplica12 ? f.m.max12 : "No aplica", f.pasa12 ? "rojo" : "")}
     ${rc(`${f.m.cortos.length} de ${f.m.entre}`, f.m.cortos.length ? "rojo" : "")}${rc(`${f.m.dCortos.length} de ${f.m.dTot}`, f.m.dCortos.length ? "rojo" : "")}
-    ${rc(`${f.maxCorr} / ${f.limSeg}`, f.m.corridos.length ? "rojo" : "")}${rc(f.grupo === "percnota" ? (f.m.libresCortos.length ? `${f.m.libresCortos.length} corto(s)` : "Bien") : "—", f.m.libresCortos.length ? "rojo" : "")}
+    ${rc(`${f.maxCorr} / ${f.limSeg}`, f.m.corridosRojo.length ? "rojo" : f.m.corridos.length ? "amar" : "")}${rc(f.grupo === "percnota" ? (f.m.libresCortos.length ? `${f.m.libresCortos.length} corto(s)` : "Bien") : "—", f.m.libresCortos.length ? "rojo" : "")}
     ${rc(f.m.turnos ? pctSigno(f.difH) : "—", f.equidad === "De más" || f.equidad === "De menos" ? "amar" : "")}
     <td class="aud-lec aud-sep ${f.rojo.length ? "aud-rojo" : f.amar.length ? "aud-amar" : "aud-verde"}">${esc(f.rojo.concat(f.amar).join(" · ") || (f.m.turnos ? "Sin hallazgos" : "Sin turnos en el mes"))}</td></tr>`).join("");
   const nCols = 12 + (dias ? A.isos.length : 0);

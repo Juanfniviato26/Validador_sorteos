@@ -17,13 +17,7 @@
 // Es el único clasificador de textos de la programación: lo usan la lectura de la copia (33), Comparar (37 y 38),
 // el cruce (39) y el cierre (40). Usa las palabras de novedad y de curso de la ficha de la base.
 function claseProg(t) {
-  const u = normCelda(t);
-  if (!u) return "vacio";
-  if (u === "D") return "descanso";
-  const P = palabrasProg();
-  if (P.novedad.some(a => u.startsWith(SC.up(a)))) return "ausencia";
-  if (leerCurso(t)) return "curso";
-  return tiempos(t) ? "turno" : "otro";
+  return leerDia(t).clase;                                     // el lector único (capítulo 14)
 }
 // Tipo de cambio de una celda (para el color en Comparar).
 function claseCambioProg(tp, to) {
@@ -81,14 +75,15 @@ function metricasProg(textos, isosMes, opts = {}) {
   // incluye los días anteriores al mes que traiga el libro, para los días seguidos que vienen del mes pasado
   const pc = progCfg(), enMesSet = new Set(isosMes), isos = [...new Set([...Object.keys(textos), ...isosMes])].sort();
   const limSeg = opts.limSeg || 6, minLibres = opts.minLibres || 0;
-  const m = { horas: 0, turnos: 0, t12: 0, max12: 0, D: 0, aus: 0, maxSeg: 0, corridos: [], cortos: [], porIso: {}, entre: 0, dTot: 0, dCortos: [], libresCortos: [], bloques: 0 };
+  const m = { horas: 0, turnos: 0, t12: 0, max12: 0, D: 0, aus: 0, maxSeg: 0, corridos: [], corridosRojo: [], mal: [], cortos: [], porIso: {}, entre: 0, dTot: 0, dCortos: [], libresCortos: [], bloques: 0 };
   let seg = 0, ini = null, r12 = 0, prev = null, ultT = null, dPend = null;   // último turno y primer D desde él
   let libres = 0, iniLibre = null, huboTrabajo = false;                      // días libres seguidos (ciclo de percnota)
-  const cerrar = fin => { if (seg > limSeg && isos.filter(i => i >= ini && i <= fin).some(i => enMesSet.has(i))) m.corridos.push({ desde: ini, hasta: fin, dias: seg }); };
+  const cerrar = fin => { if (seg > limSeg && isos.filter(i => i >= ini && i <= fin).some(i => enMesSet.has(i))) { const c = { desde: ini, hasta: fin, dias: seg }; m.corridos.push(c); if (minLibres || seg > limSeg + 1) m.corridosRojo.push(c); } };
   isos.forEach((iso, k) => {
-    const t = textos[iso] || "", cl = claseProg(t), T = cl === "turno" ? tiempos(t) : null, trabaja = cl === "turno" || cl === "curso";
+    const t = textos[iso] || "", L = leerDia(t), cl = L.clase, trabaja = cl === "turno" || cl === "curso", T = trabaja ? L.t : null;
+    if (enMesSet.has(iso) && malCurso(L)) m.mal.push({ iso, txt: malCurso(L) });
     if (enMesSet.has(iso)) {
-      if (T) { m.horas += T.dur / 60; m.turnos++; m.porIso[iso] = T.dur / 60; if (T.dur >= pc.largoHoras * 60) { m.t12++; r12++; m.max12 = Math.max(m.max12, r12); } else r12 = 0; } else r12 = 0;
+      if (T) { m.horas += T.dur / 60; if (cl === "turno") m.turnos++; m.porIso[iso] = T.dur / 60; if (T.dur >= pc.largoHoras * 60) { m.t12++; r12++; m.max12 = Math.max(m.max12, r12); } else r12 = 0; } else r12 = 0;
       if (cl === "descanso") m.D++;
       if (cl === "ausencia") m.aus++;
     }
@@ -134,16 +129,17 @@ async function datosOperProg() {
   const filas = filasComunes("prog", op.filas).map(o => {
     const p = mapP.get(o.llave), fx = porIdx.get(o.idx), per = fx && fx.p;
     const tO = op.filas[o.idx].celdas || {}, tP = p ? P.filas[p.idx].celdas || {} : {};
-    const mo = metricasProg(tO, isosMes), mp = metricasProg(tP, isosMes);
+    const om = optsMetricas(per ? grupoCob(per) : ""), mo = metricasProg(tO, isosMes, om), mp = metricasProg(tP, isosMes, om);
     const semanas = sem.map(s => ({ ini: s.ini, dias: s.dias.length, tope: s.tope, hp: s.dias.reduce((n, i) => n + (mp.porIso[i] || 0), 0), ho: s.dias.reduce((n, i) => n + (mo.porIso[i] || 0), 0) }));
     const cambios = isosMes.filter(i => normCelda(tO[i]) !== normCelda(tP[i])).length;
     return { idx: o.idx, nombre: o.nombre || o.etq, grupo: per ? grupoCob(per) : "Sin personal", mo, mp, semanas, sobreO: semanas.filter(s => s.ho > s.tope + 1e-6).length, sobreP: semanas.filter(s => s.hp > s.tope + 1e-6).length, cambios, enProy: !!p };
   });
   // equidad por grupo (solo quien trabajó algo en la operación)
-  const prom = promediosPorGrupo(filas.filter(f => f.mo.turnos), { h: f => f.mo.horas, t: f => f.mo.turnos });
+  const prom = promediosPorGrupo(filas.filter(f => f.mo.turnos), { h: f => horasDisponible(f.mo.horas, f.mo.aus, isosMes.length), t: f => horasDisponible(f.mo.turnos, f.mo.aus, isosMes.length) });
   filas.forEach(f => {
     const m = prom[f.grupo];
-    f.difH = m && m.h ? (f.mo.horas - m.h) / m.h : 0; f.difT = m && m.t ? (f.mo.turnos - m.t) / m.t : 0;
+    const disp = x => horasDisponible(x, f.mo.aus, isosMes.length);                 // sin contar vacaciones ni otras ausencias
+    f.difH = m && m.h ? (disp(f.mo.horas) - m.h) / m.h : 0; f.difT = m && m.t ? (disp(f.mo.turnos) - m.t) / m.t : 0;
     f.equidad = !f.mo.turnos ? "Sin turnos en la operación" : f.difH > EQUIDAD_TOL ? "Trabajó de más" : f.difH < -EQUIDAD_TOL ? "Trabajó de menos" : "Parejo";
   });
   return { filas, sem, prom };
