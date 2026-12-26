@@ -47,7 +47,7 @@ function datosResumen(d) {
   const vuelos = vs.filter(x => !x.excluido && !x.cancelado && v.infoV[x.id]).sort((a, b) => (a.etd ?? 0) - (b.etd ?? 0));
   const fuera = vuelos.filter(x => !v.infoV[x.id].total && v.infoV[x.id].reqMax);
   const incompletos = vuelos.filter(x => v.infoV[x.id].total && !v.infoV[x.id].ok);
-  const completos = vuelos.filter(x => v.infoV[x.id].ok && v.infoV[x.id].reqMax).length;
+  const completos = vuelos.filter(x => v.infoV[x.id].ok && v.infoV[x.id].reqMax && !v.infoV[x.id].encimado).length;
   const sinPersona = [], quitados = [], alertas = [];
   dia.filas.forEach((f, r) => {
     if (turnoSinPersona(d, f)) sinPersona.push({ r, f });

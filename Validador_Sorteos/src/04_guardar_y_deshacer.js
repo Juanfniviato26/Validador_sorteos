@@ -29,7 +29,7 @@ function guardar(inmediato) {
 /* ---------------- cambios con deshacer ---------------- */
 function cambio(d, fn) {
   if (soloLectura()) { toast(APP.ver ? "Estás viendo el historial: es solo lectura." : AVISO_CONGELADA); return; }
-  APP.undo.push({ d, dia: clon(diaDe(d, APP.rec.dias)), sig: siguiente(d) ? clon(diaDe(siguiente(d), APP.rec.dias)) : null });
+  APP.undo.push({ d, ajustes: clon(APP.rec.ajustes || {}), dia: clon(diaDe(d, APP.rec.dias)), sig: siguiente(d) ? clon(diaDe(siguiente(d), APP.rec.dias)) : null });
   if (APP.undo.length > 60) APP.undo.shift();
   fn(diaDe(d, APP.rec.dias));
   if (limpiarAjustes(d)) { aplicarReglas(); cacheVal = {}; }   // posición que salió del sorteo: vuelve a su esquema
@@ -134,6 +134,7 @@ function deshacer() {
     render(); return;
   }
   if (u.todo) { APP.rec.charters = u.todo.charters; APP.rec.dias = u.todo.dias; if (u.novedades) APP.rec.novedades = u.novedades; if (u.transitos) APP.rec.transitos = u.transitos; if (u.ajustes) APP.rec.ajustes = u.ajustes; if (u.progDia) APP.rec.prog = u.progDia; prepararRegistro(APP.rec); APP.dia = u.todo.dia; cacheVal = {}; guardar(); render(); return; }
+  if (u.ajustes) { APP.rec.ajustes = u.ajustes; aplicarReglas(); cacheVal = {}; }     // cuadritos ajustados a mano
   APP.rec.dias[u.d] = u.dia;
   if (u.sig && siguiente(u.d)) APP.rec.dias[siguiente(u.d)] = u.sig;
   APP.dia = u.d; guardar(); render();
