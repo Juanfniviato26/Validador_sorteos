@@ -23,7 +23,7 @@ with sync_playwright() as p:
     est = V(f"()=>__acciones.val('06').infoV['{fid}']"); print('  validación del vuelo:', est['estado'], est['cob'], '/', est['reqMax']); assert est['ok']
     # la tarjeta muestra los botones de esta posición
     V(f"()=>__acciones.tarjetaVuelo('06','{fid}',2,0,300,300)"); pg.wait_for_timeout(200)
-    tj = pg.locator('.tarjeta-v .tv-aj').inner_text(); print('  tarjeta:', ' '.join(tj.split())[:120]); assert '+30 min' in tj
+    tj = pg.locator('.tarjeta-v .tv-pos').inner_text(); print('  tarjeta:', ' '.join(tj.split())[:120]); assert '+30 min' in tj
     pg.locator('.tarjeta-v [data-aj="despues|1"]').click(); pg.wait_for_timeout(300)
     assert V(PZ)[1] == [2, base[1][1] - 2, base[1][2] + 1]
     pg.keyboard.press('Escape')

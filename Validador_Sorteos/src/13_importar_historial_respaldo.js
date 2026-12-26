@@ -65,7 +65,7 @@ async function importarSorteo(file) {
       copiasFijos++;
     }
     APP.rec.dias[d] = { filas: encontrados[d] };
-    piezasConv += SC.convertirTextoEnPiezas(vuelosDia(d), APP.rec.dias[d]);
+    piezasConv += SC.convertirTextoEnPiezas(vuelosDia(d), APP.rec.dias[d], esPosDe);
   }
   aplicarFijos();
   for (const d of diasDelMes()) sincronizarAnterior(d);
