@@ -267,7 +267,7 @@ function devolverPiezas(dias, ids) {
         const p = (pz[a.fid] || []).find(x => x.k === a.k);
         if (!p) { n++; return false; }                                          // la posición ya no existe
         if (f.horAuto || !h.valido) return true;
-        const cabe = p.slots.every(s => SC.enTurno(h, s));
+        const cabe = SC.cabeTurno(h, p.slots);
         if (!cabe) n++;
         return cabe;
       });

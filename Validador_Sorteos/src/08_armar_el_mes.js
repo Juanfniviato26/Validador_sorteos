@@ -230,7 +230,7 @@ function armarDia(d, fuente) {
       if (!SC.piezas(fl).some(llevaP)) { if (!exacta) inf.noCaben.push({ codigo: fl.codigo, motivo: `${f.fijo.etiqueta} no lleva ${fl.proyecto}` }); continue; }
       const libres = SC.piezas(fl).filter(p => !usadas.has(`${fl.id}|${p.k}`) && (!exacta || p.k === y.k || (y.k === null && y.ini && inicialPos(fl, p.k) === y.ini)) && llevaP(p)).sort((a, b) => (b.k === y.k) - (a.k === y.k));
       if (!libres.length) continue;                        // el esquema pide menos personas: la posición sobra
-      const p = libres.find(p => (f.horAuto ? cabeAuto(f, sf, p) : h.valido && p.slots.every(s => SC.enTurno(h, s))));
+      const p = libres.find(p => (f.horAuto ? cabeAuto(f, sf, p) : h.valido && SC.cabeTurno(h, p.slots)));
       if (!p) { if (!exacta) inf.noCaben.push({ codigo: fl.codigo, motivo: `ya no cabe en el turno ${f.horario || "sin horario"}` }); continue; }
       // no puede quedar encima de otro vuelo de la misma fila; un cuadrito compartido sí se acepta, como en el sorteo (capítulo 31)
       const choca = f.asig.map(a => { const o = vs.find(v => v.id === a.fid); const q = o && SC.piezas(o).find(z => z.k === a.k); return q ? [o, q] : null; })

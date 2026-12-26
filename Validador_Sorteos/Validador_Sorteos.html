@@ -151,6 +151,7 @@ td.est-ok{color:var(--ok)}
 .c.x{color:var(--texto)}
 .c.x.t{color:var(--texto)}
 .c.err{background:var(--negro)!important;color:#fff!important}
+.c.pasa{background:#F2C230!important;color:#1d2229!important}
 .c.sel{box-shadow:inset 0 0 0 2px var(--pista)}
 .c.marcada{box-shadow:inset 0 -3px 0 var(--pista)}
 .fila.anterior .izq{background:#fbf6dc}
@@ -442,6 +443,21 @@ tr.bandeja .chip-t{display:block;margin:0 0 3px;padding:3px 4px;font-size:11px;t
 .malo{color:var(--rojo);font-weight:600}
 dialog{border:1px solid var(--linea);border-radius:8px;padding:0;max-width:640px;width:calc(100% - 32px)}
 dialog::backdrop{background:rgba(20,26,34,.45)}
+/* ubicar vuelos: opciones y comparación (capítulo 47) */
+dialog .uv-op{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--linea);border-radius:6px;padding:11px 13px;margin:9px 0;font-weight:400;cursor:pointer;background:#fff}
+dialog .uv-op:has(input:checked){border-color:#1b365d;box-shadow:0 0 0 1px #1b365d;background:#f1f5fb}dialog .uv-op:has(input:disabled){opacity:.5;cursor:default}
+dialog .uv-op small{display:block;color:var(--suave);font-size:13px;line-height:1.4;margin-top:2px}dialog .uv-op input{margin-top:3px;flex:none}
+dialog .uv-dias{display:flex;gap:20px;margin:6px 0 10px}dialog .uv-dias label{margin:0;font-weight:400}
+dialog.ancho{max-width:1330px}dialog.ancho .cuerpo{max-height:calc(100vh - 110px);overflow:auto}
+.cp{display:grid;grid-template-columns:1fr 1fr;gap:12px 16px;margin-top:10px}@media(max-width:900px){.cp{grid-template-columns:1fr}}
+.cp h4{margin:4px 0 6px;font-size:15px}.cp h4 span{font-weight:400;color:var(--suave)}
+.cp-t{width:100%;border-collapse:collapse;border:1px solid var(--linea);background:#fff}.cp-t th,.cp-t td{text-align:left;padding:6px 12px;border-top:1px solid var(--linea-2);font-weight:400}.cp-t td{font-weight:600}.cp-t tbody th{background:#fff;color:inherit;position:static}.cp-t thead th{background:#1b365d;color:#fff;font-weight:600;border:0}
+.cp-sin{border:1px solid var(--linea);border-radius:5px;background:#fff;margin-bottom:8px;overflow:hidden}.cp-sin>b{display:block;padding:6px 12px;background:#fdf1f0;color:var(--rojo)}.cp-sin>div{display:flex;gap:14px;padding:5px 12px;border-top:1px solid var(--linea-2)}.cp-sin>div b{width:80px}.cp-sin em{margin-left:auto;font-style:normal;font-weight:600;color:var(--rojo)}
+.cp-ok{border:1px solid var(--linea);border-radius:5px;background:#fff;padding:6px 12px;margin-bottom:8px;font-weight:600;color:#1e6b43}
+.cp-am{display:inline-block;width:12px;height:11px;background:#F2C230;margin-right:4px}
+.mp{border:1px solid var(--linea);border-radius:5px;overflow:hidden;background:#fff}.mp-f{display:flex;height:19px;border-top:1px solid var(--linea-2)}.mp-f>b{width:106px;flex:none;font-size:11px;line-height:18px;padding-left:8px;white-space:nowrap;overflow:hidden}.mp-f>div{position:relative;flex:1}
+.mp-c{background:#366092;color:#fff;border:0}.mp-c i{position:absolute;font-style:normal;font-size:10.5px;font-weight:600;line-height:18px}
+.mp u,.mp s,.mp em{position:absolute;top:1px;bottom:1px;text-decoration:none}.mp u{background:#BDD7EE}.cp-app .mp u{background:#d9d3ea}.mp s{color:#fff;font-size:10px;line-height:16px;padding-left:2px;overflow:hidden;white-space:nowrap;border-right:1px solid #fff}.mp em{background:#F2C230}
 dialog .cuerpo{padding:16px 18px}
 dialog h3{margin:0 0 10px;font-size:18px}
 dialog label{display:block;margin:10px 0 4px;font-weight:600}
@@ -1355,6 +1371,11 @@ const SC = (() => {
     return r;
   }
   const enTurno = (h, s) => h.valido && h.segs.some(([a, b]) => s * 15 >= a && s * 15 <= b);
+  // Los 15 minutos después del final: el cuadrito que sigue a la salida. Un vuelo que viene del turno puede terminar ahí
+  // sin que el turno se alargue (alerta amarilla, no error). Antes de la entrada no hay margen.
+  const pasaFinal = (h, s) => h.valido && !enTurno(h, s) && h.segs.some(([, b]) => s * 15 > b && s * 15 <= b + 15);
+  // ¿la posición cabe en el turno? Completa, o con su último cuadrito en esos 15 minutos.
+  const cabeTurno = (h, slots) => slots.every((s, i) => enTurno(h, s) || (i > 0 && i === slots.length - 1 && pasaFinal(h, s)));
 
   // ¿el puesto fijo puede llevar posiciones de este proyecto? fj.cubre = "COPA, WINGO"
   const cubreFijo = (fj, proyecto) => /^\s*(\*|TODAS?)\s*$/i.test(String(fj.cubre || "")) || String(fj.cubre || "").split(/[,;]+/).map(x => norm(x).toUpperCase().replace(/[\s.\-]/g, ""))
@@ -1438,7 +1459,7 @@ const SC = (() => {
         if (cods.length) etiquetaFijo = "PERC-" + cods.join("/");
       }
       if (fj) for (let s = 0; s < NF; s++) if (celdas[s].turno && !celdas[s].texto && !celdas[s].codigos.length) { celdas[s].texto = etiquetaFijo; celdas[s].fijo = true; }
-      let nFuera = 0, primFuera = null, nCont = 0;
+      let nFuera = 0, primFuera = null, nCont = 0, nPasa = 0;
       celdas.forEach((c, s) => {
         if (fj) {
           if (c.turno) { franjasTurno++; fijosHoras++; celdasAsignadas++; }        // un puesto fijo trabaja todo su turno: no es grasa
@@ -1456,7 +1477,10 @@ const SC = (() => {
         if (!c.contenido) return;
         nCont++; celdasAsignadas++;
         c.fids.forEach(fid => { asg[fid][s]++; });
-        if (!ant && !c.turno) {
+        // el vuelo viene del turno y termina 15 min después de la salida: se acepta, con alerta
+        const viene = s > 0 && !c.texto && c.fids.length && c.fids.every(id => celdas[s - 1].fids.includes(id)), sigue = s < NF - 1 && !celdas[s + 1].turno && (celdas[s + 1].codigos.length || celdas[s + 1].texto);
+        if (!ant && viene && !sigue && pasaFinal(h, s)) { c.pasa = true; nPasa++; }
+        else if (!ant && !c.turno) {
           c.fuera = true; nFuera++;
           if (primFuera === null) primFuera = s;
           c.fids.forEach(fid => { fueraTurnoV[fid] = (fueraTurnoV[fid] || 0) + 1; (fueraDet[fid] ||= []).push({ r: i, s }); });
@@ -1479,6 +1503,7 @@ const SC = (() => {
         if (h.estado && nCont) { al.push(`Fila ${n}: está marcada ${h.texto} pero tiene asignaciones.`); nota("estado"); kError = true; }
         if (h.vacio && nCont) { al.push(`Fila ${n}: tiene asignaciones pero no tiene horario.`); nota("sinHor"); }
         if (h.valido && nFuera) { al.push(`Fila ${n}: el turno dice ${h.texto} pero hay asignación a las ${hhmm(primFuera * 15)} (fuera del turno).`); nota("fuera"); }
+        if (nPasa) { al.push(`Fila ${n}: un vuelo termina 15 min después del final del turno (${h.texto}).`); nota("pasa"); }
         if (h.valido && h.dur >= cfg.horasAlerta * 60) {
           const dTxt = `${Math.floor(h.dur / 60)} h${h.dur % 60 ? " " + (h.dur % 60) + " min" : ""}`;
           al.push(`Fila ${n}: turno de ${dTxt} (${h.texto}). Agregar horas extras y revisar manualmente.`); nota("largo"); kError = true; largo = true;
@@ -1592,7 +1617,7 @@ const SC = (() => {
 
   return { NF, norm, up, hhmm, aMinutos, aFecha, valorCelda, CONFIG_DEFECTO, numeroDe, numerosCelda, codigoVuelo,
            REGLAS_DEFECTO, leerTramos, explicarTramos, needDesdeTramos, migrarTramos, tramosDesdeNeed, primeraFranja, tipoDestino, buscarRegla, aplicarReglas,
-           leerManning, recodificar, convertirTextoEnPiezas, piezas, needDePiezas, leerHorario, enTurno, cubreFijo, salidaPercnota, puedeFijo, validarDia, turnosQueCruzan, compararDias };
+           leerManning, recodificar, convertirTextoEnPiezas, piezas, needDePiezas, leerHorario, enTurno, pasaFinal, cabeTurno, cubreFijo, salidaPercnota, puedeFijo, validarDia, turnosQueCruzan, compararDias };
 })();
 if (typeof module !== "undefined") module.exports = SC;
 </script>
@@ -1864,7 +1889,7 @@ function fijosBase(base) {
   return l;
 }
 // Tipos de puesto fijo: percnota, terna y otro puesto llevan vuelos de su aerolínea o de todas ("*");
-// la carga lleva de todas. El optimizador llena percnotas, ternas y carga; "otro puesto" solo se llena a mano.
+// la carga lleva de todas. La ubicación automática llena percnotas y ternas; la carga y "otro puesto" solo se llenan a mano.
 const TIPOS_FIJO = { PERC: "Percnota", TERNA: "Terna", CARGA: "Carga", OTRO: "Otro puesto" };
 const nombreFijo = fj => (fj.tipo === "OTRO" ? (SC.up(fj.etiqueta) || "OTRO PUESTO") : fj.tipo === "PERC" ? "PERC" : fj.tipo);
 const esTodas = c => /^\s*(\*|TODAS?)\s*$/i.test(String(c || ""));
@@ -2859,7 +2884,7 @@ function renderDia(main) {
     ${Object.values(APP.rec.transitos || {}).some(t => t.dorado) ? `<button class="btn claro" id="bGuardarTrD" title="Quita el dorado de los vuelos con tránsito largo y deja los cuadritos agregados">Guardar cambios de tránsitos</button>` : ""}
     <button class="btn claro" id="bCharter" ${soloLectura() ? "disabled" : ""} title="Agregar un vuelo que no viene en el manning">+ Vuelo charter</button>
     <button class="btn claro" id="bLimpiar" ${soloLectura() ? "disabled" : ""}>Vaciar el día</button>
-    <button class="btn prim" id="bAutoV" ${soloLectura() || !v.pendientes.length ? "disabled" : ""} title="La herramienta arma los turnos con los vuelos que faltan por poner">Ubicar vuelos automáticamente</button></span></div>
+    <button class="btn prim" id="bAutoV" ${soloLectura() || !nVal ? "disabled" : ""} title="Ubica los vuelos en tus turnos, propone otros o compara las dos cosas">Ubicar vuelos automáticamente</button></span></div>
   <div class="burbujas">${htmlBotonResumen(d)}</div>
   ${APP.verGrasa ? htmlGrasa(d) : ""}${APP.verResumen ? htmlResumenDia(d) : ""}
   <div class="tablero ${hayNombresProg() ? "con-nombres" : ""}" id="tablero">${htmlTablero(d, v, dia)}</div>
@@ -2974,7 +2999,7 @@ function htmlTablero(d, v, dia) {
         if (APP.sel && APP.sel.r === r && pzSlot[s].some(a => a.fid === APP.sel.fid && a.k === APP.sel.k)) cls.push("sel");
       } else if (c.fijo) cls.push("fj");
       else if (c.texto) cls.push("x");
-      if (c.fuera || c.raro) cls.push("err");
+      if (c.fuera || c.raro) cls.push("err"); else if (c.pasa) cls.push("pasa");
       const dice = contenidoCelda(d, c), etiqueta = dice && dice !== prev ? `<span>${esc(dice)}</span>` : "";
       prev = dice;
       const datos = tienePieza ? ` data-fid="${esc(pzSlot[s][0].fid)}" data-k="${pzSlot[s][0].k}"` : "";
@@ -3240,7 +3265,7 @@ function armarDia(d, fuente) {
       if (!SC.piezas(fl).some(llevaP)) { if (!exacta) inf.noCaben.push({ codigo: fl.codigo, motivo: `${f.fijo.etiqueta} no lleva ${fl.proyecto}` }); continue; }
       const libres = SC.piezas(fl).filter(p => !usadas.has(`${fl.id}|${p.k}`) && (!exacta || p.k === y.k || (y.k === null && y.ini && inicialPos(fl, p.k) === y.ini)) && llevaP(p)).sort((a, b) => (b.k === y.k) - (a.k === y.k));
       if (!libres.length) continue;                        // el esquema pide menos personas: la posición sobra
-      const p = libres.find(p => (f.horAuto ? cabeAuto(f, sf, p) : h.valido && p.slots.every(s => SC.enTurno(h, s))));
+      const p = libres.find(p => (f.horAuto ? cabeAuto(f, sf, p) : h.valido && SC.cabeTurno(h, p.slots)));
       if (!p) { if (!exacta) inf.noCaben.push({ codigo: fl.codigo, motivo: `ya no cabe en el turno ${f.horario || "sin horario"}` }); continue; }
       // no puede quedar encima de otro vuelo de la misma fila; un cuadrito compartido sí se acepta, como en el sorteo (capítulo 31)
       const choca = f.asig.map(a => { const o = vs.find(v => v.id === a.fid); const q = o && SC.piezas(o).find(z => z.k === a.k); return q ? [o, q] : null; })
@@ -4502,6 +4527,7 @@ function hojaDia(wb, d, colores = coloresTurnos([d])) {
       if (c.contenido) cel.value = contenidoCelda(d, c, codExcel);
       cel.border = borde; cel.alignment = { horizontal: "center", vertical: "middle" };
       if (conVal && (c.fuera || c.raro)) { cel.fill = relleno(C.negro); cel.font = { bold: true, color: { argb: C.blanco } }; }
+      else if (conVal && c.pasa) cel.fill = relleno("FFF2C230");
       else if (c.turno && colorFila) { cel.fill = relleno(colorFila); if (oscuro(colorFila)) cel.font = { color: { argb: C.blanco } }; }
       else if (c.fijo) cel.fill = relleno(C.fijo);
       else if (c.turno) cel.fill = relleno(C.turno);
@@ -6852,12 +6878,12 @@ self.onmessage = async e => {
   return workerHighs;
 }
 // Manda un modelo LP al Worker con un tiempo límite; devuelve { ok, estado, objetivo, sol } (sol: variables en 1).
-function resolverHighs(lp, segundos, valores = false) {
+function resolverHighs(lp, segundos, valores = false, margen = 0.02) {
   return new Promise(ok => {
     const w = crearWorkerHighs();
     w.onmessage = e => ok(e.data);
     w.onerror = e => ok({ ok: false, error: e.message || "el solucionador falló" });
-    w.postMessage({ wasm: w.b64, lp, valores, opciones: { time_limit: segundos, mip_rel_gap: 0.02, output_flag: false, presolve: "on" } });
+    w.postMessage({ wasm: w.b64, lp, valores, opciones: { time_limit: segundos, mip_rel_gap: margen, output_flag: false, presolve: "on" } });
   });
 }
 
@@ -7187,7 +7213,7 @@ function devolverPiezas(dias, ids) {
         const p = (pz[a.fid] || []).find(x => x.k === a.k);
         if (!p) { n++; return false; }                                          // la posición ya no existe
         if (f.horAuto || !h.valido) return true;
-        const cabe = p.slots.every(s => SC.enTurno(h, s));
+        const cabe = SC.cabeTurno(h, p.slots);
         if (!cabe) n++;
         return cabe;
       });
@@ -7622,7 +7648,8 @@ async function excelTransitos(filas, ciudad) {
    Arma los turnos del día con lo que está por asignar: puestos fijos primero, luego normales y
    partidos en un solo cálculo que equilibra personas y horas grasa.
    Usa:  resolverHighs (17), cambio() (4).
-   Deja: ubicarVuelosDia(), porqueTurno() (el "?" de cada fila) y el panel de turnos.
+   Deja: ubicarVuelosDia(), llenarFijos(), piezasAuto(), compatibles(), porqueTurno() (el "?" de cada fila) y el panel de
+         turnos. La ventana del botón y "En mis turnos" están en el capítulo 47.
    ══════════════════════════════════════════════════════════════════════════ */
 
 /* ===================== UBICAR VUELOS AUTOMÁTICAMENTE EN EL SORTEO =====================
@@ -7639,7 +7666,7 @@ async function excelTransitos(filas, ciudad) {
      - part time (opcional): de X a Y horas y un máximo de turnos part time por día.
    Equilibrio (por base): margen de llegada (min antes del primer vuelo, 30) y "una persona = X horas grasa" (6).
    Cómo se arma:
-     0. Puestos fijos (percnota, terna, carga) con las piezas que les caben.
+     0. Puestos fijos (percnota y terna) con las piezas que les caben. La carga no se alarga ni recibe vuelos.
      1. Turnos normales y partidos en un solo MILP (HiGHS): cada pieza es un nodo; un arco x dice "en el mismo tramo,
         después de a va b" y un arco z dice "a cierra el primer tramo del partido y b abre el segundo" (solo si la pausa
         queda entre A y B horas). Cada cadena es una persona. Costo en franjas: persona = X horas grasa; cada franja sin
@@ -7937,12 +7964,10 @@ function compatibles(a, b) {
 // (su aerolínea, o todas si el puesto acepta todas), sin cruzarse con lo que ya tienen:
 //   percnotas primero, luego ternas: solo piezas que caben completas dentro de su horario; en cada fila se toman
 //     las que terminan primero (así caben las más posibles);
-//   carga: su horario se respeta; solo recibe piezas que quedan completas antes de su inicio o después de su final,
-//     y el turno se alarga hasta ellas sin pasar de 12 h (el horario de ese día queda como horarioDia).
+//   carga: su turno no se alarga y a esa hora está con la carga, así que la máquina no le pone vuelos (a mano sí se puede);
 //   "otro puesto" nunca recibe vuelos de la máquina.
 // Devuelve las piezas que siguen por asignar y cuántas se pusieron en cada tipo de puesto.
-// Con soloMedir no escribe nada en el día (solo cuenta).
-function llenarFijos(d, ps, tc = turnosCfg(), soloMedir = false) {
+function llenarFijos(d, ps, tc = turnosCfg()) {
   const dia = diaDe(d, APP.rec.dias), v = val(d), porId = Object.fromEntries(vuelosDia(d).map(x => [x.id, x]));
   const posDe = fid => Math.max(0, ...((porId[fid] || {}).need || [0]));
   const libres = new Set(ps.map(p => p.i)), cuenta = { PERC: 0, TERNA: 0, CARGA: 0 };
@@ -7950,7 +7975,6 @@ function llenarFijos(d, ps, tc = turnosCfg(), soloMedir = false) {
   const cabeEnFila = (puestas, p) => puestas.every(q => compatibles(q, p));
   const orden = { PERC: 0, TERNA: 1, CARGA: 2 };
   const filas = dia.filas.filter(f => f.fijo && orden[f.fijo.tipo] !== undefined).sort((a, b) => orden[a.fijo.tipo] - orden[b.fijo.tipo]);
-  const maxCarga = tc.normal.max * 60;
   for (const f of filas) {
     const fj = f.fijo, ant = SC.up(f.marca) === "ANTERIOR";
     const h = SC.leerHorario(f.horario, ant, cfg()); if (!h.valido) continue;
@@ -7961,23 +7985,8 @@ function llenarFijos(d, ps, tc = turnosCfg(), soloMedir = false) {
     if (fj.tipo !== "CARGA") {
       const cands = ps.filter(p => delPuesto(p) && v.piezas[p.fid].find(x => x.k === p.k).slots.every(sl => SC.enTurno(h, sl))).sort((a, b) => a.fin - b.fin || a.ini - b.ini);
       for (const p of cands) if (libres.has(p.i) && cabeEnFila([...puestas, ...nuevas], p)) { nuevas.push(p); libres.delete(p.i); }
-    } else if (!ant && h.horas.length === 2) {
-      let A = h.horas[0], B = h.horas[1]; if (B <= A) B += 1440;
-      if (B > 1440) continue;                                                   // carga que cruza medianoche: no se alarga
-      const fuera = ps.filter(delPuesto);
-      // después del final: en orden de inicio, mientras el turno no pase de 12 h
-      for (const p of fuera.filter(p => p.ini * 15 >= B).sort((a, b) => a.ini - b.ini)) {
-        const fin = Math.ceil((p.fin + 1) * 15 / 30) * 30;
-        if (libres.has(p.i) && Math.max(B, fin) - A <= maxCarga && cabeEnFila([...puestas, ...nuevas], p)) { nuevas.push(p); libres.delete(p.i); B = Math.max(B, fin); }
-      }
-      // antes del inicio: de la más cercana hacia atrás
-      for (const p of fuera.filter(p => (p.fin + 1) * 15 <= A).sort((a, b) => b.fin - a.fin)) {
-        const ini = entradaTurno(p.ini * 15);
-        if (libres.has(p.i) && B - Math.min(A, ini) <= maxCarga && cabeEnFila([...puestas, ...nuevas], p)) { nuevas.push(p); libres.delete(p.i); A = Math.min(A, ini); }
-      }
-      if (nuevas.length && !soloMedir) { const hor = `${SC.hhmm(A)} A ${SC.hhmm(B % 1440)}`; if (SC.norm(hor) !== SC.norm(f.horario)) { f.horario = hor; fj.horarioDia = hor; } }
     }
-    if (!soloMedir) f.asig.push(...nuevas.map(p => ({ fid: p.fid, k: p.k })));
+    f.asig.push(...nuevas.map(p => ({ fid: p.fid, k: p.k })));
     cuenta[fj.tipo] += nuevas.length;
   }
   return { resto: ps.filter(p => libres.has(p.i)), cuenta };
@@ -8052,15 +8061,14 @@ function porqueTurno(c, tc, horario = "") {
 }
 
 // Ubica las piezas por asignar del día d: puestos fijos primero, luego los turnos que arma armarCadenas,
-// cada uno en una fila libre con su explicación (f.porque).
-async function ubicarVuelosDia(d, segundos = 15) {
-  const tc = turnosCfg(), todas = piezasAuto(d);
+// cada uno en una fila libre con su explicación (f.porque). dia: el día donde escribe (el real, o una copia para comparar).
+async function ubicarVuelosDia(d, segundos = 15, dia = diaDe(d, APP.rec.dias)) {
+  const tc = turnosCfg(), todas = conDia(d, dia, () => piezasAuto(d));
   if (!todas.length) return { turnos: 0, piezas: 0, metodo: "—", partidos: 0, partime: 0, fijos: { PERC: 0, TERNA: 0, CARGA: 0 }, detalle: [] };
-  const { resto, cuenta: enFijos } = llenarFijos(d, todas, tc);
+  const { resto, cuenta: enFijos } = conDia(d, dia, () => llenarFijos(d, todas, tc));
   const ps = resto.map((p, i) => Object.assign({}, p, { i }));
-  if (!ps.length) { cacheVal = {}; autoHorarios(d, diaDe(d, APP.rec.dias)); return { turnos: 0, piezas: todas.length, metodo: "puestos fijos", partidos: 0, partime: 0, fijos: enFijos, detalle: [] }; }
+  if (!ps.length) { cacheVal = {}; autoHorarios(d, dia); return { turnos: 0, piezas: todas.length, metodo: "puestos fijos", partidos: 0, partime: 0, fijos: enFijos, detalle: [] }; }
   const { cadenas, metodo } = await armarCadenas(ps, tc, segundos);
-  const dia = diaDe(d, APP.rec.dias);
   // filas libres: sin horario, sin piezas, sin textos, que no sean puestos fijos ni ANTERIOR
   const libre = f => !f.fijo && SC.up(f.marca) !== "ANTERIOR" && !SC.norm(f.horario || "") && !(f.asig || []).length && !Object.values(f.texto || {}).some(t => SC.norm(t));
   cadenas.sort((a, b) => a.piezas[0].ini - b.piezas[0].ini);
@@ -8083,43 +8091,6 @@ async function ubicarVuelosDia(d, segundos = 15) {
     detalle: detalle.map(x => ({ horario: x.f.horario, tipo: x.c.tipo, pagadas: x.m.pagadas / 4, grasa: x.m.grasa / 4, porque: x.f.porque })) };
 }
 
-// Botón "Ubicar vuelos automáticamente": pregunta qué días y ubica cada uno.
-async function ubicarVuelosAuto(dActual) {
-  if (soloLectura()) return;
-  const tc = turnosCfg();
-  const r = await dialogo("Ubicar vuelos automáticamente", `<p>Arma turnos con las posiciones que están <b>por asignar</b>. Lo que ya está puesto (a mano o antes) no se toca.</p>
-    <ul class="nota"><li>Turnos normales de ${tc.normal.min} a ${tc.normal.max} h (mejor entre ${tc.normal.idealMin} y ${tc.normal.idealMax} h). La persona entra al menos ${tc.equilibrio.margen} min antes de su primer vuelo.</li>
-    <li>Se aceptan hasta ${tc.equilibrio.grasaPersona} h sin vuelos para ahorrar una persona${tc.partido.activo ? "; los turnos partidos se usan cuando evitan pagar tiempo sin vuelos" : ""}.</li>
-    ${tc.partido.activo ? `<li>Partidos: hasta ${tc.partido.cantidad} por día; tramos de ${tc.partido.minTramo} h o más, pausa de ${tc.partido.pausaMin} a ${tc.partido.pausaMax} h, máximo ${tc.partido.maxHoras} h trabajadas.</li>` : ""}
-    ${tc.partime.activo ? `<li>Part time: hasta ${tc.partime.cantidad} por día, de ${tc.partime.min} a ${tc.partime.max} h.</li>` : ""}
-    <li>Primero llena las percnotas, las ternas y la carga (cuando sale el avión de la percnota, el resto de su turno toma vuelos de cualquier aerolínea); con los vuelos que sobren arma turnos nuevos. "Otro puesto" no recibe vuelos.</li>
-    <li>Una persona hace un vuelo detrás de otro, nunca dos al mismo tiempo (solo se cruzan 15 min si el otro vuelo tiene 3 personas o más).</li>
-    <li>Se cambia en Ficha de ${esc(nombreUnidad(APP.rec.clave))} → Ubicación automática.</li></ul>
-    <label class="fila-f"><input type="radio" name="uvA" value="dia" checked> Solo este día (${+dActual})</label>
-    <label class="fila-f"><input type="radio" name="uvA" value="mes"> Todos los días del mes</label>`, [{ t: "Cancelar" }, { t: "Ubicar", prim: true }]);
-  const todos = document.querySelector('[name="uvA"][value="mes"]').checked;
-  if (r !== 1) return;
-  const dias = todos ? diasDelMes() : [dActual];
-  APP.undo.push({ todo: { charters: clon(APP.rec.charters || []), dias: clon(APP.rec.dias), dia: APP.dia }, ajustes: clon(APP.rec.ajustes || {}), novedades: clon(APP.rec.novedades || []), transitos: clon(APP.rec.transitos || {}) });
-  let t = 0, p = 0, pa = 0, pt = 0, fx = 0, ultimo = null; const metodos = new Set();
-  for (const [i, d] of dias.entries()) {
-    if (dias.length > 1) toast(`Ubicando día ${+d} (${i + 1} de ${dias.length})…`);
-    cacheVal = {};
-    const x = await ubicarVuelosDia(d, dias.length > 1 ? 5 : 12); ultimo = x;
-    t += x.turnos; p += x.piezas; pa += x.partidos; pt += x.partime; fx += Object.values(x.fijos || {}).reduce((a, b) => a + b, 0); if (x.piezas) metodos.add(x.metodo);
-    const s = siguiente(d); if (s) sincronizarAnterior(s);
-  }
-  cacheVal = {}; guardar(); render();
-  if (dias.length === 1 && ultimo && ultimo.detalle.length) {
-    const fila = x => `<tr><td><b>${esc(x.horario)}</b><br><span class="sub">${x.tipo === "partido" ? "Turno partido" : x.tipo === "partime" ? "Part time" : "Turno normal"} · ${horasTxt(x.pagadas)} pagadas · ${horasTxt(x.grasa)} sin vuelos</span></td><td style="white-space:normal">${esc(x.porque)}</td></tr>`;
-    const tot = ultimo.detalle.reduce((a, x) => ({ p: a.p + x.pagadas, g: a.g + x.grasa }), { p: 0, g: 0 });
-    dialogo(`Así quedó el día ${+dActual}`, `<p><b>${t} turno${t === 1 ? "" : "s"} nuevo${t === 1 ? "" : "s"}</b>${fx ? ` y ${fx} posición(es) puestas en percnota, terna o carga` : ""}. En total se pagan ${horasTxt(tot.p)}, de las cuales ${horasTxt(tot.g)} quedan sin vuelos.</p>
-      <p class="nota">Debajo, cada turno con la razón por la que quedó así. La misma explicación queda en el <b>?</b> al lado del horario de cada fila.</p>
-      <div class="desliza"><table class="t-porque"><thead><tr><th>Turno</th><th>Por qué quedó así</th></tr></thead><tbody>${ultimo.detalle.map(fila).join("")}</tbody></table></div>`, [{ t: "Listo", prim: true }]);
-    return;
-  }
-  toast(p ? `${p} posición(es) ubicadas: ${fx} en puestos fijos y el resto en ${t} turno(s) nuevo(s)${pa ? `, ${pa} partido(s)` : ""}${pt ? `, ${pt} part time` : ""}${[...metodos].some(m => /rápid|voraz/i.test(m)) ? " (en algún día se usó la opción rápida porque dio mejor resultado)" : ""}. Si no te gusta, usa Deshacer.` : "No había posiciones por asignar.");
-}
 // Bases conocidas: las de las reglas, las de las proyecciones guardadas y las de Generar manning
 function basesConocidas() {
   const bs = new Set((APP.reglas.reglas || []).map(r => SC.up(r.base)).filter(Boolean));
@@ -8267,7 +8238,7 @@ addEventListener("beforeunload", guardarYa);
 window.__APP = APP;            // para pruebas
 window.__prog = { leerDia, leerProgOperacion, validarProg, calcularDescansos, cfgDescansos, guardarCfgDescansos, tiposDe, restriccionesTodas, violaRestr, editarRestriccion, datosCobertura, palabrasProg, leerCurso, libroProg, modeloOptimo, ubicarOptimo, esPercP, ubicarPersonas, personas, celda, ponerCelda, infoCelda, columnasProg, tiempos, noCumple, evaluar, requisitos, importarProgExcel, grupoATipos, habilitacionesACursos, importarPersonal, exportarPersonal, codigoBase };
 window.__comp = { LECTORES, calcularTransitos, compararNovedad, leerLibro };
-window.__acciones = { nombrePos, codigoExcel, mismosVuelos, ponerTransitos: f => { TRANSITOS = { filas: f, archivo: 'x.xlsx' }; }, libroSorteo, exportar, autoExcel, guardarNovedadesMes, fechaCopa, ajustarPosicion, limpiarAjustes, tarjetaVuelo, posEnSorteo, hojaDia, turnoSinPersona, irAFicha, marcarAvance, ampliarHorario, fijosBase, editorGrupos, gruposBase, porqueTurno, grupoATipos, juntarPartidos, tramoDe, modeloAuto, modeloColumnas, cadenasDeColumnas, turnosCfg, cadenasDeSolucion, costoCadenas, entradaTurno, leerHorario: SC.leerHorario, resolverHighs, ubicarVuelosDia, piezasAuto, puedeSeguir, generarDesdeArchivo, unidadesGen, libroManning, cargarManning, importarSorteo, exportarBases, congelar, abrirRegistro, cambio, diaDe, val, aplicarFijos, resolverChoques, choquesDia, cruceMaximo, datosResumen, get OPER() { return OPER; }, leerCopia, interpretarDia, opProgPersonas, compararDia, compararProg, buscarPersonaOp, decidirNombre, reciboLectura, colLetra, parejas, parejasListas, libroProg, contarDia, personasDia, DB, activas, baseCmpDia, htmlContadoDia, contarProg, datosOperProg, cruceDia, cruceMes, elegirVuelo, abrirDetalleProg, vuelosDelDia: vuelosDia, datosCierre, metricasProg, render, datosAuditoria, libroAuditoria, escribirGruposAud, leerAud, cargarAud, grupoDeTexto, get AUD() { return AUD; }, CARPETA };
+window.__acciones = { nombrePos, codigoExcel, mismosVuelos, ponerTransitos: f => { TRANSITOS = { filas: f, archivo: 'x.xlsx' }; }, libroSorteo, exportar, autoExcel, guardarNovedadesMes, fechaCopa, ajustarPosicion, limpiarAjustes, tarjetaVuelo, posEnSorteo, hojaDia, turnoSinPersona, irAFicha, marcarAvance, ampliarHorario, fijosBase, editorGrupos, gruposBase, porqueTurno, grupoATipos, juntarPartidos, tramoDe, modeloAuto, modeloColumnas, cadenasDeColumnas, turnosCfg, cadenasDeSolucion, costoCadenas, entradaTurno, leerHorario: SC.leerHorario, resolverHighs, ubicarVuelosDia, ubicarEnMisTurnos, resumenPropuesta, compatibles, piezasAuto, puedeSeguir, generarDesdeArchivo, unidadesGen, libroManning, cargarManning, importarSorteo, exportarBases, congelar, abrirRegistro, cambio, diaDe, val, aplicarFijos, resolverChoques, choquesDia, cruceMaximo, datosResumen, get OPER() { return OPER; }, leerCopia, interpretarDia, opProgPersonas, compararDia, compararProg, buscarPersonaOp, decidirNombre, reciboLectura, colLetra, parejas, parejasListas, libroProg, contarDia, personasDia, DB, activas, baseCmpDia, htmlContadoDia, contarProg, datosOperProg, cruceDia, cruceMes, elegirVuelo, abrirDetalleProg, vuelosDelDia: vuelosDia, datosCierre, metricasProg, render, datosAuditoria, libroAuditoria, escribirGruposAud, leerAud, cargarAud, grupoDeTexto, get AUD() { return AUD; }, CARPETA };
 
 /* ───────── 21_cobertura_y_descansos.js ───────── */
 /* ══════════════════════════════════════════════════════════════════════════
@@ -9295,6 +9266,7 @@ function datosResumen(d) {
     else if (a.t === "enFijo") rojo.push({ q, t: "Tiene vuelos que ese puesto no puede llevar", s: `Es ${f.fijo.etiqueta || TIPOS_FIJO[f.fijo.tipo]}. Mueve esos vuelos a otra fila.`, filas });
     else if (a.t === "huerfanas") rojo.push({ q, t: "Tiene vuelos que ya no están en el manning", s: "No cuentan. Quítalos de la fila.", filas });
     else if (a.t === "raros") rojo.push({ q, t: "Tiene un código que no está en el manning", s: "Revisa lo que está escrito en los cuadritos.", filas });
+    else if (a.t === "pasa") { const ids = new Set(); vf.celdas.forEach(c => { if (c.pasa) c.fids.forEach(id => ids.add(id)); }); ama.push({ q, t: `El ${y([...ids].map(cod))} termina 15 min después del turno`, s: `El turno es ${f.horario} y no se alarga.`, filas }); }
     else if (a.t === "largo") ama.push({ q, t: `Turno de ${hComa(vf.horario.dur / 60)} horas`, s: `${f.horario}. Revisa si lleva horas extras.`, filas });
     else rojo.push({ q, t: a.txt.replace(/^Fila \d+[^:]*: /, ""), s: "", filas });
   }
@@ -9330,7 +9302,7 @@ function datosResumen(d) {
   if (pide.length && !fuera.length) ok.push(pide.length === 1 ? "El vuelo está en el sorteo" : `Los ${pide.length} vuelos están en el sorteo`);
   if (pide.length && !gente) { const n = pide.reduce((a, x) => a + (v.piezas[x.id] || []).length, 0); ok.push(`${n === 1 ? "La posición tiene" : `Las ${n} posiciones tienen`} turno`); }
   if (turnos) {
-    if (!hay("fuera") && !hay("sinHor") && !hay("enFijo")) ok.push("Cada turno alcanza para sus vuelos");
+    if (!hay("fuera") && !hay("pasa") && !hay("sinHor") && !hay("enFijo")) ok.push("Cada turno alcanza para sus vuelos");
     if (!choques.length && !pide.some(x => inf(x).encimado)) ok.push("Nadie tiene dos vuelos a la vez");
     if (!hay("horMal")) ok.push("Los horarios están bien escritos");
     if (!hay("largo")) ok.push(`Ningún turno llega a ${hComa(+cfg().horasAlerta)} horas`);
@@ -9570,7 +9542,7 @@ function renderManning(main) {
    El plan y el sorteo son el mismo dato: el plan es la lista de filas de vuelos del sorteo agrupadas por horario.
    - Cambiar las personas de un horario (− / +) escribe o vacía filas del sorteo (pregunta si la fila tiene persona).
    - Escribir el horario de una fila en el sorteo cambia el plan solo.
-   - "Proponer plan desde el manning": la ubicación automática (capítulo 19) arma los turnos de lo que falta.
+   - "Proponer plan desde el manning": abre la ventana de ubicar (capítulo 47) con "Que proponga la app".
    - "Copiar del <día> anterior": arma el día desde el mismo día de la semana anterior (capítulo 8).
    - "Empezar en blanco": vacía los turnos del día (las percnotas y la carga vuelven solas).
    - Si quedan posiciones sin poner, propone un turno que las cubre (entrada en punto o :30) o lo creas tú.
@@ -9578,7 +9550,7 @@ function renderManning(main) {
    Personas del día: por grupo, requeridos (los turnos del sorteo de ese día), disponibles y cuántos pueden descansar.
    Usa:  datosCobertura(), grupoCob(), NOMBRE_GRUPO, requeridos() (capítulo 21), cfgDescansos() (capítulo 25),
          infoCelda(), filasSorteo(), requisitos(), tiempos() (capítulo 14), 
-         ubicarVuelosAuto() (capítulo 19), armarDia() (capítulo 8), autoHorarios() (capítulo 4), val().
+         ubicarVuelosAuto() (capítulo 47), armarDia() (capítulo 8), autoHorarios() (capítulo 4), val().
    Deja: disponiblesDia(), personasDelDia(), bindPlanDia(), cambiarCantidad(), cambiarHorarioGrupo(),
          propuestaTurno(), irAColumna().
    ══════════════════════════════════════════════════════════════════════════ */
@@ -9655,7 +9627,7 @@ function bindPlanDia(d) {
     if (!tiemposReq(h)) { toast("Escribe el horario como 05:00 A 13:00."); return; }
     cambiarCantidad(d, h, filasGrupo(diaDe(d), h).length + n);
   };
-  const pp = $("#plProponer"); if (pp) pp.onclick = () => ubicarVuelosAuto(d);
+  const pp = $("#plProponer"); if (pp) pp.onclick = () => ubicarVuelosAuto(d, "app");
   const pa = $("#plAceptar"); if (pa) pa.onclick = () => aceptarPropuesta(d);
   const pl = $("#plLoCreo"); if (pl) pl.onclick = () => { const i = $("#tdNuevoH"); if (i) { i.value = pl.dataset.h; i.focus(); i.select(); } };
   const pb = $("#plBlanco"); if (pb) pb.onclick = () => { const b = $("#bLimpiar"); if (b) b.click(); };
@@ -9969,7 +9941,7 @@ function filaParaReubicar(d, dia, fl, k, pz, menos) {
     if (r === menos || SC.up(f.marca) === "ANTERIOR") return;
     if ((f.asig || []).some(a => a.fid === fl.id)) return;
     const h = SC.leerHorario(f.horario, false, cfg());
-    if (!h.valido || !slots.every(s => SC.enTurno(h, s))) return;
+    if (!h.valido || !SC.cabeTurno(h, slots)) return;
     if (f.fijo && !SC.puedeFijo(f.fijo, fl, { ini: slots[0] }, h, vuelosDia(d))) return;
     const c = f.fijo ? { n: 0 } : cruceMaximo(f, fl.id, k, pz, slots);
     if (c.n > CRUCE_MAX) return;
@@ -10450,7 +10422,7 @@ function interpretarFilas(d, filasOp) {
           if (!v) { noManning.add(String(n)); piezas.push({ s, txt: parte, tipo: "nomanning" }); continue; }
           piezas.push({ s, txt: parte, tipo: ojt ? "ojt" : "vuelo", fid: v.id });
           if (!ojt) conteo[v.id][s]++;
-          if (h.valido && !ant && !SC.enTurno(h, s)) fueraV.add(v.codigo);
+          if (h.valido && !ant && !SC.enTurno(h, s) && !(SC.pasaFinal(h, s) && !f.celdas[s + 1])) fueraV.add(v.codigo);   // 15 min después del final se aceptan
         }
       }
     }
@@ -10650,7 +10622,8 @@ function htmlTableroOperacion(d, I) {
       } else if (ps.some(p => p.tipo === "ojt")) cls.push("x", "op-ojt");
       else if (ps.some(p => p.tipo === "etiqueta")) cls.push("fj");
       else if (txt) cls.push("x");
-      if (ps.some(p => p.tipo === "nomanning" || p.tipo === "raro") || (pv && !f.ant && f.h.valido && !SC.enTurno(f.h, s))) cls.push("err");
+      if (ps.some(p => p.tipo === "nomanning" || p.tipo === "raro") || (pv && !f.ant && f.h.valido && !SC.enTurno(f.h, s) && !(SC.pasaFinal(f.h, s) && !f.celdas[s + 1]))) cls.push("err");
+      else if (pv && !f.ant && f.h.valido && !SC.enTurno(f.h, s)) cls.push("pasa");
       const etiqueta = txt && txt !== prev ? `<span>${esc(txt)}</span>` : "";
       prev = txt;
       celdas += `<div class="${cls.join(" ")}" data-s="${s}"${datos}${estilo ? ` style="${estilo}"` : ""}${txt ? ` title="${esc(txt + origen(f.r, M && M.cS[s], ` (${SC.hhmm(s * 15)})`))}"` : ""}>${etiqueta}</div>`;
@@ -13294,6 +13267,7 @@ function genteDia(d) {
   dia.filas.forEach((f, r) => { const vf = v.filas[r]; if (!vf) return; vf.celdas.forEach((q, s) => {
     if (f.fijo) { if (q.turno) { fijos[s]++; encima[s] += new Set((q.fids || []).filter(id => activos.has(id))).size; } }
     else if (q.turno) pers[s]++;
+    else if (q.pasa) encima[s]++;                          // se queda 15 min más con su vuelo
   }); });
   const have = pers.map((n, s) => n + encima[s]), min = need.map((n, s) => Math.max(0, n - Math.min(sale[s], entra[s]) - tol[s]));
   const falta = min.map((n, s) => Math.max(0, n - have[s])), sobra = have.map((n, s) => Math.max(0, n - need[s]));
@@ -13385,7 +13359,7 @@ function htmlPlanDia(d) {
     ${pr ? `<div class="pl-prop"><span>Para ${esc(pr.vuelos.join(", "))} puedes agregar 1 persona de <b>${esc(pr.horario)}</b>${pr.quedan ? `; después quedan ${pr.quedan} posiciones por ubicar` : ""}.</span>
       <span class="pl-prop-b"><button class="btn claro" id="plAceptar">Agregar ${esc(pr.horario)}</button><button class="btn claro" id="plLoCreo" data-h="${esc(pr.horario)}">Lo creo yo</button></span></div>` : ""}
     ${PG}
-    ${ro ? "" : `<div class="pl-acc"><button class="btn claro" id="plProponer" ${nP ? "" : "disabled"} title="${nP ? "La herramienta arma los turnos para las posiciones que faltan (lo que ya está puesto no se toca)" : "Todas las posiciones ya tienen turno"}">Proponer plan desde el manning</button>
+    ${ro ? "" : `<div class="pl-acc"><button class="btn claro" id="plProponer" ${nP ? "" : "disabled"} title="${nP ? "La app decide cuántas personas y en qué horarios. Si ya tienes turnos, pregunta antes de cambiarlos" : "Todas las posiciones ya tienen turno"}">Proponer plan desde el manning</button>
       <button class="btn claro" id="plCopiar" title="Arma este día desde el ${esc(dSem)} de la semana anterior (reemplaza los turnos de hoy)">Copiar del ${esc(dSem)} anterior</button>
       <button class="btn claro" id="plBlanco" title="Vacía los turnos de vuelos de hoy (las percnotas y la carga vuelven solas)">Empezar en blanco</button></div>`}
   </div>`);
@@ -13407,6 +13381,294 @@ function bindContador(d) {
   // al abrir el paso, el contador toma la hora en la que está el sorteo
   c.closest("details").addEventListener("toggle", () => { const t = $("#tablero"); if (t) c.scrollLeft = t.scrollLeft; });
   const n = $("#tdNuevoN"), h = $("#tdNuevoH"); [n, h].forEach(i => { if (i) i.onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); $("#tdAgregar").click(); } }; });
+}
+
+/* ───────── 47_ubicar_en_mis_turnos.js ───────── */
+/* ══════════════════════════════════════════════════════════════════════════
+   CAPÍTULO 47 · Ubicar vuelos: en mis turnos, los de la app o comparar
+   ──────────────────────────────────────────────────────────────────────────
+   Lo que hace el botón "Ubicar vuelos automáticamente". Tres opciones:
+   - En mis turnos: reparte lo que falta en los turnos que ya están escritos (en el contador o en el sorteo). No crea
+     turnos, no cambia horarios y no mueve lo que ya está puesto. Un vuelo puede terminar hasta 15 min después del
+     final del turno; antes de la entrada, no. Lo que no cabe queda por asignar.
+   - Que proponga la app: la ubicación automática del capítulo 19 decide personas y horarios.
+   - Comparar las dos: calcula ambas en copias del día y las muestra lado a lado. El sorteo cambia solo al escoger.
+   Es una ayuda: el sorteo se puede hacer entero a mano, y seguir a mano después de cualquiera de las tres.
+
+   Cómo reparte "En mis turnos": los turnos con el mismo horario son un grupo de n personas. Para cada grupo hay una red
+   de tiempo (personas libres en cada cuadrito); tomar una posición saca a una persona de los libres hasta que termina.
+   Se maximiza cuántas posiciones quedan cubiertas (y, entre iguales, los vuelos completos, los que no pasan del
+   final y las primeras posiciones del vuelo). HiGHS lo resuelve exacto en menos de un segundo; si no abre, se usa un reparto sencillo.
+   Usa:  ubicarVuelosDia(), llenarFijos(), piezasAuto(), compatibles(), turnosCfg() (19), resolverHighs() (17),
+         conservarPersonas() (8), sincronizarAnterior() (2), dialogo() (4), horasGrasa() (6), hComa() (46).
+   Deja: conDia(), ubicarEnMisTurnos(), resumenPropuesta(), ubicarVuelosAuto().
+   ══════════════════════════════════════════════════════════════════════════ */
+
+// Hace algo como si el día d fuera "dia" (una copia) y deja todo como estaba. fn no puede ser asíncrona.
+function conDia(d, dia, fn) {
+  const real = APP.rec.dias[d];
+  if (real === dia) return fn();
+  APP.rec.dias[d] = dia; cacheVal = {};
+  try { return fn(); } finally { APP.rec.dias[d] = real; cacheVal = {}; }
+}
+const MOTIVO_SIN = { nadie: "a esa hora ya no hay nadie libre", turno: "ningún turno tuyo cubre esa hora" };
+const esMio = f => !f.fijo && !esAnt(f) && !!tiempos(f.horario || "");           // turno de vuelos escrito en este día
+const misTurnos = dia => dia.filas.filter(esMio);
+
+/* ---------------- en mis turnos ---------------- */
+// Los grupos de turnos iguales y las posiciones que le caben a cada uno. Una fila que ya tiene vuelos o textos es su propio grupo.
+function gruposDeTurnos(d, dia, ps) {
+  const v = val(d), porId = Object.fromEntries(vuelosDia(d).map(x => [x.id, x])), G = new Map();
+  for (const f of dia.filas) {
+    if (f.fijo || !SC.norm(f.horario || "")) continue;
+    const h = SC.leerHorario(f.horario, esAnt(f), cfg()); if (!h.valido || !h.segs.length) continue;
+    const ya = (f.asig || []).map(a => { const p = (v.piezas[a.fid] || []).find(x => x.k === a.k); return p && { fid: a.fid, ini: p.ini, fin: p.fin, pos: Math.max(0, ...((porId[a.fid] || {}).need || [0])) }; }).filter(Boolean);
+    const txt = Object.keys(f.texto || {}).filter(s => SC.norm(f.texto[s])).map(Number);
+    const clave = ya.length || txt.length ? f.id : [esAnt(f) ? "A" : "", f.horAuto ? "auto" : "", JSON.stringify(h.segs)].join("|");
+    if (!G.has(clave)) {
+      // en un horario que calcula la app (sin escribir), pasarse 15 min lo alargaría: ahí la posición debe caber completa
+      const cabe = p => { const sl = v.piezas[p.fid].find(x => x.k === p.k).slots; return f.horAuto ? sl.every(s => SC.enTurno(h, s)) : SC.cabeTurno(h, sl); };
+      G.set(clave, { filas: [], h, P: ps.filter(p => cabe(p) && ya.every(q => compatibles(q, p)) && !txt.some(s => s >= p.ini && s <= p.fin)) });
+    }
+    G.get(clave).filas.push(f);
+  }
+  return [...G.values()];
+}
+const pasaDelFinal = (h, p) => !SC.enTurno(h, p.fin);
+// El modelo: y = el grupo k toma la posición i · c = la misma persona pasa de a a b cruzándose 15 min · l = libres en cada cuadrito
+function modeloMisTurnos(G, ps) {
+  const obj = [], st = [], bin = [], cub = {};
+  G.forEach((g, k) => {
+    const en = {}, sal = {}, T = Array.from({ length: SC.NF + 1 }, () => []); g.C = [];
+    for (const a of g.P) for (const b of g.P) if (a.fin === b.ini && a.ini < b.ini && b.fin > a.fin && compatibles(a, b)) {
+      const n = `c_${k}_${a.i}_${b.i}`; g.C.push([a, b, n]); bin.push(n); (sal[a.i] ||= []).push(n); (en[b.i] ||= []).push(n);
+    }
+    const suma = l => l.map(n => "+ " + n).join(" ");
+    for (const p of g.P) {
+      const y = `y_${k}_${p.i}`; bin.push(y); (cub[p.i] ||= []).push(y); obj.push(`+ ${(pasaDelFinal(g.h, p) ? 990 : 1000) - Math.min(p.k, 8)} ${y}`);   // si falta gente, primero Puerta y Rampa
+      if (sal[p.i]) st.push(`${suma(sal[p.i])} - ${y} <= 0`);
+      if (en[p.i]) st.push(`${suma(en[p.i])} - ${y} <= 0`);
+      T[p.ini].push(`- ${y}`, ...(en[p.i] || []).map(n => "+ " + n));
+      T[p.fin + 1].push(`+ ${y}`, ...(sal[p.i] || []).map(n => "- " + n));
+    }
+    for (let t = 0; t <= SC.NF; t++) st.push(`${t ? `+ l_${k}_${t - 1} ` : ""}${T[t].join(" ")} - l_${k}_${t} = ${t ? 0 : -g.filas.length}`);
+  });
+  for (const l of Object.values(cub)) st.push(`${l.map(y => "+ " + y).join(" ")} <= 1`);
+  const V = {}; ps.forEach(p => (V[p.fid] ||= []).push(p.i));
+  Object.values(V).forEach((l, n) => { if (!l.every(i => cub[i])) return; bin.push(`z_${n}`); obj.push(`+ 40 z_${n}`); l.forEach(i => st.push(`z_${n} ${cub[i].map(y => "- " + y).join(" ")} <= 0`)); });
+  return obj.length ? `Maximize\n obj: ${obj.join("\n ")}\nSubject To\n${st.map((x, i) => ` r${i}: ${x}`).join("\n")}\nBinary\n ${bin.join("\n ")}\nEnd\n` : null;
+}
+// Reparte en el día "dia" lo que falta. Devuelve { total, puestas, fijos, sin: [{ fid, k, ini, fin, motivo }] }.
+async function ubicarEnMisTurnos(d, segundos = 15, dia = diaDe(d, APP.rec.dias)) {
+  const { todas, fijos, ps, G } = conDia(d, dia, () => {
+    const todas = piezasAuto(d); if (!todas.length || !misTurnos(dia).length) return { todas, fijos: {}, ps: [], G: [] };
+    const { resto, cuenta } = llenarFijos(d, todas); cacheVal = {};
+    const ps = resto.map((p, i) => Object.assign({}, p, { i }));
+    return { todas, fijos: cuenta, ps, G: gruposDeTurnos(d, dia, ps).filter(g => g.P.length) };
+  });
+  const lp = modeloMisTurnos(G, ps), listas = [];                              // listas: [fila, [posiciones]]
+  let S = null;
+  if (lp) try {
+    const r = await resolverHighs(lp, segundos, true, 0);
+    if (r.ok && /optimal|time limit/i.test(String(r.estado)) && r.valores && Object.keys(r.valores).length) S = r.valores;
+  } catch (e) { console.error(e); }
+  if (S) {
+    const si = n => { const x = S[n]; return (x && x.Primal !== undefined ? x.Primal : x) > .5; };
+    G.forEach((g, k) => {
+      const viene = {}; for (const [a, b, n] of g.C) if (si(n)) viene[b.i] = a.i;
+      const H = g.filas.map(f => ({ f, l: [], carga: 0 })), ult = x => x.l[x.l.length - 1];
+      // el que sigue pegado a otro va con esa persona; los demás, con quien esté libre y tenga menos trabajo
+      for (const p of g.P.filter(p => si(`y_${k}_${p.i}`)).sort((a, b) => a.ini - b.ini || a.fin - b.fin)) {
+        const x = viene[p.i] !== undefined ? H.find(x => x.l.length && ult(x).i === viene[p.i]) : H.filter(x => !x.l.length || ult(x).fin < p.ini).sort((a, b) => a.carga - b.carga)[0];
+        if (!x) continue;
+        x.l.push(p); x.carga += p.fin - p.ini + 1;
+      }
+      H.forEach(x => listas.push([x.f, x.l]));
+    });
+  } else {
+    const H = G.flatMap(g => g.filas.map(f => ({ f, P: new Set(g.P), l: [], fin: Math.max(...g.h.segs.map(x => x[1])) })));
+    for (const p of [...ps].sort((a, b) => a.ini - b.ini || a.fin - b.fin)) { const x = H.filter(x => x.P.has(p) && x.l.every(q => compatibles(q, p))).sort((a, b) => a.fin - b.fin)[0]; if (x) x.l.push(p); }
+    H.forEach(x => listas.push([x.f, x.l]));
+  }
+  const puestas = new Set();
+  for (const [f, l] of listas) for (const p of l) { (f.asig ||= []).push({ fid: p.fid, k: p.k }); puestas.add(p.i); }
+  if (puestas.size || Object.values(fijos).some(Boolean)) autoHorarios(d, dia);
+  cacheVal = {};
+  const sin = ps.filter(p => !puestas.has(p.i)).map(p => ({ fid: p.fid, k: p.k, ini: p.ini, fin: p.fin, motivo: G.some(g => g.P.includes(p)) ? "nadie" : "turno" }));
+  return { total: todas.length, puestas: todas.length - (misTurnos(dia).length ? sin.length : todas.length), fijos, sin };
+}
+
+/* ---------------- las dos propuestas, en números ---------------- */
+// Copia del día sin sus turnos de vuelos: filas nuevas, para que nadie de la programación quede con un turno que cambió.
+function diaSinMisTurnos(dia) {
+  const x = clon(dia);
+  x.filas = x.filas.map(f => (esMio(f) || (!f.fijo && !esAnt(f) && (f.asig || []).length) ? filaVacia() : f));
+  return x;
+}
+function resumenPropuesta(d, dia) {
+  return conDia(d, dia, () => {
+    const v = val(d), g = horasGrasa(d), porId = Object.fromEntries(vuelosDia(d).map(x => [x.id, x]));
+    const total = vuelosDia(d).filter(x => !x.cancelado).reduce((n, x) => n + (v.piezas[x.id] || []).length, 0), sin = {};
+    for (const p of v.pendientes) if (porId[p.fid]) { const s = (sin[p.fid] ||= { codigo: porId[p.fid].codigo, n: 0, ini: 99, fin: 0 }); s.n++; s.ini = Math.min(s.ini, p.ini); s.fin = Math.max(s.fin, p.fin); }
+    const filas = [];
+    dia.filas.forEach((f, r) => {
+      const vf = v.filas[r]; if (f.fijo || !vf || !vf.horario.valido || !vf.horario.segs.length) return;
+      const l = (f.asig || []).map(a => { const p = (v.piezas[a.fid] || []).find(x => x.k === a.k); return p && porId[a.fid] && { fid: a.fid, num: porId[a.fid].num, codigo: porId[a.fid].codigo, proyecto: porId[a.fid].proyecto, k: a.k, ini: p.ini, fin: p.fin }; }).filter(Boolean).sort((a, b) => a.ini - b.ini);
+      filas.push({ horario: SC.norm(f.horario).toUpperCase(), ant: esAnt(f), segs: vf.horario.segs, dur: vf.horario.dur, l, pasa: vf.celdas.findIndex(c => c.pasa) });
+    });
+    filas.sort((a, b) => b.ant - a.ant || a.segs[0][0] - b.segs[0][0]);
+    const hoy = filas.filter(f => !f.ant);
+    return { personas: hoy.length, total, cubiertas: total - v.pendientes.length, horas: g.total, grasa: g.grasa, pct: g.pct, largos: hoy.filter(f => f.dur > 600).length,
+      pasan: filas.filter(f => f.pasa >= 0).length, sin: Object.values(sin).sort((a, b) => a.ini - b.ini), filas, fijos: dia.filas.filter(f => f.fijo && !esAnt(f)).length };
+  });
+}
+// Un sorteo pequeño: todo el día en un vistazo
+function mapaPropuesta(r) {
+  const pc = s => `${(s / SC.NF * 100).toFixed(3)}%`, horas = Array.from({ length: 12 }, (_, i) => `<i style="left:${pc(i * 8)}">${String(i * 2).padStart(2, "0")}</i>`).join("");
+  return `<div class="mp"><div class="mp-f mp-c"><b>Turno</b><div>${horas}</div></div>${r.filas.map(f => `<div class="mp-f"><b>${esc(f.horario)}${f.ant ? " <small>ant.</small>" : ""}</b><div>${f.segs.map(([a, b]) => `<u style="left:${pc(a / 15)};width:${pc((b - a) / 15 + 1)}"></u>`).join("")}${f.l.map(p =>
+    `<s style="left:${pc(p.ini)};width:${pc(p.fin - p.ini + 1)};background:${colorProyecto(p.proyecto)}" title="${esc(`${p.codigo}, ${SC.hhmm(p.ini * 15)} a ${SC.hhmm((p.fin + 1) * 15 % 1440)}`)}">${esc(String(p.num ?? p.codigo))}</s>`).join("")}${f.pasa >= 0 ? `<em style="left:${pc(f.pasa)};width:${pc(1)}" title="15 min después del final"></em>` : ""}</div></div>`).join("") || `<div class="mp-f"><b>Sin turnos</b><div></div></div>`}</div>`;
+}
+function htmlComparar(m, a) {
+  const f = (t, x, y) => `<tr><th scope="row">${t}</th><td class="num">${x}</td><td class="num">${y}</td></tr>`;
+  const sin = (r, de) => r.sin.length ? `<div class="cp-sin"><b>Sin cubrir en ${de}: ${r.total - r.cubiertas}</b>${r.sin.map(s => `<div><b>${esc(s.codigo)}</b><span>${SC.hhmm(s.ini * 15)} a ${SC.hhmm((s.fin + 1) * 15 % 1440)}</span><em>${s.n === 1 ? "falta 1" : `faltan ${s.n}`}</em></div>`).join("")}</div>` : `<div class="cp-ok">✓ ${de === "la tuya" ? "La tuya" : "La de la app"} cubre todos los vuelos</div>`;
+  return `<p class="nota">El sorteo todavía no ha cambiado.</p><div class="cp"><table class="cp-t"><thead><tr><th></th><th>Tu propuesta</th><th>La de la app</th></tr></thead><tbody>
+      ${f("Personas en vuelos", m.personas, a.personas)}${f("Posiciones cubiertas", `${m.cubiertas} de ${m.total}`, `${a.cubiertas} de ${a.total}`)}${f("Horas de turno", hComa(m.horas), hComa(a.horas))}
+      ${f("Horas grasa", `${hComa(m.grasa)} · ${m.pct.toFixed(0)} %`, `${hComa(a.grasa)} · ${a.pct.toFixed(0)} %`)}${f("Turnos de más de 10 h", m.largos, a.largos)}${f("Terminan 15 min después", m.pasan, a.pasan)}</tbody></table>
+    <div>${sin(m, "la tuya")}${sin(a, "la de la app")}${m.fijos ? `<p class="nota">Los ${m.fijos} puestos de percnota, terna o carga son los mismos en las dos y sus horas están incluidas.</p>` : ""}</div>
+    <div><h4>Tu propuesta <span>${m.personas} turnos</span></h4>${mapaPropuesta(m)}</div><div class="cp-app"><h4>La de la app <span>${a.personas} turnos</span></h4>${mapaPropuesta(a)}</div></div>
+    <p class="nota"><i class="cp-am"></i> 15 min después del final del turno</p>`;
+}
+
+/* ---------------- la ventana del botón ---------------- */
+// Deja puesto el día calculado. reemplaza: los turnos de antes se fueron, así que las personas buscan uno igual.
+function aplicarPropuesta(d, dia, reemplaza) {
+  const inf = { personas: [] };
+  guardarScroll();
+  APP.undo.push({ todo: { charters: clon(APP.rec.charters || []), dias: clon(APP.rec.dias), dia: APP.dia }, ajustes: clon(APP.rec.ajustes || {}), novedades: clon(APP.rec.novedades || []), transitos: clon(APP.rec.transitos || {}), progDia: APP.rec.prog ? clon(APP.rec.prog) : null });
+  if (reemplaza) conservarPersonas(d, APP.rec.dias[d].filas, dia.filas, inf);
+  APP.rec.dias[d] = dia;
+  const s = siguiente(d); if (s) sincronizarAnterior(s);
+  cacheVal = {}; guardar(); render();
+  return inf.personas;
+}
+const txtPersonas = l => (l.length ? `${l.length} persona${l.length === 1 ? "" : "s"} de la Programación ${l.length === 1 ? "quedó" : "quedaron"} sin turno en el sorteo: ${l.map(x => x.nombre).join(", ")}.` : "");
+// Ventana mientras calcula. Si se cierra, el resultado se descarta (devuelve null).
+async function mientrasCalcula(texto, fn) {
+  let listo = false, cerro = false;
+  const v = dialogo("Un momento", `<p>${esc(texto)}</p>`, [{ t: "Cancelar" }]).then(() => { if (!listo) cerro = true; });
+  let r; try { r = await fn(); } finally { listo = true; if (!cerro) { $("#dlg").close(); await v; } }
+  return cerro ? null : r;
+}
+// Qué quedó por asignar después de "En mis turnos"
+function htmlSinUbicar(d, sin) {
+  const g = {}; for (const p of sin) { const x = (g[p.fid + p.motivo] ||= { p, n: 0, ini: p.ini, fin: p.fin }); x.n++; x.ini = Math.min(x.ini, p.ini); x.fin = Math.max(x.fin, p.fin); }
+  return `<div class="desliza"><table class="t-porque"><thead><tr><th>Vuelo</th><th>Hora</th><th>Faltan</th><th>Por qué</th></tr></thead><tbody>${Object.values(g).sort((a, b) => a.ini - b.ini).map(x => `<tr><td><b>${esc((vuelosDia(d).find(v => v.id === x.p.fid) || {}).codigo || "")}</b></td><td class="num">${SC.hhmm(x.ini * 15)} a ${SC.hhmm((x.fin + 1) * 15 % 1440)}</td><td class="num">${x.n}</td><td>${MOTIVO_SIN[x.p.motivo]}</td></tr>`).join("")}</tbody></table></div>`;
+}
+// Los turnos que armó la app, cada uno con su razón
+async function asiQuedoElDia(d, u, extra = "") {
+  const fx = Object.values(u.fijos || {}).reduce((a, b) => a + b, 0), t = u.turnos;
+  const fila = x => `<tr><td><b>${esc(x.horario)}</b><br><span class="sub">${x.tipo === "partido" ? "Turno partido" : x.tipo === "partime" ? "Part time" : "Turno normal"} · ${horasTxt(x.pagadas)} pagadas · ${horasTxt(x.grasa)} sin vuelos</span></td><td style="white-space:normal">${esc(x.porque)}</td></tr>`;
+  const tot = u.detalle.reduce((a, x) => ({ p: a.p + x.pagadas, g: a.g + x.grasa }), { p: 0, g: 0 });
+  await dialogo(`Así quedó el día ${+d}`, `${extra ? `<p>${esc(extra)}</p>` : ""}<p><b>${t} turno${t === 1 ? "" : "s"} nuevo${t === 1 ? "" : "s"}</b>${fx ? ` y ${fx} posición(es) puestas en percnota o terna` : ""}. En total se pagan ${horasTxt(tot.p)}, de las cuales ${horasTxt(tot.g)} quedan sin vuelos.</p>
+    <p class="nota">Debajo, cada turno con la razón por la que quedó así. La misma explicación queda en el <b>?</b> al lado del horario de cada fila.</p>
+    <div class="desliza"><table class="t-porque"><thead><tr><th>Turno</th><th>Por qué quedó así</th></tr></thead><tbody>${u.detalle.map(fila).join("")}</tbody></table></div>`, [{ t: "Listo", prim: true }]);
+}
+function reglasApp(tc) {
+  return `<details><summary>Reglas que usa la app</summary><ul class="nota"><li>Turnos normales de ${tc.normal.min} a ${tc.normal.max} h (mejor entre ${tc.normal.idealMin} y ${tc.normal.idealMax} h). La persona entra al menos ${tc.equilibrio.margen} min antes de su primer vuelo.</li>
+    <li>Se aceptan hasta ${tc.equilibrio.grasaPersona} h sin vuelos para ahorrar una persona${tc.partido.activo ? "; los turnos partidos se usan cuando evitan pagar tiempo sin vuelos" : ""}.</li>
+    ${tc.partido.activo ? `<li>Partidos: hasta ${tc.partido.cantidad} por día; tramos de ${tc.partido.minTramo} h o más, pausa de ${tc.partido.pausaMin} a ${tc.partido.pausaMax} h, máximo ${tc.partido.maxHoras} h trabajadas.</li>` : ""}
+    ${tc.partime.activo ? `<li>Part time: hasta ${tc.partime.cantidad} por día, de ${tc.partime.min} a ${tc.partime.max} h.</li>` : ""}
+    <li>Primero llena las percnotas y las ternas (cuando sale el avión de la percnota, el resto de su turno toma vuelos de cualquier aerolínea). La carga no se alarga ni recibe vuelos; a mano sí puedes ponérselos.</li>
+    <li>Una persona hace un vuelo detrás de otro, nunca dos al mismo tiempo (solo se cruzan 15 min si el otro vuelo tiene 3 personas o más).</li>
+    <li>Se cambia en Ficha de ${esc(nombreUnidad(APP.rec.clave))} → Ubicación automática.</li></ul></details>`;
+}
+// Si ya hay turnos, la app no los borra sin preguntar. Devuelve "cero", "completar" o null.
+async function preguntarReemplazo(ds, conCompletar = true) {
+  const mios = ds.flatMap(d => misTurnos(diaDe(d)).map(f => [d, f])); if (!mios.length) return "cero";
+  const conP = mios.filter(([d, f]) => personaDeFila(d, f.id)).length, dias = new Set(mios.map(([d]) => d)).size, donde = ds.length > 1 ? `en ${dias} ${dias === 1 ? "día" : "días"}` : "en este día";
+  const r = await dialogo("Ya tienes turnos", `<p>Tienes <b>${mios.length} ${mios.length === 1 ? "turno" : "turnos"}</b> de vuelos ${donde}.</p>
+    <ul class="nota">${conCompletar ? "<li><b>Dejarlos y completar:</b> llena primero tus turnos y solo agrega los que falten.</li>" : ""}<li><b>Reemplazarlos:</b> se quitan y quedan los de la app. La percnota, la terna y la carga no cambian.${conP ? ` <b>${conP} ${conP === 1 ? "tiene" : "tienen"} persona en la Programación</b>: quien no encuentre un turno con el mismo horario queda sin turno en el sorteo.` : ""}</li></ul><p class="nota">Si te equivocas, usa Deshacer.</p>`,
+  [{ t: "Cancelar" }, { t: "Reemplazarlos" }, ...(conCompletar ? [{ t: "Dejarlos y completar", prim: true }] : [])]);
+  return r === 1 ? "cero" : r === 2 ? "completar" : null;
+}
+// Calcula lo de la app en una copia: desde cero o completando lo que hay.
+async function calcularApp(d, como, segundos) {
+  const dia = como === "completar" ? clon(diaDe(d, APP.rec.dias)) : diaSinMisTurnos(diaDe(d, APP.rec.dias));
+  if (como === "completar") await ubicarEnMisTurnos(d, segundos, dia);
+  return { dia, u: await ubicarVuelosDia(d, segundos, dia) };
+}
+async function ubicarVuelosAuto(d, modo = "") {
+  if (soloLectura()) return;
+  const n = misTurnos(diaDe(d)).length, nMes = diasDelMes().some(x => misTurnos(diaDe(x)).length), pend = val(d).pendientes.length;
+  const inicial = modo || (n ? "mios" : "app");
+  const op = (v, t, s) => `<label class="uv-op"><input type="radio" name="uvM" value="${v}" ${v === inicial ? "checked" : ""}><span><b>${t}</b><small>${s}</small></span></label>`;
+  const espera = dialogo("Ubicar vuelos automáticamente", `<p class="nota">Día ${+d} · ${n ? `${n} ${n === 1 ? "turno puesto" : "turnos puestos"}` : "todavía no hay turnos"} · ${pend} ${pend === 1 ? "posición" : "posiciones"} por ubicar</p>
+    ${op("mios", "En mis turnos", "Usa solo los turnos que pusiste. No crea otros ni cambia horarios. Un vuelo puede terminar hasta 15 min después del final.")}
+    ${op("app", "Que proponga la app", "La app decide cuántas personas y en qué horarios.")}
+    ${op("comparar", "Comparar las dos", "Calcula las dos y te las muestra lado a lado. El sorteo no cambia hasta que escojas.")}
+    <p class="nota" id="uvNota"></p>
+    <div class="uv-dias"><label><input type="radio" name="uvA" value="dia" checked> Solo este día</label><label><input type="radio" name="uvA" value="mes"> Todos los días del mes</label></div>${reglasApp(turnosCfg())}`, [{ t: "Cancelar" }, { t: "Ubicar", prim: true }]);
+  const R = (nom, v) => document.querySelector(`#dlg [name="${nom}"][value="${v}"]`), vale = nom => (document.querySelector(`#dlg [name="${nom}"]:checked`) || {}).value;
+  // sin turnos tuyos solo queda la opción de la app; comparar es de un solo día
+  const revisar = () => {
+    const mes = R("uvA", "mes").checked, hay = mes ? nMes : n;
+    R("uvM", "mios").disabled = !hay; R("uvM", "comparar").disabled = mes || !n;
+    if (!vale("uvM") || document.querySelector('#dlg [name="uvM"]:checked').disabled) R("uvM", hay ? "mios" : "app").checked = true;
+    $("#uvNota").textContent = !hay ? "Para las otras dos opciones, escribe primero turnos en el contador o en el sorteo." : mes ? "Comparar es de un solo día." : "";
+    $("#dlgPie .prim").textContent = vale("uvM") === "comparar" ? "Comparar" : "Ubicar";
+  };
+  document.querySelectorAll("#dlg [name=uvM],#dlg [name=uvA]").forEach(x => { x.onchange = revisar; }); revisar();
+  const r = await espera; if (r !== 1) return;
+  const que = vale("uvM"), mes = vale("uvA") === "mes";
+  if (mes) return ubicarMes(que);
+  const s = 12;
+  if (que === "comparar") return compararPropuestas(d, s);
+  if (que === "mios") {
+    if (!pend) { toast("Todas las posiciones de este día ya tienen turno."); return; }
+    const c = await mientrasCalcula("Repartiendo los vuelos en tus turnos…", async () => { const dia = clon(diaDe(d, APP.rec.dias)); return { dia, x: await ubicarEnMisTurnos(d, s, dia) }; });
+    if (c) await quedoEnMisTurnos(d, c);
+    return;
+  }
+  const como = await preguntarReemplazo([d]); if (!como) return;
+  const c = await mientrasCalcula("Armando los turnos…", () => calcularApp(d, como, s)); if (!c) return;
+  if (!c.u.piezas && como === "completar") { toast("Tus turnos alcanzaron: no hizo falta agregar otros."); }
+  const l = aplicarPropuesta(d, c.dia, como === "cero");
+  if (c.u.detalle.length) await asiQuedoElDia(d, c.u, txtPersonas(l)); else if (l.length) toast(txtPersonas(l), 7000);
+}
+async function quedoEnMisTurnos(d, { dia, x }) {
+  if (x.puestas) aplicarPropuesta(d, dia, false);
+  if (!x.sin.length) { toast(`Las ${x.puestas} posiciones quedaron en tus turnos.`); return; }
+  await dialogo(`Quedaron ${x.puestas} de ${x.total} posiciones en tus turnos`, `<p>Tus turnos no cambiaron. Por asignar ${x.sin.length === 1 ? "queda 1" : `quedan ${x.sin.length}`}:</p>${htmlSinUbicar(d, x.sin)}`, [{ t: "Listo", prim: true }]);
+}
+async function compararPropuestas(d, segundos) {
+  const c = await mientrasCalcula("Calculando las dos propuestas…", async () => {
+    const mia = clon(diaDe(d, APP.rec.dias)), x = await ubicarEnMisTurnos(d, segundos, mia), app = await calcularApp(d, "cero", segundos);
+    return { mia, x, app };
+  });
+  if (!c) return;
+  const dlg = $("#dlg"), espera = dialogo(`Comparar propuestas · día ${+d}`, htmlComparar(resumenPropuesta(d, c.mia), resumenPropuesta(d, c.app.dia)), [{ t: "Volver a mis turnos" }, { t: "Usar la mía" }, { t: "Usar la de la app" }]);
+  dlg.classList.add("ancho"); const r = await espera; dlg.classList.remove("ancho");
+  if (r === 1) { if (c.x.total) await quedoEnMisTurnos(d, { dia: c.mia, x: c.x }); else toast("Tu sorteo queda como está."); }
+  if (r === 2) {
+    if (await preguntarReemplazo([d], false) !== "cero") return;
+    const l = aplicarPropuesta(d, c.app.dia, true);
+    await asiQuedoElDia(d, c.app.u, txtPersonas(l));
+  }
+}
+// Todos los días del mes, uno por uno. Deshacer devuelve el mes entero.
+async function ubicarMes(que) {
+  const ds = diasDelMes(), como = que === "app" ? await preguntarReemplazo(ds) : ""; if (como === null) return;
+  APP.undo.push({ todo: { charters: clon(APP.rec.charters || []), dias: clon(APP.rec.dias), dia: APP.dia }, ajustes: clon(APP.rec.ajustes || {}), novedades: clon(APP.rec.novedades || []), transitos: clon(APP.rec.transitos || {}), progDia: APP.rec.prog ? clon(APP.rec.prog) : null });
+  const inf = { personas: [] }; let puestas = 0, sin = 0, turnos = 0, vacios = 0;
+  for (const [i, d] of ds.entries()) {
+    toast(`Ubicando día ${+d} (${i + 1} de ${ds.length})…`); cacheVal = {};
+    const hoy = diaDe(d, APP.rec.dias), antes = val(d).pendientes.length;
+    if (que === "mios") { if (!misTurnos(hoy).length) { if (antes) vacios++; } else { const x = await ubicarEnMisTurnos(d, 5, hoy); puestas += x.puestas; sin += x.sin.length; } }
+    else { const c = await calcularApp(d, como, 5); if (como === "cero") conservarPersonas(d, hoy.filas, c.dia.filas, inf); APP.rec.dias[d] = c.dia; turnos += c.u.turnos; }
+    const s = siguiente(d); if (s) sincronizarAnterior(s);
+  }
+  cacheVal = {}; guardar(); render();
+  toast(que === "mios" ? `${puestas} posiciones quedaron en tus turnos${sin ? ` y ${sin} siguen por asignar` : ""}.${vacios ? ` ${vacios} ${vacios === 1 ? "día no tiene" : "días no tienen"} turnos.` : ""}` : `La app armó ${turnos} turnos en el mes. Si no te gusta, usa Deshacer. ${txtPersonas(inf.personas)}`, 7000);
 }
 })();
 </script>

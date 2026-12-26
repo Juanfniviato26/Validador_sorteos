@@ -24,7 +24,8 @@ with sync_playwright() as p:
     pg.click('#plAceptar'); pg.wait_for_timeout(600)
     p1 = pend('05'); g = grupos(); print('  después de aceptar:', p1, g); assert p1 < p0 and any(x[0] == hprop for x in g)
     # 3. proponer el plan completo desde el manning (ubicación automática)
-    pg.click('#plProponer'); pg.wait_for_timeout(300); pg.click('#dlgPie button.prim')
+    pg.click('#plProponer'); pg.wait_for_timeout(300); assert pg.is_checked('[name=uvM][value=app]'); pg.click('#dlgPie button.prim')
+    pg.wait_for_timeout(300); pg.click('#dlgPie button.prim')          # ya hay turnos: dejarlos y completar
     pg.wait_for_function("()=>/Así quedó el día/.test((document.querySelector('#dlg')||{}).textContent||'')", timeout=90000)
     pg.click('#dlgPie button.prim'); pg.wait_for_timeout(600)
     print('3 propuesto:', pend('05'), grupos()); assert pend('05') == 0 and pg.locator('#plProponer').is_disabled()

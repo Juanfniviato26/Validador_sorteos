@@ -52,7 +52,7 @@ function renderDia(main) {
     ${Object.values(APP.rec.transitos || {}).some(t => t.dorado) ? `<button class="btn claro" id="bGuardarTrD" title="Quita el dorado de los vuelos con tránsito largo y deja los cuadritos agregados">Guardar cambios de tránsitos</button>` : ""}
     <button class="btn claro" id="bCharter" ${soloLectura() ? "disabled" : ""} title="Agregar un vuelo que no viene en el manning">+ Vuelo charter</button>
     <button class="btn claro" id="bLimpiar" ${soloLectura() ? "disabled" : ""}>Vaciar el día</button>
-    <button class="btn prim" id="bAutoV" ${soloLectura() || !v.pendientes.length ? "disabled" : ""} title="La herramienta arma los turnos con los vuelos que faltan por poner">Ubicar vuelos automáticamente</button></span></div>
+    <button class="btn prim" id="bAutoV" ${soloLectura() || !nVal ? "disabled" : ""} title="Ubica los vuelos en tus turnos, propone otros o compara las dos cosas">Ubicar vuelos automáticamente</button></span></div>
   <div class="burbujas">${htmlBotonResumen(d)}</div>
   ${APP.verGrasa ? htmlGrasa(d) : ""}${APP.verResumen ? htmlResumenDia(d) : ""}
   <div class="tablero ${hayNombresProg() ? "con-nombres" : ""}" id="tablero">${htmlTablero(d, v, dia)}</div>
@@ -167,7 +167,7 @@ function htmlTablero(d, v, dia) {
         if (APP.sel && APP.sel.r === r && pzSlot[s].some(a => a.fid === APP.sel.fid && a.k === APP.sel.k)) cls.push("sel");
       } else if (c.fijo) cls.push("fj");
       else if (c.texto) cls.push("x");
-      if (c.fuera || c.raro) cls.push("err");
+      if (c.fuera || c.raro) cls.push("err"); else if (c.pasa) cls.push("pasa");
       const dice = contenidoCelda(d, c), etiqueta = dice && dice !== prev ? `<span>${esc(dice)}</span>` : "";
       prev = dice;
       const datos = tienePieza ? ` data-fid="${esc(pzSlot[s][0].fid)}" data-k="${pzSlot[s][0].k}"` : "";

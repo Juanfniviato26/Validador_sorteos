@@ -328,7 +328,7 @@ function interpretarFilas(d, filasOp) {
           if (!v) { noManning.add(String(n)); piezas.push({ s, txt: parte, tipo: "nomanning" }); continue; }
           piezas.push({ s, txt: parte, tipo: ojt ? "ojt" : "vuelo", fid: v.id });
           if (!ojt) conteo[v.id][s]++;
-          if (h.valido && !ant && !SC.enTurno(h, s)) fueraV.add(v.codigo);
+          if (h.valido && !ant && !SC.enTurno(h, s) && !(SC.pasaFinal(h, s) && !f.celdas[s + 1])) fueraV.add(v.codigo);   // 15 min después del final se aceptan
         }
       }
     }
@@ -528,7 +528,8 @@ function htmlTableroOperacion(d, I) {
       } else if (ps.some(p => p.tipo === "ojt")) cls.push("x", "op-ojt");
       else if (ps.some(p => p.tipo === "etiqueta")) cls.push("fj");
       else if (txt) cls.push("x");
-      if (ps.some(p => p.tipo === "nomanning" || p.tipo === "raro") || (pv && !f.ant && f.h.valido && !SC.enTurno(f.h, s))) cls.push("err");
+      if (ps.some(p => p.tipo === "nomanning" || p.tipo === "raro") || (pv && !f.ant && f.h.valido && !SC.enTurno(f.h, s) && !(SC.pasaFinal(f.h, s) && !f.celdas[s + 1]))) cls.push("err");
+      else if (pv && !f.ant && f.h.valido && !SC.enTurno(f.h, s)) cls.push("pasa");
       const etiqueta = txt && txt !== prev ? `<span>${esc(txt)}</span>` : "";
       prev = txt;
       celdas += `<div class="${cls.join(" ")}" data-s="${s}"${datos}${estilo ? ` style="${estilo}"` : ""}${txt ? ` title="${esc(txt + origen(f.r, M && M.cS[s], ` (${SC.hhmm(s * 15)})`))}"` : ""}>${etiqueta}</div>`;

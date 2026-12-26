@@ -37,7 +37,7 @@ function fijosBase(base) {
   return l;
 }
 // Tipos de puesto fijo: percnota, terna y otro puesto llevan vuelos de su aerolínea o de todas ("*");
-// la carga lleva de todas. El optimizador llena percnotas, ternas y carga; "otro puesto" solo se llena a mano.
+// la carga lleva de todas. La ubicación automática llena percnotas y ternas; la carga y "otro puesto" solo se llenan a mano.
 const TIPOS_FIJO = { PERC: "Percnota", TERNA: "Terna", CARGA: "Carga", OTRO: "Otro puesto" };
 const nombreFijo = fj => (fj.tipo === "OTRO" ? (SC.up(fj.etiqueta) || "OTRO PUESTO") : fj.tipo === "PERC" ? "PERC" : fj.tipo);
 const esTodas = c => /^\s*(\*|TODAS?)\s*$/i.test(String(c || ""));

@@ -87,6 +87,7 @@ function datosResumen(d) {
     else if (a.t === "enFijo") rojo.push({ q, t: "Tiene vuelos que ese puesto no puede llevar", s: `Es ${f.fijo.etiqueta || TIPOS_FIJO[f.fijo.tipo]}. Mueve esos vuelos a otra fila.`, filas });
     else if (a.t === "huerfanas") rojo.push({ q, t: "Tiene vuelos que ya no están en el manning", s: "No cuentan. Quítalos de la fila.", filas });
     else if (a.t === "raros") rojo.push({ q, t: "Tiene un código que no está en el manning", s: "Revisa lo que está escrito en los cuadritos.", filas });
+    else if (a.t === "pasa") { const ids = new Set(); vf.celdas.forEach(c => { if (c.pasa) c.fids.forEach(id => ids.add(id)); }); ama.push({ q, t: `El ${y([...ids].map(cod))} termina 15 min después del turno`, s: `El turno es ${f.horario} y no se alarga.`, filas }); }
     else if (a.t === "largo") ama.push({ q, t: `Turno de ${hComa(vf.horario.dur / 60)} horas`, s: `${f.horario}. Revisa si lleva horas extras.`, filas });
     else rojo.push({ q, t: a.txt.replace(/^Fila \d+[^:]*: /, ""), s: "", filas });
   }
@@ -122,7 +123,7 @@ function datosResumen(d) {
   if (pide.length && !fuera.length) ok.push(pide.length === 1 ? "El vuelo está en el sorteo" : `Los ${pide.length} vuelos están en el sorteo`);
   if (pide.length && !gente) { const n = pide.reduce((a, x) => a + (v.piezas[x.id] || []).length, 0); ok.push(`${n === 1 ? "La posición tiene" : `Las ${n} posiciones tienen`} turno`); }
   if (turnos) {
-    if (!hay("fuera") && !hay("sinHor") && !hay("enFijo")) ok.push("Cada turno alcanza para sus vuelos");
+    if (!hay("fuera") && !hay("pasa") && !hay("sinHor") && !hay("enFijo")) ok.push("Cada turno alcanza para sus vuelos");
     if (!choques.length && !pide.some(x => inf(x).encimado)) ok.push("Nadie tiene dos vuelos a la vez");
     if (!hay("horMal")) ok.push("Los horarios están bien escritos");
     if (!hay("largo")) ok.push(`Ningún turno llega a ${hComa(+cfg().horasAlerta)} horas`);
