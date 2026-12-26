@@ -31,7 +31,7 @@ with sync_playwright() as p:
     assert '%' in txt and pg.locator('.pg-lista tr[data-gr]').count() >= 1
     g = V("()=>{const x=document.querySelector('.pg-lista tr[data-gr]').children;return [x[3].textContent,x[4].textContent,x[5].textContent]}"); print('  primera fila:', g)
     tipos = set(V("()=>[...document.querySelectorAll('.pg-lista tr[data-gr]')].map(t=>t.children[2].textContent)")); print('  tipos en la grasa:', tipos)
-    assert tipos == {'Turnos de vuelos'} and pg.locator('[data-gt]').count() == 0     # percnota, carga y terna no son grasa
+    assert 'Turnos de vuelos' in tipos and V("()=>[...document.querySelectorAll('.pg-lista tr[data-gr]')].filter(t=>t.children[2].textContent!=='Turnos de vuelos').every(t=>t.children[5].textContent.startsWith('0 h'))") and pg.locator('[data-gt]').count() == 0     # percnota, carga y terna: ocupadas todo su turno, 0 de grasa
     pg.screenshot(path=os.path.join(SAL, 'horas_grasa.png'))
     pg.click('#bGrasaX'); pg.wait_for_timeout(200)
     # puestos fijos nuevos

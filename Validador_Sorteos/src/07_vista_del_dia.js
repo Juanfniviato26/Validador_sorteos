@@ -47,7 +47,7 @@ function renderDia(main) {
     <!-- novedades, cambios y alertas del día: en el botón junto al título Sorteo (capítulo 26); el plan de turnos va debajo (capítulo 29) -->
   </div>`)}
   ${htmlPlanDia(d)}
-  <div class="s-cab tablero-cab"><span class="paso-n">3</span><b>Sorteo</b>${htmlBotonResumen(d)}<button class="s-lk gris" id="bGrasa" title="Horas grasa: tiempo de turno sin vuelos asignados">${(() => { const g = horasGrasa(d); return g.total ? `${g.pct.toFixed(0)} % de horas grasa` : "Sin horas grasa"; })()}</button>
+  <div class="s-cab tablero-cab"><span class="paso-n">3</span><b>Sorteo</b>${htmlBotonResumen(d)}<button class="s-lk gris" id="bGrasa" title="Horas grasa: tiempo de turno sin vuelos asignados">${txtGrasa(d)}</button>
     <span class="der"><span class="busca-s"><input type="search" id="busqS" class="buscador" placeholder="Buscar vuelo" title="Busca un vuelo en el sorteo de todos los días" autocomplete="off" value="${esc(APP.busqS || "")}"><div id="resS" class="res-busca" hidden></div></span>
     ${Object.values(APP.rec.transitos || {}).some(t => t.dorado) ? `<button class="btn claro" id="bGuardarTrD" title="Quita el dorado de los vuelos con tránsito largo y deja los cuadritos agregados">Guardar cambios de tránsitos</button>` : ""}
     <button class="btn claro" id="bCharter" ${soloLectura() ? "disabled" : ""} title="Agregar un vuelo que no viene en el manning">+ Vuelo charter</button>
