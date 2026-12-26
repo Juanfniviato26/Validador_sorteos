@@ -19,7 +19,7 @@
    Deja: turnosDelPlan, hojaTurnosDelPlan, hojaTurnosProyOper.
    ══════════════════════════════════════════════════════════════════════════ */
 
-const canonH = t => { const T = tiempos(t); return T ? `${SC.hhmm(T.ini % 1440)} A ${SC.hhmm(T.fin % 1440)}` : SC.up(String(t || "").trim()); };
+const canonH = t => { const L = leerDia(t), T = (L.curso ? leerDia(L.turno).t : L.t) || tiempos(t); return T ? `${SC.hhmm(T.ini % 1440)} A ${SC.hhmm(T.fin % 1440)}` : SC.up(String(t || "").trim()); };
 const PL_DOW = ["domingos", "lunes", "martes", "miércoles", "jueves", "viernes", "sábados"];
 const medianaN = l => { const s = l.slice().sort((a, b) => a - b), m = s.length >> 1; return s.length ? (s.length % 2 ? s[m] : Math.round((s[m - 1] + s[m]) / 2)) : 0; };
 const horasCierre = h => `${Math.round(h * 10) / 10} h`.replace(".", ",");

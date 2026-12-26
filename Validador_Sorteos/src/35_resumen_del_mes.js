@@ -24,7 +24,7 @@ const EQUIDAD_TOL = 0.15;       // ±15 % del promedio del grupo
 const semanasMesH = (sem, porIso) => sem.reduce((n, s) => n + Math.max(0, s.dias.reduce((a, i) => a + (porIso[i] || 0), 0) - s.tope), 0);
 function turnoPersona(p, iso, X) {
   const fo = X && X.get(p.id);
-  if (fo) { const c = fo.celdas[iso]; return c && c.tipo === "turno" && c.ti ? { t: c.ti, oper: true } : { t: null, oper: true }; }
+  if (fo) { const c = fo.celdas[iso]; return c && ["turno", "curso"].includes(c.tipo) && c.ti ? { t: c.ti, oper: true } : { t: null, oper: true }; }
   const inf = infoCelda(p.id, iso);
   return { t: inf && inf.t && ["turno", "manual", "curso"].includes(inf.tipo) ? inf.t : null, oper: false };
 }
@@ -53,21 +53,22 @@ function datosPersonalMes() {
     const fo = X && X.get(p.id), textos = {};
     if (fo) for (const [iso, c] of Object.entries(fo.celdas || {})) textos[iso] = c.t;
     else for (const iso of columnasProg()) { const inf = infoCelda(p.id, iso); textos[iso] = inf && inf.texto || (inf && inf.tipo === "D" ? "D" : ""); }
-    const M = metricasProg(textos, isos);
+    const M = metricasProg(textos, isos, optsMetricas(grupoCob(p)));
     const sobreH = semanasMesH(sem, porIso), semMax = sem.length ? sem.map(s => ({ ini: s.ini, h: s.dias.reduce((n, i) => n + (porIso[i] || 0), 0), tope: s.tope })).sort((a, b) => b.h - a.h)[0] : null;
     const desc = M.cortos.length + M.dCortos.length;
     const fMax = Math.max(...fr), fIdx = fr.indexOf(fMax), noRota = turnos >= 8 && fMax / turnos > ROTA_MAX;
     const rotaTxt = noRota ? `No rotó: ${Math.round(fMax / turnos * 100)} % ${FRANJAS[fIdx][0].toLowerCase()}` : "";
     const r1 = redondear1, mn = l => Math.min(...l.map(c => c.horas));
-    const partes = [], grave = sobre || M.corridos.length || max12 > pc.largosMax;
+    const partes = [], grave = sobre || M.corridosRojo.length || M.mal.length || max12 > pc.largosMax;
     if (sobre) partes.push(`+${r1(sobreH)} h sobre el tope (${sobre} semana${sobre > 1 ? "s" : ""})`);
     if (M.cortos.length) partes.push(`${M.cortos.length} de ${M.entre} descansos entre turnos cortos (mín. ${r1(mn(M.cortos))} h)`);
     if (M.dCortos.length) partes.push(`${M.dCortos.length} de ${M.dTot} descansos semanales cortos (mín. ${r1(mn(M.dCortos))} h)`);
     if (M.corridos.length) partes.push(`${Math.max(...M.corridos.map(c => c.dias))} días seguidos`);
+    if (M.mal.length) partes.push(`${M.mal.length} ${M.mal.length === 1 ? "día" : "días"} con el curso mal programado`);
     if (max12 > pc.largosMax) partes.push(`${max12} turnos de ${pc.largoHoras} h seguidos`);
     if (noRota) partes.push(rotaTxt.replace("No rotó: ", "no rotó: "));
     const lectura = partes.length ? [grave ? "malo" : "camb", partes.join(" · ")] : ["bien", "Parejo"];
-    return { p, grupo: grupoCob(p), rotaTxt, hp, ho, deOper, turnos, t12, max12, maxSeg, dom, fr, sobre, sobreH, semMax, semanas, desc, noRota, lectura, madrugadas: fr[0],
+    return { p, grupo: grupoCob(p), rotaTxt, hp, ho, deOper, turnos, t12, max12, maxSeg, dom, fr, sobre, sobreH, semMax, semanas, desc, noRota, lectura, madrugadas: fr[0], aus: M.aus, nDias: isos.length,
       entre: M.entre, entreCortos: M.cortos, dTot: M.dTot, dCortos: M.dCortos, corridos: M.corridos };
   });
   // primero la operación, de más a menos horas sobre el tope; luego quienes no están en la copia
@@ -81,10 +82,13 @@ function promediosPorGrupo(lista, medidas) {
   lista.forEach(x => (grupos[x.grupo] ||= []).push(x));
   return Object.fromEntries(Object.entries(grupos).map(([g, l]) => [g, Object.assign({ n: l.length }, ...Object.entries(medidas).map(([k, f]) => ({ [k]: l.reduce((a, x) => a + f(x), 0) / l.length })))]));
 }
+// Horas de una persona como si hubiera estado disponible todo el mes: se descuentan los días de vacaciones, incapacidad u
+// otra ausencia, para no decir que trabajó de menos quien no podía trabajar.
+const horasDisponible = (h, aus, dias) => (dias > aus ? h * dias / (dias - aus) : h);
 function datosEquidad(P) {
-  const prom = promediosPorGrupo(P.filas, { ho: x => x.ho, t12: x => x.t12, dom: x => x.dom, mad: x => x.madrugadas });
+  const prom = promediosPorGrupo(P.filas, { ho: x => x.ho, hd: x => horasDisponible(x.ho, x.aus, x.nDias), t12: x => x.t12, dom: x => x.dom, mad: x => x.madrugadas });
   const filas = P.filas.map(x => {
-    const m = prom[x.grupo], dif = m.ho ? (x.ho - m.ho) / m.ho : 0;
+    const m = prom[x.grupo], dif = m.hd ? (horasDisponible(x.ho, x.aus, x.nDias) - m.hd) / m.hd : 0;
     return Object.assign({}, x, { prom: m, dif, fuera: Math.abs(dif) > EQUIDAD_TOL });
   }).sort((a, b) => a.grupo.localeCompare(b.grupo) || b.dif - a.dif);
   return { filas, prom };

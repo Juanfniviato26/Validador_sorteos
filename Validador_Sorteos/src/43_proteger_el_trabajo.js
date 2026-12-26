@@ -6,10 +6,11 @@
      el sorteo y sus novedades. Lo que ya no cabe en un turno escrito a mano vuelve a la bandeja y se avisa.
    - Dos archivos de la misma base y mes: se juntan sus días; si un día viene en los dos, se pregunta.
    - Proyección congelada: ni el manning ni la importación de un sorteo la cambian.
+   - Entre meses: los turnos de noche del último día del mes anterior (si está guardado aquí) pasan al día 1.
    - Respaldo: lleva también el personal y sus restricciones. Al traer personal de otro equipo, cada persona se
      reconoce por cédula, código o nombre y conserva la identidad que tiene aquí.
    Usa:  claveV (18), devolverPiezas (18), resolverChoques (31), personas (14), dialogo (4).
-   Deja: remapearVuelos, acomodarRecarga, juntarBrutos, jsonRespaldo, traerPersonal, cambiarPids.
+   Deja: traerNochePrevia, remapearVuelos, acomodarRecarga, juntarBrutos, jsonRespaldo, traerPersonal, cambiarPids.
    ══════════════════════════════════════════════════════════════════════════ */
 
 /* ---------------- recargar el manning ---------------- */
@@ -99,3 +100,18 @@ function traerRestricciones(U, lista, mapa) {
 }
 // Respaldo de una proyección: todo lo suyo más el personal y las restricciones de su base.
 const jsonRespaldo = rec => JSON.stringify(Object.assign({}, rec, { equipo: { personas: personas(unidad(rec)), restricciones: restriccionesTodas(unidad(rec)) } }));
+
+/* ---------------- la noche entre dos meses ---------------- */
+// Turnos de vuelos del último día del mes anterior que pasan medianoche. Las percnotas y la carga no: esas salen de la
+// ficha (capítulo 3). Una proyección congelada no se toca.
+async function traerNochePrevia(rec) {
+  if (rec.congelada) return;
+  let prev; try { prev = await DB.get(`${unidad(rec)}|${mesAnterior(rec.mes)}`); } catch (e) { return; }
+  if (!prev || !prev.dias || APP.rec !== rec) return;
+  const ult = Object.keys(prev.vuelos || {}).sort().pop(), dia = ult && prev.dias[ult]; if (!dia) return;
+  const l = SC.turnosQueCruzan(dia, prev.cfg || SC.CONFIG_DEFECTO).filter(x => !x.fijo).map(x => ({ origen: x.origen, horario: x.horario, fijo: null }));
+  if (JSON.stringify(l) === JSON.stringify(rec.nochePrevia || [])) { rec.nochePrevia = l; return; }
+  rec.nochePrevia = l;
+  sincronizarAnterior(diasDelMes()[0]);
+  cacheVal = {}; guardar(); if (!APP.ver) render();
+}
