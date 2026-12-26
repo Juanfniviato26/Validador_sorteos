@@ -175,9 +175,9 @@ function bindBuscaSorteo() {
 }
 
 /* ---------------- horas grasa: tiempo de turno de vuelos sin vuelos asignados ---------------- */
-// Por cada fila de turno de vuelos con horario, en este día: franjas del turno, franjas con al menos un vuelo y la
-// diferencia (grasa). Las filas ANTERIOR cuentan solo su parte de este día. Percnota, carga, terna y otros puestos
-// fijos cumplen una función todo su horario: nunca son grasa; sus horas salen aparte (fijosH).
+// Por cada fila con horario, en este día: franjas del turno, franjas ocupadas y la diferencia (grasa). En los turnos de
+// vuelos, ocupada es la que tiene vuelo. Percnota, carga, terna y otros puestos fijos están ocupados todo su turno: entran
+// en el total del día y no suman grasa (fijosH). Las filas ANTERIOR cuentan solo su parte de este día.
 const TIPOS_GRASA = { VUELO: "Turnos de vuelos", PERC: "Percnota", CARGA: "Carga", TERNA: "Terna", OTRO: "Otros puestos fijos" };
 // Horas grasa del día d: por turno, las franjas pagadas sin vuelos asignados, y el % del día.
 function horasGrasa(d) {
@@ -187,23 +187,23 @@ function horasGrasa(d) {
     const tipo = f.fijo ? (TIPOS_GRASA[f.fijo.tipo] ? f.fijo.tipo : "PERC") : "VUELO";
     const vf = v.filas[r]; if (!vf) return;
     const turno = vf.celdas.filter(c => c.turno).length; if (!turno) return;
-    if (tipo !== "VUELO") { fij += turno; return; }
+    if (tipo !== "VUELO") { fij += turno; filas.push({ r, tipo, horario: f.horario, ant: SC.up(f.marca) === "ANTERIOR", h: turno / 4, hv: turno / 4, g: 0 }); return; }
     const conV = vf.celdas.filter(c => c.turno && c.codigos.length).length;
     filas.push({ r, tipo, horario: f.horario, ant: SC.up(f.marca) === "ANTERIOR", h: turno / 4, hv: conV / 4, g: (turno - conV) / 4 });
     tot += turno; cub += conV;
   });
-  return { filas, total: tot / 4, conVuelos: cub / 4, grasa: (tot - cub) / 4, pct: tot ? (tot - cub) / tot * 100 : 0, fijosH: fij / 4 };
+  return { filas, total: (tot + fij) / 4, ocupadas: (cub + fij) / 4, grasa: (tot - cub) / 4, pct: tot + fij ? (tot - cub) / (tot + fij) * 100 : 0, fijosH: fij / 4 };
 }
-// Burbuja de horas grasa: solo turnos de vuelos (los puestos fijos salen aparte, en función).
+// Burbuja de horas grasa, fila por fila.
 function htmlGrasa(d) {
   const g = horasGrasa(d);
-  const hf = x => x.toFixed(2).replace(/\.?0+$/, "");
+  const hf = hComa;
   return `<div class="panel-grasa" id="panelGrasa"><div class="pg-cab"><b>Horas grasa del día ${+d}</b><button class="btn claro" id="bGrasaX" title="Cerrar">×</button></div>
-    <div class="pg-tipos sub">Solo turnos de vuelos. Percnota, carga y terna cumplen una función todo su horario: ${hf(g.fijosH)} h en función, no son grasa.</div>
-    <div class="pg-total"><span class="pg-pct ${g.pct > 40 ? "malo" : ""}">${g.pct.toFixed(1)}%</span> de grasa · ${hf(g.grasa)} h sin vuelos de ${hf(g.total)} h de turno (${hf(g.conVuelos)} h con vuelos)</div>
-    <div class="pg-lista"><table><thead><tr><th>Fila</th><th>Turno</th><th>Tipo</th><th>Horas</th><th>Con vuelos</th><th>Grasa</th></tr></thead><tbody>
+    <div class="pg-tipos sub">Percnota, carga y terna están ocupadas todo su turno: sus ${hf(g.fijosH)} h entran en el total y no suman grasa.${val(d).pendientes.length ? " Aquí se cuenta solo lo que ya está puesto en el sorteo." : ""}</div>
+    <div class="pg-total"><span class="pg-pct ${g.pct > 40 ? "malo" : ""}">${g.pct.toFixed(1)}%</span> de grasa · ${hf(g.grasa)} h sin vuelos de ${hf(g.total)} h de turno (${hf(g.ocupadas)} h ocupadas)</div>
+    <div class="pg-lista"><table><thead><tr><th>Fila</th><th>Turno</th><th>Tipo</th><th>Horas</th><th>Ocupadas</th><th>Grasa</th></tr></thead><tbody>
     ${g.filas.map(x => `<tr data-gr="${x.r}"><td class="num">${x.r + 1}</td><td class="num">${esc(x.horario)}${x.ant ? " <small>(anterior)</small>" : ""}</td><td>${esc(TIPOS_GRASA[x.tipo])}</td><td class="num">${hf(x.h)}</td><td class="num">${hf(x.hv)}</td>
-      <td class="num ${x.h && x.g / x.h > 0.5 ? "malo" : ""}"><b>${hf(x.g)} h</b> <small>${x.h ? (x.g / x.h * 100).toFixed(0) : 0}%</small></td></tr>`).join("") || `<tr><td colspan="6" class="sub">No hay turnos de vuelos.</td></tr>`}
+      <td class="num ${x.h && x.g / x.h > 0.5 ? "malo" : ""}"><b>${hf(x.g)} h</b> <small>${x.h ? (x.g / x.h * 100).toFixed(0) : 0}%</small></td></tr>`).join("") || `<tr><td colspan="6" class="sub">No hay turnos.</td></tr>`}
     </tbody></table></div></div>`;
 }
 // Abre y cierra la burbuja de horas grasa.

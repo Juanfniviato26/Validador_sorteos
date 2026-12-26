@@ -17,7 +17,7 @@ with sync_playwright() as p:
     V("ids=>{__APP.reglas.personas={CLO:['p1','p2','p3'].map((id,i)=>({id,nombre:'PERSONA '+(i+1),tipos:['TODO'],cursos:[]}))};__APP.rec.prog={celdas:{p1:{'2026-11-05':{fila:ids[0]}},p2:{'2026-11-05':{fila:ids[1]}},p3:{'2026-11-05':{fila:ids[3]}}}}}", ids)
     pg.click('[data-dia="05"]'); pg.wait_for_timeout(500)
     # el botón Resumen está junto a Horas grasa y muestra pendientes
-    txt = pg.locator('#bResumenDia').inner_text(); print('botón:', txt); assert 'sin persona' in txt and pg.locator('.tablero-cab #bGrasa').count() == 1
+    txt = pg.locator('#bResumenDia').inner_text(); print('botón:', txt); assert 'por corregir' in txt and pg.locator('.tablero-cab #bGrasa').count() == 1
     # quitar solo en programación: el normal (p3, 14:00 A 22:00) y el largo (p2, 05:00 A 19:00)
     pg.click('[data-dia="PROG"]'); pg.wait_for_timeout(600)
     for pid in ['p3', 'p2']:
@@ -42,9 +42,9 @@ with sync_playwright() as p:
     pg.click('#bResumenDia'); pg.wait_for_timeout(400)
     t = pg.locator('#panelResumen').inner_text(); pg.locator('#panelResumen').screenshot(path=os.path.join(SAL, 'resumen_dia.png'))
     print(t[:600].replace('\n', ' | '))
-    assert 'Turnos sin persona en la programación' in t and 'Quitados a propósito en la programación' in t and 'Vuelos sin meter en el sorteo' in t
-    assert '2 quitados en programación' in t and '1 turno sin persona' in t
-    pg.locator('#panelResumen [data-rfila]').first.click(); pg.wait_for_timeout(300)
+    assert '1 turno sin persona' in t and '2 turnos quitados a propósito' in t and 'No están en el sorteo' in t
+    assert 'Turno de 14 horas' in t
+    pg.locator('#panelResumen [data-rfila]').last.click(); pg.wait_for_timeout(300)
     pg.click('#bGrasa'); pg.wait_for_timeout(300); assert pg.locator('#panelResumen').count() == 0 and pg.locator('#panelGrasa').count() == 1
     pg.click('#bGrasaX'); pg.wait_for_timeout(200)
     pg.screenshot(path=os.path.join(SAL, 'quitado_sorteo.png'))

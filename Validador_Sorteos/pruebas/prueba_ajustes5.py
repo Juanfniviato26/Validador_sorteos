@@ -14,7 +14,7 @@ with sync_playwright() as p:
     d = V("()=>Object.keys(__APP.rec.vuelos).sort()[2]")
     pg.click(f'[data-dia="{d}"]'); pg.wait_for_timeout(300)
     # 3. un encabezado por cuadrito
-    hs = pg.locator('.eje .h').all_inner_texts(); print('1 encabezados:', len(hs), hs[:5]); assert len(hs) == 96 and hs[:4] == ['00:00', '00:15', '00:30', '00:45']
+    hs = pg.locator('#tablero .eje .h').all_inner_texts(); print('1 encabezados:', len(hs), hs[:5]); assert len(hs) == 96 and hs[:4] == ['00:00', '00:15', '00:30', '00:45']
     pg.screenshot(path=os.path.join(SAL, 'ajustes5_eje.png'), clip={'x': 0, 'y': 300, 'width': 1500, 'height': 260})
     # 1. ubicar, luego quitar un vuelo de una fila con "?"
     V(f"async()=>{{await __acciones.ubicarVuelosDia('{d}',8); __acciones.cambio('{d}',()=>{{}});}}"); pg.wait_for_timeout(300)

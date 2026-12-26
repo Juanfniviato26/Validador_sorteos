@@ -10,13 +10,12 @@
    - "Copiar del <día> anterior": arma el día desde el mismo día de la semana anterior (capítulo 8).
    - "Empezar en blanco": vacía los turnos del día (las percnotas y la carga vuelven solas).
    - Si quedan posiciones sin poner, propone un turno que las cubre (entrada en punto o :30) o lo creas tú.
-   Indicadores: lo que pide el manning, horas de turnos de vuelos, cuadritos sin cubrir, horas grasa (solo turnos de
-   vuelos: percnota, carga y terna cumplen una función todo su horario y nunca son grasa) y puestos fijos.
+   La pantalla (contador, gráfica y horas grasa) está en el capítulo 46.
    Personas del día: por grupo, requeridos (los turnos del sorteo de ese día), disponibles y cuántos pueden descansar.
    Usa:  datosCobertura(), grupoCob(), NOMBRE_GRUPO, requeridos() (capítulo 21), cfgDescansos() (capítulo 25),
-         infoCelda(), filasSorteo(), requisitos(), tiempos() (capítulo 14), horasGrasa() (capítulo 6),
+         infoCelda(), filasSorteo(), requisitos(), tiempos() (capítulo 14), 
          ubicarVuelosAuto() (capítulo 19), armarDia() (capítulo 8), autoHorarios() (capítulo 4), val().
-   Deja: disponiblesDia(), datosPlan(), htmlPlanDia(), bindPlanDia(), cambiarCantidad(), cambiarHorarioGrupo(),
+   Deja: disponiblesDia(), personasDelDia(), bindPlanDia(), cambiarCantidad(), cambiarHorarioGrupo(),
          propuestaTurno(), irAColumna().
    ══════════════════════════════════════════════════════════════════════════ */
 
@@ -36,43 +35,22 @@ function disponiblesDia(iso) {
 /* ---------------- datos del plan ---------------- */
 const TIPO_FILA = f => !f.fijo ? "VUELO" : ({ CARGA: "CARGA", PERC: "PERC", TERNA: "TERNA" }[f.fijo.tipo] || "OTRO");
 const NOMBRE_TF = { VUELO: "vuelos", CARGA: "carga", PERC: "percnota", TERNA: "terna", OTRO: "otros puestos" };
-function datosPlan(d) {
-  const v = val(d), dia = diaDe(d), vs = APP.rec.vuelos[d] || [], iso = fechaISO(APP.rec.mes, d);
-  // personas en turno por tipo (cada fila de hoy con horario es una persona)
-  const porTipo = {}; let personas = 0;
-  dia.filas.forEach(f => { if (SC.up(f.marca) === "ANTERIOR" || !tiempos(f.horario || "")) return; const t = TIPO_FILA(f); porTipo[t] = (porTipo[t] || 0) + 1; personas++; });
-  // manning contra el sorteo, cuadrito por cuadrito (las filas ANTERIOR cuentan su parte de hoy):
-  //  cov   = posiciones asignadas (cada vuelo distinto en una celda es una posición, también sobre percnota, carga o terna)
-  //  mont  = posiciones de más que una misma persona cubre "montándose" 15 min entre dos vuelos
-  //  pers  = personas en turno de vuelos; libre = las que están en turno sin vuelo en ese cuadrito (grasa)
-  const need = new Array(SC.NF).fill(0), cov = new Array(SC.NF).fill(0), mont = new Array(SC.NF).fill(0), pers = new Array(SC.NF).fill(0), libre = new Array(SC.NF).fill(0);
-  const activos = new Set();
-  for (const x of vs) if (!x.cancelado && !x.excluido) { activos.add(x.id); (x.need || []).forEach((n, s) => need[s] += n); }
-  dia.filas.forEach((f, r) => { const vf = v.filas[r]; if (!vf) return; vf.celdas.forEach((c, s) => {
-    const k = new Set((c.fids || []).filter(id => activos.has(id))).size;
-    cov[s] += k; if (k > 1) mont[s] += k - 1;
-    if (!f.fijo && c.turno) { pers[s]++; if (!k) libre[s]++; }
-  }); });
-  let falta = 0, prim = null, montados = 0;
-  for (let s = 0; s < SC.NF; s++) { if (cov[s] < need[s]) { falta++; if (prim === null) prim = s; } if (mont[s] && need[s]) montados++; }
-  const g = horasGrasa(d);
-  // turnos del día agrupados por horario y tipo
-  const grupos = {};
-  dia.filas.forEach(f => { if (SC.up(f.marca) === "ANTERIOR" || !tiempos(f.horario || "")) return; const k = `${SC.norm(f.horario).toUpperCase()}|${TIPO_FILA(f)}`; grupos[k] = (grupos[k] || 0) + 1; });
-  const gl = Object.entries(grupos).map(([k, n]) => { const [h, t] = k.split("|"); return { h, t, n, o: tiempos(h).ini }; }).sort((a, b) => a.o - b.o || a.t.localeCompare(b.t));
-  // personas: requeridos, disponibles y cuántos pueden descansar por grupo (solo si hay personas en la programación)
-  let grupos2 = null;
-  if (hayNombresProg()) {
-    const disp = disponiblesDia(iso), delSorteo = {};
-    for (const f of filasSorteo(d)) { const t = requisitos(d, f).tipo; delSorteo[t] = (delSorteo[t] || 0) + 1; }
-    const C = cfgDescansos(), dw = dowISO(iso);
-    grupos2 = Object.keys(disp).filter(x => x !== "TODO").sort((a, b) => GRUPOS_COB.indexOf(a) - GRUPOS_COB.indexOf(b)).map(x => {
-      const r = requeridos(iso, x, delSorteo), req = r ? r.n : null, dd = disp[x];
-      return { g: x, req, disp: dd.disp, desc: dd.desc, nov: dd.nov, curso: dd.curso, personas: dd.personas, dif: req === null ? null : dd.disp - req, noDesc: (C.prohibidos[x] || []).includes(dw) };
-    });
-    if (disp.TODO) grupos2.push({ g: "TODO", comodin: true, disp: disp.TODO.disp, personas: disp.TODO.personas, desc: disp.TODO.desc, nov: disp.TODO.nov, curso: disp.TODO.curso });
-  }
-  return { porTipo, personas, need, cov, mont, pers, libre, montados, falta, prim, grasa: g, demanda: need.reduce((a, b) => a + b, 0) / 4, grupos: gl, personasG: grupos2, iso };
+// Personas del día por grupo: requeridos, disponibles y cuántos pueden descansar (solo si hay personas en la programación).
+function personasDelDia(d) {
+  if (!hayNombresProg()) return "";
+  const iso = fechaISO(APP.rec.mes, d), disp = disponiblesDia(iso), delSorteo = {};
+  for (const f of filasSorteo(d)) { const t = requisitos(d, f).tipo; delSorteo[t] = (delSorteo[t] || 0) + 1; }
+  const C = cfgDescansos(), dw = dowISO(iso);
+  const grupos = Object.keys(disp).filter(x => x !== "TODO").sort((a, b) => GRUPOS_COB.indexOf(a) - GRUPOS_COB.indexOf(b)).map(x => {
+    const r = requeridos(iso, x, delSorteo), req = r ? r.n : null, dd = disp[x];
+    return { g: x, req, disp: dd.disp, desc: dd.desc, nov: dd.nov, curso: dd.curso, personas: dd.personas, dif: req === null ? null : dd.disp - req, noDesc: (C.prohibidos[x] || []).includes(dw) };
+  });
+  if (disp.TODO) grupos.push({ g: "TODO", comodin: true, disp: disp.TODO.disp });
+  const filaG = gg => gg.comodin
+    ? `<tr class="cd-com"><td><b>Comodines</b> <small>sin grupo (TODO)</small></td><td>—</td><td class="num">${gg.disp}</td><td>Pueden cubrir cualquier grupo</td></tr>`
+    : `<tr><td><b>${esc(NOMBRE_GRUPO[gg.g] || gg.g)}</b><small>${gg.personas} personas − ${gg.desc} descansan − ${gg.curso} en curso − ${gg.nov} con novedad</small></td><td class="num">${gg.req ?? "—"}</td><td class="num">${gg.disp}</td>
+      <td class="${gg.dif === null ? "" : gg.dif < 0 ? "cd-mal" : "cd-ok"}">${gg.dif === null ? "—" : gg.dif < 0 ? `Faltan ${-gg.dif}` : gg.noDesc ? `Completo · hoy este grupo no descansa${gg.dif ? ` (sobran ${gg.dif})` : ""}` : gg.dif ? `Pueden descansar ${gg.dif}` : "Completo"}</td></tr>`;
+  return grupos.length ? `<details class="pl-pers"><summary>Personas del día por grupo</summary><table class="t-cd"><thead><tr><th>Grupo</th><th>Requeridos</th><th>Disponibles</th><th>Resultado</th></tr></thead><tbody>${grupos.map(filaG).join("")}</tbody></table></details>` : "";
 }
 
 // Turno propuesto para las posiciones que quedaron sin poner: toma la primera y le suma, en orden, las que no se
@@ -102,72 +80,7 @@ function aceptarPropuesta(d) {
   toast(`Turno agregado con ${pr.vuelos.join(", ")}.`);
 }
 
-/* ---------------- pantalla: plan de turnos (entre los vuelos y el sorteo) ---------------- */
-function htmlPlanDia(d) {
-  const x = datosPlan(d), v = val(d), dia = diaDe(d), hf = n => n.toFixed(2).replace(/\.?0+$/, ""), ro = soloLectura();
-  const kpi = (t, val_, s, cls = "") => `<div class="cd-k"><span>${t}</span><b class="${cls}">${val_}</b><small>${s}</small></div>`;
-  const seg = x.need.map((n, s) => { const c = x.cov[s], cub = Math.min(n, c), mo = Math.min(x.mont[s], cub); return { n, c, cu: cub - mo, mo, fa: Math.max(0, n - c), so: x.libre[s], p: x.pers[s] }; });
-  const mx = Math.max(1, ...seg.map(b => b.cu + b.mo + b.fa + b.so));
-  const barras = seg.map((b, s) => { const u = 150 / mx;
-    const t = [`${SC.hhmm(s * 15)}: pide ${b.n}`, `posiciones cubiertas ${Math.min(b.n, b.c)}`, `personas en turno de vuelos ${b.p}`];
-    if (b.mo) t.push(`${b.mo} cubierta${b.mo > 1 ? "s" : ""} por alguien montado 15 min entre dos vuelos`);
-    if (b.fa) t.push(`faltan ${b.fa}`); if (b.so) t.push(`${b.so} en turno sin vuelos`);
-    return `<i data-cds="${s}" title="${t.join(" · ")} · clic para ir a esta columna del sorteo"><em class="so" style="height:${b.so * u}px"></em><em class="fa" style="height:${b.fa * u}px"></em><em class="mo" style="height:${b.mo * u}px"></em><em class="cu" style="height:${b.cu * u}px"></em></i>`; }).join("");
-  // turnos de vuelos agrupados por horario, con su origen y su grasa
-  const grupos = {};
-  dia.filas.forEach((f, r) => {
-    if (f.fijo || esAnt(f) || !tiempos(f.horario || "")) return;
-    const h = SC.norm(f.horario).toUpperCase(), g = (grupos[tiemposReq(h)] ||= { h, n: 0, auto: 0, turno: 0, conV: 0, o: tiempos(h).ini });
-    g.n++; if (f.horAuto) g.auto++;
-    const vf = v.filas[r]; if (vf) for (const c of vf.celdas) if (c.turno) { g.turno++; if (c.codigos.length) g.conV++; }
-  });
-  const gl = Object.values(grupos).sort((a, b) => a.o - b.o);
-  const fijos = {};
-  dia.filas.forEach(f => { if (!f.fijo || esAnt(f) || !tiempos(f.horario || "")) return; const k = `${SC.norm(f.horario).toUpperCase()}|${TIPO_FILA(f)}`; (fijos[k] ||= { h: SC.norm(f.horario).toUpperCase(), t: TIPO_FILA(f), n: 0, o: tiempos(f.horario).ini }).n++; });
-  const fl = Object.values(fijos).sort((a, b) => a.o - b.o);
-  const g = x.grasa, nVuelos = gl.reduce((n, y) => n + y.n, 0), nFijos = fl.reduce((n, y) => n + y.n, 0);
-  const pr = propuestaTurno(d);
-  const dSem = DSEM_L[dowISO(fechaISO(APP.rec.mes, d))].toLowerCase();
-  const filaG = gg => gg.comodin
-    ? `<tr class="cd-com"><td><b>Comodines</b> <small>sin grupo (TODO)</small></td><td>—</td><td class="num">${gg.disp}</td><td>Pueden cubrir cualquier grupo</td></tr>`
-    : `<tr><td><b>${esc(NOMBRE_GRUPO[gg.g] || gg.g)}</b><small>${gg.personas} personas − ${gg.desc} descansan − ${gg.curso} en curso − ${gg.nov} con novedad</small></td><td class="num">${gg.req ?? "—"}</td><td class="num">${gg.disp}</td>
-      <td class="${gg.dif === null ? "" : gg.dif < 0 ? "cd-mal" : "cd-ok"}">${gg.dif === null ? "—" : gg.dif < 0 ? `Faltan ${-gg.dif}` : gg.noDesc ? `Completo · hoy este grupo no descansa${gg.dif ? ` (sobran ${gg.dif})` : ""}` : gg.dif ? `Pueden descansar ${gg.dif}` : "Completo"}</td></tr>`;
-  const acc = `${ro ? "" : `<div class="pl-acc"><span class="sub">Empieza con una propuesta, cópiala o arma el plan tú mismo:</span>
-      <button class="btn claro" id="plProponer" ${v.pendientes.length ? "" : "disabled"} title="${v.pendientes.length ? "La herramienta arma los turnos para las posiciones que faltan (lo que ya está puesto no se toca)" : "Todas las posiciones ya tienen turno"}">Proponer plan desde el manning</button>
-      <button class="btn claro" id="plCopiar" title="Arma este día desde el ${esc(dSem)} de la semana anterior (reemplaza los turnos de hoy)">Copiar del ${esc(dSem)} anterior</button>
-      <button class="btn claro" id="plBlanco" title="Vacía los turnos de vuelos de hoy (las percnotas y la carga vuelven solas)">Empezar en blanco</button></div>`}`;
-  const res = `${v.pendientes.length || x.falta ? `<span class="paso-mal">${v.pendientes.length ? `${v.pendientes.length} ${v.pendientes.length === 1 ? "posición" : "posiciones"} sin turno` : `${x.falta} cuadritos sin cubrir`}</span>` : `<span class="paso-ok">✓ Cubre todo el manning</span>`}<span>${nVuelos + nFijos} ${nVuelos + nFijos === 1 ? "persona" : "personas"} · ${hf(g.total)} h de vuelos · ${g.pct.toFixed(0)} % de horas grasa</span>`;
-  return htmlPaso(2, "Plan de turnos", res, v.pendientes.length, `<div class="panel plan-dia" id="planDia">
-    <div class="cd-kpis">
-      ${kpi("Pide el manning", hf(x.demanda) + " h", "suma de las posiciones de los vuelos")}
-      ${kpi("Turnos de vuelos", hf(g.total) + " h", `${nVuelos} ${nVuelos === 1 ? "persona" : "personas"} en ${gl.length} ${gl.length === 1 ? "horario" : "horarios"}`)}
-      ${kpi("Cuadritos sin cubrir", x.falta, (x.falta ? `el primero a las ${SC.hhmm(x.prim * 15)}` : "todas las posiciones del manning tienen a alguien") + (x.montados ? ` · ${x.montados} con alguien montado 15 min entre dos vuelos` : ""), x.falta ? "cd-mal" : "cd-ok")}
-      ${kpi("Horas grasa", g.pct.toFixed(0) + "%", `${hf(g.grasa)} h de turnos de vuelos sin vuelo`, g.pct > 40 ? "cd-mal" : "")}
-      ${kpi("Puestos fijos en función", nFijos, `${hf(g.fijosH)} h de percnota, carga y terna · no son grasa`)}
-    </div>
-    <div class="cd-cuerpo">
-      <div class="cd-col pl-lista">
-        <div class="pl-filas">${gl.map(y => `<div class="pl-fila">${ro ? `<b>${esc(y.h)}</b>` : `<input value="${esc(y.h)}" data-tdh="${esc(y.h)}" aria-label="Horario">`}
-          <span class="pl-n">${ro ? `<b>${y.n}</b>` : `<button class="btn claro mini" data-tdm="${esc(y.h)}" aria-label="Una persona menos">−</button><b>${y.n}</b><button class="btn claro mini" data-tdp="${esc(y.h)}" aria-label="Una persona más">+</button>`}</span>
-          <span class="num sub" title="${y.auto === y.n ? "Horario propuesto por la herramienta" : y.auto ? "Unos propuestos y otros a mano" : "Horario escrito a mano"}">${y.turno ? Math.round((y.turno - y.conV) / y.turno * 100) + " % grasa" : "—"}</span></div>`).join("") || `<p class="sub" style="padding:6px 0">Todavía no hay turnos de vuelos. Pide una propuesta o crea el primer turno.</p>`}
-        ${fl.map(y => `<div class="pl-fila fijo"><b>${esc(y.h)}</b><span class="pl-n"><b>${y.n}</b></span><span class="num sub"><span class="pl-o fijo" title="Viene de la Ficha · en función todo el turno">${esc(NOMBRE_TF[y.t])}</span></span></div>`).join("")}</div>
-        ${ro ? "" : `<div class="pl-nuevo"><input id="tdNuevoH" placeholder="05:00 A 13:00" aria-label="Horario del turno nuevo"><input type="number" min="1" max="60" value="1" id="tdNuevoN" aria-label="Personas del turno nuevo"><button class="btn claro" id="tdAgregar">+ Crear turno</button></div>`}
-      </div>
-      <div class="cd-col" style="flex:2 1 520px">
-        <div class="cd-graf"><b title="Clic en una barra para ir a esa columna del sorteo">Personas que pide el manning y personas en turno</b>
-          <div class="cd-barras">${barras}</div><div class="cd-eje">${[0, 3, 6, 9, 12, 15, 18, 21].map(h => `<span>${String(h).padStart(2, "0")}:00</span>`).join("")}<span>23:45</span></div>
-          <div class="cd-ley"><span><i class="cu"></i>cubierto</span><span><i class="mo"></i>una persona une dos vuelos</span><span><i class="fa"></i>falta gente</span><span><i class="so"></i>sin vuelo (grasa)</span></div></div>
-        ${pr ? `<div class="pl-prop"><b>${v.pendientes.length} ${v.pendientes.length === 1 ? "posición sin turno" : "posiciones sin turno"}</b>
-          <span>La herramienta propone 1 persona de <b>${esc(pr.horario)}</b> para ${esc(pr.vuelos.join(", "))}${pr.quedan ? ` (después quedan ${pr.quedan} por poner)` : ""}.</span>
-          ${ro ? "" : `<span class="pl-prop-b"><button class="btn prim" id="plAceptar">Agregar ${esc(pr.horario)}</button><button class="btn claro" id="plLoCreo" data-h="${esc(pr.horario)}">Lo creo yo</button></span>`}</div>`
-          : x.falta ? `<div class="pl-prop"><b>Todas las posiciones tienen turno.</b><span>Los ${x.falta} cuadritos sin cubrir son de posiciones recortadas (cuadritos antes o después) o dentro de la tolerancia.</span></div>`
-          : `<div class="pl-ok"><b>El plan cubre todo el manning.</b> Ya puedes revisar el sorteo o programar a las personas.</div>`}
-        ${x.personasG ? `<b style="display:block;margin-top:12px">Personas del día</b><table class="t-cd"><thead><tr><th>Grupo</th><th>Requeridos</th><th>Disponibles</th><th>Resultado</th></tr></thead><tbody>${x.personasG.map(filaG).join("")}</tbody></table>` : ""}
-      </div>
-    </div>
-    ${acc}
-  </div>`);
-}
+/* ---------------- botones del plan (la pantalla está en el capítulo 46) ---------------- */
 function bindPlanDia(d) {
   const root = $("#planDia"); if (!root) return;
   root.querySelectorAll("[data-tdp]").forEach(b => b.onclick = () => cambiarCantidad(d, b.dataset.tdp, filasGrupo(diaDe(d), b.dataset.tdp).length + 1));
@@ -183,6 +96,7 @@ function bindPlanDia(d) {
   const pl = $("#plLoCreo"); if (pl) pl.onclick = () => { const i = $("#tdNuevoH"); if (i) { i.value = pl.dataset.h; i.focus(); i.select(); } };
   const pb = $("#plBlanco"); if (pb) pb.onclick = () => { const b = $("#bLimpiar"); if (b) b.click(); };
   const pc = $("#plCopiar"); if (pc) pc.onclick = () => copiarSemanaAnterior(d);
+  bindContador(d);
   root.querySelectorAll("[data-cds]").forEach(b => b.onclick = () => irAColumna(+b.dataset.cds));
 }
 // "Copiar del <día> anterior": arma este día desde el mismo día de la semana anterior (como Armar el mes, solo este día).

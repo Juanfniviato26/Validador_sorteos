@@ -34,7 +34,7 @@ with sync_playwright() as p:
     sigue=pg.evaluate("([r,f,k])=>__APP.rec.dias['05'].filas[r].asig.some(a=>a.fid===f&&a.k===k)",[r,A['fid'],A['k']]); assert sigue
     ch=pg.evaluate("()=>__acciones.choquesDia('05').map(x=>[x.r,x.a,x.b,x.n])"); print('resumen', ch)
     assert [r,A['cod'],B['cod'],2] in ch or [r,B['cod'],A['cod'],2] in ch
-    assert pg.evaluate("()=>__acciones.datosResumen('05').choques.length")>=1
+    assert pg.evaluate("()=>__acciones.datosResumen('05').rojo.filter(x=>x.t==='Tiene dos vuelos a la vez').length")>=1
     # 3) como si el cambio viniera de un tránsito o novedad: sale de la fila y se reubica o va a la bandeja
     res=pg.evaluate("([f])=>{const o=__acciones.resolverChoques(['05'],new Set([f]));return {re:o.reubicadas.map(x=>[x.k,x.de,x.a]),ba:o.bandeja.map(x=>[x.k,x.de])}}",[A['fid']]); print(res)
     assert len(res['re'])+len(res['ba'])==1
