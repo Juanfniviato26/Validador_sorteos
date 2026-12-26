@@ -2038,7 +2038,7 @@ function deshacer() {
     if (APP.rec) { aplicarReglas(); aplicarFijos(); for (const d of diasDelMes()) sincronizarAnterior(d); cacheVal = {}; guardar(); }
     render(); return;
   }
-  if (u.todo) { APP.rec.charters = u.todo.charters; APP.rec.dias = u.todo.dias; if (u.novedades) APP.rec.novedades = u.novedades; if (u.transitos) APP.rec.transitos = u.transitos; if (u.ajustes) APP.rec.ajustes = u.ajustes; prepararRegistro(APP.rec); APP.dia = u.todo.dia; cacheVal = {}; guardar(); render(); return; }
+  if (u.todo) { APP.rec.charters = u.todo.charters; APP.rec.dias = u.todo.dias; if (u.novedades) APP.rec.novedades = u.novedades; if (u.transitos) APP.rec.transitos = u.transitos; if (u.ajustes) APP.rec.ajustes = u.ajustes; if (u.progDia) APP.rec.prog = u.progDia; prepararRegistro(APP.rec); APP.dia = u.todo.dia; cacheVal = {}; guardar(); render(); return; }
   APP.rec.dias[u.d] = u.dia;
   if (u.sig && siguiente(u.d)) APP.rec.dias[siguiente(u.d)] = u.sig;
   APP.dia = u.d; guardar(); render();
@@ -3010,9 +3010,12 @@ function plantillaDeRegistro(rec, d) {
         vuelos.push({ num: numS(n), etd: v ? v.etd : null, k: null, codigo: v ? v.codigo : numS(n) });
       }
     }
-    return { ant, horario: f.horario || "", fijoClave: f.fijo && !ant ? f.fijo.clave : null, horarioDia: f.fijo && !ant ? f.fijo.horarioDia || null : null, vuelos, textos };
+    return { auto: f.horAuto ? { horMin: f.horMin, horPartido: f.horPartido ? clon(f.horPartido) : undefined } : null, ant, horario: f.horario || "", fijoClave: f.fijo && !ant ? f.fijo.clave : null, horarioDia: f.fijo && !ant ? f.fijo.horarioDia || null : null, vuelos, textos };
   });
-  return { quitados: (dia.fijosQuitados || []).slice(), filasDia: dia.filasDia || null, filas, vuelos: vs.filter(v => !v.excluido).map(v => ({ num: numS(v.num), etd: v.etd, codigo: v.codigo })) };
+  // cuadritos ajustados a mano ese día: por número de vuelo y posición
+  const ajustes = [];
+  for (const v of vs) for (const [k2, a] of Object.entries(rec.ajustes || {})) { const pre = `${d}|${claveV(v)}|`; if (k2.startsWith(pre)) ajustes.push({ num: numS(v.num), codigo: v.codigo, k: +k2.slice(pre.length), a: clon(a) }); }
+  return { ajustes, quitados: (dia.fijosQuitados || []).slice(), filasDia: dia.filasDia || null, filas, vuelos: vs.filter(v => !v.excluido).map(v => ({ num: numS(v.num), etd: v.etd, codigo: v.codigo })) };
 }
 // Lee un Excel de sorteo (hojas 01, 02…, columna HORARIOS en la fila 1, manning en A:F) → { "AAAA-MM-DD": plantilla }
 async function plantillasDeExcel(file, mesSupuesto) {
@@ -3104,7 +3107,7 @@ async function armarMes() {
   }
   toast("Armando el mes…");
   await new Promise(r => setTimeout(r, 30));
-  APP.antesArmado = { dias: clon(APP.rec.dias), armado: APP.rec.armado ? clon(APP.rec.armado) : null };
+  APP.antesArmado = { dias: clon(APP.rec.dias), prog: APP.rec.prog ? clon(APP.rec.prog) : null, ajustes: clon(APP.rec.ajustes || {}), armado: APP.rec.armado ? clon(APP.rec.armado) : null };
   const informe = {};
   const lista = diasDelMes();
   for (const d of lista) {
@@ -3131,9 +3134,9 @@ function prepararFuenteRegistro(prev, fuente) {
 function armarDia(d, fuente) {
   const iso = fechaISO(APP.rec.mes, d), isoSrc = sumarDias(iso, -7);
   const src = isoSrc.slice(0, 7) === APP.rec.mes ? plantillaDeRegistro(APP.rec, isoSrc.slice(8)) : fuente[isoSrc];
-  const inf = { desde: isoSrc, nuevos: [], retirados: [], hora: [], noCaben: [] };
+  const inf = { desde: isoSrc, nuevos: [], retirados: [], hora: [], noCaben: [], personas: [] };
   if (!src) { inf.sinFuente = true; return inf; }
-  const dia = diaDe(d);
+  const dia = diaDe(d), filasAntes = dia.filas;
   // 1. turnos del día (sin ANTERIOR ni puestos fijos, que se generan solos)
   const pares = [];
   dia.filas = [];
@@ -3143,6 +3146,11 @@ function armarDia(d, fuente) {
     if (sf.ant || sf.fijoClave) continue;
     if (!sf.horario && !sf.vuelos.length && !Object.keys(sf.textos).length) continue;
     const f = Object.assign(filaVacia(), { horario: sf.horario, texto: { ...sf.textos } });
+    if (sf.auto) {                                          // horario automático: sigue siéndolo, y se mueve con sus vuelos
+      f.horAuto = true;
+      if (sf.auto.horMin !== undefined) f.horMin = sf.auto.horMin;
+      if (sf.auto.horPartido) f.horPartido = sf.auto.horPartido;
+    }
     dia.filas.push(f); pares.push([sf, f]);
   }
   aplicarFijos();
@@ -3167,30 +3175,49 @@ function armarDia(d, fuente) {
     if (f) { usadasAnt.add(f); if (!f.fijo) Object.assign(f.texto, sf.textos); pares.push([sf, f]); }
     else sf.vuelos.forEach(y => inf.noCaben.push({ codigo: y.codigo, motivo: `la fila ANTERIOR ${sf.horario} ya no existe` }));
   }
-  // 3. posiciones: cada vuelo que sigue en el manning cae en las franjas de su ETD nuevo
-  const vs = vuelosDia(d), usadas = new Set();
+  // 3. cuadritos ajustados a mano: los de este día se cambian por los del día copiado
+  const aj = (APP.rec.ajustes ||= {});
+  for (const k2 of Object.keys(aj)) if (k2.startsWith(d + "|")) delete aj[k2];
+  for (const x of src.ajustes || []) { const v = vuelosDia(d).filter(v => numS(v.num) === x.num).sort((a, b) => (b.codigo === x.codigo) - (a.codigo === x.codigo))[0]; if (v) aj[claveAjuste(d, v, x.k)] = clon(x.a); }
+  aplicarReglas();
+  // 4. posiciones: cada vuelo que sigue en el manning cae en las franjas de su ETD nuevo. Primero cada quien toma la
+  //    misma posición que tenía; después, con lo que quede, las que ya no existen o no caben.
+  const vs = vuelosDia(d).filter(v => !v.cancelado), usadas = new Set(), maxAuto = turnosCfg().normal.max * 60;
+  const piezaEn = a => { const o = vs.find(v => v.id === a.fid), q = o && SC.piezas(o).find(z => z.k === a.k); return q ? { o, q } : null; };
+  // turno automático: ¿el turno sigue siendo posible con esta posición? (sin pasar del máximo; el partido, de 16 h en total)
+  const cabeAuto = (f, sf, p) => {
+    const l = [...f.asig.map(piezaEn).filter(Boolean).map(x => x.q), p], a = entradaTurno(Math.min(...l.map(x => x.ini)) * 15), b = Math.ceil((Math.max(...l.map(x => x.fin)) + 1) * 15 / 30) * 30;
+    const t = tiempos(sf.horario), antes = t ? t.fin - t.ini : 0;
+    return b - a <= Math.max(f.horPartido ? 16 * 60 : maxAuto, antes);
+  };
+  for (const exacta of [true, false])
   for (const [sf, f] of pares) {
     const ant = SC.up(f.marca) === "ANTERIOR";
     const h = SC.leerHorario(f.horario, ant, cfg());
     for (const y of sf.vuelos) {
+      if (y.lista) continue;
       const cand = vs.filter(v => numS(v.num) === y.num && !f.asig.some(a => a.fid === v.id))
         .sort((a, b) => Math.abs((a.etd ?? 0) - (y.etd ?? 0)) - Math.abs((b.etd ?? 0) - (y.etd ?? 0)));
-      const fl = cand[0];
+      const fl = cand.find(v => v.codigo === y.codigo) || cand[0];
       if (!fl) continue;                                   // vuelo retirado: se informa abajo
-      if (f.fijo && !SC.cubreFijo(f.fijo, fl.proyecto)) { inf.noCaben.push({ codigo: fl.codigo, motivo: `${f.fijo.etiqueta} no lleva ${fl.proyecto}` }); continue; }
-      const libres = SC.piezas(fl).filter(p => !usadas.has(`${fl.id}|${p.k}`)).sort((a, b) => (b.k === y.k) - (a.k === y.k));
+      if (f.fijo && !SC.cubreFijo(f.fijo, fl.proyecto)) { if (!exacta) inf.noCaben.push({ codigo: fl.codigo, motivo: `${f.fijo.etiqueta} no lleva ${fl.proyecto}` }); continue; }
+      const libres = SC.piezas(fl).filter(p => !usadas.has(`${fl.id}|${p.k}`) && (!exacta || p.k === y.k)).sort((a, b) => (b.k === y.k) - (a.k === y.k));
       if (!libres.length) continue;                        // el esquema pide menos personas: la posición sobra
-      const p = libres.find(p => h.valido && p.slots.every(s => SC.enTurno(h, s)));
-      if (!p) { inf.noCaben.push({ codigo: fl.codigo, motivo: `ya no cabe en el turno ${f.horario || "sin horario"}` }); continue; }
-      // con el cambio de hora no puede quedar encima de otro vuelo de la misma fila
+      const p = libres.find(p => (f.horAuto ? cabeAuto(f, sf, p) : h.valido && p.slots.every(s => SC.enTurno(h, s))));
+      if (!p) { if (!exacta) inf.noCaben.push({ codigo: fl.codigo, motivo: `ya no cabe en el turno ${f.horario || "sin horario"}` }); continue; }
+      // no puede quedar encima de otro vuelo de la misma fila; un cuadrito compartido sí se acepta, como en el sorteo (capítulo 31)
       const choca = f.asig.map(a => { const o = vs.find(v => v.id === a.fid); const q = o && SC.piezas(o).find(z => z.k === a.k); return q ? [o, q] : null; })
-        .find(x => x && !(x[1].fin < p.ini || x[1].ini > p.fin));
-      if (choca) { inf.noCaben.push({ codigo: fl.codigo, motivo: `se cruza con ${choca[0].codigo} en el turno ${f.horario}` }); continue; }
-      f.asig.push({ fid: fl.id, k: p.k }); usadas.add(`${fl.id}|${p.k}`);
+        .find(x => x && Math.min(x[1].fin, p.fin) - Math.max(x[1].ini, p.ini) + 1 > CRUCE_MAX);
+      if (choca) { if (!exacta) inf.noCaben.push({ codigo: fl.codigo, motivo: `se cruza con ${choca[0].codigo} en el turno ${f.horario}` }); continue; }
+      f.asig.push({ fid: fl.id, k: p.k }); usadas.add(`${fl.id}|${p.k}`); y.lista = true;
     }
   }
+  for (const f of dia.filas) if (f.horPartido && inf.desde) delete f.horPartido.corte;   // la pausa se vuelve a buscar con las horas de hoy
+  if (limpiarAjustes(d)) aplicarReglas();
+  autoHorarios(d, dia);
   ordenarDia(dia);
-  // 4. qué cambió frente al día fuente
+  conservarPersonas(d, filasAntes, dia.filas, inf);
+  // 5. qué cambió frente al día fuente
   const antes = new Map(src.vuelos.map(v => [v.num, v]));
   const ahora = new Map(vs.map(v => [numS(v.num), v]));
   for (const [n, v] of ahora) {
@@ -3200,11 +3227,31 @@ function armarDia(d, fuente) {
   for (const [n, a] of antes) if (!ahora.has(n)) inf.retirados.push(a.codigo || n);
   return inf;
 }
+// Al rehacer un día, cada persona de la programación conserva su turno si hoy hay uno igual (mismo puesto fijo o mismo
+// horario). Las demás quedan en inf.personas: su turno ya no está.
+function conservarPersonas(d, antes, ahora, inf) {
+  const g = APP.rec.prog; if (!g || !g.celdas) return;
+  const iso = fechaISO(APP.rec.mes, d), libres = new Set(ahora.filter(f => !esAnt(f) && f.horario)), nuevo = {};
+  const tipo = f => (f.fijo ? f.fijo.tipo : "VUELO"), viejas = antes.filter(f => !esAnt(f));
+  const con = new Set([...Object.values(g.celdas).map(c => (c[iso] || {}).fila), ...Object.keys(g.quitados || {}).filter(k => k.startsWith(iso + "|")).map(k => k.slice(iso.length + 1))].filter(Boolean));
+  const toma = (f, ok) => { const x = [...libres].find(ok); if (x) { nuevo[f.id] = x.id; libres.delete(x); } };
+  for (const f of viejas) if (con.has(f.id)) { const x = [...libres].find(z => z.id === f.id); if (x) { nuevo[f.id] = x.id; libres.delete(x); } }
+  for (const f of viejas) if (con.has(f.id) && !nuevo[f.id] && f.fijo) toma(f, z => z.fijo && z.fijo.clave === f.fijo.clave);
+  for (const f of viejas) if (con.has(f.id) && !nuevo[f.id]) toma(f, z => tipo(z) === tipo(f) && normH(z.horario) === normH(f.horario));
+  for (const [pid, c] of Object.entries(g.celdas)) {
+    const x = c[iso]; if (!x || !x.fila) continue;
+    if (nuevo[x.fila]) x.fila = nuevo[x.fila];
+    else { const f = viejas.find(z => z.id === x.fila); inf.personas.push({ nombre: (personas().find(p => p.id === pid) || {}).nombre || pid, horario: f ? f.horario : "" }); }
+  }
+  for (const k of Object.keys(g.quitados || {})) if (k.startsWith(iso + "|")) { const v = nuevo[k.slice(iso.length + 1)]; if (v) { delete g.quitados[k]; g.quitados[`${iso}|${v}`] = true; } }
+}
 // Devuelve los días a como estaban antes del último armado (APP.antesArmado).
 async function deshacerArmado() {
   if (!APP.antesArmado) return;
   if (await dialogo("Deshacer el armado", "<p>Los días vuelven a como estaban antes de armar el mes.</p>", [{ t: "Cancelar" }, { t: "Deshacer", prim: true }]) !== 1) return;
-  APP.rec.dias = APP.antesArmado.dias; APP.rec.armado = APP.antesArmado.armado; APP.antesArmado = null;
+  APP.rec.dias = APP.antesArmado.dias; APP.rec.armado = APP.antesArmado.armado; APP.rec.ajustes = APP.antesArmado.ajustes;
+  if (APP.antesArmado.prog) APP.rec.prog = APP.antesArmado.prog;
+  APP.antesArmado = null; aplicarReglas();
   for (const d of diasDelMes()) sincronizarAnterior(d);
   APP.undo = []; cacheVal = {}; await guardar(true); render(); toast("Armado deshecho.");
 }
@@ -3232,6 +3279,7 @@ function htmlCambiosDia(d) {
     const g = new Map(); x.noCaben.forEach(n => { const k = n.codigo + "|" + n.motivo; g.set(k, (g.get(k) || 0) + 1); });
     li.push(`<b>No cupieron:</b> ${[...g].map(([k, n]) => { const [c, m] = k.split("|"); return `${esc(c)}${n > 1 ? ` ×${n}` : ""} (${esc(m)})`; }).join("; ")}. Quedaron por asignar.`);
   }
+  if ((x.personas || []).length) li.push(`<b>Personas cuyo turno cambió:</b> ${x.personas.map(p => `${esc(p.nombre)}${p.horario ? ` (${esc(p.horario)})` : ""}`).join(", ")}. Revísalas en la programación.`);
   if (x.nuevos.length) li.push(`<b>Vuelos nuevos:</b> ${esc(x.nuevos.join(", "))}. Quedaron por asignar.`);
   if (x.hora.length) li.push(`<b>Cambio de hora:</b> ${x.hora.map(h => `${esc(h[0])} ${h[1]}→${h[2]}`).join(", ")}.`);
   if (!li.length) li.push("Sin cambios de vuelos frente a ese día.");
@@ -9500,15 +9548,30 @@ async function copiarSemanaAnterior(d) {
     if (!prev) { toast(`No hay proyección guardada de ${nombreMes(isoSrc.slice(0, 7))} para copiar el ${dSem} ${+isoSrc.slice(8)}.`); return; }
     prepararFuenteRegistro(prev, fuente);
   }
-  const vacio = diaSinTrabajo(diaDe(d));
-  if (!vacio && await dialogo(`Copiar del ${dSem} anterior`, `<p>Los turnos de hoy se reemplazan por los del ${dSem} ${+isoSrc.slice(8)}. Los vuelos que cambiaron de hora se corren; los nuevos quedan por poner. Si te equivocas, usa Deshacer.</p>`, [{ t: "Cancelar" }, { t: "Copiar", prim: true }]) !== 1) return;
-  APP.undo.push({ todo: { charters: clon(APP.rec.charters || []), dias: clon(APP.rec.dias), dia: APP.dia } });
-  const inf = armarDia(d, fuente);
-  aplicarFijos(); sincronizarAnterior(d); if (siguiente(d)) sincronizarAnterior(siguiente(d));
-  APP.rec.armado ||= { fuente: "semana anterior", fecha: new Date().toISOString(), dias: {} };
-  (APP.rec.armado.dias ||= {})[d] = inf;
+  const vacio = diaSinTrabajo(diaDe(d)), ds = diasDelMes(), ayer = ds[ds.indexOf(d) - 1];
+  // vuelos de madrugada que cubre quien viene de la noche anterior: si ayer no se ha armado, no tendrían quién los cubra
+  const src = isoSrc.slice(0, 7) === APP.rec.mes ? plantillaDeRegistro(APP.rec, isoSrc.slice(8)) : fuente[isoSrc];
+  const deNoche = ayer && src && diaSinTrabajo(diaDe(ayer)) ? src.filas.filter(f => f.ant && !f.fijoClave && f.vuelos.length) : [];
+  let dias = [d];
+  if (!vacio || deNoche.length) {
+    const r = await dialogo(`Copiar del ${dSem} anterior`, `${vacio ? "" : `<p>Los turnos de hoy se reemplazan por los del ${dSem} ${+isoSrc.slice(8)}. Los vuelos que cambiaron de hora se corren; los nuevos quedan por poner. Las personas conservan su turno si sigue igual.</p>`}
+      ${deNoche.length ? `<p><b>El día ${+ayer} todavía no está armado.</b> De ahí vienen ${deNoche.length} turno(s) de noche que cubren ${esc([...new Set(deNoche.flatMap(f => f.vuelos.map(y => y.codigo)))].join(", "))} en la madrugada. Si no lo copias primero, esos vuelos quedan por asignar.</p>` : ""}
+      <p class="nota">Si te equivocas, usa Deshacer.</p>`,
+      deNoche.length ? [{ t: "Cancelar" }, { t: "Copiar solo este día" }, { t: `Copiar el ${+ayer} y el ${+d}`, prim: true }] : [{ t: "Cancelar" }, { t: "Copiar", prim: true }]);
+    if (r < 1) return;
+    if (r === 2) dias = [ayer, d];
+  }
+  APP.undo.push({ todo: { charters: clon(APP.rec.charters || []), dias: clon(APP.rec.dias), dia: APP.dia }, ajustes: clon(APP.rec.ajustes || {}), progDia: APP.rec.prog ? clon(APP.rec.prog) : null });
+  let inf;
+  for (const x of dias) {
+    inf = armarDia(x, fuente);
+    aplicarFijos(); sincronizarAnterior(x); if (siguiente(x)) sincronizarAnterior(siguiente(x));
+    APP.rec.armado ||= { fuente: "semana anterior", fecha: new Date().toISOString(), dias: {} };
+    (APP.rec.armado.dias ||= {})[x] = inf;
+  }
   cacheVal = {}; guardar(); render();
-  toast(`Día copiado del ${dSem} ${+isoSrc.slice(8)}: ${inf.nuevos.length} vuelo(s) nuevo(s), ${inf.noCaben.length} sin caber.`);
+  const pend = val(d).pendientes.length;
+  toast(`Día copiado del ${dSem} ${+isoSrc.slice(8)}: ${pend ? `${pend} posición(es) por asignar` : "todo quedó puesto"}${inf.nuevos.length ? `, ${inf.nuevos.length} vuelo(s) nuevo(s)` : ""}${inf.personas.length ? `, ${inf.personas.length} persona(s) con el turno cambiado` : ""}. El detalle está en Resumen del día.`, 7000);
 }
 // Lleva el sorteo hasta la columna del cuadrito s (y la hace destellar).
 function irAColumna(s) {
