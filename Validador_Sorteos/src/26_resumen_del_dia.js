@@ -64,8 +64,9 @@ function datosResumen(d) {
 }
 // Botón junto a Horas grasa: amarillo con el número de pendientes, verde si no hay ninguno.
 function htmlBotonResumen(d) {
-  const r = datosResumen(d);
-  return `<button class="burbuja-res ${r.pendientes ? "" : "ok"}" id="bResumenDia" title="Lo que falta en este día: vuelos sin meter, posiciones incompletas, turnos sin persona y novedades">${r.pendientes ? `Resumen · ${r.pendientes} pendiente${r.pendientes === 1 ? "" : "s"}` : "Resumen · todo en orden"}</button>`;
+  const r = datosResumen(d), sp = r.sinPersona.length, otros = r.pendientes - sp, pl = (n, a, b) => `${n} ${n === 1 ? a : b}`;
+  const t = !r.pendientes ? "✓ Sin pendientes" : [sp ? pl(sp, "turno sin persona", "turnos sin persona") : "", otros ? pl(otros, sp ? "pendiente más" : "pendiente", sp ? "pendientes más" : "pendientes") : ""].filter(Boolean).join(" · ");
+  return `<button class="s-lk ${r.pendientes ? "" : "ok"}" id="bResumenDia" aria-expanded="${!!APP.verResumen}" title="Lo que falta en este día: vuelos sin meter, posiciones incompletas, turnos sin persona, alertas y novedades">${t}</button>`;
 }
 // Panel del resumen.
 function htmlResumenDia(d) {

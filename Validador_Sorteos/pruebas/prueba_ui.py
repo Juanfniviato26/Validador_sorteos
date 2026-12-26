@@ -41,7 +41,7 @@ with sync_playwright() as p:
     pg.locator('#tablero').screenshot(path='/home/claude/sorteo_app/pruebas/salidas/3_tablero.png')
     print('alertas', pg.evaluate("()=>__acciones.val('01').alertas.slice(0,6)"))
     # historial por menú
-    pg.click('#bHist'); pg.click('[data-acc="congelar"]'); pg.wait_for_timeout(300); pg.fill('#notaH','versión Drive'); pg.click('#dlgPie button.prim'); pg.wait_for_timeout(500)
+    pg.click('#bArchivo'); pg.click('[data-acc="congelar"]'); pg.wait_for_timeout(300); pg.fill('#notaH','versión Drive'); pg.click('#dlgPie button.prim'); pg.wait_for_timeout(500)
     print('copias historial', pg.evaluate("()=>__APP.rec.hist.length"))
     pg.click('#bExportar')
     with pg.expect_download() as dl: pg.click('[data-acc="expDia"]')
@@ -55,7 +55,7 @@ with sync_playwright() as p:
     # cambio después del historial y comparación
     pg.click('[data-dia="01"]'); pg.wait_for_timeout(300)
     el=pg.locator('.fila[data-r="4"] input[data-campo="horario"]'); el.fill('05:30 A 07:00   15:00a22:00'); el.press('Enter'); pg.wait_for_timeout(300)
-    pg.click('#bHist'); pg.click('[data-acc="verHist"]'); pg.wait_for_timeout(300); pg.click('[data-cmp]'); pg.wait_for_timeout(800)
+    pg.click('#bArchivo'); pg.click('[data-acc="verHist"]'); pg.wait_for_timeout(300); pg.click('[data-cmp]'); pg.wait_for_timeout(800)
     print('comparación día 01:', pg.locator('tbody tr[data-dia="01"] td').last.inner_text())
     pg.screenshot(path='/home/claude/sorteo_app/pruebas/salidas/5_resumen_cmp.png')
     # importar el mes exportado

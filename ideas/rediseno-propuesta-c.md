@@ -1,6 +1,6 @@
-# Idea congelada: rediseño "Propuesta C" y cambios del sorteo ya definidos
+# Construido: rediseño "Propuesta C" y cambios del sorteo ya definidos
 
-Estado: **congelada el 25/12/2026**. Aprobada como idea; nada de esto está construido en la app.
+Estado: **construido el 26/12/2026** (capítulos 44 y 45). Los pasos 1 y 2 se abren solos cuando falta algo y recuerdan lo que elija la persona.
 Lienzo: https://claude.ai/artifact/XPLYbppUpGGTMdkRsCct1W (tableros CDia, CPlan y CProg = Propuesta C; Ficha, Vuelo y Posiciones = los cambios del sorteo).
 
 ## Condición principal

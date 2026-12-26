@@ -440,17 +440,19 @@ function htmlSenalLectura(tipo) {
 /* ---------------- barra de capas y ventana de copias ---------------- */
 const REV_HTML = `<span class="op-rev" title="Revisar">!</span>`;
 // Proyección | Operación | Comparar, la hora de la última lectura y el botón de las copias.
-function htmlBarraOper(tipo) {
-  if (!APP.rec || APP.ver) return htmlCongelar();
+// Con título, es el encabezado completo de la pantalla en un renglón (capítulo 45): título, capas, copia y acciones.
+function htmlBarraOper(tipo, titulo = "", acciones = "") {
+  const h2 = titulo ? `<h2>${titulo}</h2>` : "";
+  if (!APP.rec || APP.ver) return (titulo ? `<div class="cab-dia cab-c">${h2}<span class="der">${acciones}</span></div>` : "") + htmlCongelar();
   const capa = (tipo === "prog" ? APP.capaProg : APP.capa) || "proy";
   const o = opRec()[tipo === "prog" ? "prog" : "sorteo"];
   const b = (k, t) => tipo === "prog" && modoBase() !== 1 && k !== "oper" ? "" : `<button data-capa="${k}" data-capat="${tipo}" class="${capa === k ? "act" : ""}">${t}</button>`;
-  const estado = o && o.leido ? `Copia de la base leída a las <b>${horaOp(o.leido)}</b>` : `<span class="sub">Sin copia de la base enlazada</span>`;
+  const estado = o && o.leido ? `Copia de la base leída a las <b>${horaOp(o.leido)}</b>` : "Enlazar la copia de la base";
   const rep = tipo !== "prog" && o && o.alertaReemplazo ? `<div class="aviso-tr"><b>La copia de la base perdió sus cambios</b> (se leyó a las ${horaOp(o.alertaReemplazo.fecha)} igual a la proyección en todos los días). ¿Se reemplazó el archivo? Revisa la carpeta compartida.</div>` : "";
-  return `<div class="op-barra"><span class="op-capas">${b("proy", "Proyección")}${b("oper", "Operación")}${b("comp", "Comparar")}</span>
-    <span>${estado}</span>${htmlSenalLectura(tipo === "prog" ? "prog" : "sorteo")}<span style="flex:1"></span>
-    ${o && o.link ? `<a class="btn claro" href="${esc(o.link)}" target="_blank" rel="noopener">Abrir en Excel en línea</a>` : ""}
-    <button class="btn claro" data-copias="1">Copias de la operación</button></div>${rep}${htmlCongelar()}`;
+  const cong = APP.rec.congelada ? "" : `<button class="btn claro" id="bCongelar" title="Cuando copies el libro a la carpeta compartida con la base, congela la proyección: queda fija para comparar.">Congelar proyección</button>`;
+  return `<div class="${titulo ? "cab-dia cab-c" : "op-barra"}">${h2}<span class="op-capas">${b("proy", "Proyección")}${b("oper", "Operación")}${b("comp", "Comparar")}</span>
+    <button type="button" class="copia" data-copias="1" title="Copias de la operación: enlazar, leer y revisar la lectura">${estado}</button>${htmlSenalLectura(tipo === "prog" ? "prog" : "sorteo")}
+    ${o && o.link ? `<a class="btn claro" href="${esc(o.link)}" target="_blank" rel="noopener">Abrir en Excel en línea</a>` : ""}<span class="der">${acciones}${cong}</span></div>${rep}${htmlCongelar()}`;
 }
 function bindBarraOper() {
   document.querySelectorAll("[data-capa]").forEach(b => b.onclick = () => {

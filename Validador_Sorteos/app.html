@@ -55,19 +55,20 @@ button{cursor:pointer}
 .menu-pop hr{border:0;border-top:1px solid var(--linea-2);margin:4px 0}
 
 /* tablero de días (como pantalla de salidas) */
-.dias{display:flex;gap:4px;padding:10px 16px;background:var(--asfalto-2);overflow-x:auto;position:sticky;top:48px;z-index:35}
-.dia-t{flex:0 0 auto;width:52px;border:0;border-radius:4px;background:#2a2f37;color:#e8ebef;padding:4px 0 5px;text-align:center;line-height:1.1}
+.dias{display:flex;gap:10px;align-items:center;padding:5px 16px;background:var(--asfalto-2);position:sticky;top:48px;z-index:35;min-height:52px;box-sizing:border-box}
+.dias-p{display:flex;gap:2px;align-items:center;flex:0 0 auto}.dias-l{display:flex;gap:1px;flex:1 1 auto;min-width:0;overflow-x:auto;scrollbar-width:thin;border-left:1px solid #4a525e;padding-left:10px}
+.dia-t{flex:1 1 0;min-width:26px;max-width:46px;border:0;border-radius:4px;background:none;color:#e8ebef;padding:4px 0 5px;text-align:center;line-height:1.1;cursor:pointer}.dia-t:hover{background:#3a414c}
 .dia-t span{display:block}
-.dia-t .d{font-size:18px;font-weight:600}
-.dia-t .s{font-size:11px;color:#9aa3ae}
-.dia-t .e{display:block;height:4px;margin:4px 8px 0;border-radius:2px;background:#4a525e}
+.dia-t .d{font-size:14px;font-weight:700}
+.dia-t .s{font-size:10px;color:#aab2bd}
+.dia-t .e{display:block;height:3px;margin:3px 5px 0;border-radius:2px;background:#77808c}
 .dia-t.ok .e{background:#4fb27a}
-.dia-t.mal .e{background:#e05a5a}
+.dia-t.mal .e{background:#e0a526}.dia-t.act.ok .e{background:#1e7a48}.dia-t.act.mal .e{background:#8a5a00}.dia-t.act.nada .e{background:#6b6040}
 .dia-t.act{background:var(--pista);color:#1d2229}
 .dia-t.act .s{color:#5a4a10}
-.dia-t.res{width:auto;padding:4px 12px;font-weight:600}
+.dia-t.res{flex:0 0 auto;max-width:none;padding:9px 12px;font-weight:600;font:600 14px/1.2 inherit;font-family:inherit;white-space:nowrap}
 .dia-t{position:relative}
-.dia-t.av-armado::after,.dia-t.av-revisado::after{position:absolute;top:2px;right:3px;width:14px;height:14px;border-radius:50%;font-size:10px;line-height:14px;font-weight:700;color:#fff}
+.dia-t.av-armado::after,.dia-t.av-revisado::after{position:absolute;top:0;right:0;width:12px;height:12px;border-radius:50%;font-size:9px;line-height:12px;font-weight:700;color:#fff}
 .dia-t.av-armado::after{content:"A";background:#d08b1c}
 .dia-t.av-revisado::after{content:"✓";background:#2e9d5b}
 .avance{display:inline-flex;align-items:center;gap:4px;flex-wrap:wrap;margin-left:auto}
@@ -649,7 +650,7 @@ table.det-v{width:100%;border-collapse:collapse;font-size:13px}.det-v th{text-al
 .ficha-t:hover{border-color:var(--marino)}.ficha-t b{font-size:13.5px;margin-bottom:2px}.ficha-t span{color:var(--suave)}
 .ficha-t.aviso{border-color:#e0a100;background:#fffaf0}.ficha-t .ficha-aviso{color:#8a5a00;font-weight:600}
 .ficha-sw{display:inline-flex;vertical-align:middle;border-radius:3px;overflow:hidden;margin-right:4px}.ficha-sw i{width:12px;height:12px;display:block}
-.ficha-nav{position:sticky;top:117px;z-index:30;display:flex;gap:4px;flex-wrap:wrap;background:var(--papel);padding:6px 0 8px;margin-bottom:6px;border-bottom:1px solid var(--linea)}
+.ficha-nav{position:sticky;top:100px;z-index:30;display:flex;gap:4px;flex-wrap:wrap;background:var(--papel);padding:6px 0 8px;margin-bottom:6px;border-bottom:1px solid var(--linea)}
 .ficha-nav button{border:1px solid var(--linea);background:#fff;border-radius:14px;padding:3px 11px;font:inherit;font-size:12.5px;cursor:pointer}.ficha-nav button:hover{border-color:var(--marino);color:var(--marino)}
 .ficha-sec{scroll-margin-top:170px}
 .cfg-gen{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;padding:10px 12px}.cfg-gen label{display:block;margin:6px 0 3px}.cfg-gen input[type=number],.cfg-gen input[type=text]{width:100%;max-width:260px}.cfg-gen textarea{width:100%;min-height:90px}.cfg-gen .nota{color:var(--suave);font-size:12px;margin:2px 0 8px}
@@ -703,6 +704,29 @@ table.det-v{width:100%;border-collapse:collapse;font-size:13px}.det-v th{text-al
 .aud-sep{border-left:2px solid #9aa6b8!important}
 .aud-p .aud-lec{text-align:left;white-space:normal;min-width:260px}
 .aud-lista{max-height:220px;overflow:auto;font-size:13px}
+/* rediseño, Propuesta C (capítulo 45) */
+[hidden]{display:none!important}.menu-c>.dia-t span{display:inline}
+.menu-c{display:inline-block}.menu-c .menu-pop{color:var(--texto);text-align:left;font-weight:400}.menu-pop.a-izq{left:0;right:auto}.menu-c .menu-pop button{font:inherit;color:inherit;cursor:pointer}.menu-c .menu-pop button.act{background:#eef3fa;font-weight:600}
+.menu-c .menu-pop button:disabled{opacity:.5;cursor:default}.menu-pop .peligro{color:var(--rojo)}.menu-nota{display:block;padding:7px 10px 4px;color:var(--suave);font-size:12px;border-top:1px solid var(--linea-2);margin-top:4px}
+.dias .menu-pop{min-width:260px}.dias .menu-pop .dia-t{display:block;width:100%;max-width:none;background:none;color:var(--texto);text-align:left;padding:8px 10px;font-weight:600;font-size:14px}.dias .menu-pop .dia-t small{display:block;font-weight:400;color:var(--suave);font-size:12px;margin-top:1px}
+.dias .menu-pop .dia-t:hover{background:var(--linea-2)}.dias .menu-pop .dia-t.act{background:#fdf3d0}
+.cab-c{display:flex;align-items:center;gap:10px 12px;flex-wrap:wrap;margin:-4px 0 10px}.cab-c h2{font-size:21px;margin:0;font-weight:600;white-space:nowrap}.cab-c .der{margin-left:auto;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.cab-c .op-capas{flex:0 0 auto}.cab-c .copia{background:none;border:0;padding:4px 0;font:inherit;color:var(--marino);text-decoration:underline;cursor:pointer}
+.av-m.armado{background:#fbeccc;border-color:#d08b1c}.av-m.revisado{background:#d8f0e1;border-color:#2e9d5b}
+.paso{background:#fff;border:1px solid var(--linea);border-radius:6px;margin:0 0 8px}.paso>summary{display:flex;align-items:center;gap:10px;padding:7px 12px;cursor:pointer;list-style:none;min-height:26px}.paso>summary::-webkit-details-marker{display:none}
+.paso>summary b{font-size:15px;font-weight:600;white-space:nowrap}.paso-r{color:var(--suave);display:flex;gap:4px 10px;flex-wrap:wrap;align-items:center}.paso-ab{margin-left:auto;color:var(--suave);white-space:nowrap}.paso-ab::after{content:"Abrir ▾"}.paso[open]>summary .paso-ab::after{content:"Cerrar ▴"}
+.paso[open]>summary{border-bottom:1px solid var(--linea-2)}.paso>summary:focus-visible,.dia-t:focus-visible{outline:2px solid #F2C230;outline-offset:1px}
+.paso-ok{color:#1e6b43;font-weight:600}.paso-mal{color:var(--rojo);font-weight:600}.paso-c>.panel,.paso-c>.arriba{border:0;margin:0}.paso-c .arriba .panel{border:0}
+.paso .desliza.v-dia{max-height:240px}
+.s-cab{display:flex;align-items:center;gap:8px 10px;flex-wrap:wrap;padding:2px 12px 0;margin:0 0 8px}.s-cab>b{font-size:15px;font-weight:600}.s-cab .der{margin-left:auto;display:flex;gap:8px;align-items:center;flex-wrap:wrap}.s-cab .busca-s .buscador{width:170px;margin:0}
+.s-lk{background:none;border:0;padding:4px 2px;font:inherit;font-weight:600;color:var(--rojo);cursor:pointer;text-decoration:underline;text-decoration-color:transparent}.s-lk:hover{text-decoration-color:currentColor}.s-lk.ok{color:#1e6b43}.s-lk.gris{color:var(--suave);font-weight:400}
+.plan-dia .pl-lista{flex:1 1 520px}.pl-filas{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:0 24px}.pl-fila{grid-template-columns:128px 92px 1fr;border:0;border-bottom:1px solid var(--linea-2);border-radius:0;margin:0;padding:4px 0}.pl-fila input{width:120px}.pl-fila .num.sub{text-align:right;white-space:nowrap}.pl-fila.fijo{border-style:solid;background:none}
+.plan-dia .cd-kpis{display:flex;flex-wrap:wrap;gap:4px 20px;padding:10px 12px 6px}.plan-dia .cd-k{border:0;padding:0;display:block;font-size:13px}.plan-dia .cd-k b{font-size:14px;margin:0 3px}.plan-dia .cd-k span,.plan-dia .cd-k small{font-size:13px}.plan-dia .cd-barras{height:158px}.plan-dia .t-cd td,.plan-dia .t-cd th{white-space:normal}.plan-dia .cd-graf{padding:0 0 8px}.plan-dia .pl-acc{border:0;border-top:1px solid var(--linea-2)}
+.prog-fila{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 8px}.prog-fila .tabs-p{margin:0 8px 0 0;border:0}.prog-fila .tabs-p button{margin:0;padding:6px 12px}.ch-rojo{color:var(--rojo);border-color:#e3a3a0}
+.reglas-p .cfg-p{margin:8px 12px;font-size:13px}.reglas-p .pasos-p{margin:0 12px 10px}.sin-previa .previa{display:none}
+.det-p{min-height:0;margin:8px 0 0}.det-p.abajo .det-cuerpo{align-items:center;padding:8px 14px;gap:16px}.det-quien{flex:0 0 auto;min-width:170px}.det-quien b{display:block}.det-quien span{color:var(--suave)}.det-p.abajo .det-info{flex:1 1 300px}.det-p.abajo .det-info .malo{background:#fdeaea;border-radius:4px;padding:5px 10px}.det-p.abajo textarea{flex:0 1 260px;min-height:38px}
+.congelar-b{margin:0 0 8px}
+@media (prefers-reduced-motion:reduce){.destello,.col-destello{animation:none}}
 </style>
 </head>
 <body>
@@ -716,9 +740,8 @@ table.det-v{width:100%;border-collapse:collapse;font-size:13px}.det-v th{text-al
   <button class="btn oculto" id="bCarpeta" title="Carpeta general"></button>
   <span class="guardado" id="guardado"></span>
   <button class="btn" id="bDeshacer" title="Deshacer (Ctrl+Z)" disabled>Deshacer</button>
-  <button class="btn" id="bVentana" title="Abre otra ventana de la herramienta con los mismos datos, como Vista → Nueva ventana en Excel: lo que cambies en una se ve al instante en la otra">Nueva ventana</button>
   <div class="menu">
-    <button class="btn" id="bArchivo">Archivo</button>
+    <button class="btn" id="bArchivo">Archivo <span aria-hidden="true">▾</span></button>
     <div class="menu-pop" id="mArchivo">
       <button data-acc="cargar">Cargar manning (uno o varios)…</button>
       <button data-acc="generar">Generar manning desde el consolidado…</button>
@@ -732,6 +755,10 @@ table.det-v{width:100%;border-collapse:collapse;font-size:13px}.det-v th{text-al
       <button data-acc="respaldo">Descargar copia de seguridad</button>
       <button data-acc="restaurar">Cargar copia de seguridad…</button>
       <hr>
+      <button data-acc="congelar">Guardar copia en el historial…</button>
+      <button data-acc="verHist">Ver historial…</button>
+      <button id="bVentana" title="Abre otra ventana de la herramienta con los mismos datos, como Vista → Nueva ventana en Excel: lo que cambies en una se ve al instante en la otra">Nueva ventana</button>
+      <hr>
       <button data-acc="inicio">Configuración inicial…</button>
       <button data-acc="config">Ajustes de la base…</button>
       <button data-acc="colores">Colores del Excel…</button>
@@ -739,14 +766,7 @@ table.det-v{width:100%;border-collapse:collapse;font-size:13px}.det-v th{text-al
     </div>
   </div>
   <div class="menu">
-    <button class="btn" id="bHist">Historial</button>
-    <div class="menu-pop" id="mHist">
-      <button data-acc="congelar">Guardar copia en el historial…</button>
-      <button data-acc="verHist">Ver historial…</button>
-    </div>
-  </div>
-  <div class="menu">
-    <button class="btn prim" id="bExportar">Exportar Excel</button>
+    <button class="btn" id="bExportar">Exportar Excel <span aria-hidden="true">▾</span></button>
     <div class="menu-pop" id="mExportar">
       <button data-acc="expDia">Exportar este día</button>
       <button data-acc="expMes">Exportar el mes completo</button>

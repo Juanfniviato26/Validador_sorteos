@@ -22,7 +22,7 @@ const AVISO_CONGELADA = "La proyección está congelada: lo de la operación se 
 function htmlCongelar() {
   if (!APP.rec || APP.ver) return "";
   const c = APP.rec.congelada;
-  if (!c) return `<div class="congelar-b"><span class="sub">Cuando copies el libro a la carpeta compartida con la base, congela la proyección.</span><button class="btn claro" id="bCongelar">Congelar proyección</button></div>`;
+  if (!c) return "";                                            // el botón va en el encabezado (htmlBarraOper)
   return `<div class="congelar-b on"><span class="cg-chip"><svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="7" width="10" height="7" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>
     Proyección congelada el ${esc(fechaHora(c.fecha))}${c.origen ? ` · desde la copia "${esc(c.origen)}"` : ""}</span>
     <span class="sub">solo cambia con novedades y tránsitos</span><button class="btn claro" id="bDescongelar">Descongelar</button></div>`;
