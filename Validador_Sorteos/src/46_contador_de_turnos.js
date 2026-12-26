@@ -35,6 +35,7 @@ function genteDia(d) {
   dia.filas.forEach((f, r) => { const vf = v.filas[r]; if (!vf) return; vf.celdas.forEach((q, s) => {
     if (f.fijo) { if (q.turno) { fijos[s]++; encima[s] += new Set((q.fids || []).filter(id => activos.has(id))).size; } }
     else if (q.turno) pers[s]++;
+    else if (q.pasa) encima[s]++;                          // se queda 15 min más con su vuelo
   }); });
   const have = pers.map((n, s) => n + encima[s]), min = need.map((n, s) => Math.max(0, n - Math.min(sale[s], entra[s]) - tol[s]));
   const falta = min.map((n, s) => Math.max(0, n - have[s])), sobra = have.map((n, s) => Math.max(0, n - need[s]));
@@ -126,7 +127,7 @@ function htmlPlanDia(d) {
     ${pr ? `<div class="pl-prop"><span>Para ${esc(pr.vuelos.join(", "))} puedes agregar 1 persona de <b>${esc(pr.horario)}</b>${pr.quedan ? `; después quedan ${pr.quedan} posiciones por ubicar` : ""}.</span>
       <span class="pl-prop-b"><button class="btn claro" id="plAceptar">Agregar ${esc(pr.horario)}</button><button class="btn claro" id="plLoCreo" data-h="${esc(pr.horario)}">Lo creo yo</button></span></div>` : ""}
     ${PG}
-    ${ro ? "" : `<div class="pl-acc"><button class="btn claro" id="plProponer" ${nP ? "" : "disabled"} title="${nP ? "La herramienta arma los turnos para las posiciones que faltan (lo que ya está puesto no se toca)" : "Todas las posiciones ya tienen turno"}">Proponer plan desde el manning</button>
+    ${ro ? "" : `<div class="pl-acc"><button class="btn claro" id="plProponer" ${nP ? "" : "disabled"} title="${nP ? "La app decide cuántas personas y en qué horarios. Si ya tienes turnos, pregunta antes de cambiarlos" : "Todas las posiciones ya tienen turno"}">Proponer plan desde el manning</button>
       <button class="btn claro" id="plCopiar" title="Arma este día desde el ${esc(dSem)} de la semana anterior (reemplaza los turnos de hoy)">Copiar del ${esc(dSem)} anterior</button>
       <button class="btn claro" id="plBlanco" title="Vacía los turnos de vuelos de hoy (las percnotas y la carga vuelven solas)">Empezar en blanco</button></div>`}
   </div>`);

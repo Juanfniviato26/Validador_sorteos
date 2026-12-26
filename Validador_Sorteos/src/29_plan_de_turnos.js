@@ -6,7 +6,7 @@
    El plan y el sorteo son el mismo dato: el plan es la lista de filas de vuelos del sorteo agrupadas por horario.
    - Cambiar las personas de un horario (− / +) escribe o vacía filas del sorteo (pregunta si la fila tiene persona).
    - Escribir el horario de una fila en el sorteo cambia el plan solo.
-   - "Proponer plan desde el manning": la ubicación automática (capítulo 19) arma los turnos de lo que falta.
+   - "Proponer plan desde el manning": abre la ventana de ubicar (capítulo 47) con "Que proponga la app".
    - "Copiar del <día> anterior": arma el día desde el mismo día de la semana anterior (capítulo 8).
    - "Empezar en blanco": vacía los turnos del día (las percnotas y la carga vuelven solas).
    - Si quedan posiciones sin poner, propone un turno que las cubre (entrada en punto o :30) o lo creas tú.
@@ -14,7 +14,7 @@
    Personas del día: por grupo, requeridos (los turnos del sorteo de ese día), disponibles y cuántos pueden descansar.
    Usa:  datosCobertura(), grupoCob(), NOMBRE_GRUPO, requeridos() (capítulo 21), cfgDescansos() (capítulo 25),
          infoCelda(), filasSorteo(), requisitos(), tiempos() (capítulo 14), 
-         ubicarVuelosAuto() (capítulo 19), armarDia() (capítulo 8), autoHorarios() (capítulo 4), val().
+         ubicarVuelosAuto() (capítulo 47), armarDia() (capítulo 8), autoHorarios() (capítulo 4), val().
    Deja: disponiblesDia(), personasDelDia(), bindPlanDia(), cambiarCantidad(), cambiarHorarioGrupo(),
          propuestaTurno(), irAColumna().
    ══════════════════════════════════════════════════════════════════════════ */
@@ -91,7 +91,7 @@ function bindPlanDia(d) {
     if (!tiemposReq(h)) { toast("Escribe el horario como 05:00 A 13:00."); return; }
     cambiarCantidad(d, h, filasGrupo(diaDe(d), h).length + n);
   };
-  const pp = $("#plProponer"); if (pp) pp.onclick = () => ubicarVuelosAuto(d);
+  const pp = $("#plProponer"); if (pp) pp.onclick = () => ubicarVuelosAuto(d, "app");
   const pa = $("#plAceptar"); if (pa) pa.onclick = () => aceptarPropuesta(d);
   const pl = $("#plLoCreo"); if (pl) pl.onclick = () => { const i = $("#tdNuevoH"); if (i) { i.value = pl.dataset.h; i.focus(); i.select(); } };
   const pb = $("#plBlanco"); if (pb) pb.onclick = () => { const b = $("#bLimpiar"); if (b) b.click(); };

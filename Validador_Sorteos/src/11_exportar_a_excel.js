@@ -134,6 +134,7 @@ function hojaDia(wb, d, colores = coloresTurnos([d])) {
       if (c.contenido) cel.value = contenidoCelda(d, c, codExcel);
       cel.border = borde; cel.alignment = { horizontal: "center", vertical: "middle" };
       if (conVal && (c.fuera || c.raro)) { cel.fill = relleno(C.negro); cel.font = { bold: true, color: { argb: C.blanco } }; }
+      else if (conVal && c.pasa) cel.fill = relleno("FFF2C230");
       else if (c.turno && colorFila) { cel.fill = relleno(colorFila); if (oscuro(colorFila)) cel.font = { color: { argb: C.blanco } }; }
       else if (c.fijo) cel.fill = relleno(C.fijo);
       else if (c.turno) cel.fill = relleno(C.turno);

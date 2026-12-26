@@ -4,7 +4,8 @@
    Arma los turnos del día con lo que está por asignar: puestos fijos primero, luego normales y
    partidos en un solo cálculo que equilibra personas y horas grasa.
    Usa:  resolverHighs (17), cambio() (4).
-   Deja: ubicarVuelosDia(), porqueTurno() (el "?" de cada fila) y el panel de turnos.
+   Deja: ubicarVuelosDia(), llenarFijos(), piezasAuto(), compatibles(), porqueTurno() (el "?" de cada fila) y el panel de
+         turnos. La ventana del botón y "En mis turnos" están en el capítulo 47.
    ══════════════════════════════════════════════════════════════════════════ */
 
 /* ===================== UBICAR VUELOS AUTOMÁTICAMENTE EN EL SORTEO =====================
@@ -21,7 +22,7 @@
      - part time (opcional): de X a Y horas y un máximo de turnos part time por día.
    Equilibrio (por base): margen de llegada (min antes del primer vuelo, 30) y "una persona = X horas grasa" (6).
    Cómo se arma:
-     0. Puestos fijos (percnota, terna, carga) con las piezas que les caben.
+     0. Puestos fijos (percnota y terna) con las piezas que les caben. La carga no se alarga ni recibe vuelos.
      1. Turnos normales y partidos en un solo MILP (HiGHS): cada pieza es un nodo; un arco x dice "en el mismo tramo,
         después de a va b" y un arco z dice "a cierra el primer tramo del partido y b abre el segundo" (solo si la pausa
         queda entre A y B horas). Cada cadena es una persona. Costo en franjas: persona = X horas grasa; cada franja sin
@@ -319,12 +320,10 @@ function compatibles(a, b) {
 // (su aerolínea, o todas si el puesto acepta todas), sin cruzarse con lo que ya tienen:
 //   percnotas primero, luego ternas: solo piezas que caben completas dentro de su horario; en cada fila se toman
 //     las que terminan primero (así caben las más posibles);
-//   carga: su horario se respeta; solo recibe piezas que quedan completas antes de su inicio o después de su final,
-//     y el turno se alarga hasta ellas sin pasar de 12 h (el horario de ese día queda como horarioDia).
+//   carga: su turno no se alarga y a esa hora está con la carga, así que la máquina no le pone vuelos (a mano sí se puede);
 //   "otro puesto" nunca recibe vuelos de la máquina.
 // Devuelve las piezas que siguen por asignar y cuántas se pusieron en cada tipo de puesto.
-// Con soloMedir no escribe nada en el día (solo cuenta).
-function llenarFijos(d, ps, tc = turnosCfg(), soloMedir = false) {
+function llenarFijos(d, ps, tc = turnosCfg()) {
   const dia = diaDe(d, APP.rec.dias), v = val(d), porId = Object.fromEntries(vuelosDia(d).map(x => [x.id, x]));
   const posDe = fid => Math.max(0, ...((porId[fid] || {}).need || [0]));
   const libres = new Set(ps.map(p => p.i)), cuenta = { PERC: 0, TERNA: 0, CARGA: 0 };
@@ -332,7 +331,6 @@ function llenarFijos(d, ps, tc = turnosCfg(), soloMedir = false) {
   const cabeEnFila = (puestas, p) => puestas.every(q => compatibles(q, p));
   const orden = { PERC: 0, TERNA: 1, CARGA: 2 };
   const filas = dia.filas.filter(f => f.fijo && orden[f.fijo.tipo] !== undefined).sort((a, b) => orden[a.fijo.tipo] - orden[b.fijo.tipo]);
-  const maxCarga = tc.normal.max * 60;
   for (const f of filas) {
     const fj = f.fijo, ant = SC.up(f.marca) === "ANTERIOR";
     const h = SC.leerHorario(f.horario, ant, cfg()); if (!h.valido) continue;
@@ -343,23 +341,8 @@ function llenarFijos(d, ps, tc = turnosCfg(), soloMedir = false) {
     if (fj.tipo !== "CARGA") {
       const cands = ps.filter(p => delPuesto(p) && v.piezas[p.fid].find(x => x.k === p.k).slots.every(sl => SC.enTurno(h, sl))).sort((a, b) => a.fin - b.fin || a.ini - b.ini);
       for (const p of cands) if (libres.has(p.i) && cabeEnFila([...puestas, ...nuevas], p)) { nuevas.push(p); libres.delete(p.i); }
-    } else if (!ant && h.horas.length === 2) {
-      let A = h.horas[0], B = h.horas[1]; if (B <= A) B += 1440;
-      if (B > 1440) continue;                                                   // carga que cruza medianoche: no se alarga
-      const fuera = ps.filter(delPuesto);
-      // después del final: en orden de inicio, mientras el turno no pase de 12 h
-      for (const p of fuera.filter(p => p.ini * 15 >= B).sort((a, b) => a.ini - b.ini)) {
-        const fin = Math.ceil((p.fin + 1) * 15 / 30) * 30;
-        if (libres.has(p.i) && Math.max(B, fin) - A <= maxCarga && cabeEnFila([...puestas, ...nuevas], p)) { nuevas.push(p); libres.delete(p.i); B = Math.max(B, fin); }
-      }
-      // antes del inicio: de la más cercana hacia atrás
-      for (const p of fuera.filter(p => (p.fin + 1) * 15 <= A).sort((a, b) => b.fin - a.fin)) {
-        const ini = entradaTurno(p.ini * 15);
-        if (libres.has(p.i) && B - Math.min(A, ini) <= maxCarga && cabeEnFila([...puestas, ...nuevas], p)) { nuevas.push(p); libres.delete(p.i); A = Math.min(A, ini); }
-      }
-      if (nuevas.length && !soloMedir) { const hor = `${SC.hhmm(A)} A ${SC.hhmm(B % 1440)}`; if (SC.norm(hor) !== SC.norm(f.horario)) { f.horario = hor; fj.horarioDia = hor; } }
     }
-    if (!soloMedir) f.asig.push(...nuevas.map(p => ({ fid: p.fid, k: p.k })));
+    f.asig.push(...nuevas.map(p => ({ fid: p.fid, k: p.k })));
     cuenta[fj.tipo] += nuevas.length;
   }
   return { resto: ps.filter(p => libres.has(p.i)), cuenta };
@@ -434,15 +417,14 @@ function porqueTurno(c, tc, horario = "") {
 }
 
 // Ubica las piezas por asignar del día d: puestos fijos primero, luego los turnos que arma armarCadenas,
-// cada uno en una fila libre con su explicación (f.porque).
-async function ubicarVuelosDia(d, segundos = 15) {
-  const tc = turnosCfg(), todas = piezasAuto(d);
+// cada uno en una fila libre con su explicación (f.porque). dia: el día donde escribe (el real, o una copia para comparar).
+async function ubicarVuelosDia(d, segundos = 15, dia = diaDe(d, APP.rec.dias)) {
+  const tc = turnosCfg(), todas = conDia(d, dia, () => piezasAuto(d));
   if (!todas.length) return { turnos: 0, piezas: 0, metodo: "—", partidos: 0, partime: 0, fijos: { PERC: 0, TERNA: 0, CARGA: 0 }, detalle: [] };
-  const { resto, cuenta: enFijos } = llenarFijos(d, todas, tc);
+  const { resto, cuenta: enFijos } = conDia(d, dia, () => llenarFijos(d, todas, tc));
   const ps = resto.map((p, i) => Object.assign({}, p, { i }));
-  if (!ps.length) { cacheVal = {}; autoHorarios(d, diaDe(d, APP.rec.dias)); return { turnos: 0, piezas: todas.length, metodo: "puestos fijos", partidos: 0, partime: 0, fijos: enFijos, detalle: [] }; }
+  if (!ps.length) { cacheVal = {}; autoHorarios(d, dia); return { turnos: 0, piezas: todas.length, metodo: "puestos fijos", partidos: 0, partime: 0, fijos: enFijos, detalle: [] }; }
   const { cadenas, metodo } = await armarCadenas(ps, tc, segundos);
-  const dia = diaDe(d, APP.rec.dias);
   // filas libres: sin horario, sin piezas, sin textos, que no sean puestos fijos ni ANTERIOR
   const libre = f => !f.fijo && SC.up(f.marca) !== "ANTERIOR" && !SC.norm(f.horario || "") && !(f.asig || []).length && !Object.values(f.texto || {}).some(t => SC.norm(t));
   cadenas.sort((a, b) => a.piezas[0].ini - b.piezas[0].ini);
@@ -465,43 +447,6 @@ async function ubicarVuelosDia(d, segundos = 15) {
     detalle: detalle.map(x => ({ horario: x.f.horario, tipo: x.c.tipo, pagadas: x.m.pagadas / 4, grasa: x.m.grasa / 4, porque: x.f.porque })) };
 }
 
-// Botón "Ubicar vuelos automáticamente": pregunta qué días y ubica cada uno.
-async function ubicarVuelosAuto(dActual) {
-  if (soloLectura()) return;
-  const tc = turnosCfg();
-  const r = await dialogo("Ubicar vuelos automáticamente", `<p>Arma turnos con las posiciones que están <b>por asignar</b>. Lo que ya está puesto (a mano o antes) no se toca.</p>
-    <ul class="nota"><li>Turnos normales de ${tc.normal.min} a ${tc.normal.max} h (mejor entre ${tc.normal.idealMin} y ${tc.normal.idealMax} h). La persona entra al menos ${tc.equilibrio.margen} min antes de su primer vuelo.</li>
-    <li>Se aceptan hasta ${tc.equilibrio.grasaPersona} h sin vuelos para ahorrar una persona${tc.partido.activo ? "; los turnos partidos se usan cuando evitan pagar tiempo sin vuelos" : ""}.</li>
-    ${tc.partido.activo ? `<li>Partidos: hasta ${tc.partido.cantidad} por día; tramos de ${tc.partido.minTramo} h o más, pausa de ${tc.partido.pausaMin} a ${tc.partido.pausaMax} h, máximo ${tc.partido.maxHoras} h trabajadas.</li>` : ""}
-    ${tc.partime.activo ? `<li>Part time: hasta ${tc.partime.cantidad} por día, de ${tc.partime.min} a ${tc.partime.max} h.</li>` : ""}
-    <li>Primero llena las percnotas, las ternas y la carga (cuando sale el avión de la percnota, el resto de su turno toma vuelos de cualquier aerolínea); con los vuelos que sobren arma turnos nuevos. "Otro puesto" no recibe vuelos.</li>
-    <li>Una persona hace un vuelo detrás de otro, nunca dos al mismo tiempo (solo se cruzan 15 min si el otro vuelo tiene 3 personas o más).</li>
-    <li>Se cambia en Ficha de ${esc(nombreUnidad(APP.rec.clave))} → Ubicación automática.</li></ul>
-    <label class="fila-f"><input type="radio" name="uvA" value="dia" checked> Solo este día (${+dActual})</label>
-    <label class="fila-f"><input type="radio" name="uvA" value="mes"> Todos los días del mes</label>`, [{ t: "Cancelar" }, { t: "Ubicar", prim: true }]);
-  const todos = document.querySelector('[name="uvA"][value="mes"]').checked;
-  if (r !== 1) return;
-  const dias = todos ? diasDelMes() : [dActual];
-  APP.undo.push({ todo: { charters: clon(APP.rec.charters || []), dias: clon(APP.rec.dias), dia: APP.dia }, ajustes: clon(APP.rec.ajustes || {}), novedades: clon(APP.rec.novedades || []), transitos: clon(APP.rec.transitos || {}) });
-  let t = 0, p = 0, pa = 0, pt = 0, fx = 0, ultimo = null; const metodos = new Set();
-  for (const [i, d] of dias.entries()) {
-    if (dias.length > 1) toast(`Ubicando día ${+d} (${i + 1} de ${dias.length})…`);
-    cacheVal = {};
-    const x = await ubicarVuelosDia(d, dias.length > 1 ? 5 : 12); ultimo = x;
-    t += x.turnos; p += x.piezas; pa += x.partidos; pt += x.partime; fx += Object.values(x.fijos || {}).reduce((a, b) => a + b, 0); if (x.piezas) metodos.add(x.metodo);
-    const s = siguiente(d); if (s) sincronizarAnterior(s);
-  }
-  cacheVal = {}; guardar(); render();
-  if (dias.length === 1 && ultimo && ultimo.detalle.length) {
-    const fila = x => `<tr><td><b>${esc(x.horario)}</b><br><span class="sub">${x.tipo === "partido" ? "Turno partido" : x.tipo === "partime" ? "Part time" : "Turno normal"} · ${horasTxt(x.pagadas)} pagadas · ${horasTxt(x.grasa)} sin vuelos</span></td><td style="white-space:normal">${esc(x.porque)}</td></tr>`;
-    const tot = ultimo.detalle.reduce((a, x) => ({ p: a.p + x.pagadas, g: a.g + x.grasa }), { p: 0, g: 0 });
-    dialogo(`Así quedó el día ${+dActual}`, `<p><b>${t} turno${t === 1 ? "" : "s"} nuevo${t === 1 ? "" : "s"}</b>${fx ? ` y ${fx} posición(es) puestas en percnota, terna o carga` : ""}. En total se pagan ${horasTxt(tot.p)}, de las cuales ${horasTxt(tot.g)} quedan sin vuelos.</p>
-      <p class="nota">Debajo, cada turno con la razón por la que quedó así. La misma explicación queda en el <b>?</b> al lado del horario de cada fila.</p>
-      <div class="desliza"><table class="t-porque"><thead><tr><th>Turno</th><th>Por qué quedó así</th></tr></thead><tbody>${ultimo.detalle.map(fila).join("")}</tbody></table></div>`, [{ t: "Listo", prim: true }]);
-    return;
-  }
-  toast(p ? `${p} posición(es) ubicadas: ${fx} en puestos fijos y el resto en ${t} turno(s) nuevo(s)${pa ? `, ${pa} partido(s)` : ""}${pt ? `, ${pt} part time` : ""}${[...metodos].some(m => /rápid|voraz/i.test(m)) ? " (en algún día se usó la opción rápida porque dio mejor resultado)" : ""}. Si no te gusta, usa Deshacer.` : "No había posiciones por asignar.");
-}
 // Bases conocidas: las de las reglas, las de las proyecciones guardadas y las de Generar manning
 function basesConocidas() {
   const bs = new Set((APP.reglas.reglas || []).map(r => SC.up(r.base)).filter(Boolean));

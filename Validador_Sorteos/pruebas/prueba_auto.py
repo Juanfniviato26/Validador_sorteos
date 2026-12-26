@@ -22,7 +22,8 @@ with sync_playwright() as p:
     # una fila hecha a mano antes: no se debe tocar
     man = pg.evaluate(f"""()=>{{const v=__acciones.val('{d}');const p=v.pendientes[0];__acciones.cambio('{d}',dd=>{{const f=dd.filas.find(f=>!f.fijo&&!f.marca);f.horario='00:00 A 23:45';f.asig.push({{fid:p.fid,k:p.k}})}});return __APP.rec.dias['{d}'].filas.find(f=>f.horario==='00:00 A 23:45').id}}""")
     n0 = pg.evaluate(f"()=>__acciones.piezasAuto('{d}').length"); print('posiciones por asignar:', n0)
-    pg.click('#bAutoV'); pg.wait_for_timeout(300); pg.click('#dlgPie button.prim')
+    pg.click('#bAutoV'); pg.wait_for_timeout(300); pg.check('[name=uvM][value=app]'); pg.click('#dlgPie button.prim')
+    pg.wait_for_timeout(300); pg.click('#dlgPie button.prim')          # ya hay un turno: dejarlo y completar
     # un solo día: sale el cuadro "Así quedó el día" con el porqué de cada turno
     pg.wait_for_function("()=>/Así quedó el día/.test((document.querySelector('#dlg')||{}).textContent||'')", timeout=60000)
     filas_pq = pg.locator('.t-porque tbody tr').count(); txt = pg.locator('.t-porque tbody tr').first.inner_text()
@@ -35,7 +36,7 @@ with sync_playwright() as p:
     print('turnos:', len(rev), '| horas:', durs)
     assert all(420 <= x['dur'] <= 720 for x in rev), rev
     assert not [x for x in rev if x['mal']], [x for x in rev if x['mal']]
-    assert pg.evaluate(f"()=>__APP.rec.dias['{d}'].filas.find(f=>f.id==='{man}').asig.length") == 1
+    r = pg.evaluate(f"()=>{{const f=__APP.rec.dias['{d}'].filas.find(f=>f.id==='{man}');return [f.horario,f.asig.length]}}"); assert r[0] == '00:00 A 23:45' and r[1] >= 1, r      # mi turno sigue igual (y se llena primero)
     vz = pg.evaluate(f"()=>{{const ps=__acciones.piezasAuto('{d}');return ps.length}}")
     pg.screenshot(path=os.path.join(SAL, 'auto_dia.png'))
     # deshacer quita todo lo ubicado
@@ -81,7 +82,7 @@ with sync_playwright() as p:
         const a=ps.find(p=>p.ini<30),b=ps.find(p=>p.ini>a.fin+22);f.asig.push({{fid:a.fid,k:a.k}},{{fid:b.fid,k:b.k}});f.__p=[a.ini,a.fin,b.ini,b.fin]}});
       const f=__APP.rec.dias['{d}'].filas.find(f=>f.horPartido);return f?[f.horario,f.__p]:null}}""")
     print('horario partido:', h); assert h and len(h[0].split(' A ')) == 3
-    # puestos fijos: una percnota de todas las aerolíneas y una carga corta; la máquina los llena primero
+    # puestos fijos: una percnota de todas las aerolíneas (la máquina la llena primero) y una carga corta (no se toca)
     pg.click('[data-dia="REG"]'); pg.wait_for_timeout(300)
     pg.click('#bAddPerc'); pg.wait_for_timeout(200); pg.click('#bAddCarga'); pg.wait_for_timeout(200)
     nf = pg.locator('#tFijos tr[data-f]').count()
@@ -94,7 +95,7 @@ with sync_playwright() as p:
     pg.click(f'[data-dia="{d}"]'); pg.wait_for_timeout(300)
     pg.evaluate(f"()=>__acciones.cambio('{d}',dd=>{{dd.filas.forEach(f=>{{if(!f.fijo&&f.horAuto){{f.asig=[];f.horario='';delete f.horAuto}}}})}})"); pg.wait_for_timeout(200)
     res = pg.evaluate(f"async()=>__acciones.ubicarVuelosDia('{d}',12)"); print('con puestos fijos:', res)
-    assert res['fijos']['PERC'] > 0 and res['fijos']['CARGA'] > 0, res
+    assert res['fijos']['PERC'] > 0 and res['fijos']['CARGA'] == 0, res
     chk = pg.evaluate(f"""()=>{{const v=__acciones.val('{d}');return __APP.rec.dias['{d}'].filas.filter(f=>f.fijo&&f.marca!=='ANTERIOR'&&(f.fijo.tipo==='PERC'||f.fijo.tipo==='CARGA')).map(f=>{{
       const ps=f.asig.map(a=>v.piezas[a.fid].find(p=>p.k===a.k)).sort((a,b)=>a.ini-b.ini);let mal=0;for(let i=1;i<ps.length;i++)if(ps[i].ini<ps[i-1].fin)mal++;
       return {{t:f.fijo.tipo,h:f.horario,n:ps.length,mal,rango:ps.length?[ps[0].ini*15,(Math.max(...ps.map(p=>p.fin))+1)*15]:null}}}})}}""")
@@ -103,7 +104,7 @@ with sync_playwright() as p:
         assert c['mal'] == 0, c
         a, z = int(c['h'][:2]) * 60 + int(c['h'][3:5]), int(c['h'][-5:-3]) * 60 + int(c['h'][-2:])
         if c['t'] == 'PERC' and c['n']: assert c['rango'][0] >= 300 and c['rango'][1] <= 1020, c
-        if c['t'] == 'CARGA': assert a <= 540 and z >= 660 and (z - a) <= 720, c
+        if c['t'] == 'CARGA': assert (a, z, c['n']) == (540, 660, 0), c      # la carga no se alarga ni recibe vuelos de la máquina
     assert pg.evaluate(f"()=>__acciones.val('{d}').pendientes.length") == 0
     print('errores', err); assert not err
     b.close()

@@ -519,6 +519,11 @@ const SC = (() => {
     return r;
   }
   const enTurno = (h, s) => h.valido && h.segs.some(([a, b]) => s * 15 >= a && s * 15 <= b);
+  // Los 15 minutos después del final: el cuadrito que sigue a la salida. Un vuelo que viene del turno puede terminar ahí
+  // sin que el turno se alargue (alerta amarilla, no error). Antes de la entrada no hay margen.
+  const pasaFinal = (h, s) => h.valido && !enTurno(h, s) && h.segs.some(([, b]) => s * 15 > b && s * 15 <= b + 15);
+  // ¿la posición cabe en el turno? Completa, o con su último cuadrito en esos 15 minutos.
+  const cabeTurno = (h, slots) => slots.every((s, i) => enTurno(h, s) || (i > 0 && i === slots.length - 1 && pasaFinal(h, s)));
 
   // ¿el puesto fijo puede llevar posiciones de este proyecto? fj.cubre = "COPA, WINGO"
   const cubreFijo = (fj, proyecto) => /^\s*(\*|TODAS?)\s*$/i.test(String(fj.cubre || "")) || String(fj.cubre || "").split(/[,;]+/).map(x => norm(x).toUpperCase().replace(/[\s.\-]/g, ""))
@@ -602,7 +607,7 @@ const SC = (() => {
         if (cods.length) etiquetaFijo = "PERC-" + cods.join("/");
       }
       if (fj) for (let s = 0; s < NF; s++) if (celdas[s].turno && !celdas[s].texto && !celdas[s].codigos.length) { celdas[s].texto = etiquetaFijo; celdas[s].fijo = true; }
-      let nFuera = 0, primFuera = null, nCont = 0;
+      let nFuera = 0, primFuera = null, nCont = 0, nPasa = 0;
       celdas.forEach((c, s) => {
         if (fj) {
           if (c.turno) { franjasTurno++; fijosHoras++; celdasAsignadas++; }        // un puesto fijo trabaja todo su turno: no es grasa
@@ -620,7 +625,10 @@ const SC = (() => {
         if (!c.contenido) return;
         nCont++; celdasAsignadas++;
         c.fids.forEach(fid => { asg[fid][s]++; });
-        if (!ant && !c.turno) {
+        // el vuelo viene del turno y termina 15 min después de la salida: se acepta, con alerta
+        const viene = s > 0 && !c.texto && c.fids.length && c.fids.every(id => celdas[s - 1].fids.includes(id)), sigue = s < NF - 1 && !celdas[s + 1].turno && (celdas[s + 1].codigos.length || celdas[s + 1].texto);
+        if (!ant && viene && !sigue && pasaFinal(h, s)) { c.pasa = true; nPasa++; }
+        else if (!ant && !c.turno) {
           c.fuera = true; nFuera++;
           if (primFuera === null) primFuera = s;
           c.fids.forEach(fid => { fueraTurnoV[fid] = (fueraTurnoV[fid] || 0) + 1; (fueraDet[fid] ||= []).push({ r: i, s }); });
@@ -643,6 +651,7 @@ const SC = (() => {
         if (h.estado && nCont) { al.push(`Fila ${n}: está marcada ${h.texto} pero tiene asignaciones.`); nota("estado"); kError = true; }
         if (h.vacio && nCont) { al.push(`Fila ${n}: tiene asignaciones pero no tiene horario.`); nota("sinHor"); }
         if (h.valido && nFuera) { al.push(`Fila ${n}: el turno dice ${h.texto} pero hay asignación a las ${hhmm(primFuera * 15)} (fuera del turno).`); nota("fuera"); }
+        if (nPasa) { al.push(`Fila ${n}: un vuelo termina 15 min después del final del turno (${h.texto}).`); nota("pasa"); }
         if (h.valido && h.dur >= cfg.horasAlerta * 60) {
           const dTxt = `${Math.floor(h.dur / 60)} h${h.dur % 60 ? " " + (h.dur % 60) + " min" : ""}`;
           al.push(`Fila ${n}: turno de ${dTxt} (${h.texto}). Agregar horas extras y revisar manualmente.`); nota("largo"); kError = true; largo = true;
@@ -756,6 +765,6 @@ const SC = (() => {
 
   return { NF, norm, up, hhmm, aMinutos, aFecha, valorCelda, CONFIG_DEFECTO, numeroDe, numerosCelda, codigoVuelo,
            REGLAS_DEFECTO, leerTramos, explicarTramos, needDesdeTramos, migrarTramos, tramosDesdeNeed, primeraFranja, tipoDestino, buscarRegla, aplicarReglas,
-           leerManning, recodificar, convertirTextoEnPiezas, piezas, needDePiezas, leerHorario, enTurno, cubreFijo, salidaPercnota, puedeFijo, validarDia, turnosQueCruzan, compararDias };
+           leerManning, recodificar, convertirTextoEnPiezas, piezas, needDePiezas, leerHorario, enTurno, pasaFinal, cabeTurno, cubreFijo, salidaPercnota, puedeFijo, validarDia, turnosQueCruzan, compararDias };
 })();
 if (typeof module !== "undefined") module.exports = SC;

@@ -34,7 +34,7 @@ Se carga el **manning** del mes (5); el **núcleo** convierte cada vuelo en posi
 | 16 | `16_vuelos_charter.js` | Vuelos que no vienen en el manning. |
 | 17 | `17_optimizador_de_personas.js` | Repartir turnos entre personas con HiGHS (programación entera). |
 | 18 | `18_novedades_y_transitos.js` | Cambios de Wingo y JetSMART, tránsitos largos y pernoctas. |
-| 19 | `19_ubicacion_automatica.js` | La máquina arma los turnos: equilibrio personas–grasa y el porqué de cada turno. |
+| 19 | `19_ubicacion_automatica.js` | La máquina arma los turnos: equilibrio personas–grasa y el porqué de cada turno. Llena percnotas y ternas; la carga no se alarga ni recibe vuelos. |
 | **Epílogo** | | |
 | 20 | `20_menus_y_arranque.js` | Los menús y lo que pasa al abrir el archivo. |
 | 21 | `21_cobertura_y_descansos.js` | Pestaña Cobertura de la programación, resumen de descansos insuficientes y sus hojas del Excel. |
@@ -63,6 +63,7 @@ Se carga el **manning** del mes (5); el **núcleo** convierte cada vuelo en posi
 | 44 | `44_nombres_de_posiciones.js` | Nombres de las posiciones por base (Puerta, Rampa, Selección, Nivel): sección de la ficha, texto del tablero (JA-5834 · Puerta) y del Excel (P5834), y lectura del formato viejo y del nuevo. |
 | 45 | `45_pantallas_recogidas.js` | Rediseño (Propuesta C): menús desplegables, pasos 1 y 2 del día que se recogen y recuerdan la elección, marca del día, encabezado y reglas recogidas de la Programación. No toca el tablero. |
 | 46 | `46_contador_de_turnos.js` | Paso 2 del día. El contador agrupa las filas del sorteo por horario y pinta las personas cada 15 min, con el mismo encabezado; no guarda nada propio, así que contador y sorteo nunca se contradicen. Total, en vuelos, falta o sobra, gráfica del día y la cifra única de horas grasa (`grasaDia`): percnota, carga y terna entran como ocupadas. |
+| 47 | `47_ubicar_en_mis_turnos.js` | La ventana de "Ubicar vuelos automáticamente": **En mis turnos** (reparte lo que falta en los turnos escritos, sin crear ni cambiar ninguno; exacto con HiGHS), **Que proponga la app** (capítulo 19; si ya hay turnos, pregunta) y **Comparar las dos** (las calcula en copias del día y las muestra lado a lado). |
 
 ## Convenciones
 

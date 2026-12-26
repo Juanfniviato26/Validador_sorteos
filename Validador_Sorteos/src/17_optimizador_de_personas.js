@@ -204,12 +204,12 @@ self.onmessage = async e => {
   return workerHighs;
 }
 // Manda un modelo LP al Worker con un tiempo límite; devuelve { ok, estado, objetivo, sol } (sol: variables en 1).
-function resolverHighs(lp, segundos, valores = false) {
+function resolverHighs(lp, segundos, valores = false, margen = 0.02) {
   return new Promise(ok => {
     const w = crearWorkerHighs();
     w.onmessage = e => ok(e.data);
     w.onerror = e => ok({ ok: false, error: e.message || "el solucionador falló" });
-    w.postMessage({ wasm: w.b64, lp, valores, opciones: { time_limit: segundos, mip_rel_gap: 0.02, output_flag: false, presolve: "on" } });
+    w.postMessage({ wasm: w.b64, lp, valores, opciones: { time_limit: segundos, mip_rel_gap: margen, output_flag: false, presolve: "on" } });
   });
 }
 
