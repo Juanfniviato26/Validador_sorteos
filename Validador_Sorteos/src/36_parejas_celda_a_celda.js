@@ -47,7 +47,7 @@ function filasComunes(tipo, filas) {
       celdas = { N: f.nombre || "", H: f.horario || "" };
       for (const [s, t] of Object.entries(f.celdas || {})) celdas["s" + s] = t;
     } else {
-      base = f.cedula ? "CC:" + String(f.cedula).trim() : f.codigo ? "CO:" + String(f.codigo).trim() : f.nombre ? "NO:" + normNombre(f.nombre) : "";
+      base = f.cedula ? "CC:" + (String(f.cedula).replace(/\D/g, "") || String(f.cedula).trim()) : f.codigo ? "CO:" + String(f.codigo).trim() : f.nombre ? "NO:" + normNombre(f.nombre) : "";
       etq = f.nombre || (f.cedula ? `Cédula ${f.cedula}` : "Fila sin nombre");
       celdas = { N: f.nombre || "" };
       for (const [iso, t] of Object.entries(f.celdas || {})) if (enMes(iso)) celdas["d" + iso] = t;

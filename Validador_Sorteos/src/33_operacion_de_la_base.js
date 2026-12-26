@@ -370,7 +370,7 @@ function opProgPersonas() {
   const ps = personas();
   const filas = op.filas.map(f => {
     let per = null, via = "";
-    if (f.cedula) { per = ps.find(p => String(p.cedula || "").trim() === String(f.cedula).trim()) || null; if (per) via = "cedula"; }
+    if (f.cedula) { per = ps.find(p => soloLetras(p.cedula) === soloLetras(f.cedula)) || null; if (per) via = "cedula"; }
     if (!per && f.codigo) { per = ps.find(p => String(p.codigo || "").trim() === String(f.codigo).trim()) || null; if (per) via = "codigo"; }
     const b = per ? { p: per } : buscarPersonaOp(f.nombre);
     via ||= viaPersona(b);

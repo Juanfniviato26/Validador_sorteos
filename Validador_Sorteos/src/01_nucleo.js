@@ -184,9 +184,7 @@ const SC = (() => {
       f.asig ||= []; f.texto ||= {};
       const nums = new Set();
       Object.values(f.texto).forEach(t => numerosCelda(t).forEach(x => nums.add(x)));
-      for (const num of nums) {
-        const v = (porNum[num] || [])[0];
-        if (!v) continue;
+      for (const num of nums) for (const v of porNum[num] || []) {        // dos vuelos con el mismo número: cada uno por sus horas
         const slotsTxt = new Set(Object.entries(f.texto).filter(([, t]) => numerosCelda(t).includes(num)).map(([s]) => +s));
         for (const p of piezas(v)) {
           if (usadas.has(`${v.id}|${p.k}`)) continue;
@@ -386,10 +384,12 @@ const SC = (() => {
     return `${e.proyecto} ${quien}: ${que}${cuando}`;
   }
   // Esquema general que le toca a un vuelo: base + aerolínea + tipo de destino; la que tiene rango de ETD manda.
+  // "LATAM CARGO" no es LATAM de pasajeros: un vuelo de carga solo toma el esquema de una regla que también diga carga.
+  const mismaAero = (pn, rn) => pn.startsWith(rn) && (!/CARG/.test(pn) || /CARG/.test(rn));
   function buscarRegla(fl, base, rc) {
     const tipo = tipoDestino(fl.destino, rc.nacionales);
     const pn = sinEsp(fl.proyecto);
-    const cand = (rc.reglas || []).filter(r => up(r.base) === up(base) && sinEsp(r.proyecto) && pn.startsWith(sinEsp(r.proyecto)))
+    const cand = (rc.reglas || []).filter(r => up(r.base) === up(base) && sinEsp(r.proyecto) && mismaAero(pn, sinEsp(r.proyecto)))
       .filter(r => { const a = aMin(r.etdDesde), b = aMin(r.etdHasta);
         return (a === null || fl.etd >= a) && (b === null || fl.etd <= b); });
     // una regla con rango de hora de salida (etdDesde/etdHasta) manda sobre la que no lo tiene
@@ -552,6 +552,7 @@ const SC = (() => {
 
     const asg = {};                                 // fid -> [96] personas asignadas
     vuelos.forEach(v => { asg[v.id] = new Array(NF).fill(0); });
+    const encimado = new Set();                     // vuelos con una persona que tiene otro vuelo al mismo tiempo
     const fueraTurnoV = {};                         // fid -> celdas fuera de turno
     const fueraDet = {};                            // fid -> [{ r: fila, s: cuadrito }] para explicar cuáles
     const filas = [];
@@ -571,6 +572,10 @@ const SC = (() => {
       for (const a of (fila.asig || [])) {
         const fl = porId[a.fid];
         const p = (pz[a.fid] || []).find(x => x.k === a.k);
+        if (!fj && !ant && fl && p) for (const b of fila.asig) {            // la misma persona en dos vuelos a la vez (más de un cuadrito)
+          const q = b.fid !== a.fid && (pz[b.fid] || []).find(x => x.k === b.k);
+          if (q && p.slots.filter(s => q.slots.includes(s)).length > 1) encimado.add(a.fid);
+        }
         if (fj && fl && !puedeFijo(fj, fl, p, h, vuelos)) { enFijo++; continue; }
         if (!fl || !p) { huerfanas++; continue; }
         for (const s of p.slots) { celdas[s].codigos.push(fl.codigo); celdas[s].fids.push(fl.id); }
@@ -582,7 +587,7 @@ const SC = (() => {
         celdas[s].texto = t;
         for (const n of numerosCelda(t)) {
           const cands = porNum[n];
-          if (cands) celdas[s].fids.push(cands[0].id);
+          if (cands) celdas[s].fids.push((cands.find(v => v.need[s] > 0) || cands[0]).id);   // el que pide gente a esa hora
           else celdas[s].raro = true;                          // número que no está en el manning
         }
         if (segmentosRaros(t).length) celdas[s].raro = true;   // ej. CM322A
@@ -700,6 +705,7 @@ const SC = (() => {
         alertasVuelo.push(`Vuelo ${v.codigo} (${v.etdTxt}): ${p.join("; ")}.`);
       }
     }
+    encimado.forEach(id => { if (infoV[id]) { infoV[id].encimado = true; const v = porId[id]; alertasVuelo.push(`Vuelo ${v.codigo} (${v.etdTxt}): una de sus personas tiene otro vuelo al mismo tiempo; no cuenta como completo.`); } });
     // piezas sin asignar
     const usadas = new Set();
     // una pieza puesta sobre un puesto fijo cuenta como usada solo si ese puesto puede llevar ese proyecto (ej. COPA sobre la percnota)
@@ -711,7 +717,7 @@ const SC = (() => {
     vuelos.forEach(v => pz[v.id].forEach(p => { if (!usadas.has(`${v.id}|${p.k}`)) pendientes.push(p); }));
 
     const cont = {
-      completas: vuelos.filter(v => infoV[v.id].total > 0 && infoV[v.id].reqMax > 0 && !infoV[v.id].faltan).length,
+      completas: vuelos.filter(v => infoV[v.id].total > 0 && infoV[v.id].reqMax > 0 && !infoV[v.id].faltan && !infoV[v.id].encimado).length,
       unaPos: vuelos.filter(v => infoV[v.id].reqMax === 1).length,
       noAparecen: vuelos.filter(v => !v.cancelado && !infoV[v.id].total).length,
       horasTurno: franjasTurno / 4,
