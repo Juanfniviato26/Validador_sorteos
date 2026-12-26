@@ -12,14 +12,14 @@ with sync_playwright() as p:
     pg.set_input_files('#fManning', os.path.join(DAT, 'manning_clo_nov.xlsx')); pg.wait_for_timeout(3000)
     V = lambda js, *a: pg.evaluate(js, *a)
     pend = lambda d: V(f"()=>__acciones.val('{d}').pendientes.length")
-    grupos = lambda: V("()=>[...document.querySelectorAll('#planDia .pl-fila:not(.fijo)')].map(f=>[(f.querySelector('input')||f.querySelector('b')).value||f.querySelector('b').textContent,+f.querySelector('.pl-n b').textContent])")
+    grupos = lambda: V("()=>[...document.querySelectorAll('#contador .ct-f.vu')].map(f=>[f.querySelector('.ct-h').value||f.querySelector('.ct-h').textContent,+f.querySelector('.ct-n b').textContent])")
     pg.click('[data-dia="05"]'); pg.wait_for_timeout(600)
     # 1. orden del día: vuelos → plan → sorteo
     orden = V("()=>{const y=e=>e.getBoundingClientRect().top+scrollY;return [y(document.querySelector('.arriba')),y(document.querySelector('#planDia')),y(document.querySelector('#tablero'))]}")
     print('1 orden (y):', orden, '| pasos:', pg.locator('.paso-n').all_inner_texts()); assert orden[0] < orden[1] < orden[2] and pg.locator('.paso-n').count() == 3
     assert pg.locator('#contDia').count() == 0
     # 2. propuesta de un turno para lo que está sin poner
-    p0 = pend('05'); prop = pg.locator('.pl-prop').inner_text(); print('2 sin turno:', p0, '|', prop.replace('\n', ' | ')); assert p0 > 0 and 'propone 1 persona' in prop
+    p0 = pend('05'); prop = pg.locator('.pl-prop').inner_text(); print('2 sin turno:', p0, '|', prop.replace('\n', ' | ')); assert p0 > 0 and 'puedes agregar 1 persona' in prop
     hprop = pg.locator('#plLoCreo').get_attribute('data-h'); assert hprop[3:5] in ('00', '30')
     pg.click('#plAceptar'); pg.wait_for_timeout(600)
     p1 = pend('05'); g = grupos(); print('  después de aceptar:', p1, g); assert p1 < p0 and any(x[0] == hprop for x in g)
@@ -28,8 +28,7 @@ with sync_playwright() as p:
     pg.wait_for_function("()=>/Así quedó el día/.test((document.querySelector('#dlg')||{}).textContent||'')", timeout=90000)
     pg.click('#dlgPie button.prim'); pg.wait_for_timeout(600)
     print('3 propuesto:', pend('05'), grupos()); assert pend('05') == 0 and pg.locator('#plProponer').is_disabled()
-    assert pg.locator('.pl-ok').count() + pg.locator('.pl-prop').count() == 1
-    assert pg.locator('.pl-fila [title^="Horario propuesto"]').count() >= 1
+    assert pg.locator('.pl-prop').count() == 0 and 'Alcanza la gente' in pg.locator('[data-paso="2"]>summary').inner_text()
     # 4. + agrega una fila con ese horario; − sobre una fila con vuelos pregunta
     h0, n0 = grupos()[0]
     pg.locator(f'#planDia [data-tdp="{h0}"]').click(); pg.wait_for_timeout(500)
@@ -46,9 +45,9 @@ with sync_playwright() as p:
     r = V("()=>__APP.rec.dias['05'].filas.findIndex(f=>!f.fijo&&f.marca!=='ANTERIOR'&&!f.horario&&!f.asig.length)")
     inp = pg.locator(f'#tablero .fila[data-r="{r}"] [data-campo="horario"]'); inp.fill('09:00 A 17:00'); inp.dispatch_event('change'); pg.wait_for_timeout(500)
     print('6 horario en el sorteo:', [x for x in grupos() if x[0] == '09:00 A 17:00']); assert ['09:00 A 17:00', 1] in grupos()
-    # 7. grasa: solo turnos de vuelos (los puestos fijos van aparte)
+    # 7. horas en turno del día
     g7 = V("()=>{const v=__acciones.val('05'),dia=__APP.rec.dias['05'];let t=0,c=0;dia.filas.forEach((f,r)=>{if(f.fijo||!v.filas[r])return;for(const x of v.filas[r].celdas)if(x.turno){t++;if(x.codigos.length)c++}});return [t/4,c/4]}")
-    k = pg.locator('#planDia .cd-k').nth(1).locator('b').inner_text(); print('7 turnos de vuelos:', k.replace('\n', ' | '), g7); assert k.startswith(('%g' % g7[0]).rstrip('0').rstrip('.'))
+    k = pg.locator('.ct-res b').nth(1).inner_text().replace(',', '.'); print('7 turnos de vuelos:', k.replace('\n', ' | '), g7); assert k.startswith(('%g' % g7[0]).rstrip('0').rstrip('.'))
     pg.screenshot(path=os.path.join(SAL, 'plan_de_turnos.png'), full_page=False)
     pg.locator('#planDia').screenshot(path=os.path.join(SAL, 'plan_de_turnos_bloque.png'))
     # 8. copiar del jueves anterior (el 12 toma el 5)
