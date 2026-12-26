@@ -147,15 +147,15 @@ function diaDe(d, fuente = fuenteDias()) {
 function sincronizarAnterior(d) {
   const dias = diasDelMes();
   const i = dias.indexOf(d);
-  if (i <= 0) return;
-  const previo = APP.rec.dias[dias[i - 1]];
+  if (i < 0 || (!i && !APP.rec.nochePrevia)) return;               // día 1: lo que cruza viene del mes anterior guardado (capítulo 43)
+  const previo = i ? APP.rec.dias[dias[i - 1]] : null;
   const dia = diaDe(d, APP.rec.dias);
-  const cruzan = previo ? SC.turnosQueCruzan(previo, cfg()) : [];
+  const cruzan = !i ? APP.rec.nochePrevia : previo ? SC.turnosQueCruzan(previo, cfg()) : [];
   const enlazadas = dia.filas.filter(f => f.enlace);
   for (const c of cruzan) {
     let f = enlazadas.find(x => x.enlace === c.origen);
     if (!f) {   // fila ANTERIOR escrita a mano o importada con el mismo horario: se enlaza en vez de duplicarla
-      f = dia.filas.find(x => !x.enlace && SC.up(x.marca) === "ANTERIOR" && SC.up(x.horario).replace(/\s+/g, "") === SC.up(c.horario).replace(/\s+/g, ""));
+      f = dia.filas.find(x => !x.enlace && (i || !x.fijo) && SC.up(x.marca) === "ANTERIOR" && SC.up(x.horario).replace(/\s+/g, "") === SC.up(c.horario).replace(/\s+/g, ""));
       if (f) { f.enlace = c.origen; enlazadas.push(f); }
     }
     if (f) { f.horario = c.horario; if (c.fijo) f.fijo = c.fijo; else delete f.fijo; }

@@ -31,7 +31,7 @@ function elegirVuelo(cands, s) {
 }
 
 // Mismo horario (inicio y fin) entre dos textos.
-const mismoHorario = (a, b) => { const A = tiempos(a), B = tiempos(b); return !!(A && B && A.ini === B.ini && A.fin % 1440 === B.fin % 1440); };
+const mismoHorario = (a, b) => { const A = leerDia(a).curso ? leerDia(leerDia(a).turno).t : leerDia(a).t, B = leerDia(b).curso ? leerDia(leerDia(b).turno).t : leerDia(b).t; return !!(A && B && A.ini === B.ini && A.fin % 1440 === B.fin % 1440); };
 
 // Cruce de un día: { filas: { idx: { estado, txt } }, sinFila: [{ nombre, t }], n } (null si falta una copia).
 function cruceDia(d) {

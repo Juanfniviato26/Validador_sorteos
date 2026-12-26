@@ -19,7 +19,8 @@
    Restricciones:
      cada turno: Σ_p x + u = 1 · cada persona: un turno por día como máximo
      12 h entre la salida de un día y la entrada del siguiente
-     6x1: máximo 6 días de trabajo en 7 (con s) y nunca más de 8 seguidos
+     6x1: máximo 6 días de trabajo en 7 (con s) y nunca más de 7 seguidos
+     tope de la semana (42 h): e[p,s] horas por encima, se castigan 60 cada una (no aplica a percnotas)
      24 h libres entre el último turno antes del descanso y el siguiente (solo 6x1)
      percnota: un ciclo por persona; de día solo turnos de día, de noche solo de noche, libres sin turno
    Lo escrito a mano no se toca: entra como dato fijo. Lo que había puesto el validador antes se recalcula.
@@ -76,7 +77,7 @@ function modeloOptimo(k0 = 0, k1 = Infinity) {
       if (sig && sig.t && 1440 + sig.t.ini - tu.t.fin < minimo) continue;   // 12 h con un turno fijo del día siguiente
       if (!perc) {                                                     // 24 h después de un descanso fijo
         const r = fijo[`${p.id}|${tu.k - 1}`], a2 = fijo[`${p.id}|${tu.k - 2}`];
-        if (r && r.rest && a2 && a2.t && 2880 + tu.t.ini - a2.t.fin < 1440) continue;
+        if (r && r.rest && a2 && a2.t && 2880 + tu.t.ini - a2.t.fin < pc.descansoD * 60) continue;
       }
       let costo = al.length * 5;                                       // avisos amarillos (sin cursos, no operativo)
       if (pref[pi] !== null) costo += Math.min(12, Math.abs((tu.t.ini % 1440) - pref[pi]) / 60) * 0.5;
@@ -127,25 +128,33 @@ function modeloOptimo(k0 = 0, k1 = Infinity) {
         const fijoHoy = fx(k) && fx(k).t ? fx(k).t.fin : null;
         const midVars = mid ? [] : W(k + 1);
         for (const h of hoy) {
-          const malos = W(k + 2).filter(y => 2880 + y.tu.t.ini - h.fin < 1440);
+          const malos = W(k + 2).filter(y => 2880 + y.tu.t.ini - h.fin < pc.descansoD * 60);
           if (malos.length) fila(`${h.x.n} ${suma(malos)} ${midVars.map(m => `- ${m.n}`).join(" ")}`, "<=", 1);
         }
         if (fijoHoy !== null) {
-          const malos = W(k + 2).filter(y => 2880 + y.tu.t.ini - fijoHoy < 1440);
+          const malos = W(k + 2).filter(y => 2880 + y.tu.t.ini - fijoHoy < pc.descansoD * 60);
           if (malos.length) fila(`${suma(malos)} ${midVars.map(m => `- ${m.n}`).join(" ")}`, "<=", 0);
         }
       }
-      // 6x1: en 7 días seguidos, máximo 6 de trabajo (el séptimo se puede correr, con castigo); nunca 9 seguidos
+      // 6x1: en 7 días seguidos, máximo 6 de trabajo (el séptimo se puede correr, con castigo); nunca 8 seguidos
       for (let k = 6; k < K; k++) {
         const ks = [...Array(7).keys()].map(j => k - j), vars = ks.flatMap(W), fijos = ks.reduce((a, j) => a + trabajaFijo(j), 0);
         if (!vars.length || fijos + vars.length <= 6) continue;
         const s = `s${pi}_${k}`; bin.push(s); obj.push(`+ 40 ${s}`);
         fila(`${suma(vars)} - ${s}`, "<=", Math.max(0, 6 - fijos));
       }
-      for (let k = 8; k < K; k++) {
-        const ks = [...Array(9).keys()].map(j => k - j), vars = ks.flatMap(W), fijos = ks.reduce((a, j) => a + trabajaFijo(j), 0);
-        if (vars.length && fijos <= 8 && fijos + vars.length > 8) fila(suma(vars), "<=", 8 - fijos);
+      for (let k = 7; k < K; k++) {
+        const ks = [...Array(8).keys()].map(j => k - j), vars = ks.flatMap(W), fijos = ks.reduce((a, j) => a + trabajaFijo(j), 0);
+        if (vars.length && fijos <= 7 && fijos + vars.length > 7) fila(suma(vars), "<=", 7 - fijos);
       }
+      // tope de horas de la semana: las que pasen se castigan, pero un turno sin persona pesa más
+      semanasMes().forEach((s, si) => {
+        const ks = s.dias.map(i => cols.indexOf(i)).filter(k => k >= 0 && k < K), vars = ks.flatMap(W); if (!vars.length) return;
+        const fijas = ks.reduce((n, k) => n + (fx(k) && fx(k).t ? fx(k).t.dur / 60 : 0), 0);
+        if (fijas + vars.reduce((n, x) => n + x.tu.t.dur / 60, 0) <= s.tope) return;
+        obj.push(`+ 60 e${pi}_${si}`);
+        fila(`${vars.map(x => `+ ${(x.tu.t.dur / 60).toFixed(2)} ${x.n}`).join(" ")} - e${pi}_${si}`, "<=", (s.tope - fijas).toFixed(2));
+      });
     } else {
       // percnota: ciclo de 6 días con un desfase o. Posición del día k: (k + o) % 6 → 0,1 día · 2,3 noche · 4,5 libre
       const zs = [0, 1, 2, 3, 4, 5].map(o => `z${pi}_${o}`);
@@ -217,7 +226,7 @@ function calidadProg() {
 async function ubicarOptimo(segundos = 60, alAvanzar = () => {}) {
   const t0 = Date.now();
   const cols = columnasProg(), ps = activas();
-  const limpiarAuto = () => { for (const p of ps) for (const iso of cols) { const c = celda(p.id, iso); if (c && c.auto) ponerCelda(p.id, iso, null); } };
+  const limpiarAuto = () => { for (const p of ps) for (const iso of cols) { const c = celda(p.id, iso); if (c && c.auto) ponerCelda(p.id, iso, c.nota ? { nota: c.nota } : null); } };
   // 1. referencia: el método rápido
   limpiarAuto();
   ubicarPersonas();
@@ -235,7 +244,7 @@ async function ubicarOptimo(segundos = 60, alAvanzar = () => {}) {
     const r = await resolverHighs(M.lp, porBloque);
     if (!r.ok) throw new Error(r.error);
     estados.push(r.estado);
-    for (const x of M.X) if (r.sol[x.n]) ponerCelda(x.p.id, x.tu.iso, { fila: x.tu.fila.id, auto: true });
+    for (const x of M.X) if (r.sol[x.n]) { const nota = (celda(x.p.id, x.tu.iso) || {}).nota; ponerCelda(x.p.id, x.tu.iso, Object.assign({ fila: x.tu.fila.id, auto: true }, nota ? { nota } : {})); }
   }
   marcarDescansos(ps, cols);
   const optimo = { q: calidadProg() };
@@ -244,7 +253,7 @@ async function ubicarOptimo(segundos = 60, alAvanzar = () => {}) {
   if (rapido.q.puntos < optimo.q.puntos) { progRec().celdas = rapido.celdas; metodo = "rápido (dio mejor resultado)"; }
   const q = metodo === "HiGHS" ? optimo.q : rapido.q;
   const puestos = ps.reduce((n, p) => n + cols.filter(iso => { const c = celda(p.id, iso); return c && c.auto && c.fila; }).length, 0);
-  return { puestos, corridos: q.corridos, sinPersona: q.sinPersona, estado: estados.every(e => /Optimal/i.test(e)) ? "Optimal" : "Time limit reached", segundos: Math.round((Date.now() - t0) / 1000), metodo, rapido: rapido.q, optimo: optimo.q };
+  return { sobreTope: pasanTope(), puestos, corridos: q.corridos, sinPersona: q.sinPersona, estado: estados.every(e => /Optimal/i.test(e)) ? "Optimal" : "Time limit reached", segundos: Math.round((Date.now() - t0) / 1000), metodo, rapido: rapido.q, optimo: optimo.q };
 }
 // Descansos: el día libre después de un bloque de trabajo queda como D (en percnota, los dos días libres)
 function marcarDescansos(ps, cols) {
@@ -252,9 +261,10 @@ function marcarDescansos(ps, cols) {
     if (!ubicableAuto(p)) continue;
     const perc = esPercP(p);
     cols.forEach((iso, k) => {
-      if (!enMes(iso) || k === 0 || celda(p.id, iso)) return;
+      const c0 = celda(p.id, iso);
+      if (!enMes(iso) || k === 0 || (c0 && (c0.fila || SC.norm(c0.t || "")))) return;
       const a = infoCelda(p.id, cols[k - 1]), a2 = k > 1 ? infoCelda(p.id, cols[k - 2]) : null;
-      if (a.trabaja || (perc && a.tipo === "D" && a.c.auto && a2 && a2.trabaja)) ponerCelda(p.id, iso, { t: "D", auto: true });
+      if (a.trabaja || (perc && a.tipo === "D" && a.c.auto && a2 && a2.trabaja)) ponerCelda(p.id, iso, Object.assign({ t: "D", auto: true }, c0 && c0.nota ? { nota: c0.nota } : {}));
     });
   }
 }

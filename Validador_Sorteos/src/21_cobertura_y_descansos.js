@@ -109,8 +109,8 @@ function renderCobertura(main) {
   const filaCaso = c => `<tr data-cobcaso="${c.p.id}|${c.iso}" class="${gravedad(c) >= 6 ? "grave" : ""}"><td${estiloColorP(c.p)}>${esc(c.p.nombre)}<small>${esc(NOMBRE_GRUPO[grupoCob(c.p)])}</small></td>
     <td>${c.tipo === "racha" || c.tipo === "largos" ? `${fmtDiaCob(c.desde)} → ${fmtDiaCob(c.iso)}` : c.tipo === "descanso" ? `${fmtDiaCob(c.desde)} → D → ${fmtDiaCob(c.iso)}` : `${fmtDiaCob(c.desde)} → ${fmtDiaCob(c.iso)}`}</td>
     <td>${esc(c.texto)}</td>
-    <td class="num">${c.tipo === "racha" ? `${c.dias} días` : c.tipo === "largos" ? `${c.dias} turnos` : horasCortas(c.horas)}</td><td class="num">${c.tipo === "racha" ? "máx. 8 días" : c.tipo === "largos" ? `máx. ${progCfg().largosMax}` : `${c.debe} h`}</td>
-    <td class="sub">${c.tipo === "racha" || c.tipo === "largos" ? "" : esc(`${c.antes} → ${c.despues}`)}</td></tr>`;
+    <td class="num">${c.tipo === "racha" ? `${c.dias} días` : c.tipo === "largos" ? `${c.dias} turnos` : horasCortas(c.horas)}</td><td class="num">${c.tipo === "racha" ? `máx. ${c.debe} días` : c.tipo === "semana" ? `máx. ${horasCortas(c.debe)}` : c.tipo === "largos" ? `máx. ${progCfg().largosMax}` : `${c.debe} h`}</td>
+    <td class="sub">${["racha", "largos", "semana"].includes(c.tipo) ? "" : esc(`${c.antes} → ${c.despues}`)}</td></tr>`;
   main.innerHTML = `${avisoHist()}${cabProg(V)}
   <div class="cob-cab panel"><div class="cob-nav"><button class="btn claro" id="cobAnt" ${C.dias.indexOf(dia) ? "" : "disabled"}>◀</button>
       <h3>${esc(DSEM_L[dowISO(dia)][0] + DSEM_L[dowISO(dia)].slice(1).toLowerCase())} ${+dia.slice(8)} de ${esc(nombreMes(APP.rec.mes))}</h3><button class="btn claro" id="cobSig" ${C.dias.indexOf(dia) < C.dias.length - 1 ? "" : "disabled"}>▶</button></div>
@@ -120,10 +120,10 @@ function renderCobertura(main) {
     <p class="nota">Requeridos: los turnos que tiene el plan de turnos (el sorteo) de ese día para el grupo. Disponibles: personas del grupo menos las que descansan, están en curso o tienen novedad; las de "Sin grupo (TODO)" son comodines. "Con turno" cuenta a la persona en el grupo del turno que hace; un horario escrito a mano que coincide con un turno del sorteo (hasta 30 min de diferencia) cuenta como ese turno. El total junta todos los grupos: si dice "Completo" pero un grupo dice "Faltan", sobra gente en otro grupo.</p></div>
   <div class="panel cob-mes"><h3>Todo el mes <span>rojo = faltan · verde = completo o sobran · clic para ir a ese día de la programación</span></h3>
     <div class="desliza"><table class="t-cobm"><thead><tr><th></th>${cabMes}</tr></thead><tbody>${filasMes}</tbody></table></div></div>
-  <div class="panel cob-desc"><h3>Descansos insuficientes <span>${casos.length ? `${personasCaso} persona(s) · ${casos.length} caso(s)` : "ninguno"}</span></h3>
+  <div class="panel cob-desc"><h3>Descansos y horas por revisar <span>${casos.length ? `${personasCaso} persona(s) · ${casos.length} caso(s)` : "ninguno"}</span></h3>
     ${casos.length ? `<div style="padding:6px 12px" class="sub">Ordenar: <a href="#" data-cobord="gravedad" class="${APP.cobOrden === "persona" ? "" : "act"}">más grave primero</a> · <a href="#" data-cobord="persona" class="${APP.cobOrden === "persona" ? "act" : ""}">por persona</a> · clic en un caso para corregirlo</div>
-      <div class="desliza"><table class="t-casos"><thead><tr><th>Persona</th><th>Días</th><th>Qué pasó</th><th>Descansó</th><th>Debía</th><th>Turnos</th></tr></thead><tbody>${casos.map(filaCaso).join("")}</tbody></table></div>`
-      : `<p style="padding:10px 12px">Todas las personas descansaron lo que deben: ${progCfg().descansoMin} h entre turnos, 24 h alrededor del descanso, máximo 8 días seguidos y máximo ${progCfg().largosMax} turnos seguidos de ${progCfg().largoHoras} h.</p>`}</div>`;
+      <div class="desliza"><table class="t-casos"><thead><tr><th>Persona</th><th>Días</th><th>Qué pasó</th><th>Tuvo</th><th>Regla</th><th>Turnos</th></tr></thead><tbody>${casos.map(filaCaso).join("")}</tbody></table></div>`
+      : `<p style="padding:10px 12px">Todas las personas descansaron lo que deben: ${progCfg().descansoMin} h entre turnos, ${progCfg().descansoD} h alrededor del descanso, máximo 7 días seguidos, ${progCfg().topeSemana} h por semana y máximo ${progCfg().largosMax} turnos seguidos de ${progCfg().largoHoras} h.</p>`}</div>`;
   bindTabsProg();
   $("#cobAnt").onclick = () => { APP.cobDia = C.dias[C.dias.indexOf(dia) - 1]; render(); };
   $("#cobSig").onclick = () => { APP.cobDia = C.dias[C.dias.indexOf(dia) + 1]; render(); };
@@ -134,7 +134,7 @@ function renderCobertura(main) {
 
 }
 // Qué tan grave es un caso: horas que le faltaron (o días de más en una racha, contados como 3 h cada uno).
-const gravedad = c => c.tipo === "racha" ? (c.dias - 8) * 3 : c.tipo === "largos" ? (c.dias - progCfg().largosMax) * 4 : c.debe - c.horas;
+const gravedad = c => c.tipo === "racha" ? (c.dias - c.debe) * 3 : c.tipo === "semana" ? c.horas - c.debe : c.tipo === "largos" ? (c.dias - progCfg().largosMax) * 4 : c.debe - c.horas;
 
 // Encabezado común de Programación y Cobertura, con las dos pestañas.
 function cabProg(V) {

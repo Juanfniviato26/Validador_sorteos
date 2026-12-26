@@ -141,7 +141,7 @@ function leerProgOperacion(wb, mesFijo) {
     });
     if (!Object.keys(cols).length) continue;
     if (out) { K.avisos.push({ txt: `la hoja "${ws.name}" también parece una programación; se leyó solo "${out.hoja}".` }); continue; }
-    const filas = [];
+    const filas = [], sinNom = [];
     let r = 3;
     for (; r <= ws.rowCount; r++) {
       const row = ws.getRow(r), tx = c => { try { return textoOp(row.getCell(c).value); } catch (e) { K.avisos.push({ txt: `fila ${r}, columna ${colLetra(c)}: no se pudo leer la celda (${e.message}); se tomó vacía.` }); return ""; } };
@@ -150,9 +150,12 @@ function leerProgOperacion(wb, mesFijo) {
       const celdas = {};
       for (const [c, iso] of Object.entries(cols)) { const t = tx(+c); if (t) celdas[iso] = t; }
       if (!nombre && !Object.keys(celdas).length) continue;
+      const ced = enc["CEDULA"] ? tx(enc["CEDULA"]) : "", cod = enc["CODIGO EMPRESARIAL"] ? tx(enc["CODIGO EMPRESARIAL"]) : "";
+      if (!nombre && !ced && !cod) { sinNom.push(r); continue; }          // no es una persona: totales, otro encabezado…
       filas.push({ r, codigo: enc["CODIGO EMPRESARIAL"] ? tx(enc["CODIGO EMPRESARIAL"]) : "", cedula: enc["CEDULA"] ? tx(enc["CEDULA"]) : "", nombre, grupo: enc["GRUPO"] ? tx(enc["GRUPO"]) : "", celdas });
       K.filas++; K.celdas += Object.keys(celdas).length;
     }
+    if (sinNom.length) K.avisos.push({ txt: `${sinNom.length === 1 ? "la fila" : "las filas"} ${sinNom.slice(0, 6).join(", ")}${sinNom.length > 6 ? "…" : ""} ${sinNom.length === 1 ? "tiene" : "tienen"} turnos o textos sin nombre, cédula ni código: no se ${sinNom.length === 1 ? "contó" : "contaron"} como persona.` });
     // debajo del resumen solo deben estar sus renglones: si alguien escribió ahí una persona, no se lee y se avisa
     const debajo = [];
     for (r++; r <= ws.rowCount; r++) {
@@ -374,8 +377,8 @@ function opProgPersonas() {
     const celdas = {};
     for (const [iso, t] of Object.entries(f.celdas)) {
       const cl = claseProg(t), tipo = { descanso: "D", ausencia: "ausencia", curso: "curso", turno: "turno" }[cl] || "texto";
-      const rev = cl === "turno" ? (/\d\s*A\s*\d/.test(SC.up(t)) ? "" : `"${t}" no tiene la A entre las horas.`) : tipo === "texto" ? `"${t}" no se entiende.` : "";
-      celdas[iso] = { t, tipo, rev, ti: tipo === "turno" ? tiempos(t) : null };
+      const rev = malCurso(leerDia(t)) ? malCurso(leerDia(t)) : cl === "turno" ? (/\d\s*A\s*\d/.test(SC.up(t)) ? "" : `"${t}" no tiene la A entre las horas.`) : tipo === "texto" ? `"${t}" no se entiende.` : "";
+      celdas[iso] = { t, tipo, rev, ti: tipo === "turno" || tipo === "curso" ? leerDia(t).t : null };
     }
     const rev = b.sugerida ? `"${f.nombre}" no está así en el personal. ¿Es ${b.sugerida.nombre}?` : b.noEsta && !b.rechazada ? `"${f.nombre}" no está en el personal.` : "";
     return Object.assign({}, f, { p: b.p || null, auto: !!(b.auto || b.alias), sugerida: b.sugerida || null, rev, celdas, via });
