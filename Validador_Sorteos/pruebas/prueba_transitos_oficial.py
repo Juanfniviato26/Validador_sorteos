@@ -60,7 +60,7 @@ with sync_playwright() as p:
     pg.locator('.aviso-tr [data-avd]').first.click(); pg.wait_for_timeout(500)
     assert V("()=>__APP.dia") == '05'
     pg.click('#bResumenDia'); pg.wait_for_timeout(300)
-    res = pg.locator('#panelResumen').inner_text(); assert 'Tránsitos que cambiaron en el archivo oficial' in res and '5301' in res
+    res = pg.locator('#panelResumen').inner_text(); assert ('El tránsito cambió' in res or 'Ya no es tránsito' in res) and '5301' in res
     print('5 resumen del día: ok')
     # quitarlo y volver a aplicarlo con el dato nuevo: desaparece el aviso
     pg.click('[data-dia="TRA"]'); pg.wait_for_timeout(500)

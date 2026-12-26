@@ -559,6 +559,7 @@ const SC = (() => {
     const fueraDet = {};                            // fid -> [{ r: fila, s: cuadrito }] para explicar cuáles
     const filas = [];
     const alertasFila = [];
+    const avisos = [];
     let franjasTurno = 0, celdasAsignadas = 0, fijosPers = 0, fijosHoras = 0, tVuelo = 0, tCarga = 0, tPerc = 0;
 
     dia.filas.forEach((fila, i) => {
@@ -626,30 +627,30 @@ const SC = (() => {
         }
       });
       // alertas de la fila
-      const n = i + 1, al = [];
+      const n = i + 1, al = [], nota = t => { avisos.push({ t, r: i, txt: al[al.length - 1] }); };   // nota: el mismo aviso, con su tipo
       let kError = false, largo = false;              // largo: turno de horasAlerta o más (negro, aunque no tenga persona)
       if (fj) {
-        if (!h.valido) { al.push(`Fila ${n} (${fj.tipo} ${fj.etiqueta}): no tiene un horario válido.`); kError = true; }
-        if (enFijo) al.push(`Fila ${n} es un puesto fijo (${fj.etiqueta}): tiene ${enFijo} posición(es) de vuelos que ese puesto no puede llevar${fj.cubre ? ` (solo ${fj.cubre})` : ""}; no cuentan. Muévelas a otra fila.`);
-        if (nFuera) al.push(`Fila ${n} (${fj.etiqueta} ${h.texto}): hay una posición de vuelo a las ${hhmm(primFuera * 15)}, fuera del turno.`);
+        if (!h.valido) { al.push(`Fila ${n} (${fj.tipo} ${fj.etiqueta}): no tiene un horario válido.`); nota("horMal"); kError = true; }
+        if (enFijo) { al.push(`Fila ${n} es un puesto fijo (${fj.etiqueta}): tiene ${enFijo} posición(es) de vuelos que ese puesto no puede llevar${fj.cubre ? ` (solo ${fj.cubre})` : ""}; no cuentan. Muévelas a otra fila.`); nota("enFijo"); }
+        if (nFuera) { al.push(`Fila ${n} (${fj.etiqueta} ${h.texto}): hay una posición de vuelo a las ${hhmm(primFuera * 15)}, fuera del turno.`); nota("fuera"); }
         alertasFila.push(...al);
         filas.push({ horario: h, celdas, kError, ant, nFuera: 0, fijo: fj, etiquetaFijo });
         return;
       }
-      if (ant && !h.valido) { al.push(`Fila ${n} (ANTERIOR): no tiene un horario válido.`); kError = true; }
+      if (ant && !h.valido) { al.push(`Fila ${n} (ANTERIOR): no tiene un horario válido.`); nota("horMal"); kError = true; }
       if (!ant) {
-        if (!h.vacio && !h.estado && !h.valido) { al.push(`Fila ${n}: horario mal escrito (${h.texto}).`); kError = true; }
-        if (h.estado && nCont) { al.push(`Fila ${n}: está marcada ${h.texto} pero tiene asignaciones.`); kError = true; }
-        if (h.vacio && nCont) al.push(`Fila ${n}: tiene asignaciones pero no tiene horario.`);
-        if (h.valido && nFuera) al.push(`Fila ${n}: el turno dice ${h.texto} pero hay asignación a las ${hhmm(primFuera * 15)} (fuera del turno).`);
+        if (!h.vacio && !h.estado && !h.valido) { al.push(`Fila ${n}: horario mal escrito (${h.texto}).`); nota("horMal"); kError = true; }
+        if (h.estado && nCont) { al.push(`Fila ${n}: está marcada ${h.texto} pero tiene asignaciones.`); nota("estado"); kError = true; }
+        if (h.vacio && nCont) { al.push(`Fila ${n}: tiene asignaciones pero no tiene horario.`); nota("sinHor"); }
+        if (h.valido && nFuera) { al.push(`Fila ${n}: el turno dice ${h.texto} pero hay asignación a las ${hhmm(primFuera * 15)} (fuera del turno).`); nota("fuera"); }
         if (h.valido && h.dur >= cfg.horasAlerta * 60) {
           const dTxt = `${Math.floor(h.dur / 60)} h${h.dur % 60 ? " " + (h.dur % 60) + " min" : ""}`;
-          al.push(`Fila ${n}: turno de ${dTxt} (${h.texto}). Agregar horas extras y revisar manualmente.`); kError = true; largo = true;
+          al.push(`Fila ${n}: turno de ${dTxt} (${h.texto}). Agregar horas extras y revisar manualmente.`); nota("largo"); kError = true; largo = true;
         }
       }
-      if (huerfanas) al.push(`Fila ${n}: ${huerfanas} pieza(s) de vuelos que ya no están en el manning (se ignoran).`);
+      if (huerfanas) { al.push(`Fila ${n}: ${huerfanas} pieza(s) de vuelos que ya no están en el manning (se ignoran).`); nota("huerfanas"); }
       const raros = celdas.filter(c => c.raro).length;
-      if (raros) al.push(`Fila ${n}: ${raros} celda(s) con un código que no está en el manning.`);
+      if (raros) { al.push(`Fila ${n}: ${raros} celda(s) con un código que no está en el manning.`); nota("raros"); }
       alertasFila.push(...al);
       filas.push({ horario: h, celdas, kError, ant, nFuera, largo });
     });
@@ -730,7 +731,7 @@ const SC = (() => {
       turnosVuelo: tVuelo, turnosCarga: tCarga, turnosPerc: tPerc,
       horasFijos: fijosHoras / 4,
     };
-    return { filas, infoV, alertas: [...alertasFila, ...alertasVuelo], alertasFila, alertasVuelo, cont, pendientes, piezas: pz };
+    return { filas, infoV, alertas: [...alertasFila, ...alertasVuelo], alertasFila, alertasVuelo, avisos, cont, pendientes, piezas: pz };
   }
 
   /* ---------------- turnos que pasan al día siguiente ---------------- */

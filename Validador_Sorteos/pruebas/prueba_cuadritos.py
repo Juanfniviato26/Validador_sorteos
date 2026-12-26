@@ -52,10 +52,11 @@ with sync_playwright() as p:
     print('3 cancelado:', c); assert c['estado'] == 'CANCELADO' and not c['enSorteo'] and c['pend'] == 0 and not c['alertas']
     pg.click('[data-dia="05"]'); pg.wait_for_timeout(400)
     pg.click('#bResumenDia'); pg.wait_for_timeout(300)
-    grupos = pg.locator('.nov-dia .nov-g > b').all_inner_texts(); print('  novedades del día:', grupos, pg.locator('.nov-v').all_inner_texts())
-    assert grupos == ['Nuevos', 'Cancelados (fuera del sorteo)', 'Atrasos'] and 'nov_wingo.xlsx' in pg.locator('.nov-v.cancelado').get_attribute('title')
+    ren = pg.locator('#panelResumen .pr-i:has(.pr-ic.ama)'); tx = ren.all_inner_texts(); print('  novedades del día:', [t.replace('\n', ' ')[:60] for t in tx])
+    assert all(any(k in t for t in tx) for k in ('Vuelo nuevo', 'Vuelo cancelado', 'Cambió de hora'))
+    canc = pg.locator('#panelResumen .pr-i', has_text='Vuelo cancelado').first; assert 'nov_wingo.xlsx' in canc.get_attribute('title')
     assert pg.locator('.tag-nov.atraso').evaluate("e=>getComputedStyle(e).backgroundColor") == 'rgb(43, 108, 176)'
-    pg.locator('.nov-v.cancelado').click(); pg.wait_for_timeout(300); assert V("()=>!!__APP.marcado")
+    canc.locator('[data-rfid]').click(); pg.wait_for_timeout(300); assert V("()=>!!__APP.marcado")
     pg.screenshot(path=os.path.join(SAL, 'novedades_dia.png'))
     # 4. terna que no recibe vuelos
     assert V("()=>SC.cubreFijo({cubre:'-'},'COPA')") is False

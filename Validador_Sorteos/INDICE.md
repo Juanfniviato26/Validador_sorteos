@@ -42,10 +42,10 @@ Se carga el **manning** del mes (5); el **núcleo** convierte cada vuelo en posi
 | 23 | `23_filtros_y_copiar.js` | La plantilla como Excel: selección de varias personas y días, filtro por día, copiar/cortar/pegar (también con Excel), Supr y limpiar turnos borrados del sorteo. |
 | 24 | `24_nueva_ventana.js` | Nueva ventana: otra ventana que usa los mismos datos en memoria que la original (como Vista → Nueva ventana en Excel). |
 | 25 | `25_descansos_automaticos.js` | Descansos automáticos: ciclo por grupo (4x2 percnota, 6x1 el resto), días sin descanso por grupo, cupo desde la Cobertura, adelantar o correr, y recálculo de la fila al poner un D a mano. |
-| 26 | `26_resumen_del_dia.js` | Botón Resumen junto a Horas grasa (lo pendiente del día y sus novedades) y "Borrar solo en programación": el turno sigue en el sorteo, sin persona, en gris oscuro. |
+| 26 | `26_resumen_del_dia.js` | Resumen del día: rojo (por corregir), amarillo (alertas) y verde (perfecto); cada problema una sola vez, con qué hacer y botón Ir. Usa los avisos con tipo que deja la validación (`val(d).avisos`). También "Borrar solo en programación". |
 | 27 | `27_inicio_y_configuracion.js` | Pantalla ShiftLink al abrir (torre de control con el avión volando) y configuración guiada (bases, esquemas, cargar itinerario) la primera vez o desde Archivo. |
 | 28 | `28_pestana_manning.js` | Pestaña Manning: el manning de la proyección abierta con los números pintados, filtros de fechas, origen y proyecto (solo ver). |
-| 29 | `29_plan_de_turnos.js` | Plan de turnos del día, entre los vuelos y el sorteo: propuesta desde el manning, copiar la semana anterior, − / + por horario, turno propuesto para lo que falta, gráfica manning contra plan, grasa solo de turnos de vuelos y personas del día. El plan y el sorteo son el mismo dato. |
+| 29 | `29_plan_de_turnos.js` | Lo que hacen los botones del contador: subir o bajar personas, cambiar un horario, crear turnos, proponer un turno, copiar del mismo día de la semana anterior e ir a una hora. La pantalla está en el capítulo 46. |
 | 30 | `30_cierre_de_mes.js` | Análisis de cierre del mes: Excel con cada turno de vuelos Obligatorio u Opcional y el porqué, comparado por día de la semana. Con la copia de la operación: hojas "Proyección vs operación" y "Cambios que se repiten". |
 | 31 | `31_choques_entre_vuelos.js` | Choques entre vuelos de una fila: máximo 1 cuadrito compartido. Tránsitos y novedades reubican o suben a la bandeja; a mano solo avisa. |
 | 32 | `32_proyeccion_congelada.js` | Proyección congelada: no se edita a mano; novedades y tránsitos sí; congelar desde una copia del historial; descongelar. |
@@ -62,6 +62,7 @@ Se carga el **manning** del mes (5); el **núcleo** convierte cada vuelo en posi
 | 43 | `43_proteger_el_trabajo.js` | Que nada se pierda sin avisar: recarga del manning que sigue a los vuelos que cambiaron de hora, dos archivos del mismo mes, respaldo con el personal, traer personal y restricciones de otro archivo, comparación de nombres solo por letras. |
 | 44 | `44_nombres_de_posiciones.js` | Nombres de las posiciones por base (Puerta, Rampa, Selección, Nivel): sección de la ficha, texto del tablero (JA-5834 · Puerta) y del Excel (P5834), y lectura del formato viejo y del nuevo. |
 | 45 | `45_pantallas_recogidas.js` | Rediseño (Propuesta C): menús desplegables, pasos 1 y 2 del día que se recogen y recuerdan la elección, marca del día, encabezado y reglas recogidas de la Programación. No toca el tablero. |
+| 46 | `46_contador_de_turnos.js` | Paso 2 del día. El contador agrupa las filas del sorteo por horario y pinta las personas cada 15 min, con el mismo encabezado; no guarda nada propio, así que contador y sorteo nunca se contradicen. Total, en vuelos, falta o sobra, gráfica del día y la cifra única de horas grasa (`grasaDia`): percnota, carga y terna entran como ocupadas. |
 
 ## Convenciones
 
