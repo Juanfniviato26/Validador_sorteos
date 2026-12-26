@@ -44,15 +44,16 @@ function renderDia(main) {
     <div class="panel"><h3>Vuelos del manning <input type="search" id="busqV" class="buscador" placeholder="Buscar vuelo o proyecto" value="${esc(APP.busqV || "")}"> <span>clic en un vuelo para verlo en el sorteo</span></h3>
       <div class="desliza v-dia"><table class="t-vdia"><thead><tr><th>Vuelo</th><th>Proyecto</th><th>ETD</th><th>Destino</th><th>Posiciones</th><th>Validación del vuelo</th><th></th></tr></thead>
       <tbody id="tVuelos">${filasV}</tbody></table></div></div>
-    <!-- novedades, cambios y alertas del día: en el botón junto al título Sorteo (capítulo 26); el plan de turnos va debajo (capítulo 29) -->
+    <!-- novedades, cambios y alertas del día: en el botón Resumen, abajo a la derecha (capítulo 26); el plan de turnos va debajo (capítulo 29) -->
   </div>`)}
   ${htmlPlanDia(d)}
-  <div class="s-cab tablero-cab"><span class="paso-n">3</span><b>Sorteo</b>${htmlBotonResumen(d)}<button class="s-lk gris" id="bGrasa" title="Horas grasa: tiempo de turno sin vuelos asignados">${txtGrasa(d)}</button>
+  <div class="s-cab tablero-cab"><span class="paso-n">3</span><b>Sorteo</b><button class="s-lk gris" id="bGrasa" title="Horas grasa: tiempo de turno sin vuelos asignados">${txtGrasa(d)}</button>
     <span class="der"><span class="busca-s"><input type="search" id="busqS" class="buscador" placeholder="Buscar vuelo" title="Busca un vuelo en el sorteo de todos los días" autocomplete="off" value="${esc(APP.busqS || "")}"><div id="resS" class="res-busca" hidden></div></span>
     ${Object.values(APP.rec.transitos || {}).some(t => t.dorado) ? `<button class="btn claro" id="bGuardarTrD" title="Quita el dorado de los vuelos con tránsito largo y deja los cuadritos agregados">Guardar cambios de tránsitos</button>` : ""}
     <button class="btn claro" id="bCharter" ${soloLectura() ? "disabled" : ""} title="Agregar un vuelo que no viene en el manning">+ Vuelo charter</button>
     <button class="btn claro" id="bLimpiar" ${soloLectura() ? "disabled" : ""}>Vaciar el día</button>
     <button class="btn prim" id="bAutoV" ${soloLectura() || !v.pendientes.length ? "disabled" : ""} title="La herramienta arma los turnos con los vuelos que faltan por poner">Ubicar vuelos automáticamente</button></span></div>
+  <div class="burbujas">${htmlBotonResumen(d)}</div>
   ${APP.verGrasa ? htmlGrasa(d) : ""}${APP.verResumen ? htmlResumenDia(d) : ""}
   <div class="tablero ${hayNombresProg() ? "con-nombres" : ""}" id="tablero">${htmlTablero(d, v, dia)}</div>
   ${soloLectura() ? "" : `<div class="pie-tablero"><button class="btn claro" id="bAddFila" title="Agrega una fila de turno solo en este día">+ Agregar fila</button><button class="btn claro" id="bMasFilas">+ 5 filas</button>${dia.filasDia ? `<a href="#" id="bRestFilas" title="Volver a ${cfg().filasPorDia} filas; solo se quitan las filas vacías">${dia.filas.length} filas en este día · volver a ${cfg().filasPorDia}</a>` : ""}${(dia.fijosQuitados || []).length ? `<a href="#" id="bRestCarga" title="Volver a poner las percnotas y cargas quitadas en este día">${dia.fijosQuitados.length} puesto(s) fijo(s) quitado(s) este día · restaurar</a>` : ""}<span class="sub">Arrastra cada vuelo a la fila de la persona: se acomoda solo en su hora. Para quitar una fila usa la × de la izquierda. ${dia.filasDia ? "Este día tiene su propio número de filas." : `Todos los días empiezan con ${cfg().filasPorDia} filas (Archivo → Configuración).`}</span></div>`}
