@@ -2,7 +2,7 @@
    CAPÍTULO 26 · Resumen del día y turnos quitados solo en programación
    ──────────────────────────────────────────────────────────────────────────
    Dos cosas que ayudan a no dejar nada pendiente en el sorteo:
-   - Resumen del día, junto al título Sorteo: todo lo que está mal (rojo), las alertas (amarillo) y lo que está
+   - Resumen del día, en el botón fijo de abajo a la derecha: todo lo que está mal (rojo), las alertas (amarillo) y lo que está
      perfecto (verde). Cada problema sale una sola vez, con lo que hay que hacer y un botón "Ir". Es de vuelos y
      cobertura; de la programación solo dice los turnos sin persona. Sin nada en rojo, deja marcar el día revisado.
    - "Borrar solo en programación": quita a la persona de un turno del sorteo sin que el sorteo lo marque como
@@ -134,10 +134,10 @@ function datosResumen(d) {
   return { rojo, ama, ok, vuelos: pide.length, cubiertos };
 }
 const tituloResumen = r => r.rojo.length ? ["rojo", `${r.rojo.length} ${r.rojo.length === 1 ? "cosa" : "cosas"} por corregir`] : r.ama.length ? ["ama", `${r.ama.length} ${r.ama.length === 1 ? "alerta" : "alertas"} por revisar`] : ["ok", "✓ Todo está perfecto"];
-// Botón junto al título Sorteo: toma el color de lo más grave.
+// Botón fijo abajo a la derecha, siempre a la vista: toma el color de lo más grave.
 function htmlBotonResumen(d) {
   const [c, t] = tituloResumen(datosResumen(d));
-  return `<button class="s-lk ${c}" id="bResumenDia" aria-expanded="${!!APP.verResumen}" title="Resumen del día: lo que está mal, las alertas y lo que está perfecto">${t}</button>`;
+  return `<button class="burbuja-res ${c}" id="bResumenDia" aria-expanded="${!!APP.verResumen}" title="Resumen del día: lo que está mal, las alertas y lo que está perfecto">Resumen · ${c === "ok" ? "todo está perfecto" : t}</button>`;
 }
 // Panel del resumen.
 function htmlResumenDia(d) {
