@@ -286,7 +286,7 @@ function rehacerVuelos() {
 // novedad aparte en rec.novedades, para poder desaplicarla sola. Al terminar ofrece descargar el resumen en Excel.
 async function aplicarNovedadArchivo(lista) {
   const rec = APP.rec;
-  APP.undo.push({ todo: { charters: clon(rec.charters || []), dias: clon(rec.dias), dia: APP.dia }, novedades: clon(rec.novedades || []), transitos: clon(rec.transitos || {}) });
+  APP.undo.push({ todo: { charters: clon(rec.charters || []), dias: clon(rec.dias), dia: APP.dia }, ajustes: clon(APP.rec.ajustes || {}), novedades: clon(rec.novedades || []), transitos: clon(rec.transitos || {}) });
   const nuevas = lista.map(p => ({ id: uid(), fuente: p.fuente, archivo: p.archivo, aplicado: new Date().toISOString(), cambios: p.res.cambios }));
   rec.novedades.push(...nuevas);
   rehacerVuelos();
@@ -310,7 +310,7 @@ async function aplicarNovedadArchivo(lista) {
 // Quita una novedad aplicada: los vuelos vuelven a como estaban en el manning.
 function desaplicarNovedad(id) {
   const rec = APP.rec, nv = rec.novedades.find(x => x.id === id); if (!nv) return;
-  APP.undo.push({ todo: { charters: clon(rec.charters || []), dias: clon(rec.dias), dia: APP.dia }, novedades: clon(rec.novedades), transitos: clon(rec.transitos || {}) });
+  APP.undo.push({ todo: { charters: clon(rec.charters || []), dias: clon(rec.dias), dia: APP.dia }, ajustes: clon(APP.rec.ajustes || {}), novedades: clon(rec.novedades), transitos: clon(rec.transitos || {}) });
   const ids = new Set(nv.cambios.filter(c => c.id).map(c => c.id));
   // piezas de vuelos nuevos que se quitan: salen de sus filas
   const nuevos = new Set((Object.values(rec.vuelos).flat()).filter(v => v.novedad === "NUEVO").map(v => v.id));
@@ -408,7 +408,7 @@ function vueloDeTransito(t) {
 // Aplica (o quita) un tránsito: el vuelo queda dorado en el sorteo hasta "Guardar cambios".
 function aplicarTransito(t, si) {
   const rec = APP.rec, k = claveTr(t);
-  APP.undo.push({ todo: { charters: clon(rec.charters || []), dias: clon(rec.dias), dia: APP.dia }, novedades: clon(rec.novedades || []), transitos: clon(rec.transitos || {}) });
+  APP.undo.push({ todo: { charters: clon(rec.charters || []), dias: clon(rec.dias), dia: APP.dia }, ajustes: clon(APP.rec.ajustes || {}), novedades: clon(rec.novedades || []), transitos: clon(rec.transitos || {}) });
   if (si) rec.transitos[k] = { min: t.min, desde: t.desde, llega: t.llega, reg: t.reg, extra: 0, dorado: true, archivo: (TRANSITOS && TRANSITOS.archivo) || "", aplicado: new Date().toISOString() };
   else delete rec.transitos[k];
   rehacerVuelos(); autoHorarios(t.fecha.slice(8), diaDe(t.fecha.slice(8), rec.dias));
@@ -420,7 +420,7 @@ function aplicarTransito(t, si) {
 function cuadritoTransito(d, fid, delta) {
   const rec = APP.rec, v = (rec.vuelos[d] || []).find(x => x.id === fid); if (!v) return;
   const t = rec.transitos[`${d}|${claveV(v)}`]; if (!t) return;
-  APP.undo.push({ todo: { charters: clon(rec.charters || []), dias: clon(rec.dias), dia: APP.dia }, novedades: clon(rec.novedades || []), transitos: clon(rec.transitos) });
+  APP.undo.push({ todo: { charters: clon(rec.charters || []), dias: clon(rec.dias), dia: APP.dia }, ajustes: clon(APP.rec.ajustes || {}), novedades: clon(rec.novedades || []), transitos: clon(rec.transitos) });
   t.extra = Math.max(0, (t.extra || 0) + delta);
   rehacerVuelos(); autoHorarios(d, diaDe(d, rec.dias));
   guardar(); render();

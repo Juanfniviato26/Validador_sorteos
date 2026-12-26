@@ -102,7 +102,7 @@ async function editarCharter(cid, d) {
     c.percnotas.forEach((x, i) => { if (!SC.leerHorario(x.horario, false, cfg()).valido) fallas.push(`el turno de percnota ${i + 1} no tiene un horario válido`); });
     if (fallas.length) { toast(`No se guardó el charter: ${fallas.join("; ")}.`); return; }
   }
-  APP.undo.push({ todo: { charters: clon(APP.rec.charters || []), dias: clon(APP.rec.dias), dia: APP.dia } });
+  APP.undo.push({ todo: { charters: clon(APP.rec.charters || []), dias: clon(APP.rec.dias), dia: APP.dia }, ajustes: clon(APP.rec.ajustes || {}) });
   if (APP.undo.length > 60) APP.undo.shift();
   if (accion === "quitar") APP.rec.charters = APP.rec.charters.filter(x => x.id !== c.id);
   else if (viejo) Object.assign(viejo, c);
