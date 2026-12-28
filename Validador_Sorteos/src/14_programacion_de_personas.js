@@ -394,8 +394,19 @@ function validarProg() {
   return { cols, ps, celdas, porDia, pendientes, casos };
 }
 // quién tiene cada fila del sorteo (para mostrarlo en el sorteo)
+// Mientras se pinta la pantalla nada cambia, así que se arma una sola vez por día la lista fila → persona (PINTANDO).
 function personaDeFila(d, filaId) {
   if (!APP.rec.prog) return null;
+  if (PINTANDO) {
+    let m = PINTANDO.get(d);
+    if (!m) {
+      const iso = fechaISO(APP.rec.mes, d), ps = personas(), porId = new Map(ps.map(p => [p.id, p])); m = new Map();
+      for (const p of ps) { const f = !p.baja && (celda(p.id, iso) || {}).fila; if (f && !m.has(f)) m.set(f, p); }
+      for (const [k, f] of enlacesManuales([iso])) if (!m.has(f.id)) m.set(f.id, porId.get(k.split("|")[0]) || null);
+      PINTANDO.set(d, m);
+    }
+    return m.get(filaId) || null;
+  }
   const iso = fechaISO(APP.rec.mes, d);
   const p = personas().find(p => !p.baja && (celda(p.id, iso) || {}).fila === filaId);
   if (p) return p;
@@ -933,7 +944,7 @@ async function libroProg(rango = null) {
     V.cols.forEach((iso, j) => { row.getCell(10 + j).value = k === "sinPersona" && !enMes(iso) ? null : V.porDia[iso][k]; row.getCell(10 + j).alignment = { horizontal: "center" }; });
   });
   hojasCoberturaExcel(wb, V);                                  // hojas COBERTURA y DESCANSOS (capítulo 21)
-  return wb.xlsx.writeBuffer();
+  return bytesExcel(wb);
 }
 
 /* ---------- importar la programación actual (Excel) ---------- */

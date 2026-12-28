@@ -188,7 +188,8 @@ const SC = (() => {
       for (const num of nums) for (const v of porNum[num] || []) {        // dos vuelos con el mismo número: cada uno por sus horas
         const slotsTxt = new Set(Object.entries(f.texto).filter(([, t]) => numerosCelda(t).includes(num)).map(([s]) => +s));
         const txt0 = ini ? Object.values(f.texto).find(t => numerosCelda(t).includes(num)) : "";
-        for (const p of piezas(v).sort((a, b) => (ini ? ini(v, b.k, txt0) - ini(v, a.k, txt0) : 0) || a.k - b.k)) {
+        const justa = p => +(p.slots.length === slotsTxt.size);          // primero la que dura lo mismo (los Excel de antes traen otra letra en 2 largas + 2 cortas)
+        for (const p of piezas(v).sort((a, b) => justa(b) - justa(a) || (ini ? ini(v, b.k, txt0) - ini(v, a.k, txt0) : 0) || a.k - b.k)) {
           if (usadas.has(`${v.id}|${p.k}`)) continue;
           if (!p.slots.every(s => slotsTxt.has(s))) continue;
           f.asig.push({ fid: v.id, k: p.k }); usadas.add(`${v.id}|${p.k}`); n++;

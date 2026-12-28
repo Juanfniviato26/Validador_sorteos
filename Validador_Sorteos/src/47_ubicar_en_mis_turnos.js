@@ -59,7 +59,7 @@ function modeloMisTurnos(G, ps) {
     }
     const suma = l => l.map(n => "+ " + n).join(" ");
     for (const p of g.P) {
-      const y = `y_${k}_${p.i}`; bin.push(y); (cub[p.i] ||= []).push(y); obj.push(`+ ${(pasaDelFinal(g.h, p) ? 990 : 1000) - Math.min(p.k, 8)} ${y}`);   // si falta gente, primero Puerta y Rampa
+      const y = `y_${k}_${p.i}`; bin.push(y); (cub[p.i] ||= []).push(y); obj.push(`+ ${(pasaDelFinal(g.h, p) ? 990 : 1000) - Math.min(p.orden, 8)} ${y}`);   // si falta gente, primero Puerta y Rampa
       if (sal[p.i]) st.push(`${suma(sal[p.i])} - ${y} <= 0`);
       if (en[p.i]) st.push(`${suma(en[p.i])} - ${y} <= 0`);
       T[p.ini].push(`- ${y}`, ...(en[p.i] || []).map(n => "+ " + n));
@@ -77,7 +77,8 @@ async function ubicarEnMisTurnos(d, segundos = 15, dia = diaDe(d, APP.rec.dias))
   const { todas, fijos, ps, G } = conDia(d, dia, () => {
     const todas = piezasAuto(d); if (!todas.length || !misTurnos(dia).length) return { todas, fijos: {}, ps: [], G: [] };
     const { resto, cuenta } = llenarFijos(d, todas); cacheVal = {};
-    const ps = resto.map((p, i) => Object.assign({}, p, { i }));
+    const porId = Object.fromEntries(vuelosDia(d).map(x => [x.id, x]));
+    const ps = resto.map((p, i) => Object.assign({}, p, { i, orden: p.k + (/^[PR]$/.test(inicialPos(porId[p.fid], p.k)) ? 0 : 4) }));   // orden: Puerta y Rampa van primero
     return { todas, fijos: cuenta, ps, G: gruposDeTurnos(d, dia, ps).filter(g => g.P.length) };
   });
   const lp = modeloMisTurnos(G, ps), listas = [];                              // listas: [fila, [posiciones]]

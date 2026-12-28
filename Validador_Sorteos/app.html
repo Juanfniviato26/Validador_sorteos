@@ -110,6 +110,8 @@ td.est-ok{color:var(--ok)}
 .alertas li b{color:var(--suave);font-weight:400}
 .alertas .sin{color:var(--ok)}
 
+/* Las filas que no se ven no se dibujan hasta llegar a ellas: el sorteo y el contador tienen miles de cuadritos. */
+.tablero .fila,.ct .ct-f{content-visibility:auto;contain-intrinsic-size:auto calc(var(--izq) + 96 * var(--cw)) auto var(--rh)}
 /* tablero tetris */
 .tablero-cab{display:flex;align-items:center;gap:10px;margin:4px 0 8px;flex-wrap:wrap}
 .tablero-cab h3{margin:0;font-size:16px;font-weight:600}
@@ -803,7 +805,7 @@ table.det-v{width:100%;border-collapse:collapse;font-size:13px}.det-v th{text-al
 
 <script type="text/plain" id="highsSrc">/*__HIGHS__*/</script>
 <script type="text/plain" id="highsWasm">/*__HIGHSWASM__*/</script>
-<script>/*__EXCELJS__*/</script>
+<script id="exceljsSrc">/*__EXCELJS__*/</script>
 <script>/*__CORE__*/</script>
 <script>/*__UI__*/</script>
 </body>

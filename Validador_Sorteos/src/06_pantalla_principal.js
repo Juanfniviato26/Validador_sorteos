@@ -35,9 +35,11 @@ async function abrirUltimo() {
   render();
 }
 // Redibuja toda la pantalla según APP.dia: inicio, Generar manning, Resumen, Reglas, Programación o un día.
+let PINTANDO = null;                       // solo mientras se pinta: personas de cada fila, ya buscadas (capítulo 14)
 function render() {
   const t0 = performance.now();
-  try { renderInterno(); } finally { anotarMedida("pintar " + nombrePantalla(APP.dia), performance.now() - t0); }
+  const antes = PINTANDO; PINTANDO = new Map();
+  try { renderInterno(); } finally { PINTANDO = antes; anotarMedida("pintar " + nombrePantalla(APP.dia), performance.now() - t0); }
 }
 const nombrePantalla = d => ({ AUD: "Auditoría de programaciones", RES: "Resumen del mes", REG: "Ficha de la base", MAN: "Manning", PROG: "Programación", NOV: "Novedades", ITI: "Itinerario", TRA: "Tránsitos", GEN: "Generar manning" })[d] || (/^\d+$/.test(d || "") ? "un día del sorteo" : "inicio");
 function renderInterno() {

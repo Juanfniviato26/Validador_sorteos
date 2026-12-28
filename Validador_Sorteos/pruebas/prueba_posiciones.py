@@ -8,7 +8,7 @@ with sync_playwright() as p:
     pg.set_input_files('#fManning',APP+'/pruebas/datos/manning_clo_nov.xlsx'); pg.wait_for_timeout(3000)
     N=lambda c: pg.evaluate("c=>{const v=Object.values(__APP.rec.vuelos).flat().find(v=>!v.excluido&&v.codigo.startsWith(c[0])&&(!c[1]||SC.tipoDestino(v.destino,__APP.reglas.nacionales)===c[1]));return v&&SC.piezas(v).map(p=>__acciones.nombrePos(v,p.k))}",c)
     assert N(['P5','NACIONAL'])==['Rampa'] and N(['JA','NACIONAL'])==['Puerta','Rampa'] and N(['LA','ADZ'])==['Selección','Puerta','Rampa']
-    assert N(['CM',None])==['Puerta','Rampa','Selección','Nivel'] and N(['JA','INTERNACIONAL'])==['Puerta','Rampa','Selección','Nivel']
+    assert N(['CM',None])==['Puerta','Rampa','Selección','Nivel'] and N(['JA','INTERNACIONAL'])==['Selección','Nivel','Puerta','Rampa']
     r=N(['W2F',None]); assert r and set(r)=={''}
     pg.click('[data-dia="05"]'); pg.wait_for_timeout(400); assert 'Puerta' in pg.locator('#pool').inner_text()
     pg.click('#bAutoV'); pg.wait_for_timeout(300); pg.click('#dlgPie button.prim')
@@ -21,7 +21,7 @@ with sync_playwright() as p:
     pg.wait_for_timeout(1200); pg.click('#dlgPie button.prim'); pg.wait_for_timeout(1200)
     assert pg.evaluate("()=>JSON.stringify(__APP.rec.dias['05'].filas.map(f=>f.asig.map(a=>a.fid+a.k).sort()).filter(x=>x.length))===window.__antes")
     # número compartido por dos aerolíneas ese día
-    r=pg.evaluate("()=>{const vs=__APP.rec.vuelos['05'].filter(v=>!v.excluido),j=vs.find(v=>v.codigo==='JA-5834'),c=vs.find(v=>v.codigo==='CM-308'),n=c.num,k=c.codigo;c.num=5834;c.codigo='CM-5834';const x=__acciones.codigoExcel('05');const o=[x(j,1),x(c,2),SC.numerosCelda(x(j,1))];c.num=n;c.codigo=k;return o}"); assert r==['P JA-5834','R CM-5834',[5834]]
+    r=pg.evaluate("()=>{const vs=__APP.rec.vuelos['05'].filter(v=>!v.excluido),j=vs.find(v=>v.codigo==='JA-5834'),c=vs.find(v=>v.codigo==='CM-308'),n=c.num,k=c.codigo;c.num=5834;c.codigo='CM-5834';const x=__acciones.codigoExcel('05');const o=[x(j,1),x(c,2),SC.numerosCelda(x(j,1))];c.num=n;c.codigo=k;return o}"); assert r==['S JA-5834','R CM-5834',[5834]]
     # la copia vieja (JA-5834) y la nueva (P5834) dicen lo mismo
     assert pg.evaluate("()=>[__acciones.mismosVuelos('JA-5834','P5834'),__acciones.mismosVuelos('JA-5834 // CM-308','S308 // R5834'),__acciones.mismosVuelos('JA-5834','P5835')]")==[True,True,False]
     # tránsito sin aplicar, en la ficha
@@ -33,7 +33,7 @@ with sync_playwright() as p:
     c.screenshot(path='/tmp/ficha.png'); pg.screenshot(path='/tmp/sorteo_pos.png')
     pg.click('.tarjeta-v [data-aj="todas|antes|1"]'); pg.wait_for_timeout(400); assert pg.evaluate("()=>Object.values(__APP.rec.ajustes).map(a=>a.antes)")==[1,1,1,1]
     pg.click('.tarjeta-v [data-aj="2|antes|-1"]'); pg.wait_for_timeout(400); assert pg.evaluate("()=>Object.keys(__APP.rec.ajustes).length")==3
-    assert pg.evaluate("()=>{const v=__APP.rec.vuelos['05'].find(v=>v.codigo==='JA-5834');return [__acciones.nombrePos(v,1),__acciones.nombrePos(v,2)]}")==['Puerta','Rampa']   # el nombre no cambia con los cuadritos
+    assert pg.evaluate("()=>{const v=__APP.rec.vuelos['05'].find(v=>v.codigo==='JA-5834');return [__acciones.nombrePos(v,1),__acciones.nombrePos(v,2)]}")==['Selección','Nivel']   # el nombre no cambia con los cuadritos
     # congelada: solo se mira
     pg.evaluate("()=>{__APP.rec.congelada={fecha:'2026-11-01'};__acciones.render();const v=__APP.rec.vuelos['05'].find(v=>v.codigo==='JA-5834');__acciones.tarjetaVuelo('05',v.id,1,0,300,120)}")
     assert 'CC-AXX' in c.inner_text() and pg.locator('.tarjeta-v [data-aj]').count()==0; pg.evaluate("()=>{delete __APP.rec.congelada;document.querySelectorAll('.tarjeta-v').forEach(x=>x.remove());__acciones.render()}")

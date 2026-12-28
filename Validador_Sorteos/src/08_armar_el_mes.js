@@ -86,7 +86,7 @@ async function plantillasDeExcel(file, mesSupuesto) {
       for (const [sk, t] of Object.entries(texto)) {
         const nums = SC.numerosCelda(t);
         if (!nums.length) { if (!fj.some(z => normH(t) === normH(SC.up(z.etiqueta) || z.tipo))) textos[sk] = t; continue; }
-        for (const n of nums) if (!vs.some(y => y.num === numS(n))) vs.push({ num: numS(n), etd: null, k: null, ini: inicialTexto(t, n), codigo: t });
+        for (const n of nums) { const y = vs.find(y => y.num === numS(n)); if (y) y.largo++; else vs.push({ num: numS(n), etd: null, k: null, ini: inicialTexto(t, n), codigo: t, largo: 1 }); }
       }
       if (x) { const usados = filas.filter(f => f.fijoId === x.id).length; fijoClave = `${x.id}#${usados}`; }
       const horarioDia = x && normH(horario) !== normH(horarioFijo(x)) ? horario : null;
@@ -100,6 +100,8 @@ async function plantillasDeExcel(file, mesSupuesto) {
 }
 const diaSinTrabajo = dia => !dia.filas.some(f => SC.up(f.marca) !== "ANTERIOR" && !f.fijo && (f.horario || f.asig.length || Object.keys(f.texto).length));
 
+// ¿la posición dura lo mismo (± 15 min) que en el Excel de donde se copia? Sin ese dato, cualquiera sirve.
+const dura = (p, y) => !y.largo || Math.abs(p.slots.length - y.largo) <= 1;
 // Arma el mes copiando cada día del mismo día de la semana anterior (d−7); primero la semana 1 desde el mes anterior.
 async function armarMes() {
   if (!APP.rec || soloLectura()) return;
@@ -228,7 +230,7 @@ function armarDia(d, fuente) {
       if (!fl) continue;                                   // vuelo retirado: se informa abajo
       const llevaP = p => !f.fijo || SC.puedeFijo(f.fijo, fl, p, h, vs);    // la percnota, de otras aerolíneas solo cuando salió su avión
       if (!SC.piezas(fl).some(llevaP)) { if (!exacta) inf.noCaben.push({ codigo: fl.codigo, motivo: `${f.fijo.etiqueta} no lleva ${fl.proyecto}` }); continue; }
-      const libres = SC.piezas(fl).filter(p => !usadas.has(`${fl.id}|${p.k}`) && (!exacta || p.k === y.k || (y.k === null && y.ini && inicialPos(fl, p.k) === y.ini)) && llevaP(p)).sort((a, b) => (b.k === y.k) - (a.k === y.k));
+      const libres = SC.piezas(fl).filter(p => !usadas.has(`${fl.id}|${p.k}`) && (!exacta || p.k === y.k || (y.k === null && y.ini && inicialPos(fl, p.k) === y.ini && dura(p, y))) && llevaP(p)).sort((a, b) => (b.k === y.k) - (a.k === y.k) || dura(b, y) - dura(a, y));
       if (!libres.length) continue;                        // el esquema pide menos personas: la posición sobra
       const p = libres.find(p => (f.horAuto ? cabeAuto(f, sf, p) : h.valido && SC.cabeTurno(h, p.slots)));
       if (!p) { if (!exacta) inf.noCaben.push({ codigo: fl.codigo, motivo: `ya no cabe en el turno ${f.horario || "sin horario"}` }); continue; }
