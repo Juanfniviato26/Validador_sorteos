@@ -279,6 +279,7 @@ function irAColumna(s) {
 }
 
 /* ---------------- cambiar el plan: escribe o vacía filas del sorteo ---------------- */
+// ¿Es una fila que viene del día anterior?
 const esAnt = f => SC.up(f.marca) === "ANTERIOR";
 
 // Filas de vuelos de hoy (no fijas, no ANTERIOR) con ese horario

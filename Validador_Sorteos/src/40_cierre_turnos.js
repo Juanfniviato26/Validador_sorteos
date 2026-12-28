@@ -90,7 +90,6 @@ function turnosDelPlan(detalle, diasPorDow) {
     const m = (alternos[dw] ||= new Map());
     if (!m.has(h)) m.set(h, "que usa la operación");
   });
-  const hh = s => SC.hhmm((s * 15) % 1440);
   const out = Object.values(G).map(g => {
     const ds = Object.keys(g.dias).sort(),
       m = ds.length,
@@ -143,7 +142,7 @@ function turnosDelPlan(detalle, diasPorDow) {
       if (alt) {
         rec = `Sustituir por ${alt.h2}`;
         ahorro = ((T.dur - alt.T2.dur) / 60) * tip;
-        exp = `El ${alt.h2} (${alt.origen}) cubre los mismos vuelos, de ${hh(vMin)} a ${hh(vMax + 1)}, con ${horasCierre((T.dur - alt.T2.dur) / 60)} menos por persona.`;
+        exp = `El ${alt.h2} (${alt.origen}) cubre los mismos vuelos, de ${hhFin(vMin)} a ${hhFin(vMax + 1)}, con ${horasCierre((T.dur - alt.T2.dur) / 60)} menos por persona.`;
       } else {
         const a = vMin !== null ? Math.max(T.ini, Math.floor((vMin * 15) / 30) * 30) : null,
           b = vMax !== null ? Math.min(T.fin, Math.ceil(((vMax + 1) * 15) / 30) * 30) : null;

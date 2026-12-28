@@ -7,7 +7,7 @@
      los abre o los cierra, se respeta esa decisión en todos los días.
    - Menús ("Vuelos ▾", "Día: sin marcar ▾", "Personas y descansos ▾").
    Usa:  htmlBarraOper (33), htmlCongelar (32), datosResumen (26).
-   Deja: menuC, htmlPaso, htmlDiaMarca, htmlCabProg, htmlReglasProg, htmlDetalleProg.
+   Deja: menuC, htmlPaso, htmlDiaMarca, htmlCabProg, htmlReglasProg.
    ══════════════════════════════════════════════════════════════════════════ */
 
 // Botón con menú debajo. cont: botones del menú. izq: el menú se abre hacia la derecha.

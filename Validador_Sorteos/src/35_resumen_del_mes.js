@@ -637,15 +637,14 @@ function hojaPersonalOper(hoja, P) {
   pr.forEach(fila);
   // resumen arriba (la fila de títulos pasa a la 2)
   const L = op.length ? op : pr,
-    n = l => l.length,
-    pers = k => `${k} ${k === 1 ? "persona" : "personas"}`;
+    n = l => l.length;
   const tope = L.filter(x => x.sobreH > 0),
     exc = tope.reduce((a, x) => a + x.sobreH, 0);
   const eT = L.reduce((a, x) => a + x.entre, 0),
     eC = L.reduce((a, x) => a + x.entreCortos.length, 0),
     dT = L.reduce((a, x) => a + x.dTot, 0),
     dC = L.reduce((a, x) => a + x.dCortos.length, 0);
-  const txt = `${op.length ? "Operación" : "Proyección"} · ${n(tope)} de ${n(L)} personas pasan el tope de ${pc.topeSemana} h · exceso total ${r1(exc)} h · promedio ${n(tope) ? r1(exc / n(tope)) : 0} h por persona · ${eC} de ${eT} descansos entre turnos cortos · ${dC} de ${dT} descansos semanales cortos · ${pers(n(L.filter(x => x.max12 > pc.largosMax)))} con más de ${pc.largosMax} turnos de ${pc.largoHoras} h seguidos · ${pers(n(L.filter(x => x.corridos.length)))} con 7 o más días seguidos`;
+  const txt = `${op.length ? "Operación" : "Proyección"} · ${n(tope)} de ${n(L)} personas pasan el tope de ${pc.topeSemana} h · exceso total ${r1(exc)} h · promedio ${n(tope) ? r1(exc / n(tope)) : 0} h por persona · ${eC} de ${eT} descansos entre turnos cortos · ${dC} de ${dT} descansos semanales cortos · ${personasTxt(n(L.filter(x => x.max12 > pc.largosMax)))} con más de ${pc.largosMax} turnos de ${pc.largoHoras} h seguidos · ${personasTxt(n(L.filter(x => x.corridos.length)))} con 7 o más días seguidos`;
   ws.getRow(1).getCell(1).value = txt;
   ws.mergeCells(1, 1, 1, 15);
   const c1 = ws.getRow(1).getCell(1);

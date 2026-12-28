@@ -2036,6 +2036,99 @@ function habilitacionesACursos(h) {
   return [...new Set(out)];
 }
 
+// Agrega o actualiza a cada persona del archivo y copia sus días.
+function traerFilasProg({
+  ws,
+  K,
+  fechas,
+  usar,
+  filas,
+  conEtq,
+  txt,
+  nuevas,
+  actualizadas,
+  celdasN,
+  lista,
+  importadas,
+  repetidas
+}) {
+  for (const r of filas) {
+    const row = ws.getRow(r),
+      v = k => (K[k] ? txt(row.getCell(K[k]).value) : "");
+    const datos = {
+      codigo: v("codigo"),
+      cedula: v("cedula"),
+      nombre: v("nombre"),
+      ceco: v("ceco"),
+      obs: v("obs"),
+      contrato: v("contrato"),
+      grupo: v("grupo"),
+      posicion: v("posicion")
+    };
+    const libre = x => !importadas.includes(x);
+    let p =
+      lista.find(x => libre(x) && soloLetras(x.nombre) === soloLetras(datos.nombre)) ||
+      lista.find(
+        x =>
+          libre(x) &&
+          ((datos.cedula && soloLetras(x.cedula) === soloLetras(datos.cedula)) ||
+            (datos.codigo && soloLetras(x.codigo) === soloLetras(datos.codigo)))
+      );
+    const rep = importadas.find(
+      x =>
+        (datos.cedula && soloLetras(x.cedula) === soloLetras(datos.cedula)) ||
+        (datos.codigo && soloLetras(x.codigo) === soloLetras(datos.codigo))
+    );
+    if (rep) repetidas.push(`${datos.nombre} y ${rep.nombre}`);
+    if (!p) {
+      p = { id: uid(), tipos: ["TODO"], cursos: [] };
+      lista.push(p);
+      nuevas++;
+    } else actualizadas++;
+    Object.assign(p, datos);
+    delete p.baja;
+    if (progRec().fuera) progRec().fuera = progRec().fuera.filter(x => x !== p.id); // vuelve a este mes
+    if (conEtq) {
+      p.tipos = grupoATipos(datos.grupo);
+      p.cursos = habilitacionesACursos(v("hab"));
+    }
+    importadas.push(p);
+    for (const iso of usar) {
+      const t = txt(row.getCell(fechas[iso]).value);
+      ponerCelda(p.id, iso, t ? { t: SC.up(t) === "D" ? "D" : t } : null);
+      if (t) celdasN++;
+    }
+  }
+  return { nuevas, actualizadas, celdasN };
+}
+
+// Liga al sorteo los horarios que coinciden con un turno de ese día.
+function ligarAlSorteo(usar, ligadas, importadas) {
+  // ligar al sorteo los horarios que coinciden con un turno de ese día
+  for (const iso of usar)
+    if (enMes(iso)) {
+      const libres = filasSorteo(iso.slice(8)).map(f => ({ f, t: tiempos(f.horario) }));
+      const usados = new Set(
+        personas()
+          .map(p => (celda(p.id, iso) || {}).fila)
+          .filter(Boolean)
+      );
+      for (const p of importadas) {
+        const c = celda(p.id, iso);
+        if (!c || !c.t || leerDia(c.t).curso) continue; // con curso al lado se deja como está: se empareja solo
+        const t = leerDia(c.t).t;
+        if (!t) continue;
+        const m = libres.find(x => !usados.has(x.f.id) && x.t.ini === t.ini && x.t.fin === t.fin && x.t.partido === t.partido);
+        if (!m) continue;
+        usados.add(m.f.id);
+        ligadas++;
+        const extra = SC.up(c.t).replace(/\s+/g, "") !== SC.up(m.f.horario).replace(/\s+/g, "");
+        ponerCelda(p.id, iso, Object.assign({ fila: m.f.id }, extra ? { nota: `En el archivo: ${c.t}` } : {}));
+      }
+    }
+  return ligadas;
+}
+
 // Importa la programación actual desde Excel (filas 3 hasta el primer nombre vacío): personas, etiquetas y celdas;
 // liga los horarios a filas del sorteo cuando coinciden.
 async function importarProgExcel(file) {
@@ -2107,7 +2200,6 @@ async function importarProgExcel(file) {
     if (v instanceof Date) return SC.hhmm(SC.aMinutos(v));
     return SC.norm(SC.valorCelda(v));
   };
-  const norm = x => SC.up(x || "").replace(/[^A-Z0-9Ñ]/g, "");
   let nuevas = 0,
     actualizadas = 0,
     celdasN = 0,
@@ -2116,72 +2208,22 @@ async function importarProgExcel(file) {
   const lista = personas();
   const importadas = [],
     repetidas = [];
-  for (const r of filas) {
-    const row = ws.getRow(r),
-      v = k => (K[k] ? txt(row.getCell(K[k]).value) : "");
-    const datos = {
-      codigo: v("codigo"),
-      cedula: v("cedula"),
-      nombre: v("nombre"),
-      ceco: v("ceco"),
-      obs: v("obs"),
-      contrato: v("contrato"),
-      grupo: v("grupo"),
-      posicion: v("posicion")
-    };
-    const libre = x => !importadas.includes(x);
-    let p =
-      lista.find(x => libre(x) && norm(x.nombre) === norm(datos.nombre)) ||
-      lista.find(
-        x =>
-          libre(x) &&
-          ((datos.cedula && norm(x.cedula) === norm(datos.cedula)) || (datos.codigo && norm(x.codigo) === norm(datos.codigo)))
-      );
-    const rep = importadas.find(
-      x => (datos.cedula && norm(x.cedula) === norm(datos.cedula)) || (datos.codigo && norm(x.codigo) === norm(datos.codigo))
-    );
-    if (rep) repetidas.push(`${datos.nombre} y ${rep.nombre}`);
-    if (!p) {
-      p = { id: uid(), tipos: ["TODO"], cursos: [] };
-      lista.push(p);
-      nuevas++;
-    } else actualizadas++;
-    Object.assign(p, datos);
-    delete p.baja;
-    if (progRec().fuera) progRec().fuera = progRec().fuera.filter(x => x !== p.id); // vuelve a este mes
-    if (conEtq) {
-      p.tipos = grupoATipos(datos.grupo);
-      p.cursos = habilitacionesACursos(v("hab"));
-    }
-    importadas.push(p);
-    for (const iso of usar) {
-      const t = txt(row.getCell(fechas[iso]).value);
-      ponerCelda(p.id, iso, t ? { t: SC.up(t) === "D" ? "D" : t } : null);
-      if (t) celdasN++;
-    }
-  }
-  // ligar al sorteo los horarios que coinciden con un turno de ese día
-  for (const iso of usar)
-    if (enMes(iso)) {
-      const libres = filasSorteo(iso.slice(8)).map(f => ({ f, t: tiempos(f.horario) }));
-      const usados = new Set(
-        personas()
-          .map(p => (celda(p.id, iso) || {}).fila)
-          .filter(Boolean)
-      );
-      for (const p of importadas) {
-        const c = celda(p.id, iso);
-        if (!c || !c.t || leerDia(c.t).curso) continue; // con curso al lado se deja como está: se empareja solo
-        const t = leerDia(c.t).t;
-        if (!t) continue;
-        const m = libres.find(x => !usados.has(x.f.id) && x.t.ini === t.ini && x.t.fin === t.fin && x.t.partido === t.partido);
-        if (!m) continue;
-        usados.add(m.f.id);
-        ligadas++;
-        const extra = SC.up(c.t).replace(/\s+/g, "") !== SC.up(m.f.horario).replace(/\s+/g, "");
-        ponerCelda(p.id, iso, Object.assign({ fila: m.f.id }, extra ? { nota: `En el archivo: ${c.t}` } : {}));
-      }
-    }
+  ({ nuevas, actualizadas, celdasN } = traerFilasProg({
+    ws,
+    K,
+    fechas,
+    usar,
+    filas,
+    conEtq,
+    txt,
+    nuevas,
+    actualizadas,
+    celdasN,
+    lista,
+    importadas,
+    repetidas
+  }));
+  ligadas = ligarAlSorteo(usar, ligadas, importadas);
   progRec().orden = [...new Set(importadas.map(p => p.id))]; // el mes queda en el orden del archivo
   guardarReglas();
   guardar();
@@ -2437,17 +2479,17 @@ function filasPersonal(ws, filaT, K, txt) {
 }
 
 // Decide quién es quién: primero en su base (nombre, luego cédula o código) y, si no, en otra base (traslado).
-function emparejarPersonal(norm, filas) {
+function emparejarPersonal(filas) {
   // 3. emparejar: primero en su base (nombre, luego cédula/código); si no, en otra base (traslado)
   const mismo = (x, d) =>
-    norm(x.nombre) === norm(d.nombre) ||
-    (d.cedula && norm(x.cedula) === norm(d.cedula)) ||
-    (d.codigo && norm(x.codigo) === norm(d.codigo));
+    soloLetras(x.nombre) === soloLetras(d.nombre) ||
+    (d.cedula && soloLetras(x.cedula) === soloLetras(d.cedula)) ||
+    (d.codigo && soloLetras(x.codigo) === soloLetras(d.codigo));
   const plan = [],
     usados = new Set();
   for (const d of filas) {
     const enBase = personas(d.base).filter(x => !usados.has(x));
-    let p = enBase.find(x => norm(x.nombre) === norm(d.nombre)) || enBase.find(x => mismo(x, d)),
+    let p = enBase.find(x => soloLetras(x.nombre) === soloLetras(d.nombre)) || enBase.find(x => mismo(x, d)),
       de = null;
     if (!p)
       for (const b of Object.keys(APP.reglas.personas || {})) {
@@ -2571,13 +2613,12 @@ async function importarPersonal(file) {
   }
   const K = columnasPersonal(enc);
   const txt = v => SC.norm(SC.valorCelda(v));
-  const norm = x => SC.up(x || "").replace(/[^A-Z0-9Ñ]/g, "");
   const { filas, sinBase } = filasPersonal(ws, filaT, K, txt);
   if (!filas.length) {
     toast("El archivo no tiene personas con base.");
     return;
   }
-  const { plan, usados } = emparejarPersonal(norm, filas);
+  const { plan, usados } = emparejarPersonal(filas);
   const bases = [...new Set(filas.map(f => f.base))].sort();
   const html = htmlRevisarPersonal(ws, filas, sinBase, plan, usados, bases);
   if ((await dialogo("Cargar personal de todas las bases", html, [{ t: "Cancelar" }, { t: "Cargar", prim: true }])) !== 1) return;

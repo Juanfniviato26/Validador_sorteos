@@ -510,6 +510,150 @@ async function libroAuditoria(B, D = AUD.datos[B]) {
   return wb.xlsx.writeBuffer();
 }
 
+// Títulos: la persona, los días y los resultados.
+function encabezadoAuditoria(isos, ws, RES, c0, ultima) {
+  const tit = ["#", "Persona", "Cédula", "Grupo", ...isos.map(i => `${DSEM_L[dowISO(i)].slice(0, 3)}\n${fechaDM(i)}`), ...RES];
+  const r3 = ws.getRow(3);
+  tit.forEach((t, j) => {
+    const c = r3.getCell(j + 1);
+    c.value = t;
+    c.fill = relleno(j + 1 >= c0 ? C.azul : C.marino);
+    c.font = { bold: true, color: { argb: C.blanco } };
+    c.border = borde;
+    c.alignment = { horizontal: "center", vertical: "middle", wrapText: true };
+  });
+  r3.height = 60;
+  [5, 34, 14, 18].forEach((w, j) => {
+    ws.getColumn(j + 1).width = w;
+  });
+  isos.forEach((_, j) => {
+    ws.getColumn(5 + j).width = 13;
+  });
+  RES.forEach((_, j) => {
+    ws.getColumn(c0 + j).width = 12;
+  });
+  ws.getColumn(ultima).width = 64;
+  ws.views = [{ state: "frozen", xSplit: 4, ySplit: 3 }];
+}
+
+// Resultados de una persona, en rojo los que rompen una regla, y su lectura al final.
+function resultadosAuditoria({ r1, c0, ultima, ROJO, AMAR, f, row }) {
+  const v = [
+    r1(f.m.horas),
+    `${f.sobre.length} de ${f.semanas.length}`,
+    r1(f.sobreH),
+    f.m.turnos,
+    f.m.t12,
+    f.aplica12 ? f.m.max12 : "No aplica",
+    `${f.m.cortos.length} de ${f.m.entre}`,
+    f.minDesc === null ? "" : f.minDesc,
+    `${f.m.dCortos.length} de ${f.m.dTot}`,
+    `${f.maxCorr} (límite ${f.limSeg})`,
+    f.grupo === "percnota"
+      ? f.m.libresCortos.length
+        ? `${f.m.libresCortos.length} con menos de 2 libres`
+        : "Bien"
+      : "No aplica",
+    f.m.turnos ? pctSigno(f.difH) : "",
+    f.equidad,
+    f.rojo.concat(f.amar).join(" · ") || (f.m.turnos ? "Sin hallazgos" : "Sin turnos en el mes")
+  ];
+  const rojoEn = new Set(
+    [
+      f.sobre.length && 1,
+      f.sobre.length && 2,
+      f.pasa12 && 5,
+      f.m.cortos.length && 6,
+      f.m.cortos.length && 7,
+      f.m.dCortos.length && 8,
+      f.m.corridosRojo.length && 9,
+      f.m.libresCortos.length && 10
+    ].filter(Boolean)
+  );
+  const amarEn = new Set(f.equidad === "De más" || f.equidad === "De menos" ? [11, 12] : []);
+  v.forEach((x, j) => {
+    const c = row.getCell(c0 + j);
+    c.value = x;
+    c.border = borde;
+    c.alignment = { horizontal: j === v.length - 1 ? "left" : "center", vertical: "middle", wrapText: true };
+    const est = rojoEn.has(j) ? ROJO : amarEn.has(j) ? AMAR : null;
+    if (est) {
+      c.fill = relleno(est.fill);
+      c.font = { bold: true, color: { argb: est.font } };
+    }
+  });
+  const lec = row.getCell(ultima);
+  if (f.rojo.length) {
+    lec.fill = relleno(ROJO.fill);
+    lec.font = { color: { argb: ROJO.font } };
+  } else if (f.amar.length) {
+    lec.fill = relleno(AMAR.fill);
+    lec.font = { color: { argb: AMAR.font } };
+  }
+}
+
+// Notas de Excel con las fechas de cada problema.
+function notasAuditoria(r1, c0, f, row) {
+  // las fechas, en notas
+  const nota = (j, l) => {
+    if (l.length) row.getCell(c0 + j).note = l.join("\n");
+  };
+  nota(
+    1,
+    f.sobre.map(s => `Semana del ${fechaDM(s.ini)}: ${r1(s.h)} h (tope ${s.tope} h)`)
+  );
+  nota(
+    6,
+    f.m.cortos.map(c => `${fechaDM(c.iso)}: salió ${c.sale}, entró ${c.entra} → ${c.horas} h`)
+  );
+  nota(
+    8,
+    f.m.dCortos.map(c => `D del ${fechaDM(c.iso)}: salió ${c.sale}, entró ${c.entra} → ${c.horas} h`)
+  );
+  nota(
+    9,
+    f.m.corridos.map(c => `Del ${fechaDM(c.desde)} al ${fechaDM(c.hasta)}: ${c.dias} días seguidos`)
+  );
+  nota(
+    10,
+    f.m.libresCortos.map(c => `Desde el ${fechaDM(c.desde)}: ${c.dias} día(s) libre(s) y vuelve el ${fechaDM(c.vuelve)}`)
+  );
+}
+
+// Fila TOTAL BASE.
+function totalesAuditoria(A, filas, r1, ws, c0, ultima) {
+  const R = resumenAud(A),
+    rt = ws.getRow(4 + filas.length);
+  rt.getCell(2).value = `TOTAL BASE (${filas.length} ${filas.length === 1 ? "persona" : "personas"})`;
+  const tv = [
+    r1(filas.reduce((n, f) => n + f.m.horas, 0)),
+    `${R.sobre} personas`,
+    r1(filas.reduce((n, f) => n + f.sobreH, 0)),
+    filas.reduce((n, f) => n + f.m.turnos, 0),
+    filas.reduce((n, f) => n + f.m.t12, 0),
+    `${R.d12} personas`,
+    `${R.cortos} de ${filas.reduce((n, f) => n + f.m.entre, 0)}`,
+    "",
+    `${R.dCortos} de ${filas.reduce((n, f) => n + f.m.dTot, 0)}`,
+    `${R.corridos} personas`,
+    `${R.ciclo} percnotas`,
+    "",
+    `${R.equidad} fuera de ±15 %`,
+    `${R.rojo} ${R.rojo === 1 ? "persona rompe" : "personas rompen"} reglas · ${R.amar} para vigilar`
+  ];
+  tv.forEach((x, j) => {
+    rt.getCell(c0 + j).value = x;
+  });
+  for (let c = 1; c <= ultima; c++) {
+    const cl = rt.getCell(c);
+    cl.fill = relleno("FFD9E1F2");
+    cl.font = { bold: true };
+    cl.border = borde;
+    cl.alignment = { horizontal: c === ultima || c === 2 ? "left" : "center", vertical: "middle", wrapText: true };
+  }
+  rt.height = 30;
+}
+
 // Hoja de la auditoría: la programación con lo que rompe una regla en color y las cuentas de cada persona al final.
 function hojaAuditoria(wb, A) {
   const { pc, isos, filas, D } = A,
@@ -539,28 +683,7 @@ function hojaAuditoria(wb, A) {
   ws.getRow(2).getCell(1).value =
     `Auditado con: tope ${pc.topeSemana} h semanales · ${pc.descansoMin} h entre turnos · D de ${pc.descansoD} h · máx. ${pc.largosMax} turnos de ${pc.largoHoras} h seguidos (todos menos percnotas) · vuelo y carga 6x1 · supervisores ${pc.supDias}x1 · percnotas 4x2. Archivo: ${D.archivo}, leído ${new Date(D.leido).toLocaleString("es-CO")}.`;
   ws.getRow(2).getCell(1).font = { italic: true, color: { argb: "FF444444" } };
-  const tit = ["#", "Persona", "Cédula", "Grupo", ...isos.map(i => `${DSEM_L[dowISO(i)].slice(0, 3)}\n${fechaDM(i)}`), ...RES];
-  const r3 = ws.getRow(3);
-  tit.forEach((t, j) => {
-    const c = r3.getCell(j + 1);
-    c.value = t;
-    c.fill = relleno(j + 1 >= c0 ? C.azul : C.marino);
-    c.font = { bold: true, color: { argb: C.blanco } };
-    c.border = borde;
-    c.alignment = { horizontal: "center", vertical: "middle", wrapText: true };
-  });
-  r3.height = 60;
-  [5, 34, 14, 18].forEach((w, j) => {
-    ws.getColumn(j + 1).width = w;
-  });
-  isos.forEach((_, j) => {
-    ws.getColumn(5 + j).width = 13;
-  });
-  RES.forEach((_, j) => {
-    ws.getColumn(c0 + j).width = 12;
-  });
-  ws.getColumn(ultima).width = 64;
-  ws.views = [{ state: "frozen", xSplit: 4, ySplit: 3 }];
+  encabezadoAuditoria(isos, ws, RES, c0, ultima);
   const ROJO = { fill: "FFF8D7DA", font: "FF9C0006" },
     AMAR = { fill: "FFFFEB9C", font: "FF7F6000" };
   filas.forEach((f, i) => {
@@ -594,82 +717,8 @@ function hojaAuditoria(wb, A) {
         c.font = { bold: true, color: { argb: "FF375623" } };
       } else if (cl === "ausencia") c.fill = relleno("FFFCE4E4");
     });
-    const v = [
-      r1(f.m.horas),
-      `${f.sobre.length} de ${f.semanas.length}`,
-      r1(f.sobreH),
-      f.m.turnos,
-      f.m.t12,
-      f.aplica12 ? f.m.max12 : "No aplica",
-      `${f.m.cortos.length} de ${f.m.entre}`,
-      f.minDesc === null ? "" : f.minDesc,
-      `${f.m.dCortos.length} de ${f.m.dTot}`,
-      `${f.maxCorr} (límite ${f.limSeg})`,
-      f.grupo === "percnota"
-        ? f.m.libresCortos.length
-          ? `${f.m.libresCortos.length} con menos de 2 libres`
-          : "Bien"
-        : "No aplica",
-      f.m.turnos ? pctSigno(f.difH) : "",
-      f.equidad,
-      f.rojo.concat(f.amar).join(" · ") || (f.m.turnos ? "Sin hallazgos" : "Sin turnos en el mes")
-    ];
-    const rojoEn = new Set(
-      [
-        f.sobre.length && 1,
-        f.sobre.length && 2,
-        f.pasa12 && 5,
-        f.m.cortos.length && 6,
-        f.m.cortos.length && 7,
-        f.m.dCortos.length && 8,
-        f.m.corridosRojo.length && 9,
-        f.m.libresCortos.length && 10
-      ].filter(Boolean)
-    );
-    const amarEn = new Set(f.equidad === "De más" || f.equidad === "De menos" ? [11, 12] : []);
-    v.forEach((x, j) => {
-      const c = row.getCell(c0 + j);
-      c.value = x;
-      c.border = borde;
-      c.alignment = { horizontal: j === v.length - 1 ? "left" : "center", vertical: "middle", wrapText: true };
-      const est = rojoEn.has(j) ? ROJO : amarEn.has(j) ? AMAR : null;
-      if (est) {
-        c.fill = relleno(est.fill);
-        c.font = { bold: true, color: { argb: est.font } };
-      }
-    });
-    const lec = row.getCell(ultima);
-    if (f.rojo.length) {
-      lec.fill = relleno(ROJO.fill);
-      lec.font = { color: { argb: ROJO.font } };
-    } else if (f.amar.length) {
-      lec.fill = relleno(AMAR.fill);
-      lec.font = { color: { argb: AMAR.font } };
-    }
-    // las fechas, en notas
-    const nota = (j, l) => {
-      if (l.length) row.getCell(c0 + j).note = l.join("\n");
-    };
-    nota(
-      1,
-      f.sobre.map(s => `Semana del ${fechaDM(s.ini)}: ${r1(s.h)} h (tope ${s.tope} h)`)
-    );
-    nota(
-      6,
-      f.m.cortos.map(c => `${fechaDM(c.iso)}: salió ${c.sale}, entró ${c.entra} → ${c.horas} h`)
-    );
-    nota(
-      8,
-      f.m.dCortos.map(c => `D del ${fechaDM(c.iso)}: salió ${c.sale}, entró ${c.entra} → ${c.horas} h`)
-    );
-    nota(
-      9,
-      f.m.corridos.map(c => `Del ${fechaDM(c.desde)} al ${fechaDM(c.hasta)}: ${c.dias} días seguidos`)
-    );
-    nota(
-      10,
-      f.m.libresCortos.map(c => `Desde el ${fechaDM(c.desde)}: ${c.dias} día(s) libre(s) y vuelve el ${fechaDM(c.vuelve)}`)
-    );
+    resultadosAuditoria({ r1, c0, ultima, ROJO, AMAR, f, row });
+    notasAuditoria(r1, c0, f, row);
     row.height = 32;
     [1, 2, 3, 4].forEach(c => {
       const cl = row.getCell(c);
@@ -677,36 +726,7 @@ function hojaAuditoria(wb, A) {
       cl.alignment = { vertical: "middle", wrapText: true, horizontal: c === 1 ? "center" : "left" };
     });
   });
-  const R = resumenAud(A),
-    rt = ws.getRow(4 + filas.length);
-  rt.getCell(2).value = `TOTAL BASE (${filas.length} ${filas.length === 1 ? "persona" : "personas"})`;
-  const tv = [
-    r1(filas.reduce((n, f) => n + f.m.horas, 0)),
-    `${R.sobre} personas`,
-    r1(filas.reduce((n, f) => n + f.sobreH, 0)),
-    filas.reduce((n, f) => n + f.m.turnos, 0),
-    filas.reduce((n, f) => n + f.m.t12, 0),
-    `${R.d12} personas`,
-    `${R.cortos} de ${filas.reduce((n, f) => n + f.m.entre, 0)}`,
-    "",
-    `${R.dCortos} de ${filas.reduce((n, f) => n + f.m.dTot, 0)}`,
-    `${R.corridos} personas`,
-    `${R.ciclo} percnotas`,
-    "",
-    `${R.equidad} fuera de ±15 %`,
-    `${R.rojo} ${R.rojo === 1 ? "persona rompe" : "personas rompen"} reglas · ${R.amar} para vigilar`
-  ];
-  tv.forEach((x, j) => {
-    rt.getCell(c0 + j).value = x;
-  });
-  for (let c = 1; c <= ultima; c++) {
-    const cl = rt.getCell(c);
-    cl.fill = relleno("FFD9E1F2");
-    cl.font = { bold: true };
-    cl.border = borde;
-    cl.alignment = { horizontal: c === ultima || c === 2 ? "left" : "center", vertical: "middle", wrapText: true };
-  }
-  rt.height = 30;
+  totalesAuditoria(A, filas, r1, ws, c0, ultima);
   return ws;
 }
 

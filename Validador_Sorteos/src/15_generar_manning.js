@@ -39,13 +39,6 @@ const GEN_DEF = {
 const genCfg = () => Object.assign({}, GEN_DEF, APP.reglas.gen || {});
 const sinEspG = s => SC.up(s).replace(/[\s\-_.]/g, "");
 
-// "COPA, WINGO" → ["COPA", "WINGO"].
-const listaG = s =>
-  String(s || "")
-    .split(/[,;\s]+/)
-    .map(SC.up)
-    .filter(Boolean);
-
 // "BOG | ANGIE: JETSMART | SONIA: COPA, WINGO" -> { BOG: [{ nombre, proyectos: [...] }] }
 function leerResponsables(txt) {
   const out = {};
@@ -98,7 +91,7 @@ async function generarDesdeArchivo(file) {
     return;
   }
   const gc = genCfg(),
-    validas = listaG(gc.bases),
+    validas = listaTxt(gc.bases),
     rc = Object.assign({}, APP.reglas, { fuente: "reglas" });
   const vuelos = [],
     otros = {};
@@ -142,13 +135,13 @@ async function generarDesdeArchivo(file) {
 function unidadesGen(vuelos) {
   const gc = genCfg(),
     resp = leerResponsables(gc.responsables),
-    cons = listaG(gc.consolidado);
+    cons = listaTxt(gc.consolidado);
   const validos = vuelos.filter(v => !v.excluido);
   const out = [];
   for (const mes of [...new Set(validos.map(v => v.mes))].sort()) {
     const delMes = validos.filter(v => v.mes === mes);
     if (gc.nacional) out.push({ mes, clave: `${mes}|NACIONAL`, nombre: "MANNING_NACIONAL", vuelos: delMes });
-    for (const base of listaG(gc.bases)) {
+    for (const base of listaTxt(gc.bases)) {
       const vb = delMes.filter(v => v.base === base);
       if (!vb.length) continue;
       const rs = resp[base];
@@ -423,7 +416,7 @@ function renderGen(main, embebido) {
       if (v.diaAnterior && !v.excluido) b.ant++;
     }
     const meses = [...new Set(G.vuelos.map(v => v.mes))].sort();
-    const filasB = listaG(gc.bases)
+    const filasB = listaTxt(gc.bases)
       .filter(b => porBase[b])
       .map(b => {
         const x = porBase[b],
@@ -555,9 +548,9 @@ function bindGen() {
   };
   $("#bGenGuardar").onclick = () => {
     APP.reglas.gen = {
-      bases: listaG($("#gBases").value).join(","),
+      bases: listaTxt($("#gBases").value).join(","),
       nacional: $("#gNac").checked,
-      consolidado: listaG($("#gCons").value).join(","),
+      consolidado: listaTxt($("#gCons").value).join(","),
       responsables: $("#gResp").value.trim()
     };
     guardarReglas();

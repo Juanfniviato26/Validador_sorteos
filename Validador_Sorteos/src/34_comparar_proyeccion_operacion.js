@@ -9,7 +9,7 @@
    - Programación: por persona y semana (lunes a domingo), horas proyectadas, de operación y el tope.
    - Excel con todo el mes: Por vuelo, Por persona y Programación.
    Usa:  val (1), interpretarDia y opProgPersonas (33), infoCelda y tiempos (14), entregar (11).
-   Deja: compararDia, compararProg, horasSemana, renderDiaComparar, renderProgComparar, excelComparacion.
+   Deja: compararDia, compararProg, semanasMes, renderDiaComparar, renderProgComparar, excelComparacion.
    ══════════════════════════════════════════════════════════════════════════ */
 
 const rangoTxt = (a, b) => `${SC.hhmm(a * 15)} a ${SC.hhmm(((b + 1) * 15) % 1440)}`;
@@ -50,14 +50,8 @@ function personasDeFilas(d) {
 
 const grupoP = p => (p ? grupoCob(p) : "TODO");
 
-// Un día de la operación contra la proyección. Devuelve { vuelos, fuera, personas, porFila }: por vuelo, cuadrito por
-// cuadrito contra lo que pide; por persona, si faltó, cambió de turno, hizo otra función o fue apoyo.
-function compararDia(d) {
-  const I = interpretarDia(d);
-  if (!I) return null;
-  const v = val(d),
-    dia = diaDe(d),
-    vs = vuelosDia(d).filter(x => !x.cancelado && !x.excluido);
+// Cada vuelo, cuadrito por cuadrito, contra lo que pide; y los códigos de la copia que no están en el manning (fuera).
+function compararVuelos(I, v, vs) {
   // ---- por vuelo
   const vuelos = vs.map(x => {
     const need = x.need || [],
@@ -111,28 +105,11 @@ function compararDia(d) {
         e.filas.add(f.nombre || `fila ${f.consec}`);
       })
   );
-  // ---- por persona
-  const pf = personasDeFilas(d),
-    proyP = new Map();
-  dia.filas.forEach(f => {
-    const p = pf[f.id];
-    if (p && f.horario) proyP.set(p.id, { p, horario: f.horario, f });
-  });
-  const opP = new Map(),
-    sinNombre = [];
-  I.filas.forEach(f => {
-    if (f.ant) return;
-    if (f.per && f.per.p) opP.set(f.per.p.id, { p: f.per.p, horario: f.horario, f });
-    else if (f.nombre && SC.up(f.nombre) !== "SIN ASIGNAR") sinNombre.push(f);
-  });
-  const cubre = f => [
-    ...new Set(
-      f.piezas
-        .filter(p => p.tipo === "vuelo")
-        .map(p => (vs.find(x => x.id === p.fid) || {}).codigo)
-        .filter(Boolean)
-    )
-  ];
+  return { vuelos, fuera };
+}
+
+// Cada persona: ausente, estirado, acortado, cambio de turno, otra función o apoyo.
+function compararPersonas(proyP, opP, sinNombre, cubre) {
   const personas_ = [];
   for (const [id, a] of proyP) {
     const b = opP.get(id);
@@ -194,7 +171,11 @@ function compararDia(d) {
       cubre: cubre(f).join(", ")
     })
   );
-  const conNombres = proyP.size > 0;
+  return personas_;
+}
+
+// Sin nombres en la proyección se compara por fila, con el consecutivo.
+function compararPorFila(I, dia, conNombres) {
   // sin nombres en la proyección: por fila (consecutivo)
   const porFila = [];
   if (!conNombres) {
@@ -218,6 +199,43 @@ function compararDia(d) {
     for (const [k, a] of pr)
       if (!vistas.has(k) && a.horario) porFila.push({ fila: k, proy: a.horario, oper: "—", que: "Ya no está" });
   }
+  return porFila;
+}
+
+// Un día de la operación contra la proyección. Devuelve { vuelos, fuera, personas, porFila }: por vuelo, cuadrito por
+// cuadrito contra lo que pide; por persona, si faltó, cambió de turno, hizo otra función o fue apoyo.
+function compararDia(d) {
+  const I = interpretarDia(d);
+  if (!I) return null;
+  const v = val(d),
+    dia = diaDe(d),
+    vs = vuelosDia(d).filter(x => !x.cancelado && !x.excluido);
+  const { vuelos, fuera } = compararVuelos(I, v, vs);
+  // ---- por persona
+  const pf = personasDeFilas(d),
+    proyP = new Map();
+  dia.filas.forEach(f => {
+    const p = pf[f.id];
+    if (p && f.horario) proyP.set(p.id, { p, horario: f.horario, f });
+  });
+  const opP = new Map(),
+    sinNombre = [];
+  I.filas.forEach(f => {
+    if (f.ant) return;
+    if (f.per && f.per.p) opP.set(f.per.p.id, { p: f.per.p, horario: f.horario, f });
+    else if (f.nombre && SC.up(f.nombre) !== "SIN ASIGNAR") sinNombre.push(f);
+  });
+  const cubre = f => [
+    ...new Set(
+      f.piezas
+        .filter(p => p.tipo === "vuelo")
+        .map(p => (vs.find(x => x.id === p.fid) || {}).codigo)
+        .filter(Boolean)
+    )
+  ];
+  const personas_ = compararPersonas(proyP, opP, sinNombre, cubre);
+  const conNombres = proyP.size > 0;
+  const porFila = compararPorFila(I, dia, conNombres);
   const orden = { aus: 0, rev: 1, camb: 2, func: 3, apoyo: 4 };
   personas_.sort((x, y) => orden[x.tipo] - orden[y.tipo] || x.nombre.localeCompare(y.nombre));
   return { vuelos, fuera, personas: personas_, conNombres, porFila, I };

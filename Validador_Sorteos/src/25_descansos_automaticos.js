@@ -15,7 +15,7 @@
    - Solo se escribe en casillas vacías. Los D que pone la herramienta llevan dAuto; los escritos a mano se respetan.
    - Si escribes un D a mano a alguien que tiene D automáticos, toda su fila se recalcula desde tus D.
    Usa:  Programación (14), Cobertura (21), Restricciones (22).
-   Deja: ponerDescansos(), cfgDescansos(), recalcularFilaDescansos(), htmlConfigDescansos().
+   Deja: ponerDescansos(), cfgDescansos(), recalcularFilasPendientes(), htmlConfigDescansos().
    ══════════════════════════════════════════════════════════════════════════ */
 
 const DESC_DEF = {

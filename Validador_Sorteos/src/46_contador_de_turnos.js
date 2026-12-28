@@ -102,6 +102,7 @@ function txtGrasa(d, G = null) {
   return g.total ? `${hComa(g.h)} h grasa${g.est ? " estimada" : ""}, ${g.pct.toFixed(0)} %` : "Sin horas grasa";
 }
 
+// Hora en que empieza un cuadrito (el 96, que es el final del día, es 00:00).
 const hhFin = s => SC.hhmm((s * 15) % 1440);
 
 // Los ratos en los que falta gente. Si son muchos, junta los seguidos y dice cuánta falta en el peor momento.

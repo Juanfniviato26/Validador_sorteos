@@ -3232,10 +3232,9 @@ function sincronizarAnterior(d) {
 /* Orden del sorteo: percnotas ANTERIOR · otros turnos ANTERIOR · turnos del día · carga · percnotas que empiezan hoy */
 function ordenarDia(dia, filasPorDia = cfg().filasPorDia) {
   if (dia.filasDia) filasPorDia = dia.filasDia; // este día tiene su propio número de filas
-  const ant = x => SC.up(x.marca) === "ANTERIOR";
   const g = { antP: [], antO: [], dia: [], carga: [], perc: [] };
   for (const f of dia.filas) {
-    if (ant(f)) (f.fijo ? g.antP : g.antO).push(f);
+    if (esAnt(f)) (f.fijo ? g.antP : g.antO).push(f);
     else if (f.fijo)
       (f.fijo.tipo === "CARGA" ? g.carga : g.perc).push(f); // terna y otro puesto van con las percnotas
     else g.dia.push(f);
@@ -12032,6 +12031,99 @@ function habilitacionesACursos(h) {
   return [...new Set(out)];
 }
 
+// Agrega o actualiza a cada persona del archivo y copia sus días.
+function traerFilasProg({
+  ws,
+  K,
+  fechas,
+  usar,
+  filas,
+  conEtq,
+  txt,
+  nuevas,
+  actualizadas,
+  celdasN,
+  lista,
+  importadas,
+  repetidas
+}) {
+  for (const r of filas) {
+    const row = ws.getRow(r),
+      v = k => (K[k] ? txt(row.getCell(K[k]).value) : "");
+    const datos = {
+      codigo: v("codigo"),
+      cedula: v("cedula"),
+      nombre: v("nombre"),
+      ceco: v("ceco"),
+      obs: v("obs"),
+      contrato: v("contrato"),
+      grupo: v("grupo"),
+      posicion: v("posicion")
+    };
+    const libre = x => !importadas.includes(x);
+    let p =
+      lista.find(x => libre(x) && soloLetras(x.nombre) === soloLetras(datos.nombre)) ||
+      lista.find(
+        x =>
+          libre(x) &&
+          ((datos.cedula && soloLetras(x.cedula) === soloLetras(datos.cedula)) ||
+            (datos.codigo && soloLetras(x.codigo) === soloLetras(datos.codigo)))
+      );
+    const rep = importadas.find(
+      x =>
+        (datos.cedula && soloLetras(x.cedula) === soloLetras(datos.cedula)) ||
+        (datos.codigo && soloLetras(x.codigo) === soloLetras(datos.codigo))
+    );
+    if (rep) repetidas.push(`${datos.nombre} y ${rep.nombre}`);
+    if (!p) {
+      p = { id: uid(), tipos: ["TODO"], cursos: [] };
+      lista.push(p);
+      nuevas++;
+    } else actualizadas++;
+    Object.assign(p, datos);
+    delete p.baja;
+    if (progRec().fuera) progRec().fuera = progRec().fuera.filter(x => x !== p.id); // vuelve a este mes
+    if (conEtq) {
+      p.tipos = grupoATipos(datos.grupo);
+      p.cursos = habilitacionesACursos(v("hab"));
+    }
+    importadas.push(p);
+    for (const iso of usar) {
+      const t = txt(row.getCell(fechas[iso]).value);
+      ponerCelda(p.id, iso, t ? { t: SC.up(t) === "D" ? "D" : t } : null);
+      if (t) celdasN++;
+    }
+  }
+  return { nuevas, actualizadas, celdasN };
+}
+
+// Liga al sorteo los horarios que coinciden con un turno de ese día.
+function ligarAlSorteo(usar, ligadas, importadas) {
+  // ligar al sorteo los horarios que coinciden con un turno de ese día
+  for (const iso of usar)
+    if (enMes(iso)) {
+      const libres = filasSorteo(iso.slice(8)).map(f => ({ f, t: tiempos(f.horario) }));
+      const usados = new Set(
+        personas()
+          .map(p => (celda(p.id, iso) || {}).fila)
+          .filter(Boolean)
+      );
+      for (const p of importadas) {
+        const c = celda(p.id, iso);
+        if (!c || !c.t || leerDia(c.t).curso) continue; // con curso al lado se deja como está: se empareja solo
+        const t = leerDia(c.t).t;
+        if (!t) continue;
+        const m = libres.find(x => !usados.has(x.f.id) && x.t.ini === t.ini && x.t.fin === t.fin && x.t.partido === t.partido);
+        if (!m) continue;
+        usados.add(m.f.id);
+        ligadas++;
+        const extra = SC.up(c.t).replace(/\s+/g, "") !== SC.up(m.f.horario).replace(/\s+/g, "");
+        ponerCelda(p.id, iso, Object.assign({ fila: m.f.id }, extra ? { nota: `En el archivo: ${c.t}` } : {}));
+      }
+    }
+  return ligadas;
+}
+
 // Importa la programación actual desde Excel (filas 3 hasta el primer nombre vacío): personas, etiquetas y celdas;
 // liga los horarios a filas del sorteo cuando coinciden.
 async function importarProgExcel(file) {
@@ -12103,7 +12195,6 @@ async function importarProgExcel(file) {
     if (v instanceof Date) return SC.hhmm(SC.aMinutos(v));
     return SC.norm(SC.valorCelda(v));
   };
-  const norm = x => SC.up(x || "").replace(/[^A-Z0-9Ñ]/g, "");
   let nuevas = 0,
     actualizadas = 0,
     celdasN = 0,
@@ -12112,72 +12203,22 @@ async function importarProgExcel(file) {
   const lista = personas();
   const importadas = [],
     repetidas = [];
-  for (const r of filas) {
-    const row = ws.getRow(r),
-      v = k => (K[k] ? txt(row.getCell(K[k]).value) : "");
-    const datos = {
-      codigo: v("codigo"),
-      cedula: v("cedula"),
-      nombre: v("nombre"),
-      ceco: v("ceco"),
-      obs: v("obs"),
-      contrato: v("contrato"),
-      grupo: v("grupo"),
-      posicion: v("posicion")
-    };
-    const libre = x => !importadas.includes(x);
-    let p =
-      lista.find(x => libre(x) && norm(x.nombre) === norm(datos.nombre)) ||
-      lista.find(
-        x =>
-          libre(x) &&
-          ((datos.cedula && norm(x.cedula) === norm(datos.cedula)) || (datos.codigo && norm(x.codigo) === norm(datos.codigo)))
-      );
-    const rep = importadas.find(
-      x => (datos.cedula && norm(x.cedula) === norm(datos.cedula)) || (datos.codigo && norm(x.codigo) === norm(datos.codigo))
-    );
-    if (rep) repetidas.push(`${datos.nombre} y ${rep.nombre}`);
-    if (!p) {
-      p = { id: uid(), tipos: ["TODO"], cursos: [] };
-      lista.push(p);
-      nuevas++;
-    } else actualizadas++;
-    Object.assign(p, datos);
-    delete p.baja;
-    if (progRec().fuera) progRec().fuera = progRec().fuera.filter(x => x !== p.id); // vuelve a este mes
-    if (conEtq) {
-      p.tipos = grupoATipos(datos.grupo);
-      p.cursos = habilitacionesACursos(v("hab"));
-    }
-    importadas.push(p);
-    for (const iso of usar) {
-      const t = txt(row.getCell(fechas[iso]).value);
-      ponerCelda(p.id, iso, t ? { t: SC.up(t) === "D" ? "D" : t } : null);
-      if (t) celdasN++;
-    }
-  }
-  // ligar al sorteo los horarios que coinciden con un turno de ese día
-  for (const iso of usar)
-    if (enMes(iso)) {
-      const libres = filasSorteo(iso.slice(8)).map(f => ({ f, t: tiempos(f.horario) }));
-      const usados = new Set(
-        personas()
-          .map(p => (celda(p.id, iso) || {}).fila)
-          .filter(Boolean)
-      );
-      for (const p of importadas) {
-        const c = celda(p.id, iso);
-        if (!c || !c.t || leerDia(c.t).curso) continue; // con curso al lado se deja como está: se empareja solo
-        const t = leerDia(c.t).t;
-        if (!t) continue;
-        const m = libres.find(x => !usados.has(x.f.id) && x.t.ini === t.ini && x.t.fin === t.fin && x.t.partido === t.partido);
-        if (!m) continue;
-        usados.add(m.f.id);
-        ligadas++;
-        const extra = SC.up(c.t).replace(/\s+/g, "") !== SC.up(m.f.horario).replace(/\s+/g, "");
-        ponerCelda(p.id, iso, Object.assign({ fila: m.f.id }, extra ? { nota: `En el archivo: ${c.t}` } : {}));
-      }
-    }
+  ({ nuevas, actualizadas, celdasN } = traerFilasProg({
+    ws,
+    K,
+    fechas,
+    usar,
+    filas,
+    conEtq,
+    txt,
+    nuevas,
+    actualizadas,
+    celdasN,
+    lista,
+    importadas,
+    repetidas
+  }));
+  ligadas = ligarAlSorteo(usar, ligadas, importadas);
   progRec().orden = [...new Set(importadas.map(p => p.id))]; // el mes queda en el orden del archivo
   guardarReglas();
   guardar();
@@ -12433,17 +12474,17 @@ function filasPersonal(ws, filaT, K, txt) {
 }
 
 // Decide quién es quién: primero en su base (nombre, luego cédula o código) y, si no, en otra base (traslado).
-function emparejarPersonal(norm, filas) {
+function emparejarPersonal(filas) {
   // 3. emparejar: primero en su base (nombre, luego cédula/código); si no, en otra base (traslado)
   const mismo = (x, d) =>
-    norm(x.nombre) === norm(d.nombre) ||
-    (d.cedula && norm(x.cedula) === norm(d.cedula)) ||
-    (d.codigo && norm(x.codigo) === norm(d.codigo));
+    soloLetras(x.nombre) === soloLetras(d.nombre) ||
+    (d.cedula && soloLetras(x.cedula) === soloLetras(d.cedula)) ||
+    (d.codigo && soloLetras(x.codigo) === soloLetras(d.codigo));
   const plan = [],
     usados = new Set();
   for (const d of filas) {
     const enBase = personas(d.base).filter(x => !usados.has(x));
-    let p = enBase.find(x => norm(x.nombre) === norm(d.nombre)) || enBase.find(x => mismo(x, d)),
+    let p = enBase.find(x => soloLetras(x.nombre) === soloLetras(d.nombre)) || enBase.find(x => mismo(x, d)),
       de = null;
     if (!p)
       for (const b of Object.keys(APP.reglas.personas || {})) {
@@ -12567,13 +12608,12 @@ async function importarPersonal(file) {
   }
   const K = columnasPersonal(enc);
   const txt = v => SC.norm(SC.valorCelda(v));
-  const norm = x => SC.up(x || "").replace(/[^A-Z0-9Ñ]/g, "");
   const { filas, sinBase } = filasPersonal(ws, filaT, K, txt);
   if (!filas.length) {
     toast("El archivo no tiene personas con base.");
     return;
   }
-  const { plan, usados } = emparejarPersonal(norm, filas);
+  const { plan, usados } = emparejarPersonal(filas);
   const bases = [...new Set(filas.map(f => f.base))].sort();
   const html = htmlRevisarPersonal(ws, filas, sinBase, plan, usados, bases);
   if ((await dialogo("Cargar personal de todas las bases", html, [{ t: "Cancelar" }, { t: "Cargar", prim: true }])) !== 1) return;
@@ -12643,13 +12683,6 @@ const GEN_DEF = {
 const genCfg = () => Object.assign({}, GEN_DEF, APP.reglas.gen || {});
 const sinEspG = s => SC.up(s).replace(/[\s\-_.]/g, "");
 
-// "COPA, WINGO" → ["COPA", "WINGO"].
-const listaG = s =>
-  String(s || "")
-    .split(/[,;\s]+/)
-    .map(SC.up)
-    .filter(Boolean);
-
 // "BOG | ANGIE: JETSMART | SONIA: COPA, WINGO" -> { BOG: [{ nombre, proyectos: [...] }] }
 function leerResponsables(txt) {
   const out = {};
@@ -12702,7 +12735,7 @@ async function generarDesdeArchivo(file) {
     return;
   }
   const gc = genCfg(),
-    validas = listaG(gc.bases),
+    validas = listaTxt(gc.bases),
     rc = Object.assign({}, APP.reglas, { fuente: "reglas" });
   const vuelos = [],
     otros = {};
@@ -12746,13 +12779,13 @@ async function generarDesdeArchivo(file) {
 function unidadesGen(vuelos) {
   const gc = genCfg(),
     resp = leerResponsables(gc.responsables),
-    cons = listaG(gc.consolidado);
+    cons = listaTxt(gc.consolidado);
   const validos = vuelos.filter(v => !v.excluido);
   const out = [];
   for (const mes of [...new Set(validos.map(v => v.mes))].sort()) {
     const delMes = validos.filter(v => v.mes === mes);
     if (gc.nacional) out.push({ mes, clave: `${mes}|NACIONAL`, nombre: "MANNING_NACIONAL", vuelos: delMes });
-    for (const base of listaG(gc.bases)) {
+    for (const base of listaTxt(gc.bases)) {
       const vb = delMes.filter(v => v.base === base);
       if (!vb.length) continue;
       const rs = resp[base];
@@ -13027,7 +13060,7 @@ function renderGen(main, embebido) {
       if (v.diaAnterior && !v.excluido) b.ant++;
     }
     const meses = [...new Set(G.vuelos.map(v => v.mes))].sort();
-    const filasB = listaG(gc.bases)
+    const filasB = listaTxt(gc.bases)
       .filter(b => porBase[b])
       .map(b => {
         const x = porBase[b],
@@ -13159,9 +13192,9 @@ function bindGen() {
   };
   $("#bGenGuardar").onclick = () => {
     APP.reglas.gen = {
-      bases: listaG($("#gBases").value).join(","),
+      bases: listaTxt($("#gBases").value).join(","),
       nacional: $("#gNac").checked,
-      consolidado: listaG($("#gCons").value).join(","),
+      consolidado: listaTxt($("#gCons").value).join(","),
       responsables: $("#gResp").value.trim()
     };
     guardarReglas();
@@ -16674,22 +16707,8 @@ const fmtDiaCob = iso => `${DSEM_L[dowISO(iso)].slice(0, 3).toLowerCase()} ${+is
 const horasCortas = h =>
   `${Math.floor(h)} h${Math.round((h % 1) * 60) ? ` ${String(Math.round((h % 1) * 60)).padStart(2, "0")}` : ""}`;
 
-// Pestaña Cobertura (APP.progVista === "cobertura").
-function renderCobertura(main) {
-  if (!APP.rec.prog) APP.rec.prog = { celdas: {} };
-  const V = validarProg(),
-    C = datosCobertura(V);
-  if (!C.dias.length) {
-    main.innerHTML = `${avisoHist()}${cabProg(V)}<div class="panel" style="padding:16px">Este mes no tiene días.</div>`;
-    bindTabsProg();
-    return;
-  }
-  const dia = C.dias.includes(APP.cobDia) ? APP.cobDia : C.dias[0];
-  const fd = C.porDia[dia];
-  // resumen del día
-  const faltas = C.grupos
-    .filter(g => fd[g].dif !== null && fd[g].dif < 0)
-    .map(g => `${-fd[g].dif} en ${NOMBRE_GRUPO[g].toLowerCase()}`);
+// Resumen del día: una fila por grupo con lo requerido, lo que hay y la diferencia.
+function filasCoberturaDia(C, fd, faltas) {
   const filasDia =
     C.grupos
       .map(g => {
@@ -16730,6 +16749,11 @@ function renderCobertura(main) {
         `</td></tr>`
       );
     })();
+  return filasDia;
+}
+
+// La tabla del mes: un grupo por fila y un día por columna.
+function tablaCoberturaMes(C, dia) {
   // mes completo
   const cabMes = C.dias
     .map(
@@ -16755,6 +16779,68 @@ function renderCobertura(main) {
         `</tr>`
     )
     .join("");
+  return { cabMes, filasMes };
+}
+
+// Botones de la pestaña Cobertura.
+function bindCobertura(main, C, dia) {
+  $("#cobAnt").onclick = () => {
+    APP.cobDia = C.dias[C.dias.indexOf(dia) - 1];
+    render();
+  };
+  $("#cobSig").onclick = () => {
+    APP.cobDia = C.dias[C.dias.indexOf(dia) + 1];
+    render();
+  };
+  main.querySelectorAll("[data-cobdia]").forEach(
+    th =>
+      (th.onclick = () => {
+        APP.cobDia = th.dataset.cobdia;
+        render();
+      })
+  );
+  main.querySelectorAll("[data-cobir]").forEach(
+    el =>
+      (el.onclick = ev => {
+        ev.preventDefault();
+        irADiaProg(el.dataset.cobir, el.dataset.g);
+      })
+  );
+  main.querySelectorAll("[data-cobord]").forEach(
+    a =>
+      (a.onclick = ev => {
+        ev.preventDefault();
+        APP.cobOrden = a.dataset.cobord;
+        render();
+      })
+  );
+  main.querySelectorAll("[data-cobcaso]").forEach(
+    tr =>
+      (tr.onclick = () => {
+        const [pid, iso] = tr.dataset.cobcaso.split("|");
+        irACeldaProg(pid, iso);
+      })
+  );
+}
+
+// Pestaña Cobertura (APP.progVista === "cobertura").
+function renderCobertura(main) {
+  if (!APP.rec.prog) APP.rec.prog = { celdas: {} };
+  const V = validarProg(),
+    C = datosCobertura(V);
+  if (!C.dias.length) {
+    main.innerHTML = `${avisoHist()}${cabProg(V)}<div class="panel" style="padding:16px">Este mes no tiene días.</div>`;
+    bindTabsProg();
+    return;
+  }
+  const dia = C.dias.includes(APP.cobDia) ? APP.cobDia : C.dias[0];
+  const fd = C.porDia[dia];
+  // resumen del día
+  const faltas = C.grupos
+    .filter(g => fd[g].dif !== null && fd[g].dif < 0)
+    .map(g => `${-fd[g].dif} en ${NOMBRE_GRUPO[g].toLowerCase()}`);
+  const filasDia = filasCoberturaDia(C, fd, faltas);
+  const { cabMes, filasMes } = tablaCoberturaMes(C, dia);
   // descansos insuficientes
   const casos = [...V.casos].sort((a, b) =>
     APP.cobOrden === "persona" ? a.p.nombre.localeCompare(b.p.nombre) || a.iso.localeCompare(b.iso) : gravedad(b) - gravedad(a)
@@ -16810,43 +16896,7 @@ function renderCobertura(main) {
     }` +
     `</div>`;
   bindTabsProg();
-  $("#cobAnt").onclick = () => {
-    APP.cobDia = C.dias[C.dias.indexOf(dia) - 1];
-    render();
-  };
-  $("#cobSig").onclick = () => {
-    APP.cobDia = C.dias[C.dias.indexOf(dia) + 1];
-    render();
-  };
-  main.querySelectorAll("[data-cobdia]").forEach(
-    th =>
-      (th.onclick = () => {
-        APP.cobDia = th.dataset.cobdia;
-        render();
-      })
-  );
-  main.querySelectorAll("[data-cobir]").forEach(
-    el =>
-      (el.onclick = ev => {
-        ev.preventDefault();
-        irADiaProg(el.dataset.cobir, el.dataset.g);
-      })
-  );
-  main.querySelectorAll("[data-cobord]").forEach(
-    a =>
-      (a.onclick = ev => {
-        ev.preventDefault();
-        APP.cobOrden = a.dataset.cobord;
-        render();
-      })
-  );
-  main.querySelectorAll("[data-cobcaso]").forEach(
-    tr =>
-      (tr.onclick = () => {
-        const [pid, iso] = tr.dataset.cobcaso.split("|");
-        irACeldaProg(pid, iso);
-      })
-  );
+  bindCobertura(main, C, dia);
 }
 
 // Qué tan grave es un caso: horas que le faltaron (o días de más en una racha, contados como 3 h cada uno).
@@ -17944,7 +17994,7 @@ document.addEventListener("visibilitychange", () => {
    - Solo se escribe en casillas vacías. Los D que pone la herramienta llevan dAuto; los escritos a mano se respetan.
    - Si escribes un D a mano a alguien que tiene D automáticos, toda su fila se recalcula desde tus D.
    Usa:  Programación (14), Cobertura (21), Restricciones (22).
-   Deja: ponerDescansos(), cfgDescansos(), recalcularFilaDescansos(), htmlConfigDescansos().
+   Deja: ponerDescansos(), cfgDescansos(), recalcularFilasPendientes(), htmlConfigDescansos().
    ══════════════════════════════════════════════════════════════════════════ */
 
 const DESC_DEF = {
@@ -19569,6 +19619,7 @@ function irAColumna(s) {
 }
 
 /* ---------------- cambiar el plan: escribe o vacía filas del sorteo ---------------- */
+// ¿Es una fila que viene del día anterior?
 const esAnt = f => SC.up(f.marca) === "ANTERIOR";
 
 // Filas de vuelos de hoy (no fijas, no ANTERIOR) con ese horario
@@ -21924,7 +21975,7 @@ function bindBurbujaProgOper(main) {
    - Programación: por persona y semana (lunes a domingo), horas proyectadas, de operación y el tope.
    - Excel con todo el mes: Por vuelo, Por persona y Programación.
    Usa:  val (1), interpretarDia y opProgPersonas (33), infoCelda y tiempos (14), entregar (11).
-   Deja: compararDia, compararProg, horasSemana, renderDiaComparar, renderProgComparar, excelComparacion.
+   Deja: compararDia, compararProg, semanasMes, renderDiaComparar, renderProgComparar, excelComparacion.
    ══════════════════════════════════════════════════════════════════════════ */
 
 const rangoTxt = (a, b) => `${SC.hhmm(a * 15)} a ${SC.hhmm(((b + 1) * 15) % 1440)}`;
@@ -21965,14 +22016,8 @@ function personasDeFilas(d) {
 
 const grupoP = p => (p ? grupoCob(p) : "TODO");
 
-// Un día de la operación contra la proyección. Devuelve { vuelos, fuera, personas, porFila }: por vuelo, cuadrito por
-// cuadrito contra lo que pide; por persona, si faltó, cambió de turno, hizo otra función o fue apoyo.
-function compararDia(d) {
-  const I = interpretarDia(d);
-  if (!I) return null;
-  const v = val(d),
-    dia = diaDe(d),
-    vs = vuelosDia(d).filter(x => !x.cancelado && !x.excluido);
+// Cada vuelo, cuadrito por cuadrito, contra lo que pide; y los códigos de la copia que no están en el manning (fuera).
+function compararVuelos(I, v, vs) {
   // ---- por vuelo
   const vuelos = vs.map(x => {
     const need = x.need || [],
@@ -22026,28 +22071,11 @@ function compararDia(d) {
         e.filas.add(f.nombre || `fila ${f.consec}`);
       })
   );
-  // ---- por persona
-  const pf = personasDeFilas(d),
-    proyP = new Map();
-  dia.filas.forEach(f => {
-    const p = pf[f.id];
-    if (p && f.horario) proyP.set(p.id, { p, horario: f.horario, f });
-  });
-  const opP = new Map(),
-    sinNombre = [];
-  I.filas.forEach(f => {
-    if (f.ant) return;
-    if (f.per && f.per.p) opP.set(f.per.p.id, { p: f.per.p, horario: f.horario, f });
-    else if (f.nombre && SC.up(f.nombre) !== "SIN ASIGNAR") sinNombre.push(f);
-  });
-  const cubre = f => [
-    ...new Set(
-      f.piezas
-        .filter(p => p.tipo === "vuelo")
-        .map(p => (vs.find(x => x.id === p.fid) || {}).codigo)
-        .filter(Boolean)
-    )
-  ];
+  return { vuelos, fuera };
+}
+
+// Cada persona: ausente, estirado, acortado, cambio de turno, otra función o apoyo.
+function compararPersonas(proyP, opP, sinNombre, cubre) {
   const personas_ = [];
   for (const [id, a] of proyP) {
     const b = opP.get(id);
@@ -22109,7 +22137,11 @@ function compararDia(d) {
       cubre: cubre(f).join(", ")
     })
   );
-  const conNombres = proyP.size > 0;
+  return personas_;
+}
+
+// Sin nombres en la proyección se compara por fila, con el consecutivo.
+function compararPorFila(I, dia, conNombres) {
   // sin nombres en la proyección: por fila (consecutivo)
   const porFila = [];
   if (!conNombres) {
@@ -22133,6 +22165,43 @@ function compararDia(d) {
     for (const [k, a] of pr)
       if (!vistas.has(k) && a.horario) porFila.push({ fila: k, proy: a.horario, oper: "—", que: "Ya no está" });
   }
+  return porFila;
+}
+
+// Un día de la operación contra la proyección. Devuelve { vuelos, fuera, personas, porFila }: por vuelo, cuadrito por
+// cuadrito contra lo que pide; por persona, si faltó, cambió de turno, hizo otra función o fue apoyo.
+function compararDia(d) {
+  const I = interpretarDia(d);
+  if (!I) return null;
+  const v = val(d),
+    dia = diaDe(d),
+    vs = vuelosDia(d).filter(x => !x.cancelado && !x.excluido);
+  const { vuelos, fuera } = compararVuelos(I, v, vs);
+  // ---- por persona
+  const pf = personasDeFilas(d),
+    proyP = new Map();
+  dia.filas.forEach(f => {
+    const p = pf[f.id];
+    if (p && f.horario) proyP.set(p.id, { p, horario: f.horario, f });
+  });
+  const opP = new Map(),
+    sinNombre = [];
+  I.filas.forEach(f => {
+    if (f.ant) return;
+    if (f.per && f.per.p) opP.set(f.per.p.id, { p: f.per.p, horario: f.horario, f });
+    else if (f.nombre && SC.up(f.nombre) !== "SIN ASIGNAR") sinNombre.push(f);
+  });
+  const cubre = f => [
+    ...new Set(
+      f.piezas
+        .filter(p => p.tipo === "vuelo")
+        .map(p => (vs.find(x => x.id === p.fid) || {}).codigo)
+        .filter(Boolean)
+    )
+  ];
+  const personas_ = compararPersonas(proyP, opP, sinNombre, cubre);
+  const conNombres = proyP.size > 0;
+  const porFila = compararPorFila(I, dia, conNombres);
   const orden = { aus: 0, rev: 1, camb: 2, func: 3, apoyo: 4 };
   personas_.sort((x, y) => orden[x.tipo] - orden[y.tipo] || x.nombre.localeCompare(y.nombre));
   return { vuelos, fuera, personas: personas_, conNombres, porFila, I };
@@ -23083,15 +23152,14 @@ function hojaPersonalOper(hoja, P) {
   pr.forEach(fila);
   // resumen arriba (la fila de títulos pasa a la 2)
   const L = op.length ? op : pr,
-    n = l => l.length,
-    pers = k => `${k} ${k === 1 ? "persona" : "personas"}`;
+    n = l => l.length;
   const tope = L.filter(x => x.sobreH > 0),
     exc = tope.reduce((a, x) => a + x.sobreH, 0);
   const eT = L.reduce((a, x) => a + x.entre, 0),
     eC = L.reduce((a, x) => a + x.entreCortos.length, 0),
     dT = L.reduce((a, x) => a + x.dTot, 0),
     dC = L.reduce((a, x) => a + x.dCortos.length, 0);
-  const txt = `${op.length ? "Operación" : "Proyección"} · ${n(tope)} de ${n(L)} personas pasan el tope de ${pc.topeSemana} h · exceso total ${r1(exc)} h · promedio ${n(tope) ? r1(exc / n(tope)) : 0} h por persona · ${eC} de ${eT} descansos entre turnos cortos · ${dC} de ${dT} descansos semanales cortos · ${pers(n(L.filter(x => x.max12 > pc.largosMax)))} con más de ${pc.largosMax} turnos de ${pc.largoHoras} h seguidos · ${pers(n(L.filter(x => x.corridos.length)))} con 7 o más días seguidos`;
+  const txt = `${op.length ? "Operación" : "Proyección"} · ${n(tope)} de ${n(L)} personas pasan el tope de ${pc.topeSemana} h · exceso total ${r1(exc)} h · promedio ${n(tope) ? r1(exc / n(tope)) : 0} h por persona · ${eC} de ${eT} descansos entre turnos cortos · ${dC} de ${dT} descansos semanales cortos · ${personasTxt(n(L.filter(x => x.max12 > pc.largosMax)))} con más de ${pc.largosMax} turnos de ${pc.largoHoras} h seguidos · ${personasTxt(n(L.filter(x => x.corridos.length)))} con 7 o más días seguidos`;
   ws.getRow(1).getCell(1).value = txt;
   ws.mergeCells(1, 1, 1, 15);
   const c1 = ws.getRow(1).getCell(1);
@@ -25080,7 +25148,6 @@ function turnosDelPlan(detalle, diasPorDow) {
     const m = (alternos[dw] ||= new Map());
     if (!m.has(h)) m.set(h, "que usa la operación");
   });
-  const hh = s => SC.hhmm((s * 15) % 1440);
   const out = Object.values(G).map(g => {
     const ds = Object.keys(g.dias).sort(),
       m = ds.length,
@@ -25133,7 +25200,7 @@ function turnosDelPlan(detalle, diasPorDow) {
       if (alt) {
         rec = `Sustituir por ${alt.h2}`;
         ahorro = ((T.dur - alt.T2.dur) / 60) * tip;
-        exp = `El ${alt.h2} (${alt.origen}) cubre los mismos vuelos, de ${hh(vMin)} a ${hh(vMax + 1)}, con ${horasCierre((T.dur - alt.T2.dur) / 60)} menos por persona.`;
+        exp = `El ${alt.h2} (${alt.origen}) cubre los mismos vuelos, de ${hhFin(vMin)} a ${hhFin(vMax + 1)}, con ${horasCierre((T.dur - alt.T2.dur) / 60)} menos por persona.`;
       } else {
         const a = vMin !== null ? Math.max(T.ini, Math.floor((vMin * 15) / 30) * 30) : null,
           b = vMax !== null ? Math.min(T.fin, Math.ceil(((vMax + 1) * 15) / 30) * 30) : null;
@@ -25893,6 +25960,150 @@ async function libroAuditoria(B, D = AUD.datos[B]) {
   return wb.xlsx.writeBuffer();
 }
 
+// Títulos: la persona, los días y los resultados.
+function encabezadoAuditoria(isos, ws, RES, c0, ultima) {
+  const tit = ["#", "Persona", "Cédula", "Grupo", ...isos.map(i => `${DSEM_L[dowISO(i)].slice(0, 3)}\n${fechaDM(i)}`), ...RES];
+  const r3 = ws.getRow(3);
+  tit.forEach((t, j) => {
+    const c = r3.getCell(j + 1);
+    c.value = t;
+    c.fill = relleno(j + 1 >= c0 ? C.azul : C.marino);
+    c.font = { bold: true, color: { argb: C.blanco } };
+    c.border = borde;
+    c.alignment = { horizontal: "center", vertical: "middle", wrapText: true };
+  });
+  r3.height = 60;
+  [5, 34, 14, 18].forEach((w, j) => {
+    ws.getColumn(j + 1).width = w;
+  });
+  isos.forEach((_, j) => {
+    ws.getColumn(5 + j).width = 13;
+  });
+  RES.forEach((_, j) => {
+    ws.getColumn(c0 + j).width = 12;
+  });
+  ws.getColumn(ultima).width = 64;
+  ws.views = [{ state: "frozen", xSplit: 4, ySplit: 3 }];
+}
+
+// Resultados de una persona, en rojo los que rompen una regla, y su lectura al final.
+function resultadosAuditoria({ r1, c0, ultima, ROJO, AMAR, f, row }) {
+  const v = [
+    r1(f.m.horas),
+    `${f.sobre.length} de ${f.semanas.length}`,
+    r1(f.sobreH),
+    f.m.turnos,
+    f.m.t12,
+    f.aplica12 ? f.m.max12 : "No aplica",
+    `${f.m.cortos.length} de ${f.m.entre}`,
+    f.minDesc === null ? "" : f.minDesc,
+    `${f.m.dCortos.length} de ${f.m.dTot}`,
+    `${f.maxCorr} (límite ${f.limSeg})`,
+    f.grupo === "percnota"
+      ? f.m.libresCortos.length
+        ? `${f.m.libresCortos.length} con menos de 2 libres`
+        : "Bien"
+      : "No aplica",
+    f.m.turnos ? pctSigno(f.difH) : "",
+    f.equidad,
+    f.rojo.concat(f.amar).join(" · ") || (f.m.turnos ? "Sin hallazgos" : "Sin turnos en el mes")
+  ];
+  const rojoEn = new Set(
+    [
+      f.sobre.length && 1,
+      f.sobre.length && 2,
+      f.pasa12 && 5,
+      f.m.cortos.length && 6,
+      f.m.cortos.length && 7,
+      f.m.dCortos.length && 8,
+      f.m.corridosRojo.length && 9,
+      f.m.libresCortos.length && 10
+    ].filter(Boolean)
+  );
+  const amarEn = new Set(f.equidad === "De más" || f.equidad === "De menos" ? [11, 12] : []);
+  v.forEach((x, j) => {
+    const c = row.getCell(c0 + j);
+    c.value = x;
+    c.border = borde;
+    c.alignment = { horizontal: j === v.length - 1 ? "left" : "center", vertical: "middle", wrapText: true };
+    const est = rojoEn.has(j) ? ROJO : amarEn.has(j) ? AMAR : null;
+    if (est) {
+      c.fill = relleno(est.fill);
+      c.font = { bold: true, color: { argb: est.font } };
+    }
+  });
+  const lec = row.getCell(ultima);
+  if (f.rojo.length) {
+    lec.fill = relleno(ROJO.fill);
+    lec.font = { color: { argb: ROJO.font } };
+  } else if (f.amar.length) {
+    lec.fill = relleno(AMAR.fill);
+    lec.font = { color: { argb: AMAR.font } };
+  }
+}
+
+// Notas de Excel con las fechas de cada problema.
+function notasAuditoria(r1, c0, f, row) {
+  // las fechas, en notas
+  const nota = (j, l) => {
+    if (l.length) row.getCell(c0 + j).note = l.join("\n");
+  };
+  nota(
+    1,
+    f.sobre.map(s => `Semana del ${fechaDM(s.ini)}: ${r1(s.h)} h (tope ${s.tope} h)`)
+  );
+  nota(
+    6,
+    f.m.cortos.map(c => `${fechaDM(c.iso)}: salió ${c.sale}, entró ${c.entra} → ${c.horas} h`)
+  );
+  nota(
+    8,
+    f.m.dCortos.map(c => `D del ${fechaDM(c.iso)}: salió ${c.sale}, entró ${c.entra} → ${c.horas} h`)
+  );
+  nota(
+    9,
+    f.m.corridos.map(c => `Del ${fechaDM(c.desde)} al ${fechaDM(c.hasta)}: ${c.dias} días seguidos`)
+  );
+  nota(
+    10,
+    f.m.libresCortos.map(c => `Desde el ${fechaDM(c.desde)}: ${c.dias} día(s) libre(s) y vuelve el ${fechaDM(c.vuelve)}`)
+  );
+}
+
+// Fila TOTAL BASE.
+function totalesAuditoria(A, filas, r1, ws, c0, ultima) {
+  const R = resumenAud(A),
+    rt = ws.getRow(4 + filas.length);
+  rt.getCell(2).value = `TOTAL BASE (${filas.length} ${filas.length === 1 ? "persona" : "personas"})`;
+  const tv = [
+    r1(filas.reduce((n, f) => n + f.m.horas, 0)),
+    `${R.sobre} personas`,
+    r1(filas.reduce((n, f) => n + f.sobreH, 0)),
+    filas.reduce((n, f) => n + f.m.turnos, 0),
+    filas.reduce((n, f) => n + f.m.t12, 0),
+    `${R.d12} personas`,
+    `${R.cortos} de ${filas.reduce((n, f) => n + f.m.entre, 0)}`,
+    "",
+    `${R.dCortos} de ${filas.reduce((n, f) => n + f.m.dTot, 0)}`,
+    `${R.corridos} personas`,
+    `${R.ciclo} percnotas`,
+    "",
+    `${R.equidad} fuera de ±15 %`,
+    `${R.rojo} ${R.rojo === 1 ? "persona rompe" : "personas rompen"} reglas · ${R.amar} para vigilar`
+  ];
+  tv.forEach((x, j) => {
+    rt.getCell(c0 + j).value = x;
+  });
+  for (let c = 1; c <= ultima; c++) {
+    const cl = rt.getCell(c);
+    cl.fill = relleno("FFD9E1F2");
+    cl.font = { bold: true };
+    cl.border = borde;
+    cl.alignment = { horizontal: c === ultima || c === 2 ? "left" : "center", vertical: "middle", wrapText: true };
+  }
+  rt.height = 30;
+}
+
 // Hoja de la auditoría: la programación con lo que rompe una regla en color y las cuentas de cada persona al final.
 function hojaAuditoria(wb, A) {
   const { pc, isos, filas, D } = A,
@@ -25922,28 +26133,7 @@ function hojaAuditoria(wb, A) {
   ws.getRow(2).getCell(1).value =
     `Auditado con: tope ${pc.topeSemana} h semanales · ${pc.descansoMin} h entre turnos · D de ${pc.descansoD} h · máx. ${pc.largosMax} turnos de ${pc.largoHoras} h seguidos (todos menos percnotas) · vuelo y carga 6x1 · supervisores ${pc.supDias}x1 · percnotas 4x2. Archivo: ${D.archivo}, leído ${new Date(D.leido).toLocaleString("es-CO")}.`;
   ws.getRow(2).getCell(1).font = { italic: true, color: { argb: "FF444444" } };
-  const tit = ["#", "Persona", "Cédula", "Grupo", ...isos.map(i => `${DSEM_L[dowISO(i)].slice(0, 3)}\n${fechaDM(i)}`), ...RES];
-  const r3 = ws.getRow(3);
-  tit.forEach((t, j) => {
-    const c = r3.getCell(j + 1);
-    c.value = t;
-    c.fill = relleno(j + 1 >= c0 ? C.azul : C.marino);
-    c.font = { bold: true, color: { argb: C.blanco } };
-    c.border = borde;
-    c.alignment = { horizontal: "center", vertical: "middle", wrapText: true };
-  });
-  r3.height = 60;
-  [5, 34, 14, 18].forEach((w, j) => {
-    ws.getColumn(j + 1).width = w;
-  });
-  isos.forEach((_, j) => {
-    ws.getColumn(5 + j).width = 13;
-  });
-  RES.forEach((_, j) => {
-    ws.getColumn(c0 + j).width = 12;
-  });
-  ws.getColumn(ultima).width = 64;
-  ws.views = [{ state: "frozen", xSplit: 4, ySplit: 3 }];
+  encabezadoAuditoria(isos, ws, RES, c0, ultima);
   const ROJO = { fill: "FFF8D7DA", font: "FF9C0006" },
     AMAR = { fill: "FFFFEB9C", font: "FF7F6000" };
   filas.forEach((f, i) => {
@@ -25977,82 +26167,8 @@ function hojaAuditoria(wb, A) {
         c.font = { bold: true, color: { argb: "FF375623" } };
       } else if (cl === "ausencia") c.fill = relleno("FFFCE4E4");
     });
-    const v = [
-      r1(f.m.horas),
-      `${f.sobre.length} de ${f.semanas.length}`,
-      r1(f.sobreH),
-      f.m.turnos,
-      f.m.t12,
-      f.aplica12 ? f.m.max12 : "No aplica",
-      `${f.m.cortos.length} de ${f.m.entre}`,
-      f.minDesc === null ? "" : f.minDesc,
-      `${f.m.dCortos.length} de ${f.m.dTot}`,
-      `${f.maxCorr} (límite ${f.limSeg})`,
-      f.grupo === "percnota"
-        ? f.m.libresCortos.length
-          ? `${f.m.libresCortos.length} con menos de 2 libres`
-          : "Bien"
-        : "No aplica",
-      f.m.turnos ? pctSigno(f.difH) : "",
-      f.equidad,
-      f.rojo.concat(f.amar).join(" · ") || (f.m.turnos ? "Sin hallazgos" : "Sin turnos en el mes")
-    ];
-    const rojoEn = new Set(
-      [
-        f.sobre.length && 1,
-        f.sobre.length && 2,
-        f.pasa12 && 5,
-        f.m.cortos.length && 6,
-        f.m.cortos.length && 7,
-        f.m.dCortos.length && 8,
-        f.m.corridosRojo.length && 9,
-        f.m.libresCortos.length && 10
-      ].filter(Boolean)
-    );
-    const amarEn = new Set(f.equidad === "De más" || f.equidad === "De menos" ? [11, 12] : []);
-    v.forEach((x, j) => {
-      const c = row.getCell(c0 + j);
-      c.value = x;
-      c.border = borde;
-      c.alignment = { horizontal: j === v.length - 1 ? "left" : "center", vertical: "middle", wrapText: true };
-      const est = rojoEn.has(j) ? ROJO : amarEn.has(j) ? AMAR : null;
-      if (est) {
-        c.fill = relleno(est.fill);
-        c.font = { bold: true, color: { argb: est.font } };
-      }
-    });
-    const lec = row.getCell(ultima);
-    if (f.rojo.length) {
-      lec.fill = relleno(ROJO.fill);
-      lec.font = { color: { argb: ROJO.font } };
-    } else if (f.amar.length) {
-      lec.fill = relleno(AMAR.fill);
-      lec.font = { color: { argb: AMAR.font } };
-    }
-    // las fechas, en notas
-    const nota = (j, l) => {
-      if (l.length) row.getCell(c0 + j).note = l.join("\n");
-    };
-    nota(
-      1,
-      f.sobre.map(s => `Semana del ${fechaDM(s.ini)}: ${r1(s.h)} h (tope ${s.tope} h)`)
-    );
-    nota(
-      6,
-      f.m.cortos.map(c => `${fechaDM(c.iso)}: salió ${c.sale}, entró ${c.entra} → ${c.horas} h`)
-    );
-    nota(
-      8,
-      f.m.dCortos.map(c => `D del ${fechaDM(c.iso)}: salió ${c.sale}, entró ${c.entra} → ${c.horas} h`)
-    );
-    nota(
-      9,
-      f.m.corridos.map(c => `Del ${fechaDM(c.desde)} al ${fechaDM(c.hasta)}: ${c.dias} días seguidos`)
-    );
-    nota(
-      10,
-      f.m.libresCortos.map(c => `Desde el ${fechaDM(c.desde)}: ${c.dias} día(s) libre(s) y vuelve el ${fechaDM(c.vuelve)}`)
-    );
+    resultadosAuditoria({ r1, c0, ultima, ROJO, AMAR, f, row });
+    notasAuditoria(r1, c0, f, row);
     row.height = 32;
     [1, 2, 3, 4].forEach(c => {
       const cl = row.getCell(c);
@@ -26060,36 +26176,7 @@ function hojaAuditoria(wb, A) {
       cl.alignment = { vertical: "middle", wrapText: true, horizontal: c === 1 ? "center" : "left" };
     });
   });
-  const R = resumenAud(A),
-    rt = ws.getRow(4 + filas.length);
-  rt.getCell(2).value = `TOTAL BASE (${filas.length} ${filas.length === 1 ? "persona" : "personas"})`;
-  const tv = [
-    r1(filas.reduce((n, f) => n + f.m.horas, 0)),
-    `${R.sobre} personas`,
-    r1(filas.reduce((n, f) => n + f.sobreH, 0)),
-    filas.reduce((n, f) => n + f.m.turnos, 0),
-    filas.reduce((n, f) => n + f.m.t12, 0),
-    `${R.d12} personas`,
-    `${R.cortos} de ${filas.reduce((n, f) => n + f.m.entre, 0)}`,
-    "",
-    `${R.dCortos} de ${filas.reduce((n, f) => n + f.m.dTot, 0)}`,
-    `${R.corridos} personas`,
-    `${R.ciclo} percnotas`,
-    "",
-    `${R.equidad} fuera de ±15 %`,
-    `${R.rojo} ${R.rojo === 1 ? "persona rompe" : "personas rompen"} reglas · ${R.amar} para vigilar`
-  ];
-  tv.forEach((x, j) => {
-    rt.getCell(c0 + j).value = x;
-  });
-  for (let c = 1; c <= ultima; c++) {
-    const cl = rt.getCell(c);
-    cl.fill = relleno("FFD9E1F2");
-    cl.font = { bold: true };
-    cl.border = borde;
-    cl.alignment = { horizontal: c === ultima || c === 2 ? "left" : "center", vertical: "middle", wrapText: true };
-  }
-  rt.height = 30;
+  totalesAuditoria(A, filas, r1, ws, c0, ultima);
   return ws;
 }
 
@@ -27235,7 +27322,7 @@ function htmlTransitoArchivo(d, fl) {
      los abre o los cierra, se respeta esa decisión en todos los días.
    - Menús ("Vuelos ▾", "Día: sin marcar ▾", "Personas y descansos ▾").
    Usa:  htmlBarraOper (33), htmlCongelar (32), datosResumen (26).
-   Deja: menuC, htmlPaso, htmlDiaMarca, htmlCabProg, htmlReglasProg, htmlDetalleProg.
+   Deja: menuC, htmlPaso, htmlDiaMarca, htmlCabProg, htmlReglasProg.
    ══════════════════════════════════════════════════════════════════════════ */
 
 // Botón con menú debajo. cont: botones del menú. izq: el menú se abre hacia la derecha.
@@ -27526,6 +27613,7 @@ function txtGrasa(d, G = null) {
   return g.total ? `${hComa(g.h)} h grasa${g.est ? " estimada" : ""}, ${g.pct.toFixed(0)} %` : "Sin horas grasa";
 }
 
+// Hora en que empieza un cuadrito (el 96, que es el final del día, es 00:00).
 const hhFin = s => SC.hhmm((s * 15) % 1440);
 
 // Los ratos en los que falta gente. Si son muchos, junta los seguidos y dice cuánta falta en el peor momento.

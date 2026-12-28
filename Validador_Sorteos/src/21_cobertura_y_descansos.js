@@ -94,22 +94,8 @@ const fmtDiaCob = iso => `${DSEM_L[dowISO(iso)].slice(0, 3).toLowerCase()} ${+is
 const horasCortas = h =>
   `${Math.floor(h)} h${Math.round((h % 1) * 60) ? ` ${String(Math.round((h % 1) * 60)).padStart(2, "0")}` : ""}`;
 
-// Pestaña Cobertura (APP.progVista === "cobertura").
-function renderCobertura(main) {
-  if (!APP.rec.prog) APP.rec.prog = { celdas: {} };
-  const V = validarProg(),
-    C = datosCobertura(V);
-  if (!C.dias.length) {
-    main.innerHTML = `${avisoHist()}${cabProg(V)}<div class="panel" style="padding:16px">Este mes no tiene días.</div>`;
-    bindTabsProg();
-    return;
-  }
-  const dia = C.dias.includes(APP.cobDia) ? APP.cobDia : C.dias[0];
-  const fd = C.porDia[dia];
-  // resumen del día
-  const faltas = C.grupos
-    .filter(g => fd[g].dif !== null && fd[g].dif < 0)
-    .map(g => `${-fd[g].dif} en ${NOMBRE_GRUPO[g].toLowerCase()}`);
+// Resumen del día: una fila por grupo con lo requerido, lo que hay y la diferencia.
+function filasCoberturaDia(C, fd, faltas) {
   const filasDia =
     C.grupos
       .map(g => {
@@ -150,6 +136,11 @@ function renderCobertura(main) {
         `</td></tr>`
       );
     })();
+  return filasDia;
+}
+
+// La tabla del mes: un grupo por fila y un día por columna.
+function tablaCoberturaMes(C, dia) {
   // mes completo
   const cabMes = C.dias
     .map(
@@ -175,6 +166,68 @@ function renderCobertura(main) {
         `</tr>`
     )
     .join("");
+  return { cabMes, filasMes };
+}
+
+// Botones de la pestaña Cobertura.
+function bindCobertura(main, C, dia) {
+  $("#cobAnt").onclick = () => {
+    APP.cobDia = C.dias[C.dias.indexOf(dia) - 1];
+    render();
+  };
+  $("#cobSig").onclick = () => {
+    APP.cobDia = C.dias[C.dias.indexOf(dia) + 1];
+    render();
+  };
+  main.querySelectorAll("[data-cobdia]").forEach(
+    th =>
+      (th.onclick = () => {
+        APP.cobDia = th.dataset.cobdia;
+        render();
+      })
+  );
+  main.querySelectorAll("[data-cobir]").forEach(
+    el =>
+      (el.onclick = ev => {
+        ev.preventDefault();
+        irADiaProg(el.dataset.cobir, el.dataset.g);
+      })
+  );
+  main.querySelectorAll("[data-cobord]").forEach(
+    a =>
+      (a.onclick = ev => {
+        ev.preventDefault();
+        APP.cobOrden = a.dataset.cobord;
+        render();
+      })
+  );
+  main.querySelectorAll("[data-cobcaso]").forEach(
+    tr =>
+      (tr.onclick = () => {
+        const [pid, iso] = tr.dataset.cobcaso.split("|");
+        irACeldaProg(pid, iso);
+      })
+  );
+}
+
+// Pestaña Cobertura (APP.progVista === "cobertura").
+function renderCobertura(main) {
+  if (!APP.rec.prog) APP.rec.prog = { celdas: {} };
+  const V = validarProg(),
+    C = datosCobertura(V);
+  if (!C.dias.length) {
+    main.innerHTML = `${avisoHist()}${cabProg(V)}<div class="panel" style="padding:16px">Este mes no tiene días.</div>`;
+    bindTabsProg();
+    return;
+  }
+  const dia = C.dias.includes(APP.cobDia) ? APP.cobDia : C.dias[0];
+  const fd = C.porDia[dia];
+  // resumen del día
+  const faltas = C.grupos
+    .filter(g => fd[g].dif !== null && fd[g].dif < 0)
+    .map(g => `${-fd[g].dif} en ${NOMBRE_GRUPO[g].toLowerCase()}`);
+  const filasDia = filasCoberturaDia(C, fd, faltas);
+  const { cabMes, filasMes } = tablaCoberturaMes(C, dia);
   // descansos insuficientes
   const casos = [...V.casos].sort((a, b) =>
     APP.cobOrden === "persona" ? a.p.nombre.localeCompare(b.p.nombre) || a.iso.localeCompare(b.iso) : gravedad(b) - gravedad(a)
@@ -230,43 +283,7 @@ function renderCobertura(main) {
     }` +
     `</div>`;
   bindTabsProg();
-  $("#cobAnt").onclick = () => {
-    APP.cobDia = C.dias[C.dias.indexOf(dia) - 1];
-    render();
-  };
-  $("#cobSig").onclick = () => {
-    APP.cobDia = C.dias[C.dias.indexOf(dia) + 1];
-    render();
-  };
-  main.querySelectorAll("[data-cobdia]").forEach(
-    th =>
-      (th.onclick = () => {
-        APP.cobDia = th.dataset.cobdia;
-        render();
-      })
-  );
-  main.querySelectorAll("[data-cobir]").forEach(
-    el =>
-      (el.onclick = ev => {
-        ev.preventDefault();
-        irADiaProg(el.dataset.cobir, el.dataset.g);
-      })
-  );
-  main.querySelectorAll("[data-cobord]").forEach(
-    a =>
-      (a.onclick = ev => {
-        ev.preventDefault();
-        APP.cobOrden = a.dataset.cobord;
-        render();
-      })
-  );
-  main.querySelectorAll("[data-cobcaso]").forEach(
-    tr =>
-      (tr.onclick = () => {
-        const [pid, iso] = tr.dataset.cobcaso.split("|");
-        irACeldaProg(pid, iso);
-      })
-  );
+  bindCobertura(main, C, dia);
 }
 
 // Qué tan grave es un caso: horas que le faltaron (o días de más en una racha, contados como 3 h cada uno).

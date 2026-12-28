@@ -65,6 +65,14 @@ Se carga el **manning** del mes (5); el **núcleo** convierte cada vuelo en posi
 | 46 | `46_contador_de_turnos.js` | Paso 2 del día. El contador agrupa las filas del sorteo por horario y pinta las personas cada 15 min, con el mismo encabezado; no guarda nada propio, así que contador y sorteo nunca se contradicen. Total, en vuelos, falta o sobra, gráfica del día y la cifra única de horas grasa (`grasaDia`): percnota, carga y terna entran como ocupadas. |
 | 47 | `47_ubicar_en_mis_turnos.js` | La ventana de "Ubicar vuelos automáticamente": **En mis turnos** (reparte lo que falta en los turnos escritos, sin crear ni cambiar ninguno; exacto con HiGHS), **Que proponga la app** (capítulo 19; si ya hay turnos, pregunta) y **Comparar las dos** (las calcula en copias del día y las muestra lado a lado). |
 
+## Cómo leer un capítulo
+
+1. El **recuadro** de arriba dice de qué trata, qué usa de otros capítulos y qué deja.
+2. Cada **función** tiene encima una frase que dice qué hace, con un ejemplo cuando ayuda ("05:30" → 330 minutos).
+3. Las tareas largas están partidas en **pasos con nombre**: la función principal se lee como una lista de lo que ocurre, y cada paso está justo antes de ella. Por ejemplo, `validarDia` (capítulo 1): `revisarFila` → `revisarVuelo` → `avisarEncimados` → `posicionesPendientes` → `contadoresDelDia`.
+
+Nombres que se repiten: `d` es un día ("05"), `iso` una fecha ("2026-11-05"), `f` una fila del sorteo, `fl` o `v` un vuelo, `p` una persona (en la programación) o una posición (en el sorteo), `s` un cuadrito, `ws` una hoja de Excel. Las funciones que empiezan por `html` arman pantalla, las que empiezan por `bind` conectan botones y las que empiezan por `render` pintan una pantalla completa.
+
 ## Convenciones
 
 - **Una franja** es un bloque de 15 minutos; el día tiene 96 (índice 0 = 00:00).
@@ -84,5 +92,6 @@ Se carga el **manning** del mes (5); el **núcleo** convierte cada vuelo en posi
 ## Cómo se cambia algo
 
 1. Busca en el índice el capítulo y edítalo en `src/`.
+   Una idea por línea y una frase encima de cada función nueva. `npx prettier --write src` deja el mismo formato (`.prettierrc.json`).
 2. `python3 build.py`
 3. `python3 pruebas/correr.py` hasta que diga **Todo bien.**

@@ -288,10 +288,9 @@ function sincronizarAnterior(d) {
 /* Orden del sorteo: percnotas ANTERIOR · otros turnos ANTERIOR · turnos del día · carga · percnotas que empiezan hoy */
 function ordenarDia(dia, filasPorDia = cfg().filasPorDia) {
   if (dia.filasDia) filasPorDia = dia.filasDia; // este día tiene su propio número de filas
-  const ant = x => SC.up(x.marca) === "ANTERIOR";
   const g = { antP: [], antO: [], dia: [], carga: [], perc: [] };
   for (const f of dia.filas) {
-    if (ant(f)) (f.fijo ? g.antP : g.antO).push(f);
+    if (esAnt(f)) (f.fijo ? g.antP : g.antO).push(f);
     else if (f.fijo)
       (f.fijo.tipo === "CARGA" ? g.carga : g.perc).push(f); // terna y otro puesto van con las percnotas
     else g.dia.push(f);
