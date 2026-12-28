@@ -281,6 +281,43 @@ async function exportarDias() {
   APP.diasExp = { mes: APP.rec.clave, dias: elegidos };
   return exportar(elegidos);
 }
+// Pasa el libro a bytes en otro hilo (Worker), para que la pantalla no se congele mientras se guardan los Excel solos.
+// El contenido es el mismo que da ExcelJS aquí; si el navegador no deja usar el otro hilo, se hace aquí.
+let workerExcel = null, nExcel = 0;
+function bytesExcel(wb) {
+  const aqui = () => wb.xlsx.writeBuffer();
+  let w;
+  try {
+    if (!workerExcel) {
+      const codigo = `${document.getElementById("exceljsSrc").textContent}
+const H = {};
+self.onmessage = async e => {
+  if (e.data.hoja) { (H[e.data.n] ||= []).push(e.data.hoja); return; }
+  try { const x = new ExcelJS.Workbook().xlsx, model = e.data.model; model.worksheets = H[e.data.n] || []; delete H[e.data.n]; x.workbook = { model }; const b = new Uint8Array(await x.writeBuffer()); self.postMessage({ n: e.data.n, b }, [b.buffer]); }
+  catch (err) { self.postMessage({ n: e.data.n, error: String(err && err.message || err) }); }
+};`;
+      workerExcel = new Worker(URL.createObjectURL(new Blob([codigo], { type: "text/javascript" })));
+    }
+    w = workerExcel;
+  } catch (e) { return aqui(); }
+  return new Promise((ok, mal) => {
+    const n = ++nExcel, fin = f => { w.removeEventListener("message", oye); w.removeEventListener("error", falla); f(); };
+    const oye = e => { if (e.data.n === n) fin(() => (e.data.b ? ok(e.data.b) : aqui().then(ok, mal))); };
+    const falla = () => fin(() => { workerExcel = null; aqui().then(ok, mal); });
+    w.addEventListener("message", oye); w.addEventListener("error", falla);
+    // las hojas viajan una por una, con un respiro entre ellas; al final, los datos generales del libro
+    (async () => {
+      try {
+        const hojas = wb.worksheets;
+        for (const h of hojas) { const m = h.model; w.postMessage({ n, hoja: Object.assign({}, m, { dimensions: m.dimensions && String(m.dimensions) }) });   // el rango viaja como texto (A1:DC40)
+          await new Promise(r => setTimeout(r, 0)); }
+        const g = wb._worksheets; let model;
+        wb._worksheets = []; try { model = wb.model; } finally { wb._worksheets = g; }
+        w.postMessage({ n, model });
+      } catch (e) { fin(() => aqui().then(ok, mal)); }
+    })();
+  });
+}
 // Libro ExcelJS con la hoja RESUMEN y una hoja por cada día pedido.
 async function libroSorteo(dias, conResumen) {
   const wb = new ExcelJS.Workbook();
@@ -288,8 +325,8 @@ async function libroSorteo(dias, conResumen) {
   if (conResumen) hojaResumen(wb, dias);
   const colores = coloresTurnos(dias);
   const t0 = performance.now();
-  for (const d of dias) { hojaDia(wb, d, colores); await new Promise(r => setTimeout(r, 0)); }   // una hoja a la vez: la pantalla no se congela
-  const buf = await wb.xlsx.writeBuffer();
+  for (const d of dias) { const antes = PINTANDO; PINTANDO = new Map(); try { hojaDia(wb, d, colores); } finally { PINTANDO = antes; } await new Promise(r => setTimeout(r, 0)); }   // una hoja a la vez: la pantalla no se congela
+  const buf = await bytesExcel(wb);
   anotarMedida("armar Excel del sorteo (" + dias.length + " días)", performance.now() - t0);
   return buf;
 }

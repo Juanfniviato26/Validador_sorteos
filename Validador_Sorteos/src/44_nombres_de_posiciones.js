@@ -5,15 +5,17 @@
    Se configuran por base en la ficha. En el sorteo se ve "JA-5834 · Puerta"; en el Excel, la inicial y el número: P5834.
    El nombre sale del esquema, no de los cuadritos ajustados a mano.
      1 persona: Rampa · 2: Puerta, Rampa · 3 a la vez: Puerta, Rampa, Selección · 1 larga + 2 cortas: Selección la larga,
-     Puerta y Rampa las cortas · 4: Puerta, Rampa, Selección, Nivel · 5 o más: sin nombre hasta que se configure.
+     Puerta y Rampa las cortas · 2 largas + 2 cortas: Selección y Nivel las largas, Puerta y Rampa las cortas
+     4 a la vez: Puerta, Rampa, Selección, Nivel · 5 o más: sin nombre hasta que se configure.
    También: el tránsito del archivo de JetSMART en la ficha del vuelo, sin tener que aplicarlo.
    Usa:  SC.piezas (1), TRANSITOS, esDeAerolinea, umbralLargo (18).
    Deja: nombrePos, etiquetaPos, contenidoCelda, codigoExcel, inicialPos, htmlPosiciones, bindPosiciones, transitoArchivo.
    ══════════════════════════════════════════════════════════════════════════ */
 
-const POS_DEF = { 1: ["Rampa"], 2: ["Puerta", "Rampa"], 3: ["Puerta", "Rampa", "Selección"], "1+2": ["Selección", "Puerta", "Rampa"], 4: ["Puerta", "Rampa", "Selección", "Nivel"] };
+const POS_DEF = { 1: ["Rampa"], 2: ["Puerta", "Rampa"], 3: ["Puerta", "Rampa", "Selección"], "1+2": ["Selección", "Puerta", "Rampa"], "2+2": ["Selección", "Nivel", "Puerta", "Rampa"], 4: ["Puerta", "Rampa", "Selección", "Nivel"] };
 const posConf = (B = baseRec()) => Object.assign({}, POS_DEF, (APP.reglas.posiciones || {})[B] || {});
-// Caso del vuelo: "1+2" si tiene una posición larga y dos cortas; si no, el número de personas.
+// Caso del vuelo: "1+2" si tiene una posición larga y dos cortas, "2+2" si son dos y dos; si no, el número de personas.
+// Las posiciones vienen de la más larga a la más corta, así que las largas son las primeras.
 function casoPos(fl) {
   let ps = SC.piezas(Object.assign({}, fl, { ajPiezas: null }));
   if (ps.length && !ps[0].ini && fl.regla) {                    // empieza el día anterior: aquí se ve cortado; el caso sale del esquema completo
@@ -21,7 +23,8 @@ function casoPos(fl) {
     if (q.length === ps.length) ps = q;
   }
   const l = ps.map(p => p.fin - p.ini + 1);
-  return l.length === 3 && l[0] > l[1] && l[1] === l[2] ? "1+2" : String(l.length);
+  if (l.length === 3 && l[0] > l[1] && l[1] === l[2]) return "1+2";
+  return l.length === 4 && l[0] === l[1] && l[1] > l[2] && l[2] === l[3] ? "2+2" : String(l.length);
 }
 function nombrePos(fl, k) { return SC.norm((posConf()[casoPos(fl)] || [])[k - 1] || ""); }
 // "Puerta", o "posición 5" si no tiene nombre
@@ -46,20 +49,20 @@ function codigoExcel(d) {
 // Al leer un sorteo: la inicial que trae el texto dice cuál posición es ("R5834" → la de Rampa).
 const inicialTexto = (t, num) => { const m = String(t || "").split("/").map(x => sinTilde(x.trim())).map(x => x.match(/^([A-ZÑ])(?:(\d+)[A-Z]?|\s+\S+-(\d+)[A-Z]?)$/)).find(m => m && +(m[2] || m[3]) === +num); return m ? m[1] : ""; };
 
-const esPosDe = (v, k, t) => { const i = inicialTexto(t, v.num); return i && inicialPos(v, k) === i ? 1 : 0; };
+function esPosDe(v, k, t) { const i = inicialTexto(t, v.num); return i && inicialPos(v, k) === i ? 1 : 0; }
 
 /* ---------------- ficha de la base ---------------- */
-const CASOS_POS = [["1", "1 persona"], ["2", "2 personas"], ["3", "3 personas al mismo tiempo"], ["1+2", "1 larga y 2 cortas"], ["4", "4 personas"]];
+const CASOS_POS = [["1", "1 persona"], ["2", "2 personas"], ["3", "3 personas al mismo tiempo"], ["1+2", "1 larga y 2 cortas"], ["2+2", "2 largas y 2 cortas"], ["4", "4 personas al mismo tiempo"]];
 function htmlPosiciones() {
   const B = baseRec(), c = posConf(B), propias = (APP.reglas.posiciones || {})[B] || {};
   const usa = Object.values(APP.rec.vuelos).flat().filter(v => !v.excluido).reduce((o, v) => { const k = casoPos(v); o[k] = (o[k] || 0) + 1; return o; }, {});
   const mas = [...new Set([...Object.keys(usa), ...Object.keys(propias)])].filter(k => +k >= 5).sort((a, b) => a - b);
   const casos = [...CASOS_POS, ...mas.map(k => [k, `${k} personas`])];
   const fila = ([k, t]) => {
-    const n = k === "1+2" ? 3 : +k, l = c[k] || [], ini = Array.from({ length: n }, (_, i) => sinTilde(l[i] || "").trim().slice(0, 1)).filter(Boolean);
+    const lar = k.includes("+") ? +k[0] : 0, n = lar ? lar + +k[2] : +k, l = c[k] || [], ini = Array.from({ length: n }, (_, i) => sinTilde(l[i] || "").trim().slice(0, 1)).filter(Boolean);
     const rep = [...new Set(ini.filter((x, i) => ini.indexOf(x) !== i))];
     return `<tr><td><b>${t}</b><br><small>${usa[k] ? `${usa[k]} vuelos este mes` : "sin vuelos este mes"}</small></td><td><div class="pos-in">${Array.from({ length: n }, (_, i) =>
-      `<label>${k === "1+2" ? (i ? `Corta ${i}` : "Larga") : i + 1}<input type="text" data-pos="${k}|${i}" value="${esc(l[i] || "")}" placeholder="sin nombre" maxlength="20"></label>`).join("")}</div>
+      `<label>${lar ? (i < lar ? `Larga${lar > 1 ? ` ${i + 1}` : ""}` : `Corta ${i - lar + 1}`) : i + 1}<input type="text" data-pos="${k}|${i}" value="${esc(l[i] || "")}" placeholder="sin nombre" maxlength="20"></label>`).join("")}</div>
       ${rep.length ? `<p class="pos-rep">Dos nombres empiezan por ${rep.join(" y ")}: en el Excel saldrían iguales.</p>` : ""}</td></tr>`;
   };
   return `<div class="panel" style="margin-bottom:14px"><h3>Nombres de las posiciones <span>${esc(B)}</span></h3>
