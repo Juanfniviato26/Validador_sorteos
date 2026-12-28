@@ -53,34 +53,37 @@ function borrarSoloProg() {
 }
 
 /* ---------------- resumen del día ---------------- */
-// Todo lo que hay que decir del día d, cada cosa una sola vez:
-//  rojo = está mal y hay que corregirlo · ama = alerta por revisar · ok = lo que se revisó y está perfecto
-// Cada renglón: { q: vuelo o fila, t: qué pasa, s: detalle, fids / filas: a dónde lleva "Ir" }
-function datosResumen(d) {
-  const v = val(d),
-    dia = diaDe(d),
-    vs = APP.rec.vuelos[d] || [],
-    rojo = [],
-    ama = [],
-    ok = [];
-  const pl = (n, a, b) => `${n} ${n === 1 ? a : b}`,
-    y = l => (l.length > 1 ? `${l.slice(0, -1).join(", ")} y ${l[l.length - 1]}` : l[0] || ""),
-    de = x => `${SC.hhmm(x[0] * 15)} a ${SC.hhmm(((x[1] + 1) * 15) % 1440)}`;
-  const cod = id => (vs.find(x => x.id === id) || {}).codigo || "",
-    porHora = (a, b) => (a.etd ?? 0) - (b.etd ?? 0),
-    nF = r => `Fila ${r + 1}`;
-  const vuelos = vs.filter(x => !x.excluido && !x.cancelado && v.infoV[x.id]).sort(porHora),
-    inf = x => v.infoV[x.id];
-  const pide = vuelos.filter(x => inf(x).reqMax),
-    cubiertos = pide.filter(x => inf(x).ok && !inf(x).encimado).length;
-  const pend = {};
-  for (const p of v.pendientes) (pend[p.fid] ||= []).push(p);
-  const turnos = dia.filas.filter(f => tiempos(f.horario || "")).length;
+// 1 vuelo, 3 vuelos: el número con su palabra.
+const cuantos = (n, a, b) => `${n} ${n === 1 ? a : b}`;
+
+// ["A", "B", "C"] → "A, B y C".
+const enLista = l => (l.length > 1 ? `${l.slice(0, -1).join(", ")} y ${l[l.length - 1]}` : l[0] || "");
+
+// Primer y último cuadrito → "05:30 a 07:00".
+const deHoraAHora = x => `${SC.hhmm(x[0] * 15)} a ${SC.hhmm(((x[1] + 1) * 15) % 1440)}`;
+
+// Ordena vuelos por hora de salida.
+const porSalida = (a, b) => (a.etd ?? 0) - (b.etd ?? 0);
+
+// Fila como se ve en pantalla (se cuenta desde 1).
+const nombreFila = r => `Fila ${r + 1}`;
+
+// Varias filas en corto: "Fila 4", "Filas 4–7" o "3 filas".
+const rangoFilas = l =>
+  l.length === 1
+    ? nombreFila(l[0])
+    : l[l.length - 1] - l[0] === l.length - 1
+      ? `Filas ${l[0] + 1}–${l[l.length - 1] + 1}`
+      : cuantos(l.length, "fila", "filas");
+
+// Vuelos que no están, a los que les falta gente o que tienen gente fuera de su hora. Devuelve los que no están (fuera)
+// y cuántos tienen algún problema de gente.
+function revisarVuelosDelDia(rojo, inf, pide, pend) {
   // --- vuelos: no están, les falta gente o tienen gente fuera de su hora
   const fuera = pide.filter(x => !inf(x).total);
   if (fuera.length > 5)
     rojo.push({
-      q: pl(fuera.length, "vuelo", "vuelos"),
+      q: cuantos(fuera.length, "vuelo", "vuelos"),
       t: "No están en el sorteo",
       s: fuera.map(x => x.codigo).join(", "),
       fids: fuera.map(x => x.id)
@@ -90,7 +93,7 @@ function datosResumen(d) {
       rojo.push({
         q: x.codigo,
         t: "No está en el sorteo",
-        s: `Pide ${pl(inf(x).reqMax, "persona", "personas")} de ${de(inf(x).ventana)}.`,
+        s: `Pide ${cuantos(inf(x).reqMax, "persona", "personas")} de ${deHoraAHora(inf(x).ventana)}.`,
         fids: [x.id]
       })
     );
@@ -111,11 +114,11 @@ function datosResumen(d) {
         pp.length
           ? {
               q: x.codigo,
-              t: `${pp.length === 1 ? "Falta" : "Faltan"} ${pl(pp.length, "persona", "personas")} de ${de([a, b])}`,
+              t: `${pp.length === 1 ? "Falta" : "Faltan"} ${cuantos(pp.length, "persona", "personas")} de ${deHoraAHora([a, b])}`,
               s:
                 nom.length === pp.length
-                  ? `${pp.length === 1 ? "La posición" : "Las posiciones"} ${y(nom)} no ${pp.length === 1 ? "tiene" : "tienen"} turno.`
-                  : `${pl(pp.length, "posición", "posiciones")} sin turno.`,
+                  ? `${pp.length === 1 ? "La posición" : "Las posiciones"} ${enLista(nom)} no ${pp.length === 1 ? "tiene" : "tienen"} turno.`
+                  : `${cuantos(pp.length, "posición", "posiciones")} sin turno.`,
               fids: [x.id]
             }
           : {
@@ -136,18 +139,23 @@ function datosResumen(d) {
       });
     }
   }
+  return { fuera, gente };
+}
+
+// Lo que avisa la validación de cada fila (capítulo 1), dicho con lo que hay que hacer.
+function revisarFilasDelDia({ v, dia, rojo, ama, cod, inf, pide }) {
   // --- filas: lo que avisa la validación (capítulo 1), dicho con lo que hay que hacer
   const dichos = new Set(),
     F = r => dia.filas[r];
   for (const a of v.avisos) {
     const f = F(a.r),
       vf = v.filas[a.r],
-      q = nF(a.r),
+      q = nombreFila(a.r),
       filas = [a.r];
     // sin un horario que sirva, sus vuelos quedan por fuera: es el mismo problema, no otro
     const sinTurno = ["horMal", "sinHor", "estado"].includes(a.t) ? [...new Set((f.asig || []).map(x => x.fid))] : [];
     sinTurno.forEach(id => dichos.add(id));
-    const afecta = sinTurno.some(cod) ? ` Afecta a ${y(sinTurno.map(cod).filter(Boolean))}.` : "";
+    const afecta = sinTurno.some(cod) ? ` Afecta a ${enLista(sinTurno.map(cod).filter(Boolean))}.` : "";
     if (a.t === "fuera") {
       const ss = [],
         ids = new Set();
@@ -171,11 +179,11 @@ function datosResumen(d) {
             ? `El turno empieza a las ${H(ini)}, pero tiene vuelos desde las ${H(an[0] * 15)}`
             : de_.length && !an.length
               ? `El turno termina a las ${H(fin % 1440)}, pero tiene vuelos hasta las ${H(((de_[de_.length - 1] + 1) * 15) % 1440)}`
-              : `El turno es de ${f.horario}, pero tiene vuelos de ${de([ss[0], ss[ss.length - 1]])}`;
+              : `El turno es de ${f.horario}, pero tiene vuelos de ${deHoraAHora([ss[0], ss[ss.length - 1]])}`;
       rojo.push({
         q,
         t: tx,
-        s: `Afecta a ${y([...ids].map(cod))}. Amplía el turno o mueve ${ids.size === 1 ? "el vuelo" : "los vuelos"}.`,
+        s: `Afecta a ${enLista([...ids].map(cod))}. Amplía el turno o mueve ${ids.size === 1 ? "el vuelo" : "los vuelos"}.`,
         filas
       });
     } else if (a.t === "horMal")
@@ -212,7 +220,7 @@ function datosResumen(d) {
       });
       ama.push({
         q,
-        t: `El ${y([...ids].map(cod))} termina 15 min después del turno`,
+        t: `El ${enLista([...ids].map(cod))} termina 15 min después del turno`,
         s: `El turno es ${f.horario} y no se alarga.`,
         filas
       });
@@ -223,11 +231,16 @@ function datosResumen(d) {
   pide
     .filter(x => inf(x).fueraTurno && !dichos.has(x.id))
     .forEach(x => rojo.push({ q: x.codigo, t: "Tiene gente fuera de su turno", s: inf(x).fueraTxt, fids: [x.id] }));
+  return F;
+}
+
+// Personas con dos vuelos a la vez y vuelos cancelados que siguen en el sorteo.
+function revisarChoques(d, v, vs, rojo, inf, pide) {
   const choques = choquesDia(d),
     enChoque = new Set(choques.flatMap(c => [c.a, c.b]));
   choques.forEach(c =>
     rojo.push({
-      q: nF(c.r),
+      q: nombreFila(c.r),
       t: "Tiene dos vuelos a la vez",
       s: `${c.a} y ${c.b} se cruzan ${c.n * 15} minutos. Mueve uno.`,
       filas: [c.r]
@@ -242,6 +255,11 @@ function datosResumen(d) {
   canc.forEach(x =>
     rojo.push({ q: x.codigo, t: "Está cancelado, pero sigue en el sorteo", s: "Quítalo de la fila.", fids: [x.id] })
   );
+  return { choques, canc };
+}
+
+// Turnos sin persona en la programación. Es lo único de la programación que va en este resumen.
+function revisarSinPersona(d, dia, rojo, ama, F) {
   // --- turnos sin persona en la programación (es lo único de la programación que va aquí)
   const porHorario = l => {
     const g = new Map();
@@ -249,14 +267,9 @@ function datosResumen(d) {
       const h = SC.norm(F(r).horario);
       g.set(h, (g.get(h) || 0) + 1);
     });
-    return y([...g].map(([h, n]) => (n > 1 || g.size > 1 ? `${n} de ${h}` : h)));
+    return enLista([...g].map(([h, n]) => (n > 1 || g.size > 1 ? `${n} de ${h}` : h)));
   };
-  const rango = l =>
-    l.length === 1
-      ? nF(l[0])
-      : l[l.length - 1] - l[0] === l.length - 1
-        ? `Filas ${l[0] + 1}–${l[l.length - 1] + 1}`
-        : pl(l.length, "fila", "filas");
+
   const sinP = [],
     quit = [];
   dia.filas.forEach((f, r) => {
@@ -265,30 +278,23 @@ function datosResumen(d) {
   });
   if (sinP.length)
     rojo.push({
-      q: rango(sinP),
-      t: pl(sinP.length, "turno sin persona", "turnos sin persona"),
+      q: rangoFilas(sinP),
+      t: cuantos(sinP.length, "turno sin persona", "turnos sin persona"),
       s: `${porHorario(sinP)}. Nadie ${sinP.length === 1 ? "lo" : "los"} tiene en la Programación.`,
       filas: sinP
     });
-  // --- si en el contador falta gente y nada de lo anterior lo explica, también se dice
-  if (!rojo.length) {
-    const t = genteDia(d).tramos;
-    if (t.length) rojo.push({ q: "Contador", t: "Falta gente", s: `${txtTramos(t)}.` });
-  }
-  // --- alertas
   if (quit.length)
     ama.push({
-      q: rango(quit),
-      t: pl(quit.length, "turno quitado a propósito", "turnos quitados a propósito"),
+      q: rangoFilas(quit),
+      t: cuantos(quit.length, "turno quitado a propósito", "turnos quitados a propósito"),
       s: `${porHorario(quit)}. Sin persona en la Programación.`,
       filas: quit
     });
-  if ((dia.fijosQuitados || []).length)
-    ama.push({
-      q: "Puestos",
-      t: `Quitaste ${pl(dia.fijosQuitados.length, "puesto fijo", "puestos fijos")} solo este día`,
-      s: "Puedes volver a ponerlo debajo del sorteo."
-    });
+  return sinP;
+}
+
+// Tránsitos aplicados que el archivo oficial cambió o ya no trae.
+function alertasTransitos(d, vs, ama) {
   const tr = avisosTransitos(d);
   tr.forEach(a => {
     const x = vs.find(z => a.k.slice(3) === z.codigo || String(a.vuelo) === String(z.num) || a.vuelo === z.codigo);
@@ -302,6 +308,11 @@ function datosResumen(d) {
       fids: x ? [x.id] : null
     });
   });
+  return tr;
+}
+
+// Vuelos nuevos, cancelados o con otra hora. Si son más de 5 de un tipo, salen juntos.
+function alertasNovedades(vs, ama, inf) {
   const est = x =>
       x.excluido || !inf(x) || !inf(x).reqMax
         ? ""
@@ -330,10 +341,10 @@ function datosResumen(d) {
     ]
   ];
   for (const [l0, t, tt, s, o] of nov) {
-    const l = l0.filter(x => !x.excluido).sort(porHora);
+    const l = l0.filter(x => !x.excluido).sort(porSalida);
     if (l.length > 5)
       ama.push({
-        q: pl(l.length, "vuelo", "vuelos"),
+        q: cuantos(l.length, "vuelo", "vuelos"),
         t: `${l.length} ${tt}`,
         s: l
           .map(x => (x.cambio && !x.cancelado ? `${x.codigo} (${x.cambio.antes} → ${x.etdTxt})` : `${x.codigo} (${x.etdTxt})`))
@@ -342,6 +353,10 @@ function datosResumen(d) {
       });
     else l.forEach(x => ama.push({ q: x.codigo, t, s: s(x), tit: org(o(x)).trim(), fids: [x.id] }));
   }
+}
+
+// Lo que está perfecto: solo lo que de verdad se pudo revisar.
+function listaPerfecto({ d, v, dia, vs, ok, inf, pide, turnos, fuera, gente, choques, canc, sinP, tr }) {
   // --- lo que está perfecto: solo lo que de verdad se pudo revisar
   const hay = t => v.avisos.some(a => a.t === t),
     fijos = [
@@ -364,9 +379,51 @@ function datosResumen(d) {
   }
   if (vs.some(x => x.cancelado) && !canc.length) ok.push("Ningún vuelo cancelado quedó en el sorteo");
   if (fijos.length && !(dia.fijosQuitados || []).length)
-    ok.push(`${y(fijos.map((x, i) => (i ? x.toLowerCase() : x)))} ${fijos.length > 1 ? "tienen sus turnos" : "tiene su turno"}`);
+    ok.push(
+      `${enLista(fijos.map((x, i) => (i ? x.toLowerCase() : x)))} ${fijos.length > 1 ? "tienen sus turnos" : "tiene su turno"}`
+    );
   if (Object.keys(APP.rec.transitos || {}).some(k => k.startsWith(d)) && !tr.length)
     ok.push("Los tránsitos aplicados siguen vigentes");
+}
+
+// Todo lo que hay que decir del día d, cada cosa una sola vez:
+//  rojo = está mal y hay que corregirlo · ama = alerta por revisar · ok = lo que se revisó y está perfecto
+// Cada renglón: { q: vuelo o fila, t: qué pasa, s: detalle, fids / filas: a dónde lleva "Ir" }
+function datosResumen(d) {
+  const v = val(d),
+    dia = diaDe(d),
+    vs = APP.rec.vuelos[d] || [],
+    rojo = [],
+    ama = [],
+    ok = [];
+
+  const cod = id => (vs.find(x => x.id === id) || {}).codigo || "";
+  const vuelos = vs.filter(x => !x.excluido && !x.cancelado && v.infoV[x.id]).sort(porSalida),
+    inf = x => v.infoV[x.id];
+  const pide = vuelos.filter(x => inf(x).reqMax),
+    cubiertos = pide.filter(x => inf(x).ok && !inf(x).encimado).length;
+  const pend = {};
+  for (const p of v.pendientes) (pend[p.fid] ||= []).push(p);
+  const turnos = dia.filas.filter(f => tiempos(f.horario || "")).length;
+  let { fuera, gente } = revisarVuelosDelDia(rojo, inf, pide, pend);
+  const F = revisarFilasDelDia({ v, dia, rojo, ama, cod, inf, pide });
+  const { choques, canc } = revisarChoques(d, v, vs, rojo, inf, pide);
+  const sinP = revisarSinPersona(d, dia, rojo, ama, F);
+  // --- si en el contador falta gente y nada de lo anterior lo explica, también se dice
+  if (!rojo.length) {
+    const t = genteDia(d).tramos;
+    if (t.length) rojo.push({ q: "Contador", t: "Falta gente", s: `${txtTramos(t)}.` });
+  }
+  // --- alertas
+  if ((dia.fijosQuitados || []).length)
+    ama.push({
+      q: "Puestos",
+      t: `Quitaste ${cuantos(dia.fijosQuitados.length, "puesto fijo", "puestos fijos")} solo este día`,
+      s: "Puedes volver a ponerlo debajo del sorteo."
+    });
+  const tr = alertasTransitos(d, vs, ama);
+  alertasNovedades(vs, ama, inf);
+  listaPerfecto({ d, v, dia, vs, ok, inf, pide, turnos, fuera, gente, choques, canc, sinP, tr });
   return { rojo, ama, ok, vuelos: pide.length, cubiertos };
 }
 

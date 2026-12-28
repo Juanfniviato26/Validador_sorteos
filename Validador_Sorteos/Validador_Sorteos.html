@@ -4106,14 +4106,8 @@ function filasDeHoja(ws) {
   return filas;
 }
 
-// Carga uno o varios manning a la vez (uno por base o uno nacional con varias bases).
-async function cargarManning(entrada) {
-  const files = [...(entrada instanceof File ? [entrada] : entrada)];
-  if (!files.length) return;
-  const porClave = {},
-    avisos = [],
-    fallidos = [];
-  let brutos = []; // { mes, base, dias, archivo } tal como vienen
+// Lee cada archivo y deja lo que encontró en brutos, lo que hay que avisar en avisos y lo que no abrió en fallidos.
+async function leerManningDe(files, avisos, fallidos, brutos) {
   for (const file of files) {
     let wb;
     try {
@@ -4140,6 +4134,63 @@ async function cargarManning(entrada) {
     for (const [mes, bases] of Object.entries(datos.meses))
       for (const [base, dias] of Object.entries(bases)) brutos.push({ mes, base, dias, archivo: file.name });
   }
+}
+
+// Lista de bases y meses que trae el manning, para marcar cuáles abrir.
+function htmlEscogerBases(files, opciones, ya, marcar) {
+  const html =
+    `<p>${files.length > 1 ? `Los ${files.length} archivos traen` : "El manning trae"} ${opciones.length} bases o grupos${new Set(opciones.map(o => o.mes)).size > 1 ? " o meses" : ""}. Marca las que te corresponden: cada una queda como una proyección aparte, las trabajas al tiempo cambiando de pestaña arriba y cada una se exporta en su propio Excel.</p>
+      <label class="fila-f" style="margin-bottom:6px">` +
+    `<input type="checkbox" id="opTodas"> <b>Marcar todas</b>` +
+    `</label>
+      <div id="opLista" style="max-height:300px;overflow:auto;border:1px solid var(--linea);border-radius:4px;padding:6px 8px">` +
+    `${opciones
+      .map(
+        (o, i) =>
+          `<label class="fila-f" style="padding:2px 0">` +
+          `<input type="checkbox" data-op="${i}" ${marcar(o) ? "checked" : ""}> <b style="min-width:44px">` +
+          `${esc(nombreUnidad(o.clave))}</b> ${esc(nombreMes(o.mes))}
+         <small style="color:var(--suave)">` +
+          `${Object.values(o.dias).flat().length} vuelos${files.length > 1 ? ` · ${esc(o.archivo)}` : ""}${ya.has(o.clave) ? " · ya tiene proyección" : ""}` +
+          `</small></label>`
+      )
+      .join("")}` +
+    `</div>
+      <label class="fila-f" style="margin-top:10px">` +
+    `<input type="checkbox" id="opRecordar" checked> Recordar las marcadas como mis bases (vendrán marcadas la próxima vez)</label>`;
+  return html;
+}
+
+// Proyección de cada base escogida: la guardada con los vuelos nuevos, o una nueva.
+function registrosDe(elegidos, previos, conservar) {
+  const recs = elegidos.map((o, i) => {
+    const rec =
+      (conservar && previos[i]) ||
+      Object.assign(
+        { clave: o.clave, base: o.base, mes: o.mes, cfg: clon(SC.CONFIG_DEFECTO), dias: {}, hist: [] },
+        o.grupo ? { grupo: o.grupo } : {}
+      );
+    if (!conservar && previos[i]) rec.hist = previos[i].hist || []; // el historial no se pierde al empezar de cero
+    SC.recodificar(o.dias, Object.assign(clon(SC.CONFIG_DEFECTO), rec.cfg || {}));
+    if (conservar && previos[i]) remapearVuelos(rec, o.dias); // vuelos que cambiaron de hora (capítulo 43)
+    rec.vuelos = o.dias;
+    rec.manning = { archivo: o.archivo, cargado: new Date().toISOString() };
+    rec.cfg = Object.assign(clon(SC.CONFIG_DEFECTO), rec.cfg || {});
+    SC.recodificar(rec.vuelos, rec.cfg);
+    return rec;
+  });
+  return recs;
+}
+
+// Carga uno o varios manning a la vez (uno por base o uno nacional con varias bases).
+async function cargarManning(entrada) {
+  const files = [...(entrada instanceof File ? [entrada] : entrada)];
+  if (!files.length) return;
+  const porClave = {},
+    avisos = [],
+    fallidos = [];
+  let brutos = []; // { mes, base, dias, archivo } tal como vienen
+  await leerManningDe(files, avisos, fallidos, brutos);
   // la misma base y mes en dos archivos: se juntan; si comparten días se pregunta (capítulo 43)
   const J = juntarBrutos(brutos);
   brutos = J.brutos;
@@ -4195,26 +4246,7 @@ async function cargarManning(entrada) {
         : mias.size
           ? mias.has(und(o)) || mias.has(SC.up(o.base))
           : ya.has(o.clave) || (APP.rec && unidad() === und(o));
-    const html =
-      `<p>${files.length > 1 ? `Los ${files.length} archivos traen` : "El manning trae"} ${opciones.length} bases o grupos${new Set(opciones.map(o => o.mes)).size > 1 ? " o meses" : ""}. Marca las que te corresponden: cada una queda como una proyección aparte, las trabajas al tiempo cambiando de pestaña arriba y cada una se exporta en su propio Excel.</p>
-      <label class="fila-f" style="margin-bottom:6px">` +
-      `<input type="checkbox" id="opTodas"> <b>Marcar todas</b>` +
-      `</label>
-      <div id="opLista" style="max-height:300px;overflow:auto;border:1px solid var(--linea);border-radius:4px;padding:6px 8px">` +
-      `${opciones
-        .map(
-          (o, i) =>
-            `<label class="fila-f" style="padding:2px 0">` +
-            `<input type="checkbox" data-op="${i}" ${marcar(o) ? "checked" : ""}> <b style="min-width:44px">` +
-            `${esc(nombreUnidad(o.clave))}</b> ${esc(nombreMes(o.mes))}
-         <small style="color:var(--suave)">` +
-            `${Object.values(o.dias).flat().length} vuelos${files.length > 1 ? ` · ${esc(o.archivo)}` : ""}${ya.has(o.clave) ? " · ya tiene proyección" : ""}` +
-            `</small></label>`
-        )
-        .join("")}` +
-      `</div>
-      <label class="fila-f" style="margin-top:10px">` +
-      `<input type="checkbox" id="opRecordar" checked> Recordar las marcadas como mis bases (vendrán marcadas la próxima vez)</label>`;
+    const html = htmlEscogerBases(files, opciones, ya, marcar);
     const p = dialogo(
       "Escoger bases",
       html +
@@ -4319,22 +4351,7 @@ async function cargarManning(entrada) {
     if (r <= 0) return;
     conservar = r === 2;
   }
-  const recs = elegidos.map((o, i) => {
-    const rec =
-      (conservar && previos[i]) ||
-      Object.assign(
-        { clave: o.clave, base: o.base, mes: o.mes, cfg: clon(SC.CONFIG_DEFECTO), dias: {}, hist: [] },
-        o.grupo ? { grupo: o.grupo } : {}
-      );
-    if (!conservar && previos[i]) rec.hist = previos[i].hist || []; // el historial no se pierde al empezar de cero
-    SC.recodificar(o.dias, Object.assign(clon(SC.CONFIG_DEFECTO), rec.cfg || {}));
-    if (conservar && previos[i]) remapearVuelos(rec, o.dias); // vuelos que cambiaron de hora (capítulo 43)
-    rec.vuelos = o.dias;
-    rec.manning = { archivo: o.archivo, cargado: new Date().toISOString() };
-    rec.cfg = Object.assign(clon(SC.CONFIG_DEFECTO), rec.cfg || {});
-    SC.recodificar(rec.vuelos, rec.cfg);
-    return rec;
-  });
+  const recs = registrosDe(elegidos, previos, conservar);
   for (const rec of recs.slice(1)) {
     rec.actualizado = new Date().toISOString();
     await DB.put(rec);
@@ -5329,6 +5346,131 @@ function bindAvisoHist() {
    ══════════════════════════════════════════════════════════════════════════ */
 
 /* ---------------------------- vista del día ---------------------------- */
+// Filas de la tabla de vuelos del día.
+function filasDeVuelos(d, v, vOrden, pendPorV, marcaArm) {
+  const filasV = vOrden
+    .map(x => {
+      const i = v.infoV[x.id];
+      const tr = transitoDe(d, x),
+        nov =
+          x.novedad === "NUEVO"
+            ? `<span class="tag-nov nuevo" title="${esc(`Nuevo: no estaba en el manning, ${textoOrigen(x.origenNov || { fuente: x.fuente })}`)}">NUEVO</span>`
+            : x.cancelado
+              ? `<span class="tag-nov cancelado" title="${esc(`No vino ${textoOrigen(x.cancelado) || "en la última actualización"}. Se dejó en el sorteo.`)}">CANCELADO</span>`
+              : x.cambio
+                ? `<span class="tag-nov ${x.cambio.tipo === "ATRASO" ? "atraso" : "adelanto"}" title="${esc(`Antes ${x.cambio.antes}, ${textoOrigen(x.cambio)}`)}">` +
+                  `${x.cambio.tipo} ${x.cambio.tipo === "ATRASO" ? "+" : "−"}${x.cambio.min}′</span>`
+                : "";
+      const tTr = tr
+        ? ` <span class="tag-nov ${tr.dorado ? "dorado" : "tr"}" title="${esc(`Tránsito ${SC.hhmm(tr.min)} desde ${tr.llega} (${tr.reg}), llega ${SC.hhmm(tr.desde)}${tr.archivo ? `\nArchivo: ${tr.archivo}` : ""}`)}">TR ${SC.hhmm(tr.min)}${tr.extra ? ` +${tr.extra * 15}′` : ""}` +
+          `</span>`
+        : "";
+      return (
+        `<tr class="vuelo ${i.ok ? "" : "mal"} ${x.novedad === "NUEVO" ? "v-nuevo" : ""} ${x.cancelado ? "v-cancelado" : ""} ${tr && tr.dorado ? "v-dorado" : ""}" data-fid="${esc(x.id)}">` +
+        `<td class="marca num">` +
+        `${esc(x.codigo)}${tagFerry(x)}${marcaArm(x)}${x.charter ? ` <span class="tag-ch" title="Vuelo charter: no viene en el manning">CHARTER</span>` : ""} ${nov}${tTr}` +
+        `</td><td>${esc(x.proyecto)}</td>
+      <td class="num">${esc(x.etdTxt)}</td><td>${esc(x.destino)}</td>` +
+        `<td class="marca num" title="${esc(x.regla ? "Regla: " + x.regla : "Sin esquema: usa lo que trae el manning")}">` +
+        (`${i.reqMax ? `${i.cob}/${i.reqMax}` : "—"}${x.origenNeed !== "regla" ? " *" : ""}</td>
+      <td class="marca ${i.ok ? "est-ok" : ""}">${esc(i.estado)}</td>` +
+          `<td class="num" style="color:var(--suave)">`) +
+        `${pendPorV[x.id] ? pendPorV[x.id] + " sin asignar" : ""}</td></tr>`
+      );
+    })
+    .join("");
+  return filasV;
+}
+
+// Buscador del día: filtra los vuelos por número o proyecto y resalta sus piezas si queda uno solo.
+function bindBuscadorVuelos() {
+  // buscador del día: filtra la lista de vuelos por número o proyecto (y resalta sus piezas si queda uno solo)
+  const filtrarV = () => {
+    const q = SC.up(APP.busqV || "").replace(/[\s-]+/g, "");
+    let vis = [];
+    document.querySelectorAll("#tVuelos tr.vuelo").forEach(tr => {
+      const ok =
+        !q ||
+        SC.up(tr.textContent)
+          .replace(/[\s-]+/g, "")
+          .includes(q);
+      tr.style.display = ok ? "" : "none";
+      if (ok) vis.push(tr.dataset.fid);
+    });
+    return vis;
+  };
+  filtrarV();
+  $("#busqV").oninput = e => {
+    APP.busqV = e.target.value;
+    const vis = filtrarV();
+    if (vis.length === 1 && APP.marcado !== vis[0]) {
+      APP.marcado = vis[0];
+      guardarScroll();
+      APP.foco = null;
+      render();
+      setTimeout(() => {
+        const x = $("#busqV");
+        if (x) {
+          x.focus();
+          x.setSelectionRange(x.value.length, x.value.length);
+        }
+      }, 0);
+    }
+  };
+}
+
+// Devolver los puestos fijos y las filas quitadas, y agregar una fila.
+function bindFilasDelDia(d) {
+  const brc = $("#bRestCarga");
+  if (brc)
+    brc.onclick = ev => {
+      ev.preventDefault();
+      cambio(d, dd => {
+        delete dd.fijosQuitados;
+        aplicarFijos();
+        sincronizarAnterior(d);
+      });
+    };
+  const brf = $("#bRestFilas");
+  if (brf)
+    brf.onclick = ev => {
+      ev.preventDefault();
+      cambio(d, dd => {
+        delete dd.filasDia;
+        ordenarDia(dd);
+      });
+    };
+  const baf = $("#bAddFila");
+  if (baf)
+    baf.onclick = () => {
+      guardarScroll();
+      cambio(d, dd => {
+        dd.filasDia = dd.filas.length + 1;
+        const k = dd.filas.findIndex(f => f.fijo && SC.up(f.marca) !== "ANTERIOR");
+        dd.filas.splice(k < 0 ? dd.filas.length : k, 0, filaVacia());
+        ordenarDia(dd);
+      });
+    };
+}
+
+// Después de pintar, deja el cursor y el sorteo donde estaban.
+function volverADondeEstaba(main) {
+  if (APP.foco) {
+    const el = main.querySelector(`.fila[data-r="${APP.foco.r}"] [data-campo="${APP.foco.campo}"]`);
+    if (el) {
+      el.focus();
+      if (el.select) el.select();
+    }
+    APP.foco = null;
+  }
+  if (APP.scroll) {
+    const t = $("#tablero");
+    t.scrollLeft = APP.scroll.x;
+    t.scrollTop = APP.scroll.y;
+    APP.scroll = null;
+  }
+}
+
 // Pantalla de un día: vuelos (paso 1), contador (paso 2) y sorteo (paso 3), o Operación y Comparar.
 function renderDia(main) {
   const d = APP.dia,
@@ -5361,37 +5503,7 @@ function renderDia(main) {
     const h = arm.hora.find(y => y[0] === x.codigo);
     return h ? ` <span class="tag-arm" title="Hora en el día del que se armó: ${h[1]}">antes ${h[1]}</span>` : "";
   };
-  const filasV = vOrden
-    .map(x => {
-      const i = v.infoV[x.id];
-      const tr = transitoDe(d, x),
-        nov =
-          x.novedad === "NUEVO"
-            ? `<span class="tag-nov nuevo" title="${esc(`Nuevo: no estaba en el manning, ${textoOrigen(x.origenNov || { fuente: x.fuente })}`)}">NUEVO</span>`
-            : x.cancelado
-              ? `<span class="tag-nov cancelado" title="${esc(`No vino ${textoOrigen(x.cancelado) || "en la última actualización"}. Se dejó en el sorteo.`)}">CANCELADO</span>`
-              : x.cambio
-                ? `<span class="tag-nov ${x.cambio.tipo === "ATRASO" ? "atraso" : "adelanto"}" title="${esc(`Antes ${x.cambio.antes}, ${textoOrigen(x.cambio)}`)}">` +
-                  `${x.cambio.tipo} ${x.cambio.tipo === "ATRASO" ? "+" : "−"}${x.cambio.min}′</span>`
-                : "";
-      const tTr = tr
-        ? ` <span class="tag-nov ${tr.dorado ? "dorado" : "tr"}" title="${esc(`Tránsito ${SC.hhmm(tr.min)} desde ${tr.llega} (${tr.reg}), llega ${SC.hhmm(tr.desde)}${tr.archivo ? `\nArchivo: ${tr.archivo}` : ""}`)}">TR ${SC.hhmm(tr.min)}${tr.extra ? ` +${tr.extra * 15}′` : ""}` +
-          `</span>`
-        : "";
-      return (
-        `<tr class="vuelo ${i.ok ? "" : "mal"} ${x.novedad === "NUEVO" ? "v-nuevo" : ""} ${x.cancelado ? "v-cancelado" : ""} ${tr && tr.dorado ? "v-dorado" : ""}" data-fid="${esc(x.id)}">` +
-        `<td class="marca num">` +
-        `${esc(x.codigo)}${tagFerry(x)}${marcaArm(x)}${x.charter ? ` <span class="tag-ch" title="Vuelo charter: no viene en el manning">CHARTER</span>` : ""} ${nov}${tTr}` +
-        `</td><td>${esc(x.proyecto)}</td>
-      <td class="num">${esc(x.etdTxt)}</td><td>${esc(x.destino)}</td>` +
-        `<td class="marca num" title="${esc(x.regla ? "Regla: " + x.regla : "Sin esquema: usa lo que trae el manning")}">` +
-        (`${i.reqMax ? `${i.cob}/${i.reqMax}` : "—"}${x.origenNeed !== "regla" ? " *" : ""}</td>
-      <td class="marca ${i.ok ? "est-ok" : ""}">${esc(i.estado)}</td>` +
-          `<td class="num" style="color:var(--suave)">`) +
-        `${pendPorV[x.id] ? pendPorV[x.id] + " sin asignar" : ""}</td></tr>`
-      );
-    })
-    .join("");
+  const filasV = filasDeVuelos(d, v, vOrden, pendPorV, marcaArm);
 
   const cuentan = vuelos.filter(x => !x.cancelado && v.infoV[x.id].reqMax),
     nVal = cuentan.length,
@@ -5458,39 +5570,7 @@ function renderDia(main) {
   `;
   bindAvisoHist();
   bindDia(d);
-  // buscador del día: filtra la lista de vuelos por número o proyecto (y resalta sus piezas si queda uno solo)
-  const filtrarV = () => {
-    const q = SC.up(APP.busqV || "").replace(/[\s-]+/g, "");
-    let vis = [];
-    document.querySelectorAll("#tVuelos tr.vuelo").forEach(tr => {
-      const ok =
-        !q ||
-        SC.up(tr.textContent)
-          .replace(/[\s-]+/g, "")
-          .includes(q);
-      tr.style.display = ok ? "" : "none";
-      if (ok) vis.push(tr.dataset.fid);
-    });
-    return vis;
-  };
-  filtrarV();
-  $("#busqV").oninput = e => {
-    APP.busqV = e.target.value;
-    const vis = filtrarV();
-    if (vis.length === 1 && APP.marcado !== vis[0]) {
-      APP.marcado = vis[0];
-      guardarScroll();
-      APP.foco = null;
-      render();
-      setTimeout(() => {
-        const x = $("#busqV");
-        if (x) {
-          x.focus();
-          x.setSelectionRange(x.value.length, x.value.length);
-        }
-      }, 0);
-    }
-  };
+  bindBuscadorVuelos();
   const bgt = $("#bGuardarTrD");
   if (bgt) bgt.onclick = guardarCambiosTransitos;
   $("#bAutoV").onclick = () => ubicarVuelosAuto(d);
@@ -5505,50 +5585,8 @@ function renderDia(main) {
     setTimeout(() => irAPieza(fid), 30);
   }
   document.querySelectorAll("[data-avance]").forEach(b => (b.onclick = () => marcarAvance(d, b.dataset.avance)));
-  const brc = $("#bRestCarga");
-  if (brc)
-    brc.onclick = ev => {
-      ev.preventDefault();
-      cambio(d, dd => {
-        delete dd.fijosQuitados;
-        aplicarFijos();
-        sincronizarAnterior(d);
-      });
-    };
-  const brf = $("#bRestFilas");
-  if (brf)
-    brf.onclick = ev => {
-      ev.preventDefault();
-      cambio(d, dd => {
-        delete dd.filasDia;
-        ordenarDia(dd);
-      });
-    };
-  const baf = $("#bAddFila");
-  if (baf)
-    baf.onclick = () => {
-      guardarScroll();
-      cambio(d, dd => {
-        dd.filasDia = dd.filas.length + 1;
-        const k = dd.filas.findIndex(f => f.fijo && SC.up(f.marca) !== "ANTERIOR");
-        dd.filas.splice(k < 0 ? dd.filas.length : k, 0, filaVacia());
-        ordenarDia(dd);
-      });
-    };
-  if (APP.foco) {
-    const el = main.querySelector(`.fila[data-r="${APP.foco.r}"] [data-campo="${APP.foco.campo}"]`);
-    if (el) {
-      el.focus();
-      if (el.select) el.select();
-    }
-    APP.foco = null;
-  }
-  if (APP.scroll) {
-    const t = $("#tablero");
-    t.scrollLeft = APP.scroll.x;
-    t.scrollTop = APP.scroll.y;
-    APP.scroll = null;
-  }
+  bindFilasDelDia(d);
+  volverADondeEstaba(main);
 }
 
 // Avance del trabajo en cada día, para no perderse: sin marcar → armado (ya se pusieron los turnos) → revisado
@@ -5596,17 +5634,8 @@ const turnoQuitado = (d, f, quien = undefined) =>
 
 const hayNombresProg = () => !!(APP.rec && APP.rec.prog && activas().length > 0);
 
-// El tablero del sorteo: el eje de horas, la bandeja de posiciones por asignar y una fila por turno con sus cuadritos.
-function htmlTablero(d, v, dia) {
-  const cw = ANCHO_CUADRITO;
-  // eje de horas
-  let eje =
-    `<div class="eje"><div class="izq"><span style="width:34px">#</span>` +
-    `${hayNombresProg() ? `<span style="width:236px">Persona</span>` : ""}<span style="width:72px">Consec.</span>` +
-    `<span style="width:44px">Est.</span><span>Horario</span></div>`;
-  // un encabezado por cuadrito de 15 min, igual que la cuadrícula del Excel (00:00, 00:15, 00:30…)
-  for (let s = 0; s < SC.NF; s++) eje += `<div class="h num">${SC.hhmm(s * 15)}</div>`;
-  eje += `</div>`;
+// Bandeja de posiciones por asignar, acomodadas en renglones para que no se monten.
+function htmlPorAsignar(d, v, cw) {
   // piezas pendientes, acomodadas en carriles
   const pend = [...v.pendientes].sort((a, b) => a.ini - b.ini || b.fin - a.fin);
   const carriles = [];
@@ -5636,6 +5665,54 @@ function htmlTablero(d, v, dia) {
     pool += `</div></div>`;
   });
   pool += `</div>`;
+  return { porId, pool };
+}
+
+// Los 96 cuadritos de una fila, con su color y su texto.
+function cuadritosDeFila(d, porId, r, vf, pzSlot) {
+  let celdas = "",
+    prev = null;
+  for (let s = 0; s < NF; s++) {
+    const c = vf.celdas[s];
+    const cls = ["c"];
+    let estilo = "";
+    if (c.turno) cls.push("t");
+    const tienePieza = !!pzSlot[s];
+    if (tienePieza) {
+      cls.push("b");
+      const fl = porId[pzSlot[s][0].fid];
+      estilo = `background:${colorProyecto(fl.proyecto)}`;
+      const cn = claseNov(d, fl);
+      if (cn) cls.push(cn);
+      if (APP.marcado && pzSlot[s].some(a => a.fid === APP.marcado)) cls.push("marcada");
+      if (APP.sel && APP.sel.r === r && pzSlot[s].some(a => a.fid === APP.sel.fid && a.k === APP.sel.k)) cls.push("sel");
+    } else if (c.fijo) cls.push("fj");
+    else if (c.texto) cls.push("x");
+    if (c.fuera || c.raro) cls.push("err");
+    else if (c.pasa) cls.push("pasa");
+    const dice = contenidoCelda(d, c),
+      etiqueta = dice && dice !== prev ? `<span>${esc(dice)}</span>` : "";
+    prev = dice;
+    const datos = tienePieza ? ` data-fid="${esc(pzSlot[s][0].fid)}" data-k="${pzSlot[s][0].k}"` : "";
+    celdas +=
+      `<div class="${cls.join(" ")}" data-s="${s}"${datos}${estilo ? ` style="${estilo}"` : ""}${dice ? ` title="${esc(dice)}"` : ""}>` +
+      `${etiqueta}</div>`;
+  }
+  return celdas;
+}
+
+// El tablero del sorteo: el eje de horas, la bandeja de posiciones por asignar y una fila por turno con sus cuadritos.
+function htmlTablero(d, v, dia) {
+  const cw = ANCHO_CUADRITO;
+  // eje de horas
+  let eje =
+    `<div class="eje"><div class="izq"><span style="width:34px">#</span>` +
+    `${hayNombresProg() ? `<span style="width:236px">Persona</span>` : ""}<span style="width:72px">Consec.</span>` +
+    `<span style="width:44px">Est.</span><span>Horario</span></div>`;
+  // un encabezado por cuadrito de 15 min, igual que la cuadrícula del Excel (00:00, 00:15, 00:30…)
+  for (let s = 0; s < SC.NF; s++) eje += `<div class="h num">${SC.hhmm(s * 15)}</div>`;
+  eje += `</div>`;
+  let { porId, pool } = htmlPorAsignar(d, v, cw);
   // filas
   let nConsec = 0,
     filas = "";
@@ -5653,34 +5730,7 @@ function htmlTablero(d, v, dia) {
           (pzSlot[s] ||= []).push(a);
         });
     }
-    let celdas = "",
-      prev = null;
-    for (let s = 0; s < NF; s++) {
-      const c = vf.celdas[s];
-      const cls = ["c"];
-      let estilo = "";
-      if (c.turno) cls.push("t");
-      const tienePieza = !!pzSlot[s];
-      if (tienePieza) {
-        cls.push("b");
-        const fl = porId[pzSlot[s][0].fid];
-        estilo = `background:${colorProyecto(fl.proyecto)}`;
-        const cn = claseNov(d, fl);
-        if (cn) cls.push(cn);
-        if (APP.marcado && pzSlot[s].some(a => a.fid === APP.marcado)) cls.push("marcada");
-        if (APP.sel && APP.sel.r === r && pzSlot[s].some(a => a.fid === APP.sel.fid && a.k === APP.sel.k)) cls.push("sel");
-      } else if (c.fijo) cls.push("fj");
-      else if (c.texto) cls.push("x");
-      if (c.fuera || c.raro) cls.push("err");
-      else if (c.pasa) cls.push("pasa");
-      const dice = contenidoCelda(d, c),
-        etiqueta = dice && dice !== prev ? `<span>${esc(dice)}</span>` : "";
-      prev = dice;
-      const datos = tienePieza ? ` data-fid="${esc(pzSlot[s][0].fid)}" data-k="${pzSlot[s][0].k}"` : "";
-      celdas +=
-        `<div class="${cls.join(" ")}" data-s="${s}"${datos}${estilo ? ` style="${estilo}"` : ""}${dice ? ` title="${esc(dice)}"` : ""}>` +
-        `${etiqueta}</div>`;
-    }
+    let celdas = cuadritosDeFila(d, porId, r, vf, pzSlot);
     const ro = soloLectura() ? "disabled" : "";
     const cargaHoy = fj && !ant; // percnota o carga de hoy: horario y quitar solo en este día
     const quien = !ant && !APP.ver ? personaDeFila(d, f.id) : null;
@@ -6015,22 +6065,8 @@ function prepararFuenteRegistro(prev, fuente) {
   }
 }
 
-// Arma un día desde la plantilla de d−7: copia filas, empareja vuelos por número y ETD más cercano, y anota
-// nuevos, retirados, cambios de hora y piezas que no caben.
-function armarDia(d, fuente) {
-  const iso = fechaISO(APP.rec.mes, d),
-    isoSrc = sumarDias(iso, -7);
-  const src = isoSrc.slice(0, 7) === APP.rec.mes ? plantillaDeRegistro(APP.rec, isoSrc.slice(8)) : fuente[isoSrc];
-  const inf = { desde: isoSrc, nuevos: [], retirados: [], hora: [], noCaben: [], personas: [] };
-  if (!src) {
-    inf.sinFuente = true;
-    return inf;
-  }
-  const dia = diaDe(d),
-    filasAntes = dia.filas;
-  // 1. turnos del día (sin ANTERIOR ni puestos fijos, que se generan solos)
-  const pares = [];
-  dia.filas = [];
+// Copia los turnos del día fuente. Los puestos fijos y lo del día anterior no: se generan solos.
+function copiarTurnosDe(src, dia, pares) {
   if (src.quitados && src.quitados.length) dia.fijosQuitados = src.quitados.slice();
   else delete dia.fijosQuitados;
   if (src.filasDia) dia.filasDia = src.filasDia;
@@ -6048,18 +6084,10 @@ function armarDia(d, fuente) {
     dia.filas.push(f);
     pares.push([sf, f]);
   }
-  aplicarFijos();
-  // día 1: los turnos del último día del mes anterior que pasan medianoche
-  if (isoSrc.slice(0, 7) !== APP.rec.mes && d === diasDelMes()[0]) {
-    const ayer = fuente[sumarDias(iso, -1)];
-    if (ayer)
-      for (const sf of ayer.filas) {
-        if (sf.ant || sf.fijoClave || !sf.horario) continue;
-        if (SC.leerHorario(sf.horario, false, cfg()).cruza)
-          dia.filas.unshift(Object.assign(filaVacia(), { marca: "ANTERIOR", horario: sf.horario }));
-      }
-  }
-  sincronizarAnterior(d);
+}
+
+// Junta cada puesto fijo y cada fila ANTERIOR del día fuente con la suya de este día.
+function emparejarFijasYAnteriores(src, inf, dia, pares) {
   // 2. emparejar puestos fijos y filas ANTERIOR
   for (const sf of src.filas)
     if (!sf.ant && sf.fijoClave) {
@@ -6082,41 +6110,11 @@ function armarDia(d, fuente) {
       } else
         sf.vuelos.forEach(y => inf.noCaben.push({ codigo: y.codigo, motivo: `la fila ANTERIOR ${sf.horario} ya no existe` }));
     }
-  // 3. cuadritos ajustados a mano: los de este día se cambian por los del día copiado
-  const aj = (APP.rec.ajustes ||= {});
-  for (const k2 of Object.keys(aj)) if (k2.startsWith(d + "|")) delete aj[k2];
-  for (const x of src.ajustes || []) {
-    const v = vuelosDia(d)
-      .filter(v => numS(v.num) === x.num)
-      .sort((a, b) => (b.codigo === x.codigo) - (a.codigo === x.codigo))[0];
-    if (v) aj[claveAjuste(d, v, x.k)] = clon(x.a);
-  }
-  aplicarReglas();
-  // 4. posiciones: cada vuelo que sigue en el manning cae en las franjas de su ETD nuevo. Primero cada quien toma la
-  //    misma posición que tenía; después, con lo que quede, las que ya no existen o no caben.
-  const vs = vuelosDia(d).filter(v => !v.cancelado),
-    usadas = new Set(),
-    maxAuto = turnosCfg().normal.max * 60;
-  const piezaEn = a => {
-    const o = vs.find(v => v.id === a.fid),
-      q = o && SC.piezas(o).find(z => z.k === a.k);
-    return q ? { o, q } : null;
-  };
-  // turno automático: ¿el turno sigue siendo posible con esta posición? (sin pasar del máximo; el partido, de 16 h en total)
-  const cabeAuto = (f, sf, p) => {
-    const l = [
-        ...f.asig
-          .map(piezaEn)
-          .filter(Boolean)
-          .map(x => x.q),
-        p
-      ],
-      a = entradaTurno(Math.min(...l.map(x => x.ini)) * 15),
-      b = Math.ceil(((Math.max(...l.map(x => x.fin)) + 1) * 15) / 30) * 30;
-    const t = tiempos(sf.horario),
-      antes = t ? t.fin - t.ini : 0;
-    return b - a <= Math.max(f.horPartido ? 16 * 60 : maxAuto, antes);
-  };
+}
+
+// Pone los vuelos en las filas copiadas: primero cada quien toma su misma posición y luego se reparten las que faltan.
+// Lo que ya no cabe queda anotado en inf.
+function ponerVuelosCopiados(inf, pares, vs, usadas, cabeAuto) {
   for (const exacta of [true, false])
     for (const [sf, f] of pares) {
       const ant = SC.up(f.marca) === "ANTERIOR";
@@ -6167,12 +6165,10 @@ function armarDia(d, fuente) {
         y.lista = true;
       }
     }
-  // la pausa se vuelve a buscar con las horas de hoy
-  for (const f of dia.filas) if (f.horPartido && inf.desde) delete f.horPartido.corte;
-  if (limpiarAjustes(d)) aplicarReglas();
-  autoHorarios(d, dia);
-  ordenarDia(dia);
-  conservarPersonas(d, filasAntes, dia.filas, inf);
+}
+
+// Qué cambió frente al día fuente: vuelos nuevos, retirados y con otra hora.
+function anotarCambiosDeVuelos(src, inf, vs) {
   // 5. qué cambió frente al día fuente
   const antes = new Map(src.vuelos.map(v => [v.num, v]));
   const ahora = new Map(vs.map(v => [numS(v.num), v]));
@@ -6184,6 +6180,81 @@ function armarDia(d, fuente) {
     }
   }
   for (const [n, a] of antes) if (!ahora.has(n)) inf.retirados.push(a.codigo || n);
+}
+
+// Arma un día desde la plantilla de d−7: copia filas, empareja vuelos por número y ETD más cercano, y anota
+// nuevos, retirados, cambios de hora y piezas que no caben.
+function armarDia(d, fuente) {
+  const iso = fechaISO(APP.rec.mes, d),
+    isoSrc = sumarDias(iso, -7);
+  const src = isoSrc.slice(0, 7) === APP.rec.mes ? plantillaDeRegistro(APP.rec, isoSrc.slice(8)) : fuente[isoSrc];
+  const inf = { desde: isoSrc, nuevos: [], retirados: [], hora: [], noCaben: [], personas: [] };
+  if (!src) {
+    inf.sinFuente = true;
+    return inf;
+  }
+  const dia = diaDe(d),
+    filasAntes = dia.filas;
+  // 1. turnos del día (sin ANTERIOR ni puestos fijos, que se generan solos)
+  const pares = [];
+  dia.filas = [];
+  copiarTurnosDe(src, dia, pares);
+  aplicarFijos();
+  // día 1: los turnos del último día del mes anterior que pasan medianoche
+  if (isoSrc.slice(0, 7) !== APP.rec.mes && d === diasDelMes()[0]) {
+    const ayer = fuente[sumarDias(iso, -1)];
+    if (ayer)
+      for (const sf of ayer.filas) {
+        if (sf.ant || sf.fijoClave || !sf.horario) continue;
+        if (SC.leerHorario(sf.horario, false, cfg()).cruza)
+          dia.filas.unshift(Object.assign(filaVacia(), { marca: "ANTERIOR", horario: sf.horario }));
+      }
+  }
+  sincronizarAnterior(d);
+  emparejarFijasYAnteriores(src, inf, dia, pares);
+  // 3. cuadritos ajustados a mano: los de este día se cambian por los del día copiado
+  const aj = (APP.rec.ajustes ||= {});
+  for (const k2 of Object.keys(aj)) if (k2.startsWith(d + "|")) delete aj[k2];
+  for (const x of src.ajustes || []) {
+    const v = vuelosDia(d)
+      .filter(v => numS(v.num) === x.num)
+      .sort((a, b) => (b.codigo === x.codigo) - (a.codigo === x.codigo))[0];
+    if (v) aj[claveAjuste(d, v, x.k)] = clon(x.a);
+  }
+  aplicarReglas();
+  // 4. posiciones: cada vuelo que sigue en el manning cae en las franjas de su ETD nuevo. Primero cada quien toma la
+  //    misma posición que tenía; después, con lo que quede, las que ya no existen o no caben.
+  const vs = vuelosDia(d).filter(v => !v.cancelado),
+    usadas = new Set(),
+    maxAuto = turnosCfg().normal.max * 60;
+  const piezaEn = a => {
+    const o = vs.find(v => v.id === a.fid),
+      q = o && SC.piezas(o).find(z => z.k === a.k);
+    return q ? { o, q } : null;
+  };
+  // turno automático: ¿el turno sigue siendo posible con esta posición? (sin pasar del máximo; el partido, de 16 h en total)
+  const cabeAuto = (f, sf, p) => {
+    const l = [
+        ...f.asig
+          .map(piezaEn)
+          .filter(Boolean)
+          .map(x => x.q),
+        p
+      ],
+      a = entradaTurno(Math.min(...l.map(x => x.ini)) * 15),
+      b = Math.ceil(((Math.max(...l.map(x => x.fin)) + 1) * 15) / 30) * 30;
+    const t = tiempos(sf.horario),
+      antes = t ? t.fin - t.ini : 0;
+    return b - a <= Math.max(f.horPartido ? 16 * 60 : maxAuto, antes);
+  };
+  ponerVuelosCopiados(inf, pares, vs, usadas, cabeAuto);
+  // la pausa se vuelve a buscar con las horas de hoy
+  for (const f of dia.filas) if (f.horPartido && inf.desde) delete f.horPartido.corte;
+  if (limpiarAjustes(d)) aplicarReglas();
+  autoHorarios(d, dia);
+  ordenarDia(dia);
+  conservarPersonas(d, filasAntes, dia.filas, inf);
+  anotarCambiosDeVuelos(src, inf, vs);
   return inf;
 }
 
@@ -6875,6 +6946,51 @@ function iniciarPuntero(e, d) {
   }
 }
 
+// Dónde caería la pieza: resalta la fila o la bandeja, y dice si encaja en el turno.
+function marcarDestino({ k, fl, p, fantasma, destino, ultimaFila, tab, ev, fila, pool }) {
+  if (fila) {
+    fila.classList.add("sobre");
+    destino = { r: +fila.dataset.r };
+    // la pieza no se ubica donde sueltas: va a las franjas que le tocan por su ETD. El fantasma lo muestra.
+    const c0 = fila.querySelector(`.c[data-s="${p.ini}"]`);
+    if (c0) {
+      const rc = c0.getBoundingClientRect(),
+        rt = tab.getBoundingClientRect(),
+        w = (p.fin - p.ini + 1) * rc.width;
+      if (destino.r !== ultimaFila) {
+        // que la ventana del vuelo quede a la vista
+        ultimaFila = destino.r;
+        const izq = tab.querySelector(".fila .izq").getBoundingClientRect().right;
+        if (rc.left < izq || rc.left + w > rt.right) tab.scrollLeft += rc.left - izq - 60;
+      }
+      const r2 = c0.getBoundingClientRect();
+      fantasma.style.left = r2.left + "px";
+      fantasma.style.top = r2.top + 1 + "px";
+      fantasma.style.width = w + "px";
+      fantasma.textContent = `${fl.codigo} · ${etiquetaPos(fl, k)} · ${SC.hhmm(p.ini * 15)} a ${SC.hhmm(p.fin * 15)}`;
+      fantasma.classList.add("encaja");
+      const fuera =
+        !fila.classList.contains("anterior") &&
+        p.slots.some(s => {
+          const c = fila.querySelector(`.c[data-s="${s}"]`);
+          return c && !c.classList.contains("t");
+        });
+      fantasma.classList.toggle("fuera", fuera);
+    }
+  } else {
+    ultimaFila = null;
+    fantasma.style.left = ev.clientX + 10 + "px";
+    fantasma.style.top = ev.clientY - 9 + "px";
+    fantasma.style.width = Math.min(260, (p.fin - p.ini + 1) * ANCHO_CUADRITO) + "px";
+    fantasma.textContent = `${fl.codigo} · ${etiquetaPos(fl, k)}`;
+    if (pool) {
+      pool.classList.add("sobre");
+      destino = { pool: true };
+    }
+  }
+  return { destino, ultimaFila };
+}
+
 // Arrastre de piezas: el fantasma se pega a las franjas del vuelo (por su ETD) y al soltar la pieza queda en la fila
 // (si cabe en el turno, la fila puede llevar esa aerolínea y no tiene otra posición del mismo vuelo).
 function arrastrar(e, d, fid, k, origen) {
@@ -6908,46 +7024,7 @@ function arrastrar(e, d, fid, k, origen) {
     const pool = bajo && bajo.closest("#pool");
     destino = null;
     fantasma.classList.remove("encaja", "fuera");
-    if (fila) {
-      fila.classList.add("sobre");
-      destino = { r: +fila.dataset.r };
-      // la pieza no se ubica donde sueltas: va a las franjas que le tocan por su ETD. El fantasma lo muestra.
-      const c0 = fila.querySelector(`.c[data-s="${p.ini}"]`);
-      if (c0) {
-        const rc = c0.getBoundingClientRect(),
-          rt = tab.getBoundingClientRect(),
-          w = (p.fin - p.ini + 1) * rc.width;
-        if (destino.r !== ultimaFila) {
-          // que la ventana del vuelo quede a la vista
-          ultimaFila = destino.r;
-          const izq = tab.querySelector(".fila .izq").getBoundingClientRect().right;
-          if (rc.left < izq || rc.left + w > rt.right) tab.scrollLeft += rc.left - izq - 60;
-        }
-        const r2 = c0.getBoundingClientRect();
-        fantasma.style.left = r2.left + "px";
-        fantasma.style.top = r2.top + 1 + "px";
-        fantasma.style.width = w + "px";
-        fantasma.textContent = `${fl.codigo} · ${etiquetaPos(fl, k)} · ${SC.hhmm(p.ini * 15)} a ${SC.hhmm(p.fin * 15)}`;
-        fantasma.classList.add("encaja");
-        const fuera =
-          !fila.classList.contains("anterior") &&
-          p.slots.some(s => {
-            const c = fila.querySelector(`.c[data-s="${s}"]`);
-            return c && !c.classList.contains("t");
-          });
-        fantasma.classList.toggle("fuera", fuera);
-      }
-    } else {
-      ultimaFila = null;
-      fantasma.style.left = ev.clientX + 10 + "px";
-      fantasma.style.top = ev.clientY - 9 + "px";
-      fantasma.style.width = Math.min(260, (p.fin - p.ini + 1) * ANCHO_CUADRITO) + "px";
-      fantasma.textContent = `${fl.codigo} · ${etiquetaPos(fl, k)}`;
-      if (pool) {
-        pool.classList.add("sobre");
-        destino = { pool: true };
-      }
-    }
+    ({ destino, ultimaFila } = marcarDestino({ k, fl, p, fantasma, destino, ultimaFila, tab, ev, fila, pool }));
     // desplazamiento automático cerca de los bordes del tablero
     const rect = tab.getBoundingClientRect();
     clearInterval(auto);
@@ -7788,19 +7865,8 @@ function bindGrupos(base) {
   };
 }
 
-// Dibuja la ficha de la base: resumen, índice y las nueve secciones.
-function renderReglas(main) {
-  const rc = APP.reglas,
-    base = APP.rec.base;
-  // U: base o grupo. Puestos fijos, reglas especiales y turnos son de U; esquemas, exclusiones y destinos, de la base.
-  const U = unidad(),
-    nU = nombreUnidad(U);
-  const fb = APP.filtroBase ?? base;
-  const usos = {};
-  for (const l of Object.values(APP.rec.vuelos))
-    for (const v of l) if (!v.excluido && v.reglaIdx >= 0) usos[v.reglaIdx] = (usos[v.reglaIdx] || 0) + 1;
-  const bases = [...new Set(rc.reglas.map(r => SC.up(r.base)).concat(base))].sort();
-  const est = APP.estReglas;
+// Filas de la tabla de esquemas: qué pide cada aerolínea y destino, y cuántos vuelos del mes lo usan.
+function htmlFilasEsquemas(rc, fb, usos) {
   const filasR = rc.reglas
     .map((r, i) => ({ r, i }))
     .filter(x => fb === "TODAS" || SC.up(x.r.base) === fb)
@@ -7825,6 +7891,11 @@ function renderReglas(main) {
       );
     })
     .join("");
+  return filasR;
+}
+
+// Filas de la tabla de vuelos que no cuentan en la base.
+function htmlFilasExclusiones(rc) {
   const filasX = rc.exclusiones
     .map(
       (x, i) =>
@@ -7844,11 +7915,11 @@ function renderReglas(main) {
       <td><button class="quitar-r" data-quitarx="${i}" title="Quitar exclusión">×</button></td></tr>`
     )
     .join("");
-  const lf = fijosBase(U);
-  const propia = usaPropios(U);
-  const otrasGen = [...new Set((APP.claves || []).map(k => k.split("|")[0]))]
-    .filter(b => b !== U && !usaPropios(b))
-    .map(nombreUnidad);
+  return filasX;
+}
+
+// Filas de la tabla de puestos fijos, con el total de personas y de horas al mes.
+function filasPuestosFijos(lf) {
   const [ya, ma] = APP.rec.mes.split("-").map(Number);
   const dsMes = diasDelMes().map(d => new Date(Date.UTC(ya, ma - 1, +d)).getUTCDay());
   let totPers = 0,
@@ -7897,6 +7968,219 @@ function renderReglas(main) {
       );
     })
     .join("");
+  return { totPers, totHoras, filasF };
+}
+
+// Tabla de puestos fijos: editar, agregar, quitar y escoger entre los propios de la base y los generales.
+function bindPuestosFijos(base, U, nU, lf, reaplicarFijos) {
+  const tf = $("#tFijos");
+  tf.addEventListener("change", e => {
+    const tr = e.target.closest("tr[data-f]");
+    if (!tr) return;
+    const f = lf[+tr.dataset.f],
+      k = e.target.dataset.k;
+    if (e.target.dataset.dsem !== undefined) f.dias[+e.target.dataset.dsem] = e.target.checked;
+    else if (k === "cantidad") f.cantidad = Math.max(0, Math.min(30, Math.round(+e.target.value || 0)));
+    else if (k === "cubre") {
+      // al cambiar la aerolínea, el texto sugerido cambia con ella (PER CM, TERNA JA, PER TODAS…)
+      const pre = f.tipo === "TERNA" ? "TERNA" : f.tipo === "CARGA" ? "CARGA" : "PER",
+        suf = c => (c === "-" ? "" : esTodas(c) ? (f.tipo === "CARGA" ? "" : "TODAS") : prefijoDe(c));
+      const antes = `${pre} ${suf(f.cubre)}`;
+      f.cubre = esTodas(e.target.value) ? "*" : e.target.value === "-" ? "-" : SC.up(e.target.value);
+      if (f.tipo !== "OTRO" && (!f.etiqueta || SC.up(f.etiqueta) === SC.norm(antes)))
+        f.etiqueta = SC.norm(`${pre} ${suf(f.cubre)}`);
+    } else if (k === "tipo") {
+      f.tipo = e.target.value;
+      if (f.tipo === "CARGA") {
+        f.cubre = f.cubre || "*";
+        f.etiqueta = SC.norm(`CARGA ${esTodas(f.cubre) ? "" : prefijoDe(f.cubre)}`);
+      } else if (f.tipo === "OTRO") {
+        if (/^(PER|TERNA|CARGA)\b/.test(SC.up(f.etiqueta))) f.etiqueta = "";
+        if (!f.cubre) f.cubre = "*";
+      } else {
+        if (esTodas(f.cubre) && f.tipo !== "PERC") f.cubre = f.cubre || "*";
+        f.etiqueta = `${f.tipo === "TERNA" ? "TERNA" : "PER"} ${esTodas(f.cubre) ? "TODAS" : prefijoDe(f.cubre)}`;
+      }
+    } else if (k === "etiqueta") f[k] = SC.up(e.target.value);
+    else if (k === "inicio" || k === "fin") {
+      const durAntes = aMin(f.inicio) !== null && aMin(f.fin) !== null ? (aMin(f.fin) - aMin(f.inicio) + 1440) % 1440 : null;
+      const m = aMin(e.target.value.replace(/^(\d{1,2})(\d{2})$/, "$1:$2"));
+      f[k] = m === null ? SC.norm(e.target.value) : SC.hhmm(m);
+      // al mover la entrada de una percnota se conserva su duración (12 h u otra); la salida se puede escribir libre
+      if (k === "inicio" && (f.tipo === "PERC" || f.tipo === "TERNA") && m !== null)
+        f.fin = SC.hhmm((m + (durAntes || 720)) % 1440);
+    } else if (k) f[k] = e.target.value;
+    reaplicarFijos();
+  });
+  tf.addEventListener("click", e => {
+    const q = e.target.dataset.quitarf;
+    if (q !== undefined) {
+      lf.splice(+q, 1);
+      reaplicarFijos();
+    }
+  });
+  const nuevoFijo = tipo => {
+    lf.push({
+      id: uid(),
+      tipo,
+      etiqueta: { PERC: "PER CM", TERNA: "TERNA CM", CARGA: "CARGA", OTRO: "" }[tipo],
+      cubre: { PERC: "COPA", TERNA: "COPA" }[tipo] || "*",
+      inicio: tipo === "PERC" || tipo === "TERNA" ? "06:00" : "08:00",
+      fin: tipo === "PERC" || tipo === "TERNA" ? "18:00" : "16:00",
+      cantidad: 1,
+      dias: [true, true, true, true, true, true, true]
+    });
+    reaplicarFijos();
+  };
+  $("#bAddPerc").onclick = () => nuevoFijo("PERC");
+  $("#bAddCarga").onclick = () => nuevoFijo("CARGA");
+  $("#bAddTerna").onclick = () => nuevoFijo("TERNA");
+  $("#bAddOtro").onclick = () => nuevoFijo("OTRO");
+  const copiaFijos = l => l.map(f => Object.assign(clon(f), { id: uid() }));
+  if ($("#bFijPropia"))
+    $("#bFijPropia").onclick = () => {
+      APP.reglas.fijos[U] = copiaFijos(APP.reglas.fijos[GENERAL]);
+      APP.reglas.fijosPropios[U] = true;
+      reaplicarFijos();
+      toast(`Ahora estos puestos son solo de ${base}.`);
+    };
+  if ($("#bFijGeneral"))
+    $("#bFijGeneral").onclick = async () => {
+      if (
+        (await dialogo(
+          "Usar los mismos de las demás bases",
+          `<p>${esc(nU)} vuelve a usar los mismos puestos fijos de las demás bases. Los que tenía solo para sí se borran.</p>`,
+          [{ t: "Cancelar" }, { t: "Volver a la general", prim: true }]
+        )) !== 1
+      )
+        return;
+      delete APP.reglas.fijos[U];
+      delete APP.reglas.fijosPropios[U];
+      reaplicarFijos();
+    };
+  if ($("#bFijComoGeneral"))
+    $("#bFijComoGeneral").onclick = async () => {
+      if (
+        (await dialogo(
+          "Pasar estos puestos a las demás bases",
+          `<p>Los puestos fijos de ${esc(nU)} pasan a todas las bases que no tienen los suyos.</p>`,
+          [{ t: "Cancelar" }, { t: "Usar como general", prim: true }]
+        )) !== 1
+      )
+        return;
+      APP.reglas.fijos[GENERAL] = copiaFijos(APP.reglas.fijos[U]);
+      delete APP.reglas.fijos[U];
+      delete APP.reglas.fijosPropios[U];
+      reaplicarFijos();
+      toast(`Los puestos fijos de ${base} ahora los usan todas las bases que no tienen los suyos.`);
+    };
+}
+
+// Tabla de esquemas: de dónde sale lo que pide cada vuelo, filtro por base, editar y quitar.
+function bindTablaEsquemas(main, rc, reaplicar) {
+  main.querySelectorAll('input[name="fuente"]').forEach(
+    r =>
+      (r.onchange = () => {
+        rc.fuente = r.value;
+        reaplicar();
+      })
+  );
+  $("#selBase").onchange = e => {
+    APP.filtroBase = e.target.value;
+    render();
+  };
+  $("#tReglas").addEventListener("change", e => {
+    const tr = e.target.closest("tr");
+    const k = e.target.dataset.k;
+    if (!tr || !k) return;
+    rc.reglas[+tr.dataset.i][k] = ["base", "proyecto"].includes(k) ? SC.up(e.target.value) : SC.norm(e.target.value);
+    reaplicar();
+  });
+  $("#tReglas").addEventListener("click", e => {
+    const q = e.target.dataset.quitar;
+    if (q !== undefined) {
+      rc.reglas.splice(+q, 1);
+      reaplicar();
+    }
+  });
+}
+
+// Agregar un esquema, la tabla de exclusiones y la lista de destinos nacionales.
+function bindExclusiones(rc, base, fb, reaplicar) {
+  $("#bAddR").onclick = () => {
+    rc.reglas.push({ base: fb === "TODAS" ? base : fb, proyecto: "", destino: "TODOS", etdDesde: "", etdHasta: "", tramos: "" });
+    reaplicar();
+  };
+  $("#tExcl").addEventListener("change", e => {
+    const tr = e.target.closest("tr");
+    const k = e.target.dataset.k;
+    if (!tr || !k) return;
+    rc.exclusiones[+tr.dataset.x][k] =
+      k === "activa" ? e.target.checked : ["base", "proyecto"].includes(k) ? SC.up(e.target.value) : SC.norm(e.target.value);
+    reaplicar();
+  });
+  $("#tExcl").addEventListener("click", e => {
+    const q = e.target.dataset.quitarx;
+    if (q !== undefined) {
+      rc.exclusiones.splice(+q, 1);
+      reaplicar();
+      return;
+    }
+    const el = e.target.dataset.elegirx;
+    if (el !== undefined) elegirDestinos(rc.exclusiones[+el], reaplicar);
+  });
+  $("#bAddX").onclick = () => {
+    rc.exclusiones.push({ activa: true, base, proyecto: "", destinos: "", excepto: "", nota: "" });
+    reaplicar();
+  };
+  $("#tNac").onchange = e => {
+    rc.nacionales = e.target.value
+      .split(/[,;\s]+/)
+      .map(SC.up)
+      .filter(Boolean);
+    reaplicar();
+  };
+}
+
+// Restablecer, exportar e importar las reglas.
+function bindReglasArchivo(reaplicar) {
+  $("#bResetR").onclick = async () => {
+    const r = await dialogo(
+      "Restablecer reglas",
+      "<p>Los esquemas, los vuelos que no cuentan y los destinos nacionales vuelven a ser los de la macro. Lo que cambiaste se pierde. Los puestos fijos no se tocan.</p>",
+      [{ t: "Cancelar" }, { t: "Restablecer", prim: true }]
+    );
+    if (r === 1) {
+      Object.assign(APP.reglas, clon(SC.REGLAS_DEFECTO));
+      reaplicar();
+    } // solo esquemas, exclusiones, nacionales y fuente: personal, fijos y demás ajustes se conservan
+  };
+  $("#bExpR").onclick = () =>
+    descargar(JSON.stringify({ tipo: "reglas-sorteo", reglas: APP.reglas }, null, 1), "REGLAS_SORTEO.json", "application/json");
+  $("#bImpR").onclick = () => $("#fReglas").click();
+}
+
+// Dibuja la ficha de la base: resumen, índice y las nueve secciones.
+function renderReglas(main) {
+  const rc = APP.reglas,
+    base = APP.rec.base;
+  // U: base o grupo. Puestos fijos, reglas especiales y turnos son de U; esquemas, exclusiones y destinos, de la base.
+  const U = unidad(),
+    nU = nombreUnidad(U);
+  const fb = APP.filtroBase ?? base;
+  const usos = {};
+  for (const l of Object.values(APP.rec.vuelos))
+    for (const v of l) if (!v.excluido && v.reglaIdx >= 0) usos[v.reglaIdx] = (usos[v.reglaIdx] || 0) + 1;
+  const bases = [...new Set(rc.reglas.map(r => SC.up(r.base)).concat(base))].sort();
+  const est = APP.estReglas;
+  const filasR = htmlFilasEsquemas(rc, fb, usos);
+  const filasX = htmlFilasExclusiones(rc);
+  const lf = fijosBase(U);
+  const propia = usaPropios(U);
+  const otrasGen = [...new Set((APP.claves || []).map(k => k.split("|")[0]))]
+    .filter(b => b !== U && !usaPropios(b))
+    .map(nombreUnidad);
+  let { totPers, totHoras, filasF } = filasPuestosFijos(lf);
   main.innerHTML =
     `
   <div class="cab-dia"><h2>Ficha de ${esc(nU)}</h2>` +
@@ -8054,185 +8338,16 @@ function renderReglas(main) {
     const ok = await guardarReglas();
     toast(ok ? "Reglas guardadas en este equipo." : "No se pudieron guardar las reglas.");
   });
-  const tf = $("#tFijos");
-  tf.addEventListener("change", e => {
-    const tr = e.target.closest("tr[data-f]");
-    if (!tr) return;
-    const f = lf[+tr.dataset.f],
-      k = e.target.dataset.k;
-    if (e.target.dataset.dsem !== undefined) f.dias[+e.target.dataset.dsem] = e.target.checked;
-    else if (k === "cantidad") f.cantidad = Math.max(0, Math.min(30, Math.round(+e.target.value || 0)));
-    else if (k === "cubre") {
-      // al cambiar la aerolínea, el texto sugerido cambia con ella (PER CM, TERNA JA, PER TODAS…)
-      const pre = f.tipo === "TERNA" ? "TERNA" : f.tipo === "CARGA" ? "CARGA" : "PER",
-        suf = c => (c === "-" ? "" : esTodas(c) ? (f.tipo === "CARGA" ? "" : "TODAS") : prefijoDe(c));
-      const antes = `${pre} ${suf(f.cubre)}`;
-      f.cubre = esTodas(e.target.value) ? "*" : e.target.value === "-" ? "-" : SC.up(e.target.value);
-      if (f.tipo !== "OTRO" && (!f.etiqueta || SC.up(f.etiqueta) === SC.norm(antes)))
-        f.etiqueta = SC.norm(`${pre} ${suf(f.cubre)}`);
-    } else if (k === "tipo") {
-      f.tipo = e.target.value;
-      if (f.tipo === "CARGA") {
-        f.cubre = f.cubre || "*";
-        f.etiqueta = SC.norm(`CARGA ${esTodas(f.cubre) ? "" : prefijoDe(f.cubre)}`);
-      } else if (f.tipo === "OTRO") {
-        if (/^(PER|TERNA|CARGA)\b/.test(SC.up(f.etiqueta))) f.etiqueta = "";
-        if (!f.cubre) f.cubre = "*";
-      } else {
-        if (esTodas(f.cubre) && f.tipo !== "PERC") f.cubre = f.cubre || "*";
-        f.etiqueta = `${f.tipo === "TERNA" ? "TERNA" : "PER"} ${esTodas(f.cubre) ? "TODAS" : prefijoDe(f.cubre)}`;
-      }
-    } else if (k === "etiqueta") f[k] = SC.up(e.target.value);
-    else if (k === "inicio" || k === "fin") {
-      const durAntes = aMin(f.inicio) !== null && aMin(f.fin) !== null ? (aMin(f.fin) - aMin(f.inicio) + 1440) % 1440 : null;
-      const m = aMin(e.target.value.replace(/^(\d{1,2})(\d{2})$/, "$1:$2"));
-      f[k] = m === null ? SC.norm(e.target.value) : SC.hhmm(m);
-      // al mover la entrada de una percnota se conserva su duración (12 h u otra); la salida se puede escribir libre
-      if (k === "inicio" && (f.tipo === "PERC" || f.tipo === "TERNA") && m !== null)
-        f.fin = SC.hhmm((m + (durAntes || 720)) % 1440);
-    } else if (k) f[k] = e.target.value;
-    reaplicarFijos();
-  });
-  tf.addEventListener("click", e => {
-    const q = e.target.dataset.quitarf;
-    if (q !== undefined) {
-      lf.splice(+q, 1);
-      reaplicarFijos();
-    }
-  });
-  const nuevoFijo = tipo => {
-    lf.push({
-      id: uid(),
-      tipo,
-      etiqueta: { PERC: "PER CM", TERNA: "TERNA CM", CARGA: "CARGA", OTRO: "" }[tipo],
-      cubre: { PERC: "COPA", TERNA: "COPA" }[tipo] || "*",
-      inicio: tipo === "PERC" || tipo === "TERNA" ? "06:00" : "08:00",
-      fin: tipo === "PERC" || tipo === "TERNA" ? "18:00" : "16:00",
-      cantidad: 1,
-      dias: [true, true, true, true, true, true, true]
-    });
-    reaplicarFijos();
-  };
-  $("#bAddPerc").onclick = () => nuevoFijo("PERC");
-  $("#bAddCarga").onclick = () => nuevoFijo("CARGA");
-  $("#bAddTerna").onclick = () => nuevoFijo("TERNA");
-  $("#bAddOtro").onclick = () => nuevoFijo("OTRO");
-  const copiaFijos = l => l.map(f => Object.assign(clon(f), { id: uid() }));
-  if ($("#bFijPropia"))
-    $("#bFijPropia").onclick = () => {
-      APP.reglas.fijos[U] = copiaFijos(APP.reglas.fijos[GENERAL]);
-      APP.reglas.fijosPropios[U] = true;
-      reaplicarFijos();
-      toast(`Ahora estos puestos son solo de ${base}.`);
-    };
-  if ($("#bFijGeneral"))
-    $("#bFijGeneral").onclick = async () => {
-      if (
-        (await dialogo(
-          "Usar los mismos de las demás bases",
-          `<p>${esc(nU)} vuelve a usar los mismos puestos fijos de las demás bases. Los que tenía solo para sí se borran.</p>`,
-          [{ t: "Cancelar" }, { t: "Volver a la general", prim: true }]
-        )) !== 1
-      )
-        return;
-      delete APP.reglas.fijos[U];
-      delete APP.reglas.fijosPropios[U];
-      reaplicarFijos();
-    };
-  if ($("#bFijComoGeneral"))
-    $("#bFijComoGeneral").onclick = async () => {
-      if (
-        (await dialogo(
-          "Pasar estos puestos a las demás bases",
-          `<p>Los puestos fijos de ${esc(nU)} pasan a todas las bases que no tienen los suyos.</p>`,
-          [{ t: "Cancelar" }, { t: "Usar como general", prim: true }]
-        )) !== 1
-      )
-        return;
-      APP.reglas.fijos[GENERAL] = copiaFijos(APP.reglas.fijos[U]);
-      delete APP.reglas.fijos[U];
-      delete APP.reglas.fijosPropios[U];
-      reaplicarFijos();
-      toast(`Los puestos fijos de ${base} ahora los usan todas las bases que no tienen los suyos.`);
-    };
-  main.querySelectorAll('input[name="fuente"]').forEach(
-    r =>
-      (r.onchange = () => {
-        rc.fuente = r.value;
-        reaplicar();
-      })
-  );
-  $("#selBase").onchange = e => {
-    APP.filtroBase = e.target.value;
-    render();
-  };
-  $("#tReglas").addEventListener("change", e => {
-    const tr = e.target.closest("tr");
-    const k = e.target.dataset.k;
-    if (!tr || !k) return;
-    rc.reglas[+tr.dataset.i][k] = ["base", "proyecto"].includes(k) ? SC.up(e.target.value) : SC.norm(e.target.value);
-    reaplicar();
-  });
-  $("#tReglas").addEventListener("click", e => {
-    const q = e.target.dataset.quitar;
-    if (q !== undefined) {
-      rc.reglas.splice(+q, 1);
-      reaplicar();
-    }
-  });
+  bindPuestosFijos(base, U, nU, lf, reaplicarFijos);
+  bindTablaEsquemas(main, rc, reaplicar);
   bindEspeciales(U, reaplicar);
   bindColores();
   bindConfigGeneral();
   bindPalabras();
   bindPosiciones();
   bindGrupos(base);
-  $("#bAddR").onclick = () => {
-    rc.reglas.push({ base: fb === "TODAS" ? base : fb, proyecto: "", destino: "TODOS", etdDesde: "", etdHasta: "", tramos: "" });
-    reaplicar();
-  };
-  $("#tExcl").addEventListener("change", e => {
-    const tr = e.target.closest("tr");
-    const k = e.target.dataset.k;
-    if (!tr || !k) return;
-    rc.exclusiones[+tr.dataset.x][k] =
-      k === "activa" ? e.target.checked : ["base", "proyecto"].includes(k) ? SC.up(e.target.value) : SC.norm(e.target.value);
-    reaplicar();
-  });
-  $("#tExcl").addEventListener("click", e => {
-    const q = e.target.dataset.quitarx;
-    if (q !== undefined) {
-      rc.exclusiones.splice(+q, 1);
-      reaplicar();
-      return;
-    }
-    const el = e.target.dataset.elegirx;
-    if (el !== undefined) elegirDestinos(rc.exclusiones[+el], reaplicar);
-  });
-  $("#bAddX").onclick = () => {
-    rc.exclusiones.push({ activa: true, base, proyecto: "", destinos: "", excepto: "", nota: "" });
-    reaplicar();
-  };
-  $("#tNac").onchange = e => {
-    rc.nacionales = e.target.value
-      .split(/[,;\s]+/)
-      .map(SC.up)
-      .filter(Boolean);
-    reaplicar();
-  };
-  $("#bResetR").onclick = async () => {
-    const r = await dialogo(
-      "Restablecer reglas",
-      "<p>Los esquemas, los vuelos que no cuentan y los destinos nacionales vuelven a ser los de la macro. Lo que cambiaste se pierde. Los puestos fijos no se tocan.</p>",
-      [{ t: "Cancelar" }, { t: "Restablecer", prim: true }]
-    );
-    if (r === 1) {
-      Object.assign(APP.reglas, clon(SC.REGLAS_DEFECTO));
-      reaplicar();
-    } // solo esquemas, exclusiones, nacionales y fuente: personal, fijos y demás ajustes se conservan
-  };
-  $("#bExpR").onclick = () =>
-    descargar(JSON.stringify({ tipo: "reglas-sorteo", reglas: APP.reglas }, null, 1), "REGLAS_SORTEO.json", "application/json");
-  $("#bImpR").onclick = () => $("#fReglas").click();
+  bindExclusiones(rc, base, fb, reaplicar);
+  bindReglasArchivo(reaplicar);
 }
 
 // Importa reglas desde un CONFIGURACION_VALIDADOR.json (por ejemplo, para pasarlas a otro computador).
@@ -8675,22 +8790,8 @@ function coloresTurnos(dias) {
   return Object.fromEntries(orden.map(([k], i) => [k, pal[i % pal.length]]));
 }
 
-// Hoja de Excel de un día con el formato del sorteo actual (manning A:F, CONCECUTIVO, HORARIOS, 96 franjas) y su resumen.
-function hojaDia(wb, d, colores = coloresTurnos([d])) {
-  // Formato del archivo de sorteo: A:F manning · I CONCECUTIVO · J (sin título) · K HORARIOS · L:DC franjas.
-  // Con "incluir la validación": I POSICIONES · J VALIDACIÓN · L CONCECUTIVO · M · N HORARIOS · O:DF franjas, más
-  // contadores y alertas.
-  const conVal = !!cfg().exportarValidacion;
-  const K = conVal ? { con: 12, est: 13, hor: 14, s0: 15 } : { con: 9, est: 10, hor: 11, s0: 12 };
-  const ws = wb.addWorksheet(d, { views: [{ state: "frozen", xSplit: K.hor, ySplit: 1 }] });
-  const vuelos = [...vuelosDia(d)].sort((a, b) => (a.etd ?? 0) - (b.etd ?? 0));
-  const dia = diaDe(d),
-    v = val(d);
-  const anchos = conVal ? [12, 10, 14, 10, 8, 9, 3, 3, 12, 50, 3, 13, 7, 30] : [12, 10, 14, 10, 8, 9, 3, 3, 13, 7, 30];
-  anchos.forEach((w, i) => {
-    ws.getColumn(i + 1).width = w;
-  });
-  for (let s = 0; s < NF; s++) ws.getColumn(K.s0 + s).width = 9;
+// Fila 1: títulos y las 96 horas.
+function encabezadoHoja(conVal, K, ws) {
   // encabezados
   const enc = {
     1: "FECHA",
@@ -8730,6 +8831,11 @@ function hojaDia(wb, d, colores = coloresTurnos([d])) {
     cel.alignment = { horizontal: "center" };
     cel.border = borde;
   }
+  return conNombres;
+}
+
+// Los vuelos del día, a la izquierda.
+function vuelosEnHoja(conVal, ws, vuelos, v) {
   // vuelos
   vuelos.forEach((fl, i) => {
     const row = ws.getRow(2 + i),
@@ -8759,6 +8865,30 @@ function hojaDia(wb, d, colores = coloresTurnos([d])) {
       }
     }
   });
+}
+
+// Los 96 cuadritos de una fila, con el color de su turno.
+function franjasEnHoja({ d, conVal, K, codExcel, row, vf, colorFila }) {
+  for (let s = 0; s < NF; s++) {
+    const c = vf.celdas[s],
+      cel = row.getCell(K.s0 + s);
+    if (c.contenido) cel.value = contenidoCelda(d, c, codExcel);
+    cel.border = borde;
+    cel.alignment = { horizontal: "center", vertical: "middle" };
+    if (conVal && (c.fuera || c.raro)) {
+      cel.fill = relleno(C.negro);
+      cel.font = { bold: true, color: { argb: C.blanco } };
+    } else if (conVal && c.pasa) cel.fill = relleno("FFF2C230");
+    else if (c.turno && colorFila) {
+      cel.fill = relleno(colorFila);
+      if (oscuro(colorFila)) cel.font = { color: { argb: C.blanco } };
+    } else if (c.fijo) cel.fill = relleno(C.fijo);
+    else if (c.turno) cel.fill = relleno(C.turno);
+  }
+}
+
+// Las filas del sorteo: consecutivo, nombre, horario y cuadritos.
+function filasEnHoja({ d, colores, conVal, K, ws, dia, v, conNombres }) {
   // sorteo
   const codExcel = codigoExcel(d); // R5834: inicial de la posición y número (capítulo 44)
   let nConsec = 0;
@@ -8818,25 +8948,12 @@ function hojaDia(wb, d, colores = coloresTurnos([d])) {
       row.getCell(K.hor).fill = relleno(C.negro);
       row.getCell(K.hor).font = { bold: true, color: { argb: C.blanco } };
     }
-    for (let s = 0; s < NF; s++) {
-      const c = vf.celdas[s],
-        cel = row.getCell(K.s0 + s);
-      if (c.contenido) cel.value = contenidoCelda(d, c, codExcel);
-      cel.border = borde;
-      cel.alignment = { horizontal: "center", vertical: "middle" };
-      if (conVal && (c.fuera || c.raro)) {
-        cel.fill = relleno(C.negro);
-        cel.font = { bold: true, color: { argb: C.blanco } };
-      } else if (conVal && c.pasa) cel.fill = relleno("FFF2C230");
-      else if (c.turno && colorFila) {
-        cel.fill = relleno(colorFila);
-        if (oscuro(colorFila)) cel.font = { color: { argb: C.blanco } };
-      } else if (c.fijo) cel.fill = relleno(C.fijo);
-      else if (c.turno) cel.fill = relleno(C.turno);
-    }
+    franjasEnHoja({ d, conVal, K, codExcel, row, vf, colorFila });
   });
-  escribirResumenDia(ws, d, v, ws.lastRow ? ws.lastRow.number + 2 : 4, K.s0 + 24);
-  if (!conVal) return;
+}
+
+// Contadores y alertas debajo del sorteo (solo con "incluir la validación").
+function contadoresEnHoja(ws, vuelos, dia, v) {
   // contadores y alertas debajo
   const base = 2 + Math.max(vuelos.length, dia.filas.length) + 2;
   const cab = (r, c, t) => {
@@ -8883,6 +9000,30 @@ function hojaDia(wb, d, colores = coloresTurnos([d])) {
     row.getCell(9).alignment = { horizontal: "center" };
     for (let c = 9; c <= 14; c++) row.getCell(c).border = borde;
   });
+}
+
+// Hoja de Excel de un día con el formato del sorteo actual (manning A:F, CONCECUTIVO, HORARIOS, 96 franjas) y su resumen.
+function hojaDia(wb, d, colores = coloresTurnos([d])) {
+  // Formato del archivo de sorteo: A:F manning · I CONCECUTIVO · J (sin título) · K HORARIOS · L:DC franjas.
+  // Con "incluir la validación": I POSICIONES · J VALIDACIÓN · L CONCECUTIVO · M · N HORARIOS · O:DF franjas, más
+  // contadores y alertas.
+  const conVal = !!cfg().exportarValidacion;
+  const K = conVal ? { con: 12, est: 13, hor: 14, s0: 15 } : { con: 9, est: 10, hor: 11, s0: 12 };
+  const ws = wb.addWorksheet(d, { views: [{ state: "frozen", xSplit: K.hor, ySplit: 1 }] });
+  const vuelos = [...vuelosDia(d)].sort((a, b) => (a.etd ?? 0) - (b.etd ?? 0));
+  const dia = diaDe(d),
+    v = val(d);
+  const anchos = conVal ? [12, 10, 14, 10, 8, 9, 3, 3, 12, 50, 3, 13, 7, 30] : [12, 10, 14, 10, 8, 9, 3, 3, 13, 7, 30];
+  anchos.forEach((w, i) => {
+    ws.getColumn(i + 1).width = w;
+  });
+  for (let s = 0; s < NF; s++) ws.getColumn(K.s0 + s).width = 9;
+  const conNombres = encabezadoHoja(conVal, K, ws);
+  vuelosEnHoja(conVal, ws, vuelos, v);
+  filasEnHoja({ d, colores, conVal, K, ws, dia, v, conNombres });
+  escribirResumenDia(ws, d, v, ws.lastRow ? ws.lastRow.number + 2 : 4, K.s0 + 24);
+  if (!conVal) return;
+  contadoresEnHoja(ws, vuelos, dia, v);
 }
 
 // Resumen en palabras de lo que dice el sorteo de un día: qué está bien y qué hay que revisar.
@@ -10338,6 +10479,218 @@ function enlacesManuales(cols = columnasProg(), ps = activas()) {
   return out;
 }
 
+// Rojo si entre la salida del turno anterior y la entrada de este no hay las horas de descanso de la base (12).
+function revisarEntreTurnos({ e, p, iso, ci, inf, al, casos, cols }) {
+  // 12 horas entre la salida del turno anterior y la entrada de este
+  if (inf.t && e.prev && e.prev.t) {
+    const libre = 1440 + inf.t.ini - e.prev.t.fin;
+    const minimo = progCfg().descansoMin;
+    if (libre < minimo * 60) {
+      al.push([
+        "rojo",
+        `Solo ${Math.max(0, libre / 60).toFixed(1)} h entre la salida del turno anterior (${e.prev.texto}) y la entrada de este; deben ser ${minimo} h.`
+      ]);
+      if (enMes(iso))
+        casos.push({
+          p,
+          iso,
+          desde: cols[ci - 1],
+          tipo: "turnos",
+          texto: "Entre turno y turno",
+          antes: e.prev.texto,
+          despues: inf.texto,
+          horas: Math.max(0, libre / 60),
+          debe: minimo
+        });
+    }
+  }
+}
+
+// 6x1: rojo si, con un descanso de por medio, no quedaron las 24 h libres.
+function revisarDescansoD({ e, p, iso, ci, inf, perc, al, casos, cols, pcV }) {
+  // 6x1: después del descanso, 24 h libres entre la salida del último turno y la entrada del siguiente
+  if (!perc && inf.t && e.ult && e.huboD) {
+    const libre = (ci - e.ult.ci) * 1440 + inf.t.ini - e.ult.t.fin,
+      dD = pcV.descansoD;
+    if (libre < dD * 60) {
+      al.push([
+        "rojo",
+        `Solo ${Math.max(0, libre / 60).toFixed(1)} h libres desde la salida del último turno antes del descanso (${e.ult.texto}); deben ser ${dD} h.`
+      ]);
+      if (enMes(iso))
+        casos.push({
+          p,
+          iso,
+          desde: cols[e.ult.ci],
+          tipo: "descanso",
+          texto: "Turno, descanso y turno",
+          antes: e.ult.texto,
+          despues: inf.texto,
+          horas: Math.max(0, libre / 60),
+          debe: dD
+        });
+    }
+  }
+}
+
+// Percnota 4x2: amarillo si no descansó los 2 días o si volvió a turno de día después de una noche.
+function revisarCicloPercnota(e, inf, perc, al) {
+  // percnota 4x2: 2 días, 2 noches y 2 libres
+  if (perc && inf.trabaja) {
+    if (e.bloque.length === 0 && e.ult && e.libres < 2)
+      al.push([
+        "amarillo",
+        `Percnota: solo ${e.libres} día libre antes de este bloque; el ciclo es 2 días, 2 noches y 2 libres.`
+      ]);
+    if (inf.t && e.bloque.length && esNoche(e.bloque[e.bloque.length - 1]) && !esNoche(inf.t))
+      al.push(["amarillo", "Percnota: turno de día después de una noche; el ciclo es 2 días y luego 2 noches."]);
+  }
+}
+
+// Deja anotado en "e" cómo queda la persona después de este día.
+function anotarDia(e, ci, inf) {
+  if (inf.trabaja) {
+    e.bloque.push(inf.t);
+    e.libres = 0;
+  } else {
+    if (e.bloque.length) e.bloque = [];
+    if (inf.tipo === "D" || inf.tipo === "vacio") e.libres++;
+  }
+  if (inf.tipo === "D") e.huboD = true;
+  if (inf.t) {
+    e.ult = { ci, t: inf.t, texto: inf.texto };
+    e.huboD = false;
+  }
+  e.racha = inf.trabaja ? e.racha + 1 : 0;
+}
+
+// Horas de la semana, de lunes a domingo: rojo desde el día en que pasa el tope. Las percnotas no: su ciclo 4x2 lo pasa.
+function revisarSemana({ e, p, iso, inf, perc, al, casos, semDe }) {
+  // horas de la semana (lunes a domingo): se avisa el día en que se pasa del tope. Las percnotas no: su ciclo 4x2 lo pasa
+  if (enMes(iso)) {
+    const s = semDe[iso];
+    if (s !== e.semAct) {
+      e.semAct = s;
+      e.hSem = 0;
+      e.casoSem = null;
+    }
+    if (inf.t && !perc) {
+      e.hSem += inf.t.dur / 60;
+      if (e.hSem > s.tope + 1e-6) {
+        al.push([
+          "rojo",
+          `Lleva ${hTxt(e.hSem)} en la semana: el tope es ${hTxt(s.tope)}${s.dias.length < 7 ? ` (semana de ${s.dias.length} día${s.dias.length === 1 ? "" : "s"} en este mes)` : ""}.`
+        ]);
+        if (!e.casoSem) {
+          e.casoSem = {
+            p,
+            iso,
+            desde: s.dias[0],
+            tipo: "semana",
+            texto: "Más horas que el tope de la semana",
+            horas: e.hSem,
+            debe: s.tope
+          };
+          casos.push(e.casoSem);
+        } else {
+          e.casoSem.horas = e.hSem;
+          e.casoSem.iso = iso;
+        }
+      }
+    }
+  }
+}
+
+// Días seguidos sin descanso: amarillo el primero por encima del límite y rojo desde el segundo.
+function revisarSeguidos({ e, p, iso, ci, inf, perc, lim, al, casos, cols }) {
+  if (!perc && e.racha > lim + 1 && enMes(iso)) {
+    // desde el segundo día por encima del límite: un caso por racha, con su largo
+    if (!e.casoRacha) {
+      e.casoRacha = {
+        p,
+        iso,
+        desde: cols[ci - e.racha + 1],
+        tipo: "racha",
+        texto: `Más de ${lim + 1} días seguidos sin descanso`,
+        dias: e.racha,
+        horas: 0,
+        debe: lim + 1
+      };
+      casos.push(e.casoRacha);
+    } else {
+      e.casoRacha.dias = e.racha;
+      e.casoRacha.iso = iso;
+    }
+  }
+  if (!e.racha) e.casoRacha = null;
+  if (perc && inf.trabaja && e.racha > 4)
+    al.push(["amarillo", `Percnota: día ${e.racha} seguido; el ciclo es 4 de trabajo y 2 libres.`]);
+  else if (!perc && inf.trabaja && e.racha > lim)
+    al.push(
+      e.racha === lim + 1
+        ? ["amarillo", `Día ${e.racha} seguido sin descanso: descanso corrido.`]
+        : ["rojo", `Día ${e.racha} seguido sin descanso: máximo ${lim + 1}.`]
+    );
+}
+
+// Turnos largos (12 h) en días seguidos: rojo cuando pasan del máximo de la base (4).
+function revisarLargos({ e, p, iso, ci, inf, al, casos, cols }) {
+  // más de 4 turnos seguidos de 12 h (configurable): rojo
+  const pcL = progCfg();
+  if (inf.t && inf.t.dur >= pcL.largoHoras * 60) e.racha12++;
+  else e.racha12 = 0;
+  if (e.racha12 > pcL.largosMax) {
+    al.push(["rojo", `Turno de ${pcL.largoHoras} h o más número ${e.racha12} seguido: máximo ${pcL.largosMax} seguidos.`]);
+    if (enMes(iso)) {
+      if (!e.caso12) {
+        e.caso12 = {
+          p,
+          iso,
+          desde: cols[ci - e.racha12 + 1],
+          tipo: "largos",
+          texto: `Más de ${pcL.largosMax} turnos seguidos de ${pcL.largoHoras} h`,
+          dias: e.racha12,
+          horas: 0,
+          debe: 0
+        };
+        casos.push(e.caso12);
+      } else {
+        e.caso12.dias = e.racha12;
+        e.caso12.iso = iso;
+      }
+    }
+  } else if (!e.racha12) e.caso12 = null;
+}
+
+// Lo que avisa pero se permite: un descanso en un día en que su grupo no descansa y las restricciones de la persona.
+function revisarReglasPropias(p, iso, inf, al, cfgD) {
+  // D en un día en que su grupo no descansa (Restricciones → Descansos automáticos)
+  if (inf.tipo === "D" && enMes(iso) && prohibido(p, iso, cfgD))
+    al.push([
+      "amarillo",
+      `${NOMBRE_GRUPO[grupoCob(p)] || "Su grupo"} no descansa los ${DSEM_L[dowISO(iso)].toLowerCase()}: revisa este descanso.`
+    ]);
+  // restricciones de la persona (pestaña Restricciones): a mano se permiten, con aviso
+  if (inf.trabaja && enMes(iso))
+    for (const r of violaRestr(p, iso, inf.t, { trabaja: true, aeros: inf.fila ? aerolineasFila(iso.slice(8), inf.fila) : null }))
+      al.push(["amarillo", `Restricción de ${p.nombre}: ${fraseRestr(r)}.`]);
+}
+
+// Rojo en las celdas de un mismo turno que tienen varias personas.
+function avisarRepetidos(usadas, celdas) {
+  for (const [k, l] of Object.entries(usadas))
+    if (l.length > 1)
+      l.forEach(p =>
+        celdas[`${p.id}|${k.split("|")[0]}`].al.push([
+          "rojo",
+          `Este turno también lo tiene ${l
+            .filter(x => x !== p)
+            .map(x => x.nombre)
+            .join(", ")}.`
+        ])
+      );
+}
+
 // validación de toda la programación: alertas por celda y contadores por día
 function validarProg() {
   const cols = columnasProg(),
@@ -10354,20 +10707,23 @@ function validarProg() {
   const semDe = {};
   for (const s of semanasMes()) for (const i of s.dias) semDe[i] = s; // semanas del mes con su tope
   for (const p of ps) {
-    let racha = 0,
-      prev = null,
-      ult = null,
-      huboD = false,
-      libres = 0,
-      bloque = [],
-      casoRacha = null;
-    let racha12 = 0,
-      caso12 = null; // turnos largos (12 h o más) en días seguidos
+    // cómo viene la persona al llegar a cada día: días seguidos, último turno, horas de la semana y casos abiertos
+    const e = {
+      racha: 0,
+      prev: null,
+      ult: null,
+      huboD: false,
+      libres: 0,
+      bloque: [],
+      casoRacha: null,
+      racha12: 0, // turnos largos (12 h o más) en días seguidos
+      caso12: null,
+      semAct: null,
+      hSem: 0, // horas que lleva en la semana
+      casoSem: null
+    };
     const perc = esPercP(p),
       lim = perc ? 4 : limiteSeguidos(grupoCob(p));
-    let semAct = null,
-      hSem = 0,
-      casoSem = null; // horas que lleva en la semana
     cols.forEach((iso, ci) => {
       let inf = infoCelda(p.id, iso);
       const al = [];
@@ -10389,189 +10745,19 @@ function validarProg() {
         (usadas[`${iso}|${inf.fila.id}`] ||= []).push(p);
         al.push(...evaluar(p, inf.req));
       } else if (inf.tipo === "manual") al.push(...evaluar(p, { t: inf.t }));
-      // 12 horas entre la salida del turno anterior y la entrada de este
-      if (inf.t && prev && prev.t) {
-        const libre = 1440 + inf.t.ini - prev.t.fin;
-        const minimo = progCfg().descansoMin;
-        if (libre < minimo * 60) {
-          al.push([
-            "rojo",
-            `Solo ${Math.max(0, libre / 60).toFixed(1)} h entre la salida del turno anterior (${prev.texto}) y la entrada de este; deben ser ${minimo} h.`
-          ]);
-          if (enMes(iso))
-            casos.push({
-              p,
-              iso,
-              desde: cols[ci - 1],
-              tipo: "turnos",
-              texto: "Entre turno y turno",
-              antes: prev.texto,
-              despues: inf.texto,
-              horas: Math.max(0, libre / 60),
-              debe: minimo
-            });
-        }
-      }
-      // 6x1: después del descanso, 24 h libres entre la salida del último turno y la entrada del siguiente
-      if (!perc && inf.t && ult && huboD) {
-        const libre = (ci - ult.ci) * 1440 + inf.t.ini - ult.t.fin,
-          dD = pcV.descansoD;
-        if (libre < dD * 60) {
-          al.push([
-            "rojo",
-            `Solo ${Math.max(0, libre / 60).toFixed(1)} h libres desde la salida del último turno antes del descanso (${ult.texto}); deben ser ${dD} h.`
-          ]);
-          if (enMes(iso))
-            casos.push({
-              p,
-              iso,
-              desde: cols[ult.ci],
-              tipo: "descanso",
-              texto: "Turno, descanso y turno",
-              antes: ult.texto,
-              despues: inf.texto,
-              horas: Math.max(0, libre / 60),
-              debe: dD
-            });
-        }
-      }
-      // percnota 4x2: 2 días, 2 noches y 2 libres
-      if (perc && inf.trabaja) {
-        if (bloque.length === 0 && ult && libres < 2)
-          al.push([
-            "amarillo",
-            `Percnota: solo ${libres} día libre antes de este bloque; el ciclo es 2 días, 2 noches y 2 libres.`
-          ]);
-        if (inf.t && bloque.length && esNoche(bloque[bloque.length - 1]) && !esNoche(inf.t))
-          al.push(["amarillo", "Percnota: turno de día después de una noche; el ciclo es 2 días y luego 2 noches."]);
-      }
-      if (inf.trabaja) {
-        bloque.push(inf.t);
-        libres = 0;
-      } else {
-        if (bloque.length) bloque = [];
-        if (inf.tipo === "D" || inf.tipo === "vacio") libres++;
-      }
-      if (inf.tipo === "D") huboD = true;
-      if (inf.t) {
-        ult = { ci, t: inf.t, texto: inf.texto };
-        huboD = false;
-      }
-      racha = inf.trabaja ? racha + 1 : 0;
-      // horas de la semana (lunes a domingo): se avisa el día en que se pasa del tope. Las percnotas no: su ciclo 4x2 lo pasa
-      if (enMes(iso)) {
-        const s = semDe[iso];
-        if (s !== semAct) {
-          semAct = s;
-          hSem = 0;
-          casoSem = null;
-        }
-        if (inf.t && !perc) {
-          hSem += inf.t.dur / 60;
-          if (hSem > s.tope + 1e-6) {
-            al.push([
-              "rojo",
-              `Lleva ${hTxt(hSem)} en la semana: el tope es ${hTxt(s.tope)}${s.dias.length < 7 ? ` (semana de ${s.dias.length} día${s.dias.length === 1 ? "" : "s"} en este mes)` : ""}.`
-            ]);
-            if (!casoSem) {
-              casoSem = {
-                p,
-                iso,
-                desde: s.dias[0],
-                tipo: "semana",
-                texto: "Más horas que el tope de la semana",
-                horas: hSem,
-                debe: s.tope
-              };
-              casos.push(casoSem);
-            } else {
-              casoSem.horas = hSem;
-              casoSem.iso = iso;
-            }
-          }
-        }
-      }
-      if (!perc && racha > lim + 1 && enMes(iso)) {
-        // desde el segundo día por encima del límite: un caso por racha, con su largo
-        if (!casoRacha) {
-          casoRacha = {
-            p,
-            iso,
-            desde: cols[ci - racha + 1],
-            tipo: "racha",
-            texto: `Más de ${lim + 1} días seguidos sin descanso`,
-            dias: racha,
-            horas: 0,
-            debe: lim + 1
-          };
-          casos.push(casoRacha);
-        } else {
-          casoRacha.dias = racha;
-          casoRacha.iso = iso;
-        }
-      }
-      if (!racha) casoRacha = null;
-      if (perc && inf.trabaja && racha > 4)
-        al.push(["amarillo", `Percnota: día ${racha} seguido; el ciclo es 4 de trabajo y 2 libres.`]);
-      else if (!perc && inf.trabaja && racha > lim)
-        al.push(
-          racha === lim + 1
-            ? ["amarillo", `Día ${racha} seguido sin descanso: descanso corrido.`]
-            : ["rojo", `Día ${racha} seguido sin descanso: máximo ${lim + 1}.`]
-        );
-      // más de 4 turnos seguidos de 12 h (configurable): rojo
-      const pcL = progCfg();
-      if (inf.t && inf.t.dur >= pcL.largoHoras * 60) racha12++;
-      else racha12 = 0;
-      if (racha12 > pcL.largosMax) {
-        al.push(["rojo", `Turno de ${pcL.largoHoras} h o más número ${racha12} seguido: máximo ${pcL.largosMax} seguidos.`]);
-        if (enMes(iso)) {
-          if (!caso12) {
-            caso12 = {
-              p,
-              iso,
-              desde: cols[ci - racha12 + 1],
-              tipo: "largos",
-              texto: `Más de ${pcL.largosMax} turnos seguidos de ${pcL.largoHoras} h`,
-              dias: racha12,
-              horas: 0,
-              debe: 0
-            };
-            casos.push(caso12);
-          } else {
-            caso12.dias = racha12;
-            caso12.iso = iso;
-          }
-        }
-      } else if (!racha12) caso12 = null;
-      // D en un día en que su grupo no descansa (Restricciones → Descansos automáticos)
-      if (inf.tipo === "D" && enMes(iso) && prohibido(p, iso, cfgD))
-        al.push([
-          "amarillo",
-          `${NOMBRE_GRUPO[grupoCob(p)] || "Su grupo"} no descansa los ${DSEM_L[dowISO(iso)].toLowerCase()}: revisa este descanso.`
-        ]);
-      // restricciones de la persona (pestaña Restricciones): a mano se permiten, con aviso
-      if (inf.trabaja && enMes(iso))
-        for (const r of violaRestr(p, iso, inf.t, {
-          trabaja: true,
-          aeros: inf.fila ? aerolineasFila(iso.slice(8), inf.fila) : null
-        }))
-          al.push(["amarillo", `Restricción de ${p.nombre}: ${fraseRestr(r)}.`]);
-      celdas[`${p.id}|${iso}`] = { inf, al, racha };
-      prev = inf;
+      revisarEntreTurnos({ e, p, iso, ci, inf, al, casos, cols });
+      revisarDescansoD({ e, p, iso, ci, inf, perc, al, casos, cols, pcV });
+      revisarCicloPercnota(e, inf, perc, al);
+      anotarDia(e, ci, inf);
+      revisarSemana({ e, p, iso, inf, perc, al, casos, semDe });
+      revisarSeguidos({ e, p, iso, ci, inf, perc, lim, al, casos, cols });
+      revisarLargos({ e, p, iso, ci, inf, al, casos, cols });
+      revisarReglasPropias(p, iso, inf, al, cfgD);
+      celdas[`${p.id}|${iso}`] = { inf, al, racha: e.racha };
+      e.prev = inf;
     });
   }
-  for (const [k, l] of Object.entries(usadas))
-    if (l.length > 1)
-      l.forEach(p =>
-        celdas[`${p.id}|${k.split("|")[0]}`].al.push([
-          "rojo",
-          `Este turno también lo tiene ${l
-            .filter(x => x !== p)
-            .map(x => x.nombre)
-            .join(", ")}.`
-        ])
-      );
+  avisarRepetidos(usadas, celdas);
   const pendientes = {};
   for (const iso of cols)
     if (enMes(iso)) {
@@ -10894,27 +11080,8 @@ function htmlTags(p, campo) {
   );
 }
 
-// Pantalla Programación: encabezado, ajustes, detalle de la celda, plantilla con paneles fijos, contadores y bandeja.
-function renderProg(main) {
-  if (modoBase() !== 1) {
-    APP.capaProg = "oper";
-    return renderProgOperacion(main);
-  } // modos 2 y 3: no hay proyección (capítulo 41)
-  if (APP.progVista === "cobertura") return renderCobertura(main);
-  if (APP.progVista === "restricciones") return renderRestricciones(main);
-  if (APP.capaProg === "oper" || APP.capaProg === "comp")
-    // Operación y Comparar (capítulos 33 y 34)
-    return APP.capaProg === "comp" && typeof renderProgComparar === "function"
-      ? renderProgComparar(main)
-      : renderProgOperacion(main);
-  if (!APP.rec.prog) APP.rec.prog = { celdas: {} };
-  const V = validarProg();
-  const { cols, ps, celdas, porDia, pendientes } = V;
-  const fmt = fechaDM;
-  const totPend = Object.values(pendientes).reduce((s, l) => s + l.length, 0);
-  const rotos = {};
-  for (const iso of cols) rotos[iso] = ps.filter(p => celdas[`${p.id}|${iso}`].inf.tipo === "roto").length;
-  const fil = APP.progFiltros || {};
+// Encabezado de los días, con su filtro.
+function cabeceraDias(cols, pendientes, fmt, rotos, fil) {
   const cab = cols
     .map(
       iso =>
@@ -10931,95 +11098,68 @@ function renderProg(main) {
         `</th>`
     )
     .join("");
-  // filtros por día: solo se dibujan las personas que pasan todos los filtros (el número de fila no cambia)
-  const psV = ps.filter(p => pasaFiltros(p, celdas));
-  APP.progOrden = psV.map(p => p.id);
-  const selP = selPids();
-  let rojos = 0,
-    amarillos = 0;
-  const selIsos = seleccionadas();
-  const restrDia = {}; // restricciones que aplican en cada celda (marca y texto)
-  for (const p of ps)
-    for (const iso of cols) {
-      const l = enMes(iso) ? restriccionesDe(p.id, iso) : [];
-      if (l.length) restrDia[`${p.id}|${iso}`] = l;
-    }
-  const posP = new Map(ps.map((p, i) => [p, i]));
-  const filas = psV
-    .map(p => {
-      const i = posP.get(p);
-      const tds = cols
-        .map(iso => {
-          const x = celdas[`${p.id}|${iso}`],
-            inf = x.inf,
-            c = inf.c || {};
-          const r = x.al.some(a => a[0] === "rojo"),
-            am = !r && x.al.length;
-          if (r) rojos++;
-          else if (am) amarillos++;
-          const tipoT =
-            inf.tipo === "turno" || inf.enlazado
-              ? inf.req.tipo === "CARGA"
-                ? "tc"
-                : inf.req.tipo === "PERCNOTA" || inf.req.tipo === "TERNA"
-                  ? "tp"
-                  : "tv"
-              : "";
-          const cls = [
-            "pc",
-            inf.tipo,
-            inf.curso ? "curso" : "",
-            tipoT,
-            c.auto ? "auto" : "",
-            r ? "err" : am ? "warn" : "",
-            enMes(iso) ? "" : "previa",
-            APP.progSel && selP.includes(p.id) && selIsos.includes(iso) ? "sel" : "",
-            c.dAuto ? "d-auto" : "",
-            PORTAPAPELES.marcas.has(`${p.id}|${iso}`) ? "copiada" : ""
-          ].join(" ");
-          const tit = [
-            inf.enlazado
-              ? `Escrito a mano: se toma como el turno de ${inf.req.tipo.toLowerCase()} ${inf.fila.horario} del sorteo`
-              : "",
-            inf.tipo === "turno"
-              ? `${inf.req.tipo.toLowerCase()} · ${inf.texto}${inf.req.codigos.length ? "\nVuelos: " + inf.req.codigos.join(", ") : ""}${c.auto ? "\nLo puso el validador" : ""}`
-              : inf.texto,
-            ...x.al.map(a => (a[0] === "rojo" ? "✖ " : "⚠ ") + a[1]),
-            c.nota ? "Nota: " + c.nota : "",
-            ...(restrDia[`${p.id}|${iso}`] || []).map(r => "Restricción: " + fraseRestr(r))
-          ]
-            .filter(Boolean)
-            .join("\n");
-          const txt =
-            (inf.tipo === "turno" || (inf.tipo === "manual" && !inf.curso) ? corto(inf.texto) : inf.texto) +
-            (inf.tipo === "manual" && !inf.curso && !inf.enlazado ? " ✎" : "");
-          return (
-            `<td class="${cls}" data-p="${p.id}" data-iso="${iso}" title="${esc(tit)}">` +
-            `${esc(txt)}${c.nota ? `<i class="nota-i"></i>` : ""}${restrDia[`${p.id}|${iso}`] ? `<i class="restr-i"></i>` : ""}` +
-            `</td>`
-          );
-        })
-        .join("");
+  return cab;
+}
+
+// Las celdas de una persona en la plantilla. Suma en cuenta las que tienen error o aviso.
+function celdasDePersona({ cols, celdas, selP, cuenta, selIsos, restrDia, p }) {
+  const tds = cols
+    .map(iso => {
+      const x = celdas[`${p.id}|${iso}`],
+        inf = x.inf,
+        c = inf.c || {};
+      const r = x.al.some(a => a[0] === "rojo"),
+        am = !r && x.al.length;
+      if (r) cuenta.rojos++;
+      else if (am) cuenta.amarillos++;
+      const tipoT =
+        inf.tipo === "turno" || inf.enlazado
+          ? inf.req.tipo === "CARGA"
+            ? "tc"
+            : inf.req.tipo === "PERCNOTA" || inf.req.tipo === "TERNA"
+              ? "tp"
+              : "tv"
+          : "";
+      const cls = [
+        "pc",
+        inf.tipo,
+        inf.curso ? "curso" : "",
+        tipoT,
+        c.auto ? "auto" : "",
+        r ? "err" : am ? "warn" : "",
+        enMes(iso) ? "" : "previa",
+        APP.progSel && selP.includes(p.id) && selIsos.includes(iso) ? "sel" : "",
+        c.dAuto ? "d-auto" : "",
+        PORTAPAPELES.marcas.has(`${p.id}|${iso}`) ? "copiada" : ""
+      ].join(" ");
+      const tit = [
+        inf.enlazado
+          ? `Escrito a mano: se toma como el turno de ${inf.req.tipo.toLowerCase()} ${inf.fila.horario} del sorteo`
+          : "",
+        inf.tipo === "turno"
+          ? `${inf.req.tipo.toLowerCase()} · ${inf.texto}${inf.req.codigos.length ? "\nVuelos: " + inf.req.codigos.join(", ") : ""}${c.auto ? "\nLo puso el validador" : ""}`
+          : inf.texto,
+        ...x.al.map(a => (a[0] === "rojo" ? "✖ " : "⚠ ") + a[1]),
+        c.nota ? "Nota: " + c.nota : "",
+        ...(restrDia[`${p.id}|${iso}`] || []).map(r => "Restricción: " + fraseRestr(r))
+      ]
+        .filter(Boolean)
+        .join("\n");
+      const txt =
+        (inf.tipo === "turno" || (inf.tipo === "manual" && !inf.curso) ? corto(inf.texto) : inf.texto) +
+        (inf.tipo === "manual" && !inf.curso && !inf.enlazado ? " ✎" : "");
       return (
-        `<tr><td class="pn num">${i + 1}</td>` +
-        `<td class="pnom" data-editp="${p.id}" title="Clic para editar los datos de la persona"${estiloColorP(p)}>` +
-        `<b class="p-color" data-colorp="${p.id}" title="Color de la persona"></b>${esc(p.nombre || "(sin nombre)")}` +
-        `<small>${esc([p.posicion, p.grupo].filter(Boolean).join(" · "))}</small></td>
-      <td class="ptipo" data-tagsp="${p.id}">${htmlTags(p, "tipos")}</td><td class="pcur" data-tagsp="${p.id}">` +
-        `${htmlTags(p, "cursos")}</td>${tds}</tr>`
+        `<td class="${cls}" data-p="${p.id}" data-iso="${iso}" title="${esc(tit)}">` +
+        `${esc(txt)}${c.nota ? `<i class="nota-i"></i>` : ""}${restrDia[`${p.id}|${iso}`] ? `<i class="restr-i"></i>` : ""}` +
+        `</td>`
       );
     })
     .join("");
-  const fila = (t, k, malo) =>
-    `<tr class="cont-p"><td class="pn"></td><td class="pnom" colspan="3">${t}</td>` +
-    `${cols
-      .map(
-        iso =>
-          `<td class="num ${malo && porDia[iso][k] ? "malo" : ""} ${enMes(iso) ? "" : "previa"}">` +
-          `${k === "sinPersona" && !enMes(iso) ? "" : porDia[iso][k]}</td>`
-      )
-      .join("")}` +
-    `</tr>`;
+  return tds;
+}
+
+// Bandeja: los turnos del sorteo que aún no tienen persona, debajo de su día.
+function htmlBandejaProg(cols, pendientes) {
   // bandeja: los turnos del sorteo de cada día que aún no tienen persona, debajo de su día
   const bandeja = cols
     .map(iso => {
@@ -11043,6 +11183,89 @@ function renderProg(main) {
       );
     })
     .join("");
+  return bandeja;
+}
+
+// Buscador por nombre de la plantilla.
+function bindBuscadorProg() {
+  const bq = $("#busqP"); // buscador por nombre: filtra las filas y deja el cursor donde estaba
+  if (bq) {
+    bq.onclick = e => e.stopPropagation();
+    bq.oninput = () => {
+      APP.progBuscar = bq.value;
+      const pos = bq.selectionStart;
+      render();
+      const n = $("#busqP");
+      if (n) {
+        n.focus();
+        try {
+          n.setSelectionRange(pos, pos);
+        } catch (e) {}
+      }
+    };
+  }
+}
+
+// Pantalla Programación: encabezado, ajustes, detalle de la celda, plantilla con paneles fijos, contadores y bandeja.
+function renderProg(main) {
+  if (modoBase() !== 1) {
+    APP.capaProg = "oper";
+    return renderProgOperacion(main);
+  } // modos 2 y 3: no hay proyección (capítulo 41)
+  if (APP.progVista === "cobertura") return renderCobertura(main);
+  if (APP.progVista === "restricciones") return renderRestricciones(main);
+  if (APP.capaProg === "oper" || APP.capaProg === "comp")
+    // Operación y Comparar (capítulos 33 y 34)
+    return APP.capaProg === "comp" && typeof renderProgComparar === "function"
+      ? renderProgComparar(main)
+      : renderProgOperacion(main);
+  if (!APP.rec.prog) APP.rec.prog = { celdas: {} };
+  const V = validarProg();
+  const { cols, ps, celdas, porDia, pendientes } = V;
+  const fmt = fechaDM;
+  const totPend = Object.values(pendientes).reduce((s, l) => s + l.length, 0);
+  const rotos = {};
+  for (const iso of cols) rotos[iso] = ps.filter(p => celdas[`${p.id}|${iso}`].inf.tipo === "roto").length;
+  const fil = APP.progFiltros || {};
+  const cab = cabeceraDias(cols, pendientes, fmt, rotos, fil);
+  // filtros por día: solo se dibujan las personas que pasan todos los filtros (el número de fila no cambia)
+  const psV = ps.filter(p => pasaFiltros(p, celdas));
+  APP.progOrden = psV.map(p => p.id);
+  const selP = selPids();
+  const cuenta = { rojos: 0, amarillos: 0 };
+  const selIsos = seleccionadas();
+  const restrDia = {}; // restricciones que aplican en cada celda (marca y texto)
+  for (const p of ps)
+    for (const iso of cols) {
+      const l = enMes(iso) ? restriccionesDe(p.id, iso) : [];
+      if (l.length) restrDia[`${p.id}|${iso}`] = l;
+    }
+  const posP = new Map(ps.map((p, i) => [p, i]));
+  const filas = psV
+    .map(p => {
+      const i = posP.get(p);
+      const tds = celdasDePersona({ cols, celdas, selP, cuenta, selIsos, restrDia, p });
+      return (
+        `<tr><td class="pn num">${i + 1}</td>` +
+        `<td class="pnom" data-editp="${p.id}" title="Clic para editar los datos de la persona"${estiloColorP(p)}>` +
+        `<b class="p-color" data-colorp="${p.id}" title="Color de la persona"></b>${esc(p.nombre || "(sin nombre)")}` +
+        `<small>${esc([p.posicion, p.grupo].filter(Boolean).join(" · "))}</small></td>
+      <td class="ptipo" data-tagsp="${p.id}">${htmlTags(p, "tipos")}</td><td class="pcur" data-tagsp="${p.id}">` +
+        `${htmlTags(p, "cursos")}</td>${tds}</tr>`
+      );
+    })
+    .join("");
+  const fila = (t, k, malo) =>
+    `<tr class="cont-p"><td class="pn"></td><td class="pnom" colspan="3">${t}</td>` +
+    `${cols
+      .map(
+        iso =>
+          `<td class="num ${malo && porDia[iso][k] ? "malo" : ""} ${enMes(iso) ? "" : "previa"}">` +
+          `${k === "sinPersona" && !enMes(iso) ? "" : porDia[iso][k]}</td>`
+      )
+      .join("")}` +
+    `</tr>`;
+  const bandeja = htmlBandejaProg(cols, pendientes);
   const sel = APP.progSel && celdas[`${APP.progSel.pid}|${APP.progSel.iso}`];
   const pSel = sel && ps.find(p => p.id === APP.progSel.pid);
   main.innerHTML =
@@ -11139,22 +11362,7 @@ ${
   };
   if (APP.progDiaMarcado)
     document.querySelectorAll(`#gridP [data-iso="${APP.progDiaMarcado}"]`).forEach(x => x.classList.add("dia-marcado"));
-  const bq = $("#busqP"); // buscador por nombre: filtra las filas y deja el cursor donde estaba
-  if (bq) {
-    bq.onclick = e => e.stopPropagation();
-    bq.oninput = () => {
-      APP.progBuscar = bq.value;
-      const pos = bq.selectionStart;
-      render();
-      const n = $("#busqP");
-      if (n) {
-        n.focus();
-        try {
-          n.setSelectionRange(pos, pos);
-        } catch (e) {}
-      }
-    };
-  }
+  bindBuscadorProg();
   const g = $("#gridP");
   ajustarAltoGrid();
   if (APP.progScroll) {
@@ -11212,6 +11420,198 @@ function marcarFoco() {
   });
 }
 
+// Botón Ubicar turnos: pregunta el método, reparte y cuenta cómo quedó.
+async function ventanaRepartir() {
+  const html =
+    `<p>La herramienta reparte entre las personas los turnos que faltan de todo el mes. Respeta el tipo de personal, los cursos y el part time; deja 12 h de descanso entre un turno y el del día siguiente; y en percnota, el ciclo de 2 días, 2 noches y 2 libres.</p>
+      <label class="fila-f">` +
+    `<input type="radio" name="metodo" value="opt" checked> <b>Repartir lo mejor posible</b>: revisa muchas combinaciones de todo el mes. Tarda hasta
+        <select id="optSeg">` +
+    `<option value="30">30 s</option><option value="60" selected>1 min</option><option value="180">3 min</option>` +
+    `</select></label>
+      <label class="fila-f">` +
+    `<input type="radio" name="metodo" value="rapido"> <b>Rápido</b>: decide día por día; no garantiza la mejor combinación.</label>
+      <p class="nota">Lo que pusiste o moviste a mano no se toca. Lo que había puesto el validador antes se vuelve a calcular. Después puedes mover o escribir lo que necesites.</p>`;
+  let metodo = "opt",
+    seg = 60;
+  const pr = dialogo("Ubicar turnos automáticamente", html, [{ t: "Cancelar" }, { t: "Ubicar", prim: true }]);
+  document.querySelectorAll('input[name="metodo"]').forEach(
+    x =>
+      (x.onchange = () => {
+        metodo = x.value;
+      })
+  );
+  $("#optSeg").onchange = e => {
+    seg = +e.target.value;
+  };
+  if ((await pr) !== 1) return;
+  let r;
+  if (metodo === "rapido") {
+    cambioProg(() => {
+      r = ubicarPersonas();
+    });
+  } else {
+    const b = $("#bUbicar");
+    b.disabled = true;
+    b.textContent = `Calculando… (hasta ${seg} s)`;
+    const antes = clon(progRec());
+    try {
+      r = await ubicarOptimo(seg, (i, n) => {
+        b.textContent = `Calculando semana ${i} de ${n}…`;
+      });
+    } catch (e) {
+      console.error(e);
+      b.disabled = false;
+      toast(`No se pudo repartir de la mejor forma (${e.message}). Prueba la opción rápida.`);
+      render();
+      return;
+    }
+    APP.undo.push({ prog: antes });
+    if (APP.undo.length > 60) APP.undo.shift();
+    guardar();
+    render();
+  }
+  toast(
+    `${r.puestos} turnos ubicados${r.corridos ? `, ${r.corridos} con descanso corrido` : ""}${r.sinPersona ? `; ${r.sinPersona} siguen sin persona disponible` : ""}${r.sobreTope ? `; ${r.sobreTope} persona(s) pasan de ${progCfg().topeSemana} h en alguna semana (en rojo)` : ""}${r.metodo ? ` · ${r.metodo === "HiGHS" ? "repartido lo mejor posible" : "se usó la opción rápida, que dio mejor resultado"} (${r.segundos} s)` : ""}.`
+  );
+}
+
+// Clic en la plantilla: filtros, nombres, días, turnos de la bandeja y celdas.
+function clicEnPlantilla(e) {
+  const fb = e.target.closest("[data-fil]");
+  if (fb) {
+    e.stopPropagation();
+    abrirFiltro(fb.dataset.fil, fb);
+    return;
+  }
+  const ro = e.target.closest("[data-rotos]");
+  if (ro) {
+    e.stopPropagation();
+    limpiarRotos(ro.dataset.rotos);
+    return;
+  }
+  const co = e.target.closest("[data-colorp]");
+  if (co) {
+    e.stopPropagation();
+    elegirColorP(co.dataset.colorp, e.clientX, e.clientY);
+    return;
+  }
+  const ed = e.target.closest("[data-editp]");
+  if (ed) {
+    editarPersona(ed.dataset.editp);
+    return;
+  }
+  const qt = e.target.closest("[data-quitartag]");
+  if (qt) {
+    const p = personas().find(x => x.id === qt.closest("[data-tagsp]").dataset.tagsp);
+    const k = qt.dataset.campo;
+    p[k] = (p[k] || []).filter(t => t !== qt.dataset.quitartag);
+    if (k === "tipos" && !p.tipos.length) p.tipos = ["TODO"];
+    guardarReglas();
+    render();
+    return;
+  }
+  const mt = e.target.closest("[data-mastag]");
+  if (mt) {
+    agregarTag(mt.closest("[data-tagsp]").dataset.tagsp, mt.dataset.mastag);
+    return;
+  }
+}
+
+// Arrastra un turno de la bandeja, o una celda, hasta la persona donde se suelta. Sin mover, solo selecciona.
+function arrastrarTurno(g, guardaScroll, e) {
+  const chip = e.target.closest(".chip-t"),
+    td = e.target.closest("td.pc");
+  if ((!chip && !td) || e.button !== 0) return;
+  const origen = chip ? { fila: chip.dataset.fila, iso: chip.dataset.iso } : { pid: td.dataset.p, iso: td.dataset.iso };
+  const x0 = e.clientX,
+    y0 = e.clientY;
+  let fant = null;
+  const limpiar = () => document.querySelectorAll(".pc.sobre,.bj.sobre,.pd.sobre").forEach(x => x.classList.remove("sobre"));
+  const mover = ev => {
+    if (!fant && Math.hypot(ev.clientX - x0, ev.clientY - y0) < 6) return;
+    if (!fant) {
+      if (td && !celda(origen.pid, origen.iso)) {
+        quitar();
+        return;
+      }
+      fant = document.createElement("div");
+      fant.className = "fant-p";
+      fant.textContent = (chip || td).textContent.trim().slice(0, 40);
+      document.body.appendChild(fant);
+      const th = g.querySelector(`th.pd[data-iso="${origen.iso}"]`);
+      if (th) th.classList.add("sobre");
+    }
+    fant.style.left = ev.clientX + 12 + "px";
+    fant.style.top = ev.clientY - 10 + "px";
+    document.querySelectorAll(".pc.sobre,.bj.sobre").forEach(x => x.classList.remove("sobre"));
+    const bajo = document.elementFromPoint(ev.clientX, ev.clientY);
+    const dst = bajo && (bajo.closest("td.pc") || bajo.closest("td.bj"));
+    if (dst && dst.dataset.iso === origen.iso) dst.classList.add("sobre");
+    // desplaza la tabla si el puntero está en el borde
+    const r = g.getBoundingClientRect();
+    if (ev.clientY < r.top + 40) g.scrollTop -= 18;
+    else if (ev.clientY > r.bottom - 40) g.scrollTop += 18;
+  };
+  const quitar = () => {
+    removeEventListener("pointermove", mover);
+    removeEventListener("pointerup", soltar);
+    if (fant) fant.remove();
+    limpiar();
+  };
+  const soltar = ev => {
+    const movio = !!fant;
+    quitar();
+    if (!movio) {
+      if (td) {
+        if (ev.shiftKey && APP.progSel)
+          APP.progSel = { pid: APP.progSel.pid, iso: APP.progSel.iso, hasta: td.dataset.iso, pidHasta: td.dataset.p };
+        else APP.progSel = { pid: td.dataset.p, iso: td.dataset.iso };
+        APP.progMenu = true;
+        guardaScroll();
+        render();
+      }
+      return;
+    }
+    const bajo = document.elementFromPoint(ev.clientX, ev.clientY);
+    const dst = bajo && bajo.closest("td.pc"),
+      aBandeja = bajo && bajo.closest("#bandeja");
+    if (aBandeja && td) {
+      cambioProg(() => ponerCelda(origen.pid, origen.iso, { nota: (celda(origen.pid, origen.iso) || {}).nota }));
+      return;
+    }
+    if (!dst) return;
+    if (dst.dataset.iso !== origen.iso) {
+      toast("Ese turno es de otro día: suéltalo en la columna de su mismo día.");
+      return;
+    }
+    if (td && dst.dataset.p === origen.pid) return;
+    const dc = celda(dst.dataset.p, dst.dataset.iso);
+    if (!td && dc && (dc.fila || (SC.norm(dc.t || "") && !dc.auto))) {
+      toast("Esa persona ya tiene algo ese día. Vacía la celda o suelta el turno en otra persona.");
+      return;
+    }
+    cambioProg(() => {
+      const notaDst = (dc || {}).nota;
+      if (td) {
+        // mover / intercambiar entre personas
+        const oc = celda(origen.pid, origen.iso);
+        ponerCelda(
+          origen.pid,
+          origen.iso,
+          dc && (dc.fila || dc.t) ? Object.assign({}, dc, { auto: false, nota: oc.nota }) : { nota: oc.nota }
+        );
+        ponerCelda(dst.dataset.p, dst.dataset.iso, Object.assign({}, oc, { auto: false, nota: notaDst }));
+      } else ponerCelda(dst.dataset.p, dst.dataset.iso, { fila: origen.fila, auto: false, nota: notaDst });
+    });
+    const x = validarProg().celdas[`${dst.dataset.p}|${dst.dataset.iso}`];
+    const r = x && x.al.find(a => a[0] === "rojo");
+    if (r) toast("Quedó con error: " + r[1]);
+  };
+  addEventListener("pointermove", mover);
+  addEventListener("pointerup", soltar);
+}
+
 // Conecta los eventos de la Programación: ubicar, importar, exportar, clics en celdas y etiquetas, arrastre desde la bandeja.
 function bindProg() {
   const g = $("#gridP");
@@ -11230,58 +11630,7 @@ function bindProg() {
   g.addEventListener("scroll", guardaScroll);
   $("#bAddPersona").onclick = () => editarPersona(null);
   $("#bUbicar").onclick = async () => {
-    const html =
-      `<p>La herramienta reparte entre las personas los turnos que faltan de todo el mes. Respeta el tipo de personal, los cursos y el part time; deja 12 h de descanso entre un turno y el del día siguiente; y en percnota, el ciclo de 2 días, 2 noches y 2 libres.</p>
-      <label class="fila-f">` +
-      `<input type="radio" name="metodo" value="opt" checked> <b>Repartir lo mejor posible</b>: revisa muchas combinaciones de todo el mes. Tarda hasta
-        <select id="optSeg">` +
-      `<option value="30">30 s</option><option value="60" selected>1 min</option><option value="180">3 min</option>` +
-      `</select></label>
-      <label class="fila-f">` +
-      `<input type="radio" name="metodo" value="rapido"> <b>Rápido</b>: decide día por día; no garantiza la mejor combinación.</label>
-      <p class="nota">Lo que pusiste o moviste a mano no se toca. Lo que había puesto el validador antes se vuelve a calcular. Después puedes mover o escribir lo que necesites.</p>`;
-    let metodo = "opt",
-      seg = 60;
-    const pr = dialogo("Ubicar turnos automáticamente", html, [{ t: "Cancelar" }, { t: "Ubicar", prim: true }]);
-    document.querySelectorAll('input[name="metodo"]').forEach(
-      x =>
-        (x.onchange = () => {
-          metodo = x.value;
-        })
-    );
-    $("#optSeg").onchange = e => {
-      seg = +e.target.value;
-    };
-    if ((await pr) !== 1) return;
-    let r;
-    if (metodo === "rapido") {
-      cambioProg(() => {
-        r = ubicarPersonas();
-      });
-    } else {
-      const b = $("#bUbicar");
-      b.disabled = true;
-      b.textContent = `Calculando… (hasta ${seg} s)`;
-      const antes = clon(progRec());
-      try {
-        r = await ubicarOptimo(seg, (i, n) => {
-          b.textContent = `Calculando semana ${i} de ${n}…`;
-        });
-      } catch (e) {
-        console.error(e);
-        b.disabled = false;
-        toast(`No se pudo repartir de la mejor forma (${e.message}). Prueba la opción rápida.`);
-        render();
-        return;
-      }
-      APP.undo.push({ prog: antes });
-      if (APP.undo.length > 60) APP.undo.shift();
-      guardar();
-      render();
-    }
-    toast(
-      `${r.puestos} turnos ubicados${r.corridos ? `, ${r.corridos} con descanso corrido` : ""}${r.sinPersona ? `; ${r.sinPersona} siguen sin persona disponible` : ""}${r.sobreTope ? `; ${r.sobreTope} persona(s) pasan de ${progCfg().topeSemana} h en alguna semana (en rojo)` : ""}${r.metodo ? ` · ${r.metodo === "HiGHS" ? "repartido lo mejor posible" : "se usó la opción rápida, que dio mejor resultado"} (${r.segundos} s)` : ""}.`
-    );
+    return await ventanaRepartir();
   };
   $("#bExpProg").onclick = exportarProg;
   $("#bDescAuto").onclick = ponerDescansos;
@@ -11313,44 +11662,7 @@ function bindProg() {
   if ($("#bPCopiar")) $("#bPCopiar").onclick = () => copiarSel(false);
   if ($("#bPPegar")) $("#bPPegar").onclick = () => pegarDesdeBoton();
   g.addEventListener("click", e => {
-    const fb = e.target.closest("[data-fil]");
-    if (fb) {
-      e.stopPropagation();
-      abrirFiltro(fb.dataset.fil, fb);
-      return;
-    }
-    const ro = e.target.closest("[data-rotos]");
-    if (ro) {
-      e.stopPropagation();
-      limpiarRotos(ro.dataset.rotos);
-      return;
-    }
-    const co = e.target.closest("[data-colorp]");
-    if (co) {
-      e.stopPropagation();
-      elegirColorP(co.dataset.colorp, e.clientX, e.clientY);
-      return;
-    }
-    const ed = e.target.closest("[data-editp]");
-    if (ed) {
-      editarPersona(ed.dataset.editp);
-      return;
-    }
-    const qt = e.target.closest("[data-quitartag]");
-    if (qt) {
-      const p = personas().find(x => x.id === qt.closest("[data-tagsp]").dataset.tagsp);
-      const k = qt.dataset.campo;
-      p[k] = (p[k] || []).filter(t => t !== qt.dataset.quitartag);
-      if (k === "tipos" && !p.tipos.length) p.tipos = ["TODO"];
-      guardarReglas();
-      render();
-      return;
-    }
-    const mt = e.target.closest("[data-mastag]");
-    if (mt) {
-      agregarTag(mt.closest("[data-tagsp]").dataset.tagsp, mt.dataset.mastag);
-      return;
-    }
+    return clicEnPlantilla(e);
   });
   g.addEventListener("dblclick", e => {
     const td = e.target.closest("td.pc");
@@ -11374,96 +11686,7 @@ function bindProg() {
     };
   // arrastrar: turnos de la bandeja y celdas
   g.addEventListener("pointerdown", e => {
-    const chip = e.target.closest(".chip-t"),
-      td = e.target.closest("td.pc");
-    if ((!chip && !td) || e.button !== 0) return;
-    const origen = chip ? { fila: chip.dataset.fila, iso: chip.dataset.iso } : { pid: td.dataset.p, iso: td.dataset.iso };
-    const x0 = e.clientX,
-      y0 = e.clientY;
-    let fant = null;
-    const limpiar = () => document.querySelectorAll(".pc.sobre,.bj.sobre,.pd.sobre").forEach(x => x.classList.remove("sobre"));
-    const mover = ev => {
-      if (!fant && Math.hypot(ev.clientX - x0, ev.clientY - y0) < 6) return;
-      if (!fant) {
-        if (td && !celda(origen.pid, origen.iso)) {
-          quitar();
-          return;
-        }
-        fant = document.createElement("div");
-        fant.className = "fant-p";
-        fant.textContent = (chip || td).textContent.trim().slice(0, 40);
-        document.body.appendChild(fant);
-        const th = g.querySelector(`th.pd[data-iso="${origen.iso}"]`);
-        if (th) th.classList.add("sobre");
-      }
-      fant.style.left = ev.clientX + 12 + "px";
-      fant.style.top = ev.clientY - 10 + "px";
-      document.querySelectorAll(".pc.sobre,.bj.sobre").forEach(x => x.classList.remove("sobre"));
-      const bajo = document.elementFromPoint(ev.clientX, ev.clientY);
-      const dst = bajo && (bajo.closest("td.pc") || bajo.closest("td.bj"));
-      if (dst && dst.dataset.iso === origen.iso) dst.classList.add("sobre");
-      // desplaza la tabla si el puntero está en el borde
-      const r = g.getBoundingClientRect();
-      if (ev.clientY < r.top + 40) g.scrollTop -= 18;
-      else if (ev.clientY > r.bottom - 40) g.scrollTop += 18;
-    };
-    const quitar = () => {
-      removeEventListener("pointermove", mover);
-      removeEventListener("pointerup", soltar);
-      if (fant) fant.remove();
-      limpiar();
-    };
-    const soltar = ev => {
-      const movio = !!fant;
-      quitar();
-      if (!movio) {
-        if (td) {
-          if (ev.shiftKey && APP.progSel)
-            APP.progSel = { pid: APP.progSel.pid, iso: APP.progSel.iso, hasta: td.dataset.iso, pidHasta: td.dataset.p };
-          else APP.progSel = { pid: td.dataset.p, iso: td.dataset.iso };
-          APP.progMenu = true;
-          guardaScroll();
-          render();
-        }
-        return;
-      }
-      const bajo = document.elementFromPoint(ev.clientX, ev.clientY);
-      const dst = bajo && bajo.closest("td.pc"),
-        aBandeja = bajo && bajo.closest("#bandeja");
-      if (aBandeja && td) {
-        cambioProg(() => ponerCelda(origen.pid, origen.iso, { nota: (celda(origen.pid, origen.iso) || {}).nota }));
-        return;
-      }
-      if (!dst) return;
-      if (dst.dataset.iso !== origen.iso) {
-        toast("Ese turno es de otro día: suéltalo en la columna de su mismo día.");
-        return;
-      }
-      if (td && dst.dataset.p === origen.pid) return;
-      const dc = celda(dst.dataset.p, dst.dataset.iso);
-      if (!td && dc && (dc.fila || (SC.norm(dc.t || "") && !dc.auto))) {
-        toast("Esa persona ya tiene algo ese día. Vacía la celda o suelta el turno en otra persona.");
-        return;
-      }
-      cambioProg(() => {
-        const notaDst = (dc || {}).nota;
-        if (td) {
-          // mover / intercambiar entre personas
-          const oc = celda(origen.pid, origen.iso);
-          ponerCelda(
-            origen.pid,
-            origen.iso,
-            dc && (dc.fila || dc.t) ? Object.assign({}, dc, { auto: false, nota: oc.nota }) : { nota: oc.nota }
-          );
-          ponerCelda(dst.dataset.p, dst.dataset.iso, Object.assign({}, oc, { auto: false, nota: notaDst }));
-        } else ponerCelda(dst.dataset.p, dst.dataset.iso, { fila: origen.fila, auto: false, nota: notaDst });
-      });
-      const x = validarProg().celdas[`${dst.dataset.p}|${dst.dataset.iso}`];
-      const r = x && x.al.find(a => a[0] === "rojo");
-      if (r) toast("Quedó con error: " + r[1]);
-    };
-    addEventListener("pointermove", mover);
-    addEventListener("pointerup", soltar);
+    return arrastrarTurno(g, guardaScroll, e);
   });
 }
 
@@ -12128,16 +12351,8 @@ async function exportarPersonal() {
   );
 }
 
-// Carga el listado maestro: reparte a cada persona en su base, actualiza a las que ya están, traslada a quien
-// cambió de base y, si se pide, da de baja a quien no aparece. Muestra antes un resumen por base.
-async function importarPersonal(file) {
-  let wb;
-  try {
-    wb = await leerLibro(file);
-  } catch (e) {
-    toast("No pude abrir ese archivo. ¿Es un .xlsx?");
-    return;
-  }
+// Busca, en todas las hojas, la fila que tiene los títulos del personal.
+function buscarTitulosPersonal(wb) {
   // 1. buscar la hoja y la fila de títulos
   let ws = null,
     filaT = 0,
@@ -12161,10 +12376,11 @@ async function importarPersonal(file) {
     }
     if (ws) break;
   }
-  if (!ws) {
-    toast("No encontré una fila de títulos con BASE y APELLIDOS Y NOMBRE (o NOMBRE).");
-    return;
-  }
+  return { ws, filaT, enc };
+}
+
+// En qué columna está cada dato.
+function columnasPersonal(enc) {
   const col = (...pres) => {
     for (const pre of pres) {
       const k = Object.keys(enc).find(t => t.startsWith(pre));
@@ -12183,8 +12399,11 @@ async function importarPersonal(file) {
     ceco: col("CECO"),
     obs: col("OBSERVACION")
   };
-  const txt = v => SC.norm(SC.valorCelda(v));
-  const norm = x => SC.up(x || "").replace(/[^A-Z0-9Ñ]/g, "");
+  return K;
+}
+
+// Lee las personas del archivo. Las que no traen base van aparte.
+function filasPersonal(ws, filaT, K, txt) {
   // 2. leer filas
   const filas = [],
     sinBase = [];
@@ -12210,10 +12429,11 @@ async function importarPersonal(file) {
       obs: v("obs")
     });
   }
-  if (!filas.length) {
-    toast("El archivo no tiene personas con base.");
-    return;
-  }
+  return { filas, sinBase };
+}
+
+// Decide quién es quién: primero en su base (nombre, luego cédula o código) y, si no, en otra base (traslado).
+function emparejarPersonal(norm, filas) {
   // 3. emparejar: primero en su base (nombre, luego cédula/código); si no, en otra base (traslado)
   const mismo = (x, d) =>
     norm(x.nombre) === norm(d.nombre) ||
@@ -12240,7 +12460,11 @@ async function importarPersonal(file) {
     if (p) usados.add(p);
     plan.push({ d, p, de });
   }
-  const bases = [...new Set(filas.map(f => f.base))].sort();
+  return { plan, usados };
+}
+
+// Lo que va a pasar al cargar el archivo, base por base.
+function htmlRevisarPersonal(ws, filas, sinBase, plan, usados, bases) {
   const cuenta = b => {
     const l = plan.filter(x => x.d.base === b);
     return {
@@ -12285,10 +12509,11 @@ async function importarPersonal(file) {
     `<input type="checkbox" id="perBaja"> Dar de baja en esas bases a quien no está en el archivo (no se borra; deja de aparecer en la programación)</label>
     ${otrasFuera.length ? `<p class="nota">Las bases que no vienen en el archivo (${esc(otrasFuera.join(", "))}) no se tocan.</p>` : ""}
     <p class="nota">Quien cambia de base sale de la anterior (queda de baja allá, con nota del traslado) y conserva su historial de programación en los meses ya hechos.</p>`;
-  if ((await dialogo("Cargar personal de todas las bases", html, [{ t: "Cancelar" }, { t: "Cargar", prim: true }])) !== 1) return;
-  const conEtq = $("#perEtq").checked,
-    conBaja = $("#perBaja").checked;
-  APP.undo.push(APP.rec ? { prog: clon(progRec()), reglas: clon(APP.reglas) } : { reglas: clon(APP.reglas) });
+  return html;
+}
+
+// Agrega, actualiza y traslada personas.
+function aplicarPersonal(plan, conEtq) {
   let nuevas = 0,
     act = 0,
     tras = 0,
@@ -12322,6 +12547,40 @@ async function importarPersonal(file) {
     quedan.add(p);
     if (d.base === U) ordenMes.push(p.id);
   }
+  return { nuevas, act, tras, bajas, quedan, ordenMes };
+}
+
+// Carga el listado maestro: reparte a cada persona en su base, actualiza a las que ya están, traslada a quien
+// cambió de base y, si se pide, da de baja a quien no aparece. Muestra antes un resumen por base.
+async function importarPersonal(file) {
+  let wb;
+  try {
+    wb = await leerLibro(file);
+  } catch (e) {
+    toast("No pude abrir ese archivo. ¿Es un .xlsx?");
+    return;
+  }
+  let { ws, filaT, enc } = buscarTitulosPersonal(wb);
+  if (!ws) {
+    toast("No encontré una fila de títulos con BASE y APELLIDOS Y NOMBRE (o NOMBRE).");
+    return;
+  }
+  const K = columnasPersonal(enc);
+  const txt = v => SC.norm(SC.valorCelda(v));
+  const norm = x => SC.up(x || "").replace(/[^A-Z0-9Ñ]/g, "");
+  const { filas, sinBase } = filasPersonal(ws, filaT, K, txt);
+  if (!filas.length) {
+    toast("El archivo no tiene personas con base.");
+    return;
+  }
+  const { plan, usados } = emparejarPersonal(norm, filas);
+  const bases = [...new Set(filas.map(f => f.base))].sort();
+  const html = htmlRevisarPersonal(ws, filas, sinBase, plan, usados, bases);
+  if ((await dialogo("Cargar personal de todas las bases", html, [{ t: "Cancelar" }, { t: "Cargar", prim: true }])) !== 1) return;
+  const conEtq = $("#perEtq").checked,
+    conBaja = $("#perBaja").checked;
+  APP.undo.push(APP.rec ? { prog: clon(progRec()), reglas: clon(APP.reglas) } : { reglas: clon(APP.reglas) });
+  let { nuevas, act, tras, bajas, quedan, ordenMes } = aplicarPersonal(plan, conEtq);
   if (conBaja)
     for (const b of bases)
       for (const p of personas(b))
@@ -13183,15 +13442,9 @@ async function editarCharter(cid, d) {
    Lo escrito a mano no se toca: entra como dato fijo. Lo que había puesto el validador antes se recalcula.
    Objetivo (minimizar): 1000·turnos sin persona + 40·descansos corridos + cambios de horario + avisos. */
 
-// Construye el modelo en formato CPLEX LP. Devuelve el texto y lo necesario para leer la solución.
-// k0..k1: columnas (días) que se deciden en esta corrida. Lo anterior a k0 (incluido lo que puso el
-// validador en bloques ya resueltos) entra como dato fijo; lo posterior a k1 no se mira.
-function modeloOptimo(k0 = 0, k1 = Infinity) {
-  const cols = columnasProg(),
-    ps = activas(),
-    pc = progCfg(),
-    minimo = pc.descansoMin * 60;
-  const K = Math.min(cols.length, k1 + 1);
+// Lo escrito a mano en cada celda y los turnos que ya tienen persona: entra como dato y no se toca.
+// Lo que puso antes el validador se borra y se recalcula.
+function loQueYaEsta(k0, cols, ps) {
   // 1. qué hay fijo (escrito a mano) en cada celda; lo puesto por el validador se borra y se recalcula
   const fijo = {}; // `${pid}|${k}` -> { trabaja, t, rest, ocupada }
   const usadas = new Set(); // filas del sorteo ya tomadas a mano
@@ -13210,6 +13463,11 @@ function modeloOptimo(k0 = 0, k1 = Infinity) {
       };
     });
   for (const [k, f] of enlacesManuales(cols, ps)) usadas.add(`${k.split("|")[1]}|${f.id}`); // horarios a mano que ya son un turno
+  return { fijo, usadas };
+}
+
+// Los turnos del sorteo por asignar, en lista y agrupados por día.
+function turnosSinPersona(k0, cols, K, usadas) {
   // 2. turnos por asignar, por día del mes
   const turnos = []; // { i, k, iso, fila, t, req, noche }
   const porK = {};
@@ -13225,6 +13483,12 @@ function modeloOptimo(k0 = 0, k1 = Infinity) {
       (porK[k] ||= []).push(tu);
     }
   });
+  return turnos;
+}
+
+// Una variable por cada pareja persona–turno que se puede dar. El costo es menor si el turno se parece al horario
+// habitual de la persona.
+function combinacionesPosibles(ps, pc, minimo, K, fijo, turnos) {
   // 3. variables x: solo las combinaciones posibles
   const X = []; // { n, p, pi, tu, costo }
   const xs = {}; // `${pi}|${k}` -> [x]
@@ -13263,6 +13527,21 @@ function modeloOptimo(k0 = 0, k1 = Infinity) {
       (xs[`${pi}|${tu.k}`] ||= []).push(x);
     }
   });
+  return { X, xs };
+}
+
+// Construye el modelo en formato CPLEX LP. Devuelve el texto y lo necesario para leer la solución.
+// k0..k1: columnas (días) que se deciden en esta corrida. Lo anterior a k0 (incluido lo que puso el
+// validador en bloques ya resueltos) entra como dato fijo; lo posterior a k1 no se mira.
+function modeloOptimo(k0 = 0, k1 = Infinity) {
+  const cols = columnasProg(),
+    ps = activas(),
+    pc = progCfg(),
+    minimo = pc.descansoMin * 60;
+  const K = Math.min(cols.length, k1 + 1);
+  const { fijo, usadas } = loQueYaEsta(k0, cols, ps);
+  const turnos = turnosSinPersona(k0, cols, K, usadas);
+  const { X, xs } = combinacionesPosibles(ps, pc, minimo, K, fijo, turnos);
   // 4. restricciones
   const R = [],
     obj = [],
@@ -14776,23 +15055,8 @@ function filasTraVisibles(T, sinCol = -1) {
     .sort((a, b) => a.reg.localeCompare(b.reg) || a.fecha.localeCompare(b.fecha) || a.std - b.std);
 }
 
-// Pestaña Tránsitos: carga del archivo oficial, filtros por columna y la tabla con su botón para aplicar.
-async function renderTra(main) {
-  cerrarFiltroTr();
-  const T = await cargarTransitos(),
-    rec = APP.rec;
-  const av = avisosTransitos(),
-    nColF = Object.keys(APP.trColF).length;
-  const ciudades = [...new Set(T.filas.map(t => t.base))].sort();
-  const fechas = T.filas.map(t => t.fecha).sort(),
-    fMin = fechas[0] || "",
-    fMax = fechas[fechas.length - 1] || "";
-  const fc = APP.trCiudad || "TODAS";
-  const filas = filasTraVisibles(T);
-  const errores = filas.filter(errorTr).length,
-    pern = filas.filter(t => t.obs === "pernocta").length;
-  const dorados = Object.values(rec.transitos || {}).filter(t => t.dorado).length;
-  const viejo = T.filas.length && T.filas.every(t => t.eta === undefined);
+// Filas de la tabla de tránsitos.
+function htmlFilasTransitos(rec, filas) {
   const filasH = filas
     .map((t, i) => {
       const v = vueloDeTransito(t),
@@ -14812,61 +15076,11 @@ async function renderTra(main) {
       );
     })
     .join("");
-  main.innerHTML =
-    `${avisoHist()}<div class="cab-dia"><h2>Tránsitos</h2><span class="sub">` +
-    `${T.filas.length ? `De ${esc(T.archivo || "")} · cargado ${esc(fechaHora(T.cargado))}.` : ""}</span>
-    <span class="guardar-reglas"><span class="sub">${dorados} vuelo(s) en dorado</span>` +
-    `<button class="btn prim" id="bGuardarTr" ${dorados ? "" : "disabled"}>Guardar cambios</button>
-      ${
-        T.filas.length
-          ? `<button class="btn claro" id="bExcelTr">Descargar Excel</button>` +
-            `<button class="btn claro" id="bBorrarTr" title="Vacía la tabla de tránsitos (lo ya aplicado al sorteo se queda)">Borrar tabla</button>`
-          : ""
-      }` +
-    `</span></div>
-    ${
-      T.filas.length
-        ? `<div class="panel"><div class="tr-filtros">
-        <label>Ciudad <select id="selTrCiudad">` +
-          `${["TODAS", ...ciudades].map(b => `<option value="${b}" ${b === fc ? "selected" : ""}>${b === "TODAS" ? "Todas las ciudades" : b}</option>`).join("")}` +
-          `</select></label>
-        <label title="Solo los vuelos entre estas dos fechas (déjalas vacías para ver todas)">Desde <input type="date" id="trDesde" value="${esc(APP.trDesde || "")}" min="${fMin}" max="${fMax}">` +
-          `</label>
-        <label>hasta <input type="date" id="trHasta" value="${esc(APP.trHasta || "")}" min="${fMin}" max="${fMax}">` +
-          `</label>
-        ${APP.trDesde || APP.trHasta ? `<a href="#" id="trSinFechas">todas las fechas</a>` : ""}
-        <input type="search" id="busqTr" class="buscador" placeholder="Buscar vuelo o avión (AC)" value="${esc(APP.trBusca || "")}">
-        <label>` +
-          `<input type="checkbox" id="chkLargos" ${APP.trSoloLargos ? "checked" : ""}> Solo tránsitos de más de <input type="text" id="umbralTr" value="${durTxt(umbralLargo())}" style="width:48px" title="Formato h:mm">` +
-          `</label>
-        ${nColF ? `<a href="#" id="trSinCol">quitar ${nColF === 1 ? "el filtro" : `los ${nColF} filtros`} de columna</a>` : ""}
-        <span class="sub">` +
-          `${filas.length} vuelos · ${pern} pernoctas${errores ? ` · <span class="tr-err-ley">${errores} con error del archivo</span>` : ""}` +
-          `</span></div>
-      ${
-        av.length
-          ? `<div class="aviso-tr"><b>` +
-            `${av.length === 1 ? "Un tránsito que aplicaste cambió" : `${av.length} tránsitos que aplicaste cambiaron`} en el archivo oficial.</b> No se cambió nada en el sorteo: revisa cada uno y, si hace falta, quítalo o vuélvelo a aplicar.
-        <ul>` +
-            `${av.map(a => `<li><a href="#" data-avd="${a.d}">${esc(a.txt)}</a></li>`).join("")}</ul></div>`
-          : ""
-      }
-      ${viejo ? `<p class="nota" style="padding:0 12px">Esta tabla se cargó con una versión anterior: vuelve a cargar el archivo de JetSMART en Novedades para ver ETA, CARRIERCODE y MATERIAL.</p>` : ""}
-      <p class="nota" style="padding:0 12px">Pernocta: primer vuelo del avión después de pasar la noche en tierra. Transito Largo: tiempo que el avión estuvo en tierra antes de ese vuelo; tú decides cuál ubicar con <b>Aplicar</b> (el vuelo queda en dorado en el sorteo y le puedes sumar cuadritos de 15 min). Gris oscuro: el archivo tiene un error en esa fila (pasa el mouse para ver cuál).</p>
-      <div class="desliza" style="max-height:none">` +
-          `<table class="t-xls"><thead><tr>` +
-          `${COLS_TRA.map(
-            (c, i) =>
-              `<th>${esc(c)}` +
-              `<button type="button" class="fx-b ${APP.trColF[i] ? "act" : ""}" data-fx="${i}" title="${APP.trColF[i] ? `Filtrado: se ven ${APP.trColF[i].length} valor(es)` : "Filtrar esta columna"}">▾</button>` +
-              `</th>`
-          ).join("")}` +
-          `<th></th></tr></thead><tbody>${filasH}</tbody></table></div></div>`
-        : `<div class="panel">` +
-          `<p style="padding:12px">Todavía no hay tránsitos. Carga el archivo de JetSMART en <a href="#" id="irNov">Novedades</a>: los tránsitos se calculan solos con el avión (AC) y las horas.</p>` +
-          `</div>`
-    }`;
-  bindAvisoHist();
+  return filasH;
+}
+
+// Filtros y botones de la pestaña Tránsitos.
+function bindTra(main, T, fMin, fMax, fc, filas) {
   const ut = $("#umbralTr");
   if (ut)
     ut.onchange = async () => {
@@ -14986,6 +15200,82 @@ async function renderTra(main) {
         window.scrollTo(0, 0);
       })
   );
+}
+
+// Pestaña Tránsitos: carga del archivo oficial, filtros por columna y la tabla con su botón para aplicar.
+async function renderTra(main) {
+  cerrarFiltroTr();
+  const T = await cargarTransitos(),
+    rec = APP.rec;
+  const av = avisosTransitos(),
+    nColF = Object.keys(APP.trColF).length;
+  const ciudades = [...new Set(T.filas.map(t => t.base))].sort();
+  const fechas = T.filas.map(t => t.fecha).sort(),
+    fMin = fechas[0] || "",
+    fMax = fechas[fechas.length - 1] || "";
+  const fc = APP.trCiudad || "TODAS";
+  const filas = filasTraVisibles(T);
+  const errores = filas.filter(errorTr).length,
+    pern = filas.filter(t => t.obs === "pernocta").length;
+  const dorados = Object.values(rec.transitos || {}).filter(t => t.dorado).length;
+  const viejo = T.filas.length && T.filas.every(t => t.eta === undefined);
+  const filasH = htmlFilasTransitos(rec, filas);
+  main.innerHTML =
+    `${avisoHist()}<div class="cab-dia"><h2>Tránsitos</h2><span class="sub">` +
+    `${T.filas.length ? `De ${esc(T.archivo || "")} · cargado ${esc(fechaHora(T.cargado))}.` : ""}</span>
+    <span class="guardar-reglas"><span class="sub">${dorados} vuelo(s) en dorado</span>` +
+    `<button class="btn prim" id="bGuardarTr" ${dorados ? "" : "disabled"}>Guardar cambios</button>
+      ${
+        T.filas.length
+          ? `<button class="btn claro" id="bExcelTr">Descargar Excel</button>` +
+            `<button class="btn claro" id="bBorrarTr" title="Vacía la tabla de tránsitos (lo ya aplicado al sorteo se queda)">Borrar tabla</button>`
+          : ""
+      }` +
+    `</span></div>
+    ${
+      T.filas.length
+        ? `<div class="panel"><div class="tr-filtros">
+        <label>Ciudad <select id="selTrCiudad">` +
+          `${["TODAS", ...ciudades].map(b => `<option value="${b}" ${b === fc ? "selected" : ""}>${b === "TODAS" ? "Todas las ciudades" : b}</option>`).join("")}` +
+          `</select></label>
+        <label title="Solo los vuelos entre estas dos fechas (déjalas vacías para ver todas)">Desde <input type="date" id="trDesde" value="${esc(APP.trDesde || "")}" min="${fMin}" max="${fMax}">` +
+          `</label>
+        <label>hasta <input type="date" id="trHasta" value="${esc(APP.trHasta || "")}" min="${fMin}" max="${fMax}">` +
+          `</label>
+        ${APP.trDesde || APP.trHasta ? `<a href="#" id="trSinFechas">todas las fechas</a>` : ""}
+        <input type="search" id="busqTr" class="buscador" placeholder="Buscar vuelo o avión (AC)" value="${esc(APP.trBusca || "")}">
+        <label>` +
+          `<input type="checkbox" id="chkLargos" ${APP.trSoloLargos ? "checked" : ""}> Solo tránsitos de más de <input type="text" id="umbralTr" value="${durTxt(umbralLargo())}" style="width:48px" title="Formato h:mm">` +
+          `</label>
+        ${nColF ? `<a href="#" id="trSinCol">quitar ${nColF === 1 ? "el filtro" : `los ${nColF} filtros`} de columna</a>` : ""}
+        <span class="sub">` +
+          `${filas.length} vuelos · ${pern} pernoctas${errores ? ` · <span class="tr-err-ley">${errores} con error del archivo</span>` : ""}` +
+          `</span></div>
+      ${
+        av.length
+          ? `<div class="aviso-tr"><b>` +
+            `${av.length === 1 ? "Un tránsito que aplicaste cambió" : `${av.length} tránsitos que aplicaste cambiaron`} en el archivo oficial.</b> No se cambió nada en el sorteo: revisa cada uno y, si hace falta, quítalo o vuélvelo a aplicar.
+        <ul>` +
+            `${av.map(a => `<li><a href="#" data-avd="${a.d}">${esc(a.txt)}</a></li>`).join("")}</ul></div>`
+          : ""
+      }
+      ${viejo ? `<p class="nota" style="padding:0 12px">Esta tabla se cargó con una versión anterior: vuelve a cargar el archivo de JetSMART en Novedades para ver ETA, CARRIERCODE y MATERIAL.</p>` : ""}
+      <p class="nota" style="padding:0 12px">Pernocta: primer vuelo del avión después de pasar la noche en tierra. Transito Largo: tiempo que el avión estuvo en tierra antes de ese vuelo; tú decides cuál ubicar con <b>Aplicar</b> (el vuelo queda en dorado en el sorteo y le puedes sumar cuadritos de 15 min). Gris oscuro: el archivo tiene un error en esa fila (pasa el mouse para ver cuál).</p>
+      <div class="desliza" style="max-height:none">` +
+          `<table class="t-xls"><thead><tr>` +
+          `${COLS_TRA.map(
+            (c, i) =>
+              `<th>${esc(c)}` +
+              `<button type="button" class="fx-b ${APP.trColF[i] ? "act" : ""}" data-fx="${i}" title="${APP.trColF[i] ? `Filtrado: se ven ${APP.trColF[i].length} valor(es)` : "Filtrar esta columna"}">▾</button>` +
+              `</th>`
+          ).join("")}` +
+          `<th></th></tr></thead><tbody>${filasH}</tbody></table></div></div>`
+        : `<div class="panel">` +
+          `<p style="padding:12px">Todavía no hay tránsitos. Carga el archivo de JetSMART en <a href="#" id="irNov">Novedades</a>: los tránsitos se calculan solos con el avión (AC) y las horas.</p>` +
+          `</div>`
+    }`;
+  bindAvisoHist();
+  bindTra(main, T, fMin, fMax, fc, filas);
 }
 
 // Ventana del filtro de una columna (como el autofiltro de Excel): buscar, (Seleccionar todo), lista de valores con
@@ -17706,6 +17996,127 @@ const esDAuto = (pid, iso) => {
 // ¿Tiene esta persona descansos puestos por la herramienta?
 const tieneDAuto = pid => Object.values((progRec().celdas || {})[pid] || {}).some(c => c && c.dAuto);
 
+// De los días posibles, el primero que cumple todo; si ninguno, el menos malo, con su motivo.
+function escogerDiaDescanso(mes, grupo, valido, cands) {
+  let c = cands.find(j => valido(j)),
+    motivo = null;
+  if (c === undefined) {
+    c = cands.find(j => valido(j, true));
+    motivo =
+      c !== undefined
+        ? `Descanso con más personas del grupo descansando de las que permite la cobertura del ${+mes[c].slice(8)}.`
+        : null;
+  }
+  if (c === undefined) {
+    c = cands.find(j => valido(j, true, true));
+    motivo = c !== undefined ? `Descanso en un día en que el grupo ${NOMBRE_GRUPO[grupo] || grupo} no debería descansar.` : null;
+  }
+  return { c, motivo };
+}
+
+// Recorre el mes de una persona y le pone sus descansos.
+function descansosDePersona({ C, cols, mes, cupo, fijo, avisos, revisar, poner, p }) {
+  const ci = cicloDe(p, C),
+    grupo = grupoCob(p);
+  if (mes.some(iso => claseDesc(p.id, iso) === "NEUTRO")) revisar.push(p.id);
+  // días fijos de descanso (restricción "No trabajar")
+  for (const iso of mes) if (fijo(p, iso) && claseDesc(p.id, iso) === "VACIO") poner(p, iso, null);
+  // punto de partida: trabajados desde el último descanso de la semana anterior
+  let k = null;
+  for (const iso of cols.filter(i => !enMes(i))) {
+    const cl = claseDesc(p.id, iso);
+    if (cl === "D" || cl === "VAC") k = 0;
+    else if (cl === "TRABAJO" && k !== null) k++;
+  }
+  const valido = (i, ignorarCupo, ignorarDia) => {
+    // ¿se puede empezar un bloque de descanso el día mes[i]?
+    for (let j = 0; j < ci.desc; j++) {
+      const iso = mes[i + j];
+      if (!iso) return j > 0; // el bloque puede seguir el mes siguiente
+      if (claseDesc(p.id, iso) !== "VACIO") return false;
+      if (!ignorarDia && prohibido(p, iso, C)) return false;
+      if (!ignorarCupo && cupo(grupo, iso) <= 0) return false;
+    }
+    return true;
+  };
+  const ponerBloque = (i, motivo) => {
+    for (let j = 0; j < ci.desc && mes[i + j]; j++)
+      poner(p, mes[i + j], j === 0 ? motivo : motivo ? "Sigue el descanso anterior." : null);
+  };
+  let desde = 0;
+  if (k === null) {
+    // sin descanso en la semana anterior: descansa el día 1
+    let i0 = 0;
+    while (i0 < mes.length && !valido(i0)) i0++;
+    if (i0 < mes.length)
+      ponerBloque(
+        i0,
+        i0 > 0 ? `No tenía descanso la semana anterior y el día 1 no se podía: descansa el ${+mes[i0].slice(8)}.` : null
+      );
+    else
+      avisos.push({
+        pid: p.id,
+        iso: mes[0],
+        motivo: "No tenía descanso la semana anterior y no se encontró un día para ponerlo."
+      });
+    desde = i0 + ci.desc;
+    k = 0;
+  }
+  const minAd = Math.min(C.minAdelantar, ci.trab - 1); // percnota (4 trabajados) puede adelantar con 3
+  // recorrido del mes: kAt[i] = días trabajados antes del día i desde el último descanso
+  const kAt = [];
+  let i = desde;
+  while (i < mes.length) {
+    const cl = claseDesc(p.id, mes[i]);
+    kAt[i] = k;
+    if (cl === "D" || cl === "VAC") {
+      k = 0;
+      i++;
+      continue;
+    }
+    if (cl === "NEUTRO") {
+      i++;
+      continue;
+    }
+    if (k < ci.trab) {
+      k++;
+      i++;
+      continue;
+    }
+    // le toca descansar en mes[i]. Si más adelante, dentro de lo permitido, ya hay un D escrito a mano (o
+    // vacaciones), ese es su descanso: no se pone otro.
+    let yaHay = false;
+    for (let j = i; j < mes.length && k + (j - i) <= C.maxSeguidos - 1; j++) {
+      const cj = claseDesc(p.id, mes[j]);
+      if (cj === "D" || cj === "VAC") {
+        yaHay = true;
+        break;
+      }
+    }
+    if (yaHay) {
+      k++;
+      i++;
+      continue;
+    }
+    // si no: el mismo día, o adelantar, o correr
+    const cands = [i];
+    for (let j = i - 1; j >= desde && kAt[j] !== undefined && kAt[j] >= minAd; j--) cands.push(j);
+    for (let j = i + 1; j < mes.length && k + (j - i) <= C.maxSeguidos - 1; j++) cands.push(j);
+    let { c, motivo } = escogerDiaDescanso(mes, grupo, valido, cands);
+    if (c === undefined) {
+      // nada sirve: se deja sin D y se avisa en el primer día posible
+      avisos.push({ pid: p.id, iso: mes[i], motivo: "No se encontró un día para el descanso: revísalo a mano." });
+      k++;
+      i++;
+      continue;
+    }
+    ponerBloque(c, motivo);
+    // se sigue contando desde el final del bloque
+    i = c + ci.desc;
+    k = 0;
+  }
+}
+
 // Pone (o vuelve a poner) los descansos automáticos de las personas `pids` (todas si no se dice).
 // Devuelve { puestos, avisos: [{pid, iso, motivo}], revisar: [pid con incapacidad u otra novedad] }.
 function calcularDescansos(pids) {
@@ -17759,118 +18170,7 @@ function calcularDescansos(pids) {
     puestos++;
   };
   for (const p of orden) {
-    const ci = cicloDe(p, C),
-      grupo = grupoCob(p);
-    if (mes.some(iso => claseDesc(p.id, iso) === "NEUTRO")) revisar.push(p.id);
-    // días fijos de descanso (restricción "No trabajar")
-    for (const iso of mes) if (fijo(p, iso) && claseDesc(p.id, iso) === "VACIO") poner(p, iso, null);
-    // punto de partida: trabajados desde el último descanso de la semana anterior
-    let k = null;
-    for (const iso of cols.filter(i => !enMes(i))) {
-      const cl = claseDesc(p.id, iso);
-      if (cl === "D" || cl === "VAC") k = 0;
-      else if (cl === "TRABAJO" && k !== null) k++;
-    }
-    const valido = (i, ignorarCupo, ignorarDia) => {
-      // ¿se puede empezar un bloque de descanso el día mes[i]?
-      for (let j = 0; j < ci.desc; j++) {
-        const iso = mes[i + j];
-        if (!iso) return j > 0; // el bloque puede seguir el mes siguiente
-        if (claseDesc(p.id, iso) !== "VACIO") return false;
-        if (!ignorarDia && prohibido(p, iso, C)) return false;
-        if (!ignorarCupo && cupo(grupo, iso) <= 0) return false;
-      }
-      return true;
-    };
-    const ponerBloque = (i, motivo) => {
-      for (let j = 0; j < ci.desc && mes[i + j]; j++)
-        poner(p, mes[i + j], j === 0 ? motivo : motivo ? "Sigue el descanso anterior." : null);
-    };
-    let desde = 0;
-    if (k === null) {
-      // sin descanso en la semana anterior: descansa el día 1
-      let i0 = 0;
-      while (i0 < mes.length && !valido(i0)) i0++;
-      if (i0 < mes.length)
-        ponerBloque(
-          i0,
-          i0 > 0 ? `No tenía descanso la semana anterior y el día 1 no se podía: descansa el ${+mes[i0].slice(8)}.` : null
-        );
-      else
-        avisos.push({
-          pid: p.id,
-          iso: mes[0],
-          motivo: "No tenía descanso la semana anterior y no se encontró un día para ponerlo."
-        });
-      desde = i0 + ci.desc;
-      k = 0;
-    }
-    const minAd = Math.min(C.minAdelantar, ci.trab - 1); // percnota (4 trabajados) puede adelantar con 3
-    // recorrido del mes: kAt[i] = días trabajados antes del día i desde el último descanso
-    const kAt = [];
-    let i = desde;
-    while (i < mes.length) {
-      const cl = claseDesc(p.id, mes[i]);
-      kAt[i] = k;
-      if (cl === "D" || cl === "VAC") {
-        k = 0;
-        i++;
-        continue;
-      }
-      if (cl === "NEUTRO") {
-        i++;
-        continue;
-      }
-      if (k < ci.trab) {
-        k++;
-        i++;
-        continue;
-      }
-      // le toca descansar en mes[i]. Si más adelante, dentro de lo permitido, ya hay un D escrito a mano (o
-      // vacaciones), ese es su descanso: no se pone otro.
-      let yaHay = false;
-      for (let j = i; j < mes.length && k + (j - i) <= C.maxSeguidos - 1; j++) {
-        const cj = claseDesc(p.id, mes[j]);
-        if (cj === "D" || cj === "VAC") {
-          yaHay = true;
-          break;
-        }
-      }
-      if (yaHay) {
-        k++;
-        i++;
-        continue;
-      }
-      // si no: el mismo día, o adelantar, o correr
-      const cands = [i];
-      for (let j = i - 1; j >= desde && kAt[j] !== undefined && kAt[j] >= minAd; j--) cands.push(j);
-      for (let j = i + 1; j < mes.length && k + (j - i) <= C.maxSeguidos - 1; j++) cands.push(j);
-      let c = cands.find(j => valido(j)),
-        motivo = null;
-      if (c === undefined) {
-        c = cands.find(j => valido(j, true));
-        motivo =
-          c !== undefined
-            ? `Descanso con más personas del grupo descansando de las que permite la cobertura del ${+mes[c].slice(8)}.`
-            : null;
-      }
-      if (c === undefined) {
-        c = cands.find(j => valido(j, true, true));
-        motivo =
-          c !== undefined ? `Descanso en un día en que el grupo ${NOMBRE_GRUPO[grupo] || grupo} no debería descansar.` : null;
-      }
-      if (c === undefined) {
-        // nada sirve: se deja sin D y se avisa en el primer día posible
-        avisos.push({ pid: p.id, iso: mes[i], motivo: "No se encontró un día para el descanso: revísalo a mano." });
-        k++;
-        i++;
-        continue;
-      }
-      ponerBloque(c, motivo);
-      // se sigue contando desde el final del bloque
-      i = c + ci.desc;
-      k = 0;
-    }
+    descansosDePersona({ C, cols, mes, cupo, fijo, avisos, revisar, poner, p });
   }
   return { puestos, avisos, revisar };
 }
@@ -18063,34 +18363,37 @@ function borrarSoloProg() {
 }
 
 /* ---------------- resumen del día ---------------- */
-// Todo lo que hay que decir del día d, cada cosa una sola vez:
-//  rojo = está mal y hay que corregirlo · ama = alerta por revisar · ok = lo que se revisó y está perfecto
-// Cada renglón: { q: vuelo o fila, t: qué pasa, s: detalle, fids / filas: a dónde lleva "Ir" }
-function datosResumen(d) {
-  const v = val(d),
-    dia = diaDe(d),
-    vs = APP.rec.vuelos[d] || [],
-    rojo = [],
-    ama = [],
-    ok = [];
-  const pl = (n, a, b) => `${n} ${n === 1 ? a : b}`,
-    y = l => (l.length > 1 ? `${l.slice(0, -1).join(", ")} y ${l[l.length - 1]}` : l[0] || ""),
-    de = x => `${SC.hhmm(x[0] * 15)} a ${SC.hhmm(((x[1] + 1) * 15) % 1440)}`;
-  const cod = id => (vs.find(x => x.id === id) || {}).codigo || "",
-    porHora = (a, b) => (a.etd ?? 0) - (b.etd ?? 0),
-    nF = r => `Fila ${r + 1}`;
-  const vuelos = vs.filter(x => !x.excluido && !x.cancelado && v.infoV[x.id]).sort(porHora),
-    inf = x => v.infoV[x.id];
-  const pide = vuelos.filter(x => inf(x).reqMax),
-    cubiertos = pide.filter(x => inf(x).ok && !inf(x).encimado).length;
-  const pend = {};
-  for (const p of v.pendientes) (pend[p.fid] ||= []).push(p);
-  const turnos = dia.filas.filter(f => tiempos(f.horario || "")).length;
+// 1 vuelo, 3 vuelos: el número con su palabra.
+const cuantos = (n, a, b) => `${n} ${n === 1 ? a : b}`;
+
+// ["A", "B", "C"] → "A, B y C".
+const enLista = l => (l.length > 1 ? `${l.slice(0, -1).join(", ")} y ${l[l.length - 1]}` : l[0] || "");
+
+// Primer y último cuadrito → "05:30 a 07:00".
+const deHoraAHora = x => `${SC.hhmm(x[0] * 15)} a ${SC.hhmm(((x[1] + 1) * 15) % 1440)}`;
+
+// Ordena vuelos por hora de salida.
+const porSalida = (a, b) => (a.etd ?? 0) - (b.etd ?? 0);
+
+// Fila como se ve en pantalla (se cuenta desde 1).
+const nombreFila = r => `Fila ${r + 1}`;
+
+// Varias filas en corto: "Fila 4", "Filas 4–7" o "3 filas".
+const rangoFilas = l =>
+  l.length === 1
+    ? nombreFila(l[0])
+    : l[l.length - 1] - l[0] === l.length - 1
+      ? `Filas ${l[0] + 1}–${l[l.length - 1] + 1}`
+      : cuantos(l.length, "fila", "filas");
+
+// Vuelos que no están, a los que les falta gente o que tienen gente fuera de su hora. Devuelve los que no están (fuera)
+// y cuántos tienen algún problema de gente.
+function revisarVuelosDelDia(rojo, inf, pide, pend) {
   // --- vuelos: no están, les falta gente o tienen gente fuera de su hora
   const fuera = pide.filter(x => !inf(x).total);
   if (fuera.length > 5)
     rojo.push({
-      q: pl(fuera.length, "vuelo", "vuelos"),
+      q: cuantos(fuera.length, "vuelo", "vuelos"),
       t: "No están en el sorteo",
       s: fuera.map(x => x.codigo).join(", "),
       fids: fuera.map(x => x.id)
@@ -18100,7 +18403,7 @@ function datosResumen(d) {
       rojo.push({
         q: x.codigo,
         t: "No está en el sorteo",
-        s: `Pide ${pl(inf(x).reqMax, "persona", "personas")} de ${de(inf(x).ventana)}.`,
+        s: `Pide ${cuantos(inf(x).reqMax, "persona", "personas")} de ${deHoraAHora(inf(x).ventana)}.`,
         fids: [x.id]
       })
     );
@@ -18121,11 +18424,11 @@ function datosResumen(d) {
         pp.length
           ? {
               q: x.codigo,
-              t: `${pp.length === 1 ? "Falta" : "Faltan"} ${pl(pp.length, "persona", "personas")} de ${de([a, b])}`,
+              t: `${pp.length === 1 ? "Falta" : "Faltan"} ${cuantos(pp.length, "persona", "personas")} de ${deHoraAHora([a, b])}`,
               s:
                 nom.length === pp.length
-                  ? `${pp.length === 1 ? "La posición" : "Las posiciones"} ${y(nom)} no ${pp.length === 1 ? "tiene" : "tienen"} turno.`
-                  : `${pl(pp.length, "posición", "posiciones")} sin turno.`,
+                  ? `${pp.length === 1 ? "La posición" : "Las posiciones"} ${enLista(nom)} no ${pp.length === 1 ? "tiene" : "tienen"} turno.`
+                  : `${cuantos(pp.length, "posición", "posiciones")} sin turno.`,
               fids: [x.id]
             }
           : {
@@ -18146,18 +18449,23 @@ function datosResumen(d) {
       });
     }
   }
+  return { fuera, gente };
+}
+
+// Lo que avisa la validación de cada fila (capítulo 1), dicho con lo que hay que hacer.
+function revisarFilasDelDia({ v, dia, rojo, ama, cod, inf, pide }) {
   // --- filas: lo que avisa la validación (capítulo 1), dicho con lo que hay que hacer
   const dichos = new Set(),
     F = r => dia.filas[r];
   for (const a of v.avisos) {
     const f = F(a.r),
       vf = v.filas[a.r],
-      q = nF(a.r),
+      q = nombreFila(a.r),
       filas = [a.r];
     // sin un horario que sirva, sus vuelos quedan por fuera: es el mismo problema, no otro
     const sinTurno = ["horMal", "sinHor", "estado"].includes(a.t) ? [...new Set((f.asig || []).map(x => x.fid))] : [];
     sinTurno.forEach(id => dichos.add(id));
-    const afecta = sinTurno.some(cod) ? ` Afecta a ${y(sinTurno.map(cod).filter(Boolean))}.` : "";
+    const afecta = sinTurno.some(cod) ? ` Afecta a ${enLista(sinTurno.map(cod).filter(Boolean))}.` : "";
     if (a.t === "fuera") {
       const ss = [],
         ids = new Set();
@@ -18181,11 +18489,11 @@ function datosResumen(d) {
             ? `El turno empieza a las ${H(ini)}, pero tiene vuelos desde las ${H(an[0] * 15)}`
             : de_.length && !an.length
               ? `El turno termina a las ${H(fin % 1440)}, pero tiene vuelos hasta las ${H(((de_[de_.length - 1] + 1) * 15) % 1440)}`
-              : `El turno es de ${f.horario}, pero tiene vuelos de ${de([ss[0], ss[ss.length - 1]])}`;
+              : `El turno es de ${f.horario}, pero tiene vuelos de ${deHoraAHora([ss[0], ss[ss.length - 1]])}`;
       rojo.push({
         q,
         t: tx,
-        s: `Afecta a ${y([...ids].map(cod))}. Amplía el turno o mueve ${ids.size === 1 ? "el vuelo" : "los vuelos"}.`,
+        s: `Afecta a ${enLista([...ids].map(cod))}. Amplía el turno o mueve ${ids.size === 1 ? "el vuelo" : "los vuelos"}.`,
         filas
       });
     } else if (a.t === "horMal")
@@ -18222,7 +18530,7 @@ function datosResumen(d) {
       });
       ama.push({
         q,
-        t: `El ${y([...ids].map(cod))} termina 15 min después del turno`,
+        t: `El ${enLista([...ids].map(cod))} termina 15 min después del turno`,
         s: `El turno es ${f.horario} y no se alarga.`,
         filas
       });
@@ -18233,11 +18541,16 @@ function datosResumen(d) {
   pide
     .filter(x => inf(x).fueraTurno && !dichos.has(x.id))
     .forEach(x => rojo.push({ q: x.codigo, t: "Tiene gente fuera de su turno", s: inf(x).fueraTxt, fids: [x.id] }));
+  return F;
+}
+
+// Personas con dos vuelos a la vez y vuelos cancelados que siguen en el sorteo.
+function revisarChoques(d, v, vs, rojo, inf, pide) {
   const choques = choquesDia(d),
     enChoque = new Set(choques.flatMap(c => [c.a, c.b]));
   choques.forEach(c =>
     rojo.push({
-      q: nF(c.r),
+      q: nombreFila(c.r),
       t: "Tiene dos vuelos a la vez",
       s: `${c.a} y ${c.b} se cruzan ${c.n * 15} minutos. Mueve uno.`,
       filas: [c.r]
@@ -18252,6 +18565,11 @@ function datosResumen(d) {
   canc.forEach(x =>
     rojo.push({ q: x.codigo, t: "Está cancelado, pero sigue en el sorteo", s: "Quítalo de la fila.", fids: [x.id] })
   );
+  return { choques, canc };
+}
+
+// Turnos sin persona en la programación. Es lo único de la programación que va en este resumen.
+function revisarSinPersona(d, dia, rojo, ama, F) {
   // --- turnos sin persona en la programación (es lo único de la programación que va aquí)
   const porHorario = l => {
     const g = new Map();
@@ -18259,14 +18577,9 @@ function datosResumen(d) {
       const h = SC.norm(F(r).horario);
       g.set(h, (g.get(h) || 0) + 1);
     });
-    return y([...g].map(([h, n]) => (n > 1 || g.size > 1 ? `${n} de ${h}` : h)));
+    return enLista([...g].map(([h, n]) => (n > 1 || g.size > 1 ? `${n} de ${h}` : h)));
   };
-  const rango = l =>
-    l.length === 1
-      ? nF(l[0])
-      : l[l.length - 1] - l[0] === l.length - 1
-        ? `Filas ${l[0] + 1}–${l[l.length - 1] + 1}`
-        : pl(l.length, "fila", "filas");
+
   const sinP = [],
     quit = [];
   dia.filas.forEach((f, r) => {
@@ -18275,30 +18588,23 @@ function datosResumen(d) {
   });
   if (sinP.length)
     rojo.push({
-      q: rango(sinP),
-      t: pl(sinP.length, "turno sin persona", "turnos sin persona"),
+      q: rangoFilas(sinP),
+      t: cuantos(sinP.length, "turno sin persona", "turnos sin persona"),
       s: `${porHorario(sinP)}. Nadie ${sinP.length === 1 ? "lo" : "los"} tiene en la Programación.`,
       filas: sinP
     });
-  // --- si en el contador falta gente y nada de lo anterior lo explica, también se dice
-  if (!rojo.length) {
-    const t = genteDia(d).tramos;
-    if (t.length) rojo.push({ q: "Contador", t: "Falta gente", s: `${txtTramos(t)}.` });
-  }
-  // --- alertas
   if (quit.length)
     ama.push({
-      q: rango(quit),
-      t: pl(quit.length, "turno quitado a propósito", "turnos quitados a propósito"),
+      q: rangoFilas(quit),
+      t: cuantos(quit.length, "turno quitado a propósito", "turnos quitados a propósito"),
       s: `${porHorario(quit)}. Sin persona en la Programación.`,
       filas: quit
     });
-  if ((dia.fijosQuitados || []).length)
-    ama.push({
-      q: "Puestos",
-      t: `Quitaste ${pl(dia.fijosQuitados.length, "puesto fijo", "puestos fijos")} solo este día`,
-      s: "Puedes volver a ponerlo debajo del sorteo."
-    });
+  return sinP;
+}
+
+// Tránsitos aplicados que el archivo oficial cambió o ya no trae.
+function alertasTransitos(d, vs, ama) {
   const tr = avisosTransitos(d);
   tr.forEach(a => {
     const x = vs.find(z => a.k.slice(3) === z.codigo || String(a.vuelo) === String(z.num) || a.vuelo === z.codigo);
@@ -18312,6 +18618,11 @@ function datosResumen(d) {
       fids: x ? [x.id] : null
     });
   });
+  return tr;
+}
+
+// Vuelos nuevos, cancelados o con otra hora. Si son más de 5 de un tipo, salen juntos.
+function alertasNovedades(vs, ama, inf) {
   const est = x =>
       x.excluido || !inf(x) || !inf(x).reqMax
         ? ""
@@ -18340,10 +18651,10 @@ function datosResumen(d) {
     ]
   ];
   for (const [l0, t, tt, s, o] of nov) {
-    const l = l0.filter(x => !x.excluido).sort(porHora);
+    const l = l0.filter(x => !x.excluido).sort(porSalida);
     if (l.length > 5)
       ama.push({
-        q: pl(l.length, "vuelo", "vuelos"),
+        q: cuantos(l.length, "vuelo", "vuelos"),
         t: `${l.length} ${tt}`,
         s: l
           .map(x => (x.cambio && !x.cancelado ? `${x.codigo} (${x.cambio.antes} → ${x.etdTxt})` : `${x.codigo} (${x.etdTxt})`))
@@ -18352,6 +18663,10 @@ function datosResumen(d) {
       });
     else l.forEach(x => ama.push({ q: x.codigo, t, s: s(x), tit: org(o(x)).trim(), fids: [x.id] }));
   }
+}
+
+// Lo que está perfecto: solo lo que de verdad se pudo revisar.
+function listaPerfecto({ d, v, dia, vs, ok, inf, pide, turnos, fuera, gente, choques, canc, sinP, tr }) {
   // --- lo que está perfecto: solo lo que de verdad se pudo revisar
   const hay = t => v.avisos.some(a => a.t === t),
     fijos = [
@@ -18374,9 +18689,51 @@ function datosResumen(d) {
   }
   if (vs.some(x => x.cancelado) && !canc.length) ok.push("Ningún vuelo cancelado quedó en el sorteo");
   if (fijos.length && !(dia.fijosQuitados || []).length)
-    ok.push(`${y(fijos.map((x, i) => (i ? x.toLowerCase() : x)))} ${fijos.length > 1 ? "tienen sus turnos" : "tiene su turno"}`);
+    ok.push(
+      `${enLista(fijos.map((x, i) => (i ? x.toLowerCase() : x)))} ${fijos.length > 1 ? "tienen sus turnos" : "tiene su turno"}`
+    );
   if (Object.keys(APP.rec.transitos || {}).some(k => k.startsWith(d)) && !tr.length)
     ok.push("Los tránsitos aplicados siguen vigentes");
+}
+
+// Todo lo que hay que decir del día d, cada cosa una sola vez:
+//  rojo = está mal y hay que corregirlo · ama = alerta por revisar · ok = lo que se revisó y está perfecto
+// Cada renglón: { q: vuelo o fila, t: qué pasa, s: detalle, fids / filas: a dónde lleva "Ir" }
+function datosResumen(d) {
+  const v = val(d),
+    dia = diaDe(d),
+    vs = APP.rec.vuelos[d] || [],
+    rojo = [],
+    ama = [],
+    ok = [];
+
+  const cod = id => (vs.find(x => x.id === id) || {}).codigo || "";
+  const vuelos = vs.filter(x => !x.excluido && !x.cancelado && v.infoV[x.id]).sort(porSalida),
+    inf = x => v.infoV[x.id];
+  const pide = vuelos.filter(x => inf(x).reqMax),
+    cubiertos = pide.filter(x => inf(x).ok && !inf(x).encimado).length;
+  const pend = {};
+  for (const p of v.pendientes) (pend[p.fid] ||= []).push(p);
+  const turnos = dia.filas.filter(f => tiempos(f.horario || "")).length;
+  let { fuera, gente } = revisarVuelosDelDia(rojo, inf, pide, pend);
+  const F = revisarFilasDelDia({ v, dia, rojo, ama, cod, inf, pide });
+  const { choques, canc } = revisarChoques(d, v, vs, rojo, inf, pide);
+  const sinP = revisarSinPersona(d, dia, rojo, ama, F);
+  // --- si en el contador falta gente y nada de lo anterior lo explica, también se dice
+  if (!rojo.length) {
+    const t = genteDia(d).tramos;
+    if (t.length) rojo.push({ q: "Contador", t: "Falta gente", s: `${txtTramos(t)}.` });
+  }
+  // --- alertas
+  if ((dia.fijosQuitados || []).length)
+    ama.push({
+      q: "Puestos",
+      t: `Quitaste ${cuantos(dia.fijosQuitados.length, "puesto fijo", "puestos fijos")} solo este día`,
+      s: "Puedes volver a ponerlo debajo del sorteo."
+    });
+  const tr = alertasTransitos(d, vs, ama);
+  alertasNovedades(vs, ama, inf);
+  listaPerfecto({ d, v, dia, vs, ok, inf, pide, turnos, fuera, gente, choques, canc, sinP, tr });
   return { rojo, ama, ok, vuelos: pide.length, cubiertos };
 }
 
@@ -23966,17 +24323,8 @@ const XL_ROJO = { fill: "FFF8D7DA", font: "FF9C0006" },
   XL_AMAR = { fill: "FFFFEB9C", font: "FF7F6000" };
 const personasTxt = n => `${n} ${n === 1 ? "persona" : "personas"}`;
 
-// Hoja COMPARACIÓN PROGRAMACIÓN: la misma tabla P/O de la pantalla, con las cuentas de cada persona al final de su fila.
-function hojaComparacionProg(wb, D) {
-  const X = opProgPersonas();
-  if (!X) return;
-  const pc = progCfg(),
-    r1 = redondear1,
-    cols = X.cols.filter(enMes),
-    vs = vuelosSorteoPorPersona(),
-    proyX = proyProgPorFila() || {};
-  const porIdx = new Map(D.filas.map(x => [x.idx, x]));
-  const ws = wb.addWorksheet("COMPARACIÓN PROGRAMACIÓN");
+// Columnas de resultados al final de cada fila, por tema.
+function columnasResultado(pc) {
   const GRUPOS = [
     ["HORAS", ["Horas proy.", "Horas oper.", "Diferencia (h)", `Semanas sobre ${pc.topeSemana} h`, "Horas sobre el tope"]],
     [
@@ -24012,33 +24360,11 @@ function hojaComparacionProg(wb, D) {
     ["EQUIDAD", ["Horas frente a su grupo", "Resultado"]],
     ["LECTURA", ["Qué encontró"]]
   ];
-  const c0 = 5 + cols.length; // primera columna de resultados
-  const nRes = GRUPOS.reduce((n, g) => n + g[1].length, 0),
-    ultima = c0 + nRes - 1;
-  const pinta = (c, f, bold, color) => {
-    if (f) c.fill = relleno(f);
-    if (bold || color) c.font = { bold: !!bold, ...(color ? { color: { argb: color } } : {}) };
-  };
-  const marino = c => {
-    c.fill = relleno(C.marino);
-    c.font = { bold: true, color: { argb: C.blanco } };
-    c.border = borde;
-    c.alignment = { horizontal: "center", vertical: "middle", wrapText: true };
-  };
-  // fila 1: leyenda
-  [
-    ["Igual a la proyección", null],
-    ["P tachada / O: cambió el turno", COLOR_CMP_XL["cmp-turno"]],
-    ["Ausencia", COLOR_CMP_XL["cmp-aus"]],
-    ["Trabajó sin estar proyectado", COLOR_CMP_XL["cmp-nuevo"]],
-    ["Quedó en descanso o sin turno", COLOR_CMP_XL["cmp-desc"]]
-  ].forEach(([t, f], i) => {
-    const c = ws.getRow(1).getCell(2 + i);
-    c.value = t;
-    c.border = borde;
-    c.alignment = { wrapText: true, vertical: "middle", horizontal: "center" };
-    if (f) c.fill = relleno(f);
-  });
+  return GRUPOS;
+}
+
+// Encabezado en dos niveles: datos de la persona, los días del mes y los resultados.
+function encabezadoComparacion(cols, ws, GRUPOS, c0, ultima, marino) {
   const nota = ws.getRow(1).getCell(c0);
   nota.value =
     "Resultados: rojo = rompe una regla · amarillo = vigilar. Pasa el mouse por las celdas con triángulo rojo para ver las fechas.";
@@ -24089,6 +24415,272 @@ function hojaComparacionProg(wb, D) {
   });
   ws.getColumn(ultima).width = 60;
   ws.views = [{ state: "frozen", xSplit: 4, ySplit: 3 }];
+}
+
+// Las celdas de los días de una persona: igual, o P (proyección) y O (operación) con el color del cambio.
+function celdasComparacion({ cols, vs, pinta, f, row, tp0, cuenta, vuelos, hayCambio, conVuelos }) {
+  cols.forEach((iso, j) => {
+    const c = f.celdas[iso],
+      to = c ? c.t : "",
+      tp = tp0[iso] || "",
+      cel = row.getCell(5 + j);
+    const corto2 = t => (t && claseProg(t) === "turno" ? corto(t) : t);
+    cel.alignment = { horizontal: "center", vertical: "middle", wrapText: true };
+    cel.border = borde;
+    if (normCelda(tp) !== normCelda(to)) {
+      hayCambio = true;
+      const tipo = claseCambioProg(tp, to);
+      cuenta[tipo]++;
+      const V = vs(llaveProgFila(f), iso),
+        nv = V && V.O ? V.O.vuelos.length : 0;
+      vuelos += nv;
+      if (nv) conVuelos = true;
+      cel.value = {
+        richText: [
+          { text: `P: ${corto2(tp) || "vacío"}\n`, font: { strike: true, size: 8, color: { argb: "FF7F7F7F" } } },
+          { text: `O: ${corto2(to) || "vacío"}`, font: { bold: true } },
+          ...(nv ? [{ text: `\n✈ ${nv} ${nv === 1 ? "vuelo" : "vuelos"}`, font: { size: 8, color: { argb: "FF595959" } } }] : [])
+        ]
+      };
+      cel.fill = relleno(COLOR_CMP_XL[tipo]);
+    } else {
+      cel.value = corto2(to);
+      if (claseProg(to) === "descanso") pinta(cel, "FFEAF4E0", true, "FF375623");
+      else if (claseProg(to) === "ausencia") pinta(cel, "FFFCE4E4");
+    }
+  });
+  return { vuelos, hayCambio, conVuelos };
+}
+
+// Notas de Excel con las fechas de cada problema.
+function notasConFechas(r1, c0, row, x, mo) {
+  // fechas en notas (lo que antes eran hojas sueltas)
+  const fm = fechaDM,
+    notaEn = (j, l) => {
+      if (l.length) row.getCell(c0 + j).note = l.join("\n");
+    };
+  notaEn(
+    3,
+    x.semanas.filter(s => s.ho > s.tope + 1e-6).map(s => `Semana del ${fm(s.ini)}: ${r1(s.ho)} h (tope ${s.tope} h)`)
+  );
+  notaEn(
+    9,
+    mo.cortos.map(c => `${fm(c.iso)}: salió ${c.sale}, entró ${c.entra} → ${c.horas} h`)
+  );
+  notaEn(
+    11,
+    mo.dCortos.map(c => `D del ${fm(c.iso)}: salió ${c.sale}, entró ${c.entra} → ${c.horas} h`)
+  );
+  notaEn(
+    13,
+    mo.corridos.map(c => `Del ${fm(c.desde)} al ${fm(c.hasta)}: ${c.dias} días seguidos`)
+  );
+}
+
+// Última columna: los problemas de la persona en una frase.
+function lecturaPersona({ pc, r1, ultima, row, x, mo, sobreH, minDesc, maxCorr, equi }) {
+  // lectura
+  const partes = [];
+  if (x.sobreO) partes.push(`+${r1(sobreH)} h sobre el tope (${x.sobreO} semana${x.sobreO > 1 ? "s" : ""})`);
+  if (mo.cortos.length)
+    partes.push(
+      `${mo.cortos.length} de ${mo.entre} descansos entre turnos de menos de ${pc.descansoMin} h (mín. ${r1(minDesc)} h)`
+    );
+  if (mo.dCortos.length) partes.push(`${mo.dCortos.length} de ${mo.dTot} descansos semanales de menos de 24 h`);
+  if (maxCorr >= 7) partes.push(`${maxCorr} días seguidos sin descanso`);
+  if (mo.max12 > pc.largosMax) partes.push(`${mo.max12} turnos de ${pc.largoHoras} h seguidos`);
+  const grave = partes.length > 0;
+  if (equi) partes.push(`${pctSigno(x.difH)} horas frente a su grupo`);
+  const lec = row.getCell(ultima);
+  lec.value = partes.length ? partes.join(" · ") : mo.turnos ? "Sin problemas" : "Sin turnos en la operación";
+  lec.alignment = { vertical: "middle", wrapText: true };
+  lec.border = borde;
+  if (grave) {
+    lec.fill = relleno(XL_ROJO.fill);
+    lec.font = { color: { argb: XL_ROJO.font } };
+  } else if (partes.length) {
+    lec.fill = relleno(XL_AMAR.fill);
+    lec.font = { color: { argb: XL_AMAR.font } };
+  }
+  return { partes, grave };
+}
+
+// Resultados del mes de una persona, con el color de la regla que rompe, y la suma a los totales.
+function resultadosPersona({ pc, r1, c0, ultima, T, row, x, cuenta, vuelos }) {
+  // resultados del mes
+  const mo = x.mo,
+    mp = x.mp;
+  const sobreH = x.semanas.reduce((n, s) => n + Math.max(0, s.ho - s.tope), 0);
+  const minDesc = mo.cortos.length ? Math.min(...mo.cortos.map(c => c.horas)) : null;
+  const maxCorr = mo.corridos.length ? Math.max(...mo.corridos.map(c => c.dias)) : mo.maxSeg;
+  const nCambios = Object.values(cuenta).reduce((a, b) => a + b, 0);
+  const vals = [
+    r1(mp.horas),
+    r1(mo.horas),
+    r1(mo.horas - mp.horas),
+    `${x.sobreO} de ${x.semanas.length}`,
+    r1(sobreH),
+    mp.turnos,
+    mo.turnos,
+    mo.t12,
+    mo.max12,
+    `${mo.cortos.length} de ${mo.entre}`,
+    minDesc === null ? "" : minDesc,
+    `${mo.dCortos.length} de ${mo.dTot}`,
+    mo.D,
+    maxCorr,
+    nCambios,
+    cuenta["cmp-turno"],
+    cuenta["cmp-aus"],
+    cuenta["cmp-nuevo"],
+    cuenta["cmp-desc"],
+    vuelos,
+    mo.turnos ? pctSigno(x.difH) : "",
+    x.equidad.replace("Trabajó de más", "De más").replace("Trabajó de menos", "De menos")
+  ];
+  // posición del valor → rompe una regla (rojo) o hay que vigilarlo (amarillo)
+  const equi = /de más|de menos/i.test(x.equidad);
+  const rojo = {
+    3: x.sobreO > 0,
+    4: sobreH > 0,
+    8: mo.max12 > pc.largosMax,
+    9: mo.cortos.length > 0,
+    10: mo.cortos.length > 0,
+    11: mo.dCortos.length > 0,
+    13: maxCorr >= 7
+  };
+  const amar = {
+    2: Math.abs(mo.horas - mp.horas) >= 12,
+    8: mo.max12 === pc.largosMax,
+    16: cuenta["cmp-aus"] > 0,
+    20: equi,
+    21: equi
+  };
+  vals.forEach((v, j) => {
+    const cl = row.getCell(c0 + j);
+    cl.value = v;
+    cl.border = borde;
+    cl.alignment = { horizontal: "center", vertical: "middle", wrapText: true };
+    const est = rojo[j] ? XL_ROJO : amar[j] ? XL_AMAR : null;
+    if (est) {
+      cl.fill = relleno(est.fill);
+      cl.font = { bold: true, color: { argb: est.font } };
+    }
+  });
+  notasConFechas(r1, c0, row, x, mo);
+  const { partes, grave } = lecturaPersona({ pc, r1, ultima, row, x, mo, sobreH, minDesc, maxCorr, equi });
+  // totales
+  Object.assign(T, {
+    hp: T.hp + mp.horas,
+    ho: T.ho + mo.horas,
+    sobreS: T.sobreS + (x.sobreO ? 1 : 0),
+    sobreH: T.sobreH + sobreH,
+    tp: T.tp + mp.turnos,
+    to: T.to + mo.turnos,
+    t12: T.t12 + mo.t12,
+    cortos: T.cortos + mo.cortos.length,
+    entre: T.entre + mo.entre,
+    dCortos: T.dCortos + mo.dCortos.length,
+    dTot: T.dTot + mo.dTot,
+    D: T.D + mo.D,
+    corridos: T.corridos + (maxCorr >= 7 ? 1 : 0),
+    celdas: T.celdas + nCambios,
+    turno: T.turno + cuenta["cmp-turno"],
+    aus: T.aus + cuenta["cmp-aus"],
+    nuevo: T.nuevo + cuenta["cmp-nuevo"],
+    desc: T.desc + cuenta["cmp-desc"],
+    vuelos: T.vuelos + vuelos,
+    rompe: T.rompe + (grave ? 1 : 0),
+    vigilar: T.vigilar + (!grave && partes.length ? 1 : 0),
+    mas: T.mas + (/de más/i.test(x.equidad) ? 1 : 0),
+    menos: T.menos + (/de menos/i.test(x.equidad) ? 1 : 0),
+    minDesc: minDesc === null ? T.minDesc : T.minDesc === null ? minDesc : Math.min(T.minDesc, minDesc)
+  });
+}
+
+// Fila TOTAL BASE.
+function filaTotales(X, r1, ws, c0, ultima, T) {
+  // fila de totales
+  const rt = ws.getRow(4 + X.filas.length);
+  rt.getCell(2).value = `TOTAL BASE (${X.filas.length} personas)`;
+  const tv = [
+    r1(T.hp),
+    r1(T.ho),
+    r1(T.ho - T.hp),
+    personasTxt(T.sobreS),
+    r1(T.sobreH),
+    T.tp,
+    T.to,
+    T.t12,
+    "",
+    `${T.cortos} de ${T.entre}`,
+    T.minDesc === null ? "" : T.minDesc,
+    `${T.dCortos} de ${T.dTot}`,
+    T.D,
+    personasTxt(T.corridos),
+    T.celdas,
+    T.turno,
+    T.aus,
+    T.nuevo,
+    T.desc,
+    T.vuelos,
+    "",
+    `${T.mas} de más · ${T.menos} de menos`,
+    `${T.rompe} ${T.rompe === 1 ? "persona rompe" : "personas rompen"} reglas · ${T.vigilar} para vigilar`
+  ];
+  tv.forEach((v, j) => {
+    rt.getCell(c0 + j).value = v;
+  });
+  for (let c = 1; c <= ultima; c++) {
+    const cl = rt.getCell(c);
+    cl.fill = relleno("FFD9E1F2");
+    cl.font = { bold: true };
+    cl.border = borde;
+    cl.alignment = { horizontal: c === ultima || c === 2 ? "left" : "center", vertical: "middle", wrapText: true };
+  }
+  rt.height = 30;
+}
+
+// Hoja COMPARACIÓN PROGRAMACIÓN: la misma tabla P/O de la pantalla, con las cuentas de cada persona al final de su fila.
+function hojaComparacionProg(wb, D) {
+  const X = opProgPersonas();
+  if (!X) return;
+  const pc = progCfg(),
+    r1 = redondear1,
+    cols = X.cols.filter(enMes),
+    vs = vuelosSorteoPorPersona(),
+    proyX = proyProgPorFila() || {};
+  const porIdx = new Map(D.filas.map(x => [x.idx, x]));
+  const ws = wb.addWorksheet("COMPARACIÓN PROGRAMACIÓN");
+  const GRUPOS = columnasResultado(pc);
+  const c0 = 5 + cols.length; // primera columna de resultados
+  const nRes = GRUPOS.reduce((n, g) => n + g[1].length, 0),
+    ultima = c0 + nRes - 1;
+  const pinta = (c, f, bold, color) => {
+    if (f) c.fill = relleno(f);
+    if (bold || color) c.font = { bold: !!bold, ...(color ? { color: { argb: color } } : {}) };
+  };
+  const marino = c => {
+    c.fill = relleno(C.marino);
+    c.font = { bold: true, color: { argb: C.blanco } };
+    c.border = borde;
+    c.alignment = { horizontal: "center", vertical: "middle", wrapText: true };
+  };
+  // fila 1: leyenda
+  [
+    ["Igual a la proyección", null],
+    ["P tachada / O: cambió el turno", COLOR_CMP_XL["cmp-turno"]],
+    ["Ausencia", COLOR_CMP_XL["cmp-aus"]],
+    ["Trabajó sin estar proyectado", COLOR_CMP_XL["cmp-nuevo"]],
+    ["Quedó en descanso o sin turno", COLOR_CMP_XL["cmp-desc"]]
+  ].forEach(([t, f], i) => {
+    const c = ws.getRow(1).getCell(2 + i);
+    c.value = t;
+    c.border = borde;
+    c.alignment = { wrapText: true, vertical: "middle", horizontal: "center" };
+    if (f) c.fill = relleno(f);
+  });
+  encabezadoComparacion(cols, ws, GRUPOS, c0, ultima, marino);
   // filas de personas
   const T = {
     hp: 0,
@@ -24136,38 +24728,18 @@ function hojaComparacionProg(wb, D) {
     let vuelos = 0,
       hayCambio = false,
       conVuelos = false;
-    cols.forEach((iso, j) => {
-      const c = f.celdas[iso],
-        to = c ? c.t : "",
-        tp = tp0[iso] || "",
-        cel = row.getCell(5 + j);
-      const corto2 = t => (t && claseProg(t) === "turno" ? corto(t) : t);
-      cel.alignment = { horizontal: "center", vertical: "middle", wrapText: true };
-      cel.border = borde;
-      if (normCelda(tp) !== normCelda(to)) {
-        hayCambio = true;
-        const tipo = claseCambioProg(tp, to);
-        cuenta[tipo]++;
-        const V = vs(llaveProgFila(f), iso),
-          nv = V && V.O ? V.O.vuelos.length : 0;
-        vuelos += nv;
-        if (nv) conVuelos = true;
-        cel.value = {
-          richText: [
-            { text: `P: ${corto2(tp) || "vacío"}\n`, font: { strike: true, size: 8, color: { argb: "FF7F7F7F" } } },
-            { text: `O: ${corto2(to) || "vacío"}`, font: { bold: true } },
-            ...(nv
-              ? [{ text: `\n✈ ${nv} ${nv === 1 ? "vuelo" : "vuelos"}`, font: { size: 8, color: { argb: "FF595959" } } }]
-              : [])
-          ]
-        };
-        cel.fill = relleno(COLOR_CMP_XL[tipo]);
-      } else {
-        cel.value = corto2(to);
-        if (claseProg(to) === "descanso") pinta(cel, "FFEAF4E0", true, "FF375623");
-        else if (claseProg(to) === "ausencia") pinta(cel, "FFFCE4E4");
-      }
-    });
+    ({ vuelos, hayCambio, conVuelos } = celdasComparacion({
+      cols,
+      vs,
+      pinta,
+      f,
+      row,
+      tp0,
+      cuenta,
+      vuelos,
+      hayCambio,
+      conVuelos
+    }));
     row.height = conVuelos ? 58 : hayCambio ? 44 : 30;
     [1, 2, 3, 4].forEach(c => {
       const cl = row.getCell(c);
@@ -24178,177 +24750,9 @@ function hojaComparacionProg(wb, D) {
       row.getCell(c0).value = "Sin datos de la operación para esta fila.";
       return;
     }
-    // resultados del mes
-    const mo = x.mo,
-      mp = x.mp;
-    const sobreH = x.semanas.reduce((n, s) => n + Math.max(0, s.ho - s.tope), 0);
-    const minDesc = mo.cortos.length ? Math.min(...mo.cortos.map(c => c.horas)) : null;
-    const maxCorr = mo.corridos.length ? Math.max(...mo.corridos.map(c => c.dias)) : mo.maxSeg;
-    const nCambios = Object.values(cuenta).reduce((a, b) => a + b, 0);
-    const vals = [
-      r1(mp.horas),
-      r1(mo.horas),
-      r1(mo.horas - mp.horas),
-      `${x.sobreO} de ${x.semanas.length}`,
-      r1(sobreH),
-      mp.turnos,
-      mo.turnos,
-      mo.t12,
-      mo.max12,
-      `${mo.cortos.length} de ${mo.entre}`,
-      minDesc === null ? "" : minDesc,
-      `${mo.dCortos.length} de ${mo.dTot}`,
-      mo.D,
-      maxCorr,
-      nCambios,
-      cuenta["cmp-turno"],
-      cuenta["cmp-aus"],
-      cuenta["cmp-nuevo"],
-      cuenta["cmp-desc"],
-      vuelos,
-      mo.turnos ? pctSigno(x.difH) : "",
-      x.equidad.replace("Trabajó de más", "De más").replace("Trabajó de menos", "De menos")
-    ];
-    // posición del valor → rompe una regla (rojo) o hay que vigilarlo (amarillo)
-    const equi = /de más|de menos/i.test(x.equidad);
-    const rojo = {
-      3: x.sobreO > 0,
-      4: sobreH > 0,
-      8: mo.max12 > pc.largosMax,
-      9: mo.cortos.length > 0,
-      10: mo.cortos.length > 0,
-      11: mo.dCortos.length > 0,
-      13: maxCorr >= 7
-    };
-    const amar = {
-      2: Math.abs(mo.horas - mp.horas) >= 12,
-      8: mo.max12 === pc.largosMax,
-      16: cuenta["cmp-aus"] > 0,
-      20: equi,
-      21: equi
-    };
-    vals.forEach((v, j) => {
-      const cl = row.getCell(c0 + j);
-      cl.value = v;
-      cl.border = borde;
-      cl.alignment = { horizontal: "center", vertical: "middle", wrapText: true };
-      const est = rojo[j] ? XL_ROJO : amar[j] ? XL_AMAR : null;
-      if (est) {
-        cl.fill = relleno(est.fill);
-        cl.font = { bold: true, color: { argb: est.font } };
-      }
-    });
-    // fechas en notas (lo que antes eran hojas sueltas)
-    const fm = fechaDM,
-      notaEn = (j, l) => {
-        if (l.length) row.getCell(c0 + j).note = l.join("\n");
-      };
-    notaEn(
-      3,
-      x.semanas.filter(s => s.ho > s.tope + 1e-6).map(s => `Semana del ${fm(s.ini)}: ${r1(s.ho)} h (tope ${s.tope} h)`)
-    );
-    notaEn(
-      9,
-      mo.cortos.map(c => `${fm(c.iso)}: salió ${c.sale}, entró ${c.entra} → ${c.horas} h`)
-    );
-    notaEn(
-      11,
-      mo.dCortos.map(c => `D del ${fm(c.iso)}: salió ${c.sale}, entró ${c.entra} → ${c.horas} h`)
-    );
-    notaEn(
-      13,
-      mo.corridos.map(c => `Del ${fm(c.desde)} al ${fm(c.hasta)}: ${c.dias} días seguidos`)
-    );
-    // lectura
-    const partes = [];
-    if (x.sobreO) partes.push(`+${r1(sobreH)} h sobre el tope (${x.sobreO} semana${x.sobreO > 1 ? "s" : ""})`);
-    if (mo.cortos.length)
-      partes.push(
-        `${mo.cortos.length} de ${mo.entre} descansos entre turnos de menos de ${pc.descansoMin} h (mín. ${r1(minDesc)} h)`
-      );
-    if (mo.dCortos.length) partes.push(`${mo.dCortos.length} de ${mo.dTot} descansos semanales de menos de 24 h`);
-    if (maxCorr >= 7) partes.push(`${maxCorr} días seguidos sin descanso`);
-    if (mo.max12 > pc.largosMax) partes.push(`${mo.max12} turnos de ${pc.largoHoras} h seguidos`);
-    const grave = partes.length > 0;
-    if (equi) partes.push(`${pctSigno(x.difH)} horas frente a su grupo`);
-    const lec = row.getCell(ultima);
-    lec.value = partes.length ? partes.join(" · ") : mo.turnos ? "Sin problemas" : "Sin turnos en la operación";
-    lec.alignment = { vertical: "middle", wrapText: true };
-    lec.border = borde;
-    if (grave) {
-      lec.fill = relleno(XL_ROJO.fill);
-      lec.font = { color: { argb: XL_ROJO.font } };
-    } else if (partes.length) {
-      lec.fill = relleno(XL_AMAR.fill);
-      lec.font = { color: { argb: XL_AMAR.font } };
-    }
-    // totales
-    Object.assign(T, {
-      hp: T.hp + mp.horas,
-      ho: T.ho + mo.horas,
-      sobreS: T.sobreS + (x.sobreO ? 1 : 0),
-      sobreH: T.sobreH + sobreH,
-      tp: T.tp + mp.turnos,
-      to: T.to + mo.turnos,
-      t12: T.t12 + mo.t12,
-      cortos: T.cortos + mo.cortos.length,
-      entre: T.entre + mo.entre,
-      dCortos: T.dCortos + mo.dCortos.length,
-      dTot: T.dTot + mo.dTot,
-      D: T.D + mo.D,
-      corridos: T.corridos + (maxCorr >= 7 ? 1 : 0),
-      celdas: T.celdas + nCambios,
-      turno: T.turno + cuenta["cmp-turno"],
-      aus: T.aus + cuenta["cmp-aus"],
-      nuevo: T.nuevo + cuenta["cmp-nuevo"],
-      desc: T.desc + cuenta["cmp-desc"],
-      vuelos: T.vuelos + vuelos,
-      rompe: T.rompe + (grave ? 1 : 0),
-      vigilar: T.vigilar + (!grave && partes.length ? 1 : 0),
-      mas: T.mas + (/de más/i.test(x.equidad) ? 1 : 0),
-      menos: T.menos + (/de menos/i.test(x.equidad) ? 1 : 0),
-      minDesc: minDesc === null ? T.minDesc : T.minDesc === null ? minDesc : Math.min(T.minDesc, minDesc)
-    });
+    resultadosPersona({ pc, r1, c0, ultima, T, row, x, cuenta, vuelos });
   });
-  // fila de totales
-  const rt = ws.getRow(4 + X.filas.length);
-  rt.getCell(2).value = `TOTAL BASE (${X.filas.length} personas)`;
-  const tv = [
-    r1(T.hp),
-    r1(T.ho),
-    r1(T.ho - T.hp),
-    personasTxt(T.sobreS),
-    r1(T.sobreH),
-    T.tp,
-    T.to,
-    T.t12,
-    "",
-    `${T.cortos} de ${T.entre}`,
-    T.minDesc === null ? "" : T.minDesc,
-    `${T.dCortos} de ${T.dTot}`,
-    T.D,
-    personasTxt(T.corridos),
-    T.celdas,
-    T.turno,
-    T.aus,
-    T.nuevo,
-    T.desc,
-    T.vuelos,
-    "",
-    `${T.mas} de más · ${T.menos} de menos`,
-    `${T.rompe} ${T.rompe === 1 ? "persona rompe" : "personas rompen"} reglas · ${T.vigilar} para vigilar`
-  ];
-  tv.forEach((v, j) => {
-    rt.getCell(c0 + j).value = v;
-  });
-  for (let c = 1; c <= ultima; c++) {
-    const cl = rt.getCell(c);
-    cl.fill = relleno("FFD9E1F2");
-    cl.font = { bold: true };
-    cl.border = borde;
-    cl.alignment = { horizontal: c === ultima || c === 2 ? "left" : "center", vertical: "middle", wrapText: true };
-  }
-  rt.height = 30;
+  filaTotales(X, r1, ws, c0, ultima, T);
 }
 
 /* ───────── 39_cruce_y_detalle.js ───────── */

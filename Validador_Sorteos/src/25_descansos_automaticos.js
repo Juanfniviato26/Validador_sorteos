@@ -67,6 +67,127 @@ const esDAuto = (pid, iso) => {
 // ¿Tiene esta persona descansos puestos por la herramienta?
 const tieneDAuto = pid => Object.values((progRec().celdas || {})[pid] || {}).some(c => c && c.dAuto);
 
+// De los días posibles, el primero que cumple todo; si ninguno, el menos malo, con su motivo.
+function escogerDiaDescanso(mes, grupo, valido, cands) {
+  let c = cands.find(j => valido(j)),
+    motivo = null;
+  if (c === undefined) {
+    c = cands.find(j => valido(j, true));
+    motivo =
+      c !== undefined
+        ? `Descanso con más personas del grupo descansando de las que permite la cobertura del ${+mes[c].slice(8)}.`
+        : null;
+  }
+  if (c === undefined) {
+    c = cands.find(j => valido(j, true, true));
+    motivo = c !== undefined ? `Descanso en un día en que el grupo ${NOMBRE_GRUPO[grupo] || grupo} no debería descansar.` : null;
+  }
+  return { c, motivo };
+}
+
+// Recorre el mes de una persona y le pone sus descansos.
+function descansosDePersona({ C, cols, mes, cupo, fijo, avisos, revisar, poner, p }) {
+  const ci = cicloDe(p, C),
+    grupo = grupoCob(p);
+  if (mes.some(iso => claseDesc(p.id, iso) === "NEUTRO")) revisar.push(p.id);
+  // días fijos de descanso (restricción "No trabajar")
+  for (const iso of mes) if (fijo(p, iso) && claseDesc(p.id, iso) === "VACIO") poner(p, iso, null);
+  // punto de partida: trabajados desde el último descanso de la semana anterior
+  let k = null;
+  for (const iso of cols.filter(i => !enMes(i))) {
+    const cl = claseDesc(p.id, iso);
+    if (cl === "D" || cl === "VAC") k = 0;
+    else if (cl === "TRABAJO" && k !== null) k++;
+  }
+  const valido = (i, ignorarCupo, ignorarDia) => {
+    // ¿se puede empezar un bloque de descanso el día mes[i]?
+    for (let j = 0; j < ci.desc; j++) {
+      const iso = mes[i + j];
+      if (!iso) return j > 0; // el bloque puede seguir el mes siguiente
+      if (claseDesc(p.id, iso) !== "VACIO") return false;
+      if (!ignorarDia && prohibido(p, iso, C)) return false;
+      if (!ignorarCupo && cupo(grupo, iso) <= 0) return false;
+    }
+    return true;
+  };
+  const ponerBloque = (i, motivo) => {
+    for (let j = 0; j < ci.desc && mes[i + j]; j++)
+      poner(p, mes[i + j], j === 0 ? motivo : motivo ? "Sigue el descanso anterior." : null);
+  };
+  let desde = 0;
+  if (k === null) {
+    // sin descanso en la semana anterior: descansa el día 1
+    let i0 = 0;
+    while (i0 < mes.length && !valido(i0)) i0++;
+    if (i0 < mes.length)
+      ponerBloque(
+        i0,
+        i0 > 0 ? `No tenía descanso la semana anterior y el día 1 no se podía: descansa el ${+mes[i0].slice(8)}.` : null
+      );
+    else
+      avisos.push({
+        pid: p.id,
+        iso: mes[0],
+        motivo: "No tenía descanso la semana anterior y no se encontró un día para ponerlo."
+      });
+    desde = i0 + ci.desc;
+    k = 0;
+  }
+  const minAd = Math.min(C.minAdelantar, ci.trab - 1); // percnota (4 trabajados) puede adelantar con 3
+  // recorrido del mes: kAt[i] = días trabajados antes del día i desde el último descanso
+  const kAt = [];
+  let i = desde;
+  while (i < mes.length) {
+    const cl = claseDesc(p.id, mes[i]);
+    kAt[i] = k;
+    if (cl === "D" || cl === "VAC") {
+      k = 0;
+      i++;
+      continue;
+    }
+    if (cl === "NEUTRO") {
+      i++;
+      continue;
+    }
+    if (k < ci.trab) {
+      k++;
+      i++;
+      continue;
+    }
+    // le toca descansar en mes[i]. Si más adelante, dentro de lo permitido, ya hay un D escrito a mano (o
+    // vacaciones), ese es su descanso: no se pone otro.
+    let yaHay = false;
+    for (let j = i; j < mes.length && k + (j - i) <= C.maxSeguidos - 1; j++) {
+      const cj = claseDesc(p.id, mes[j]);
+      if (cj === "D" || cj === "VAC") {
+        yaHay = true;
+        break;
+      }
+    }
+    if (yaHay) {
+      k++;
+      i++;
+      continue;
+    }
+    // si no: el mismo día, o adelantar, o correr
+    const cands = [i];
+    for (let j = i - 1; j >= desde && kAt[j] !== undefined && kAt[j] >= minAd; j--) cands.push(j);
+    for (let j = i + 1; j < mes.length && k + (j - i) <= C.maxSeguidos - 1; j++) cands.push(j);
+    let { c, motivo } = escogerDiaDescanso(mes, grupo, valido, cands);
+    if (c === undefined) {
+      // nada sirve: se deja sin D y se avisa en el primer día posible
+      avisos.push({ pid: p.id, iso: mes[i], motivo: "No se encontró un día para el descanso: revísalo a mano." });
+      k++;
+      i++;
+      continue;
+    }
+    ponerBloque(c, motivo);
+    // se sigue contando desde el final del bloque
+    i = c + ci.desc;
+    k = 0;
+  }
+}
+
 // Pone (o vuelve a poner) los descansos automáticos de las personas `pids` (todas si no se dice).
 // Devuelve { puestos, avisos: [{pid, iso, motivo}], revisar: [pid con incapacidad u otra novedad] }.
 function calcularDescansos(pids) {
@@ -120,118 +241,7 @@ function calcularDescansos(pids) {
     puestos++;
   };
   for (const p of orden) {
-    const ci = cicloDe(p, C),
-      grupo = grupoCob(p);
-    if (mes.some(iso => claseDesc(p.id, iso) === "NEUTRO")) revisar.push(p.id);
-    // días fijos de descanso (restricción "No trabajar")
-    for (const iso of mes) if (fijo(p, iso) && claseDesc(p.id, iso) === "VACIO") poner(p, iso, null);
-    // punto de partida: trabajados desde el último descanso de la semana anterior
-    let k = null;
-    for (const iso of cols.filter(i => !enMes(i))) {
-      const cl = claseDesc(p.id, iso);
-      if (cl === "D" || cl === "VAC") k = 0;
-      else if (cl === "TRABAJO" && k !== null) k++;
-    }
-    const valido = (i, ignorarCupo, ignorarDia) => {
-      // ¿se puede empezar un bloque de descanso el día mes[i]?
-      for (let j = 0; j < ci.desc; j++) {
-        const iso = mes[i + j];
-        if (!iso) return j > 0; // el bloque puede seguir el mes siguiente
-        if (claseDesc(p.id, iso) !== "VACIO") return false;
-        if (!ignorarDia && prohibido(p, iso, C)) return false;
-        if (!ignorarCupo && cupo(grupo, iso) <= 0) return false;
-      }
-      return true;
-    };
-    const ponerBloque = (i, motivo) => {
-      for (let j = 0; j < ci.desc && mes[i + j]; j++)
-        poner(p, mes[i + j], j === 0 ? motivo : motivo ? "Sigue el descanso anterior." : null);
-    };
-    let desde = 0;
-    if (k === null) {
-      // sin descanso en la semana anterior: descansa el día 1
-      let i0 = 0;
-      while (i0 < mes.length && !valido(i0)) i0++;
-      if (i0 < mes.length)
-        ponerBloque(
-          i0,
-          i0 > 0 ? `No tenía descanso la semana anterior y el día 1 no se podía: descansa el ${+mes[i0].slice(8)}.` : null
-        );
-      else
-        avisos.push({
-          pid: p.id,
-          iso: mes[0],
-          motivo: "No tenía descanso la semana anterior y no se encontró un día para ponerlo."
-        });
-      desde = i0 + ci.desc;
-      k = 0;
-    }
-    const minAd = Math.min(C.minAdelantar, ci.trab - 1); // percnota (4 trabajados) puede adelantar con 3
-    // recorrido del mes: kAt[i] = días trabajados antes del día i desde el último descanso
-    const kAt = [];
-    let i = desde;
-    while (i < mes.length) {
-      const cl = claseDesc(p.id, mes[i]);
-      kAt[i] = k;
-      if (cl === "D" || cl === "VAC") {
-        k = 0;
-        i++;
-        continue;
-      }
-      if (cl === "NEUTRO") {
-        i++;
-        continue;
-      }
-      if (k < ci.trab) {
-        k++;
-        i++;
-        continue;
-      }
-      // le toca descansar en mes[i]. Si más adelante, dentro de lo permitido, ya hay un D escrito a mano (o
-      // vacaciones), ese es su descanso: no se pone otro.
-      let yaHay = false;
-      for (let j = i; j < mes.length && k + (j - i) <= C.maxSeguidos - 1; j++) {
-        const cj = claseDesc(p.id, mes[j]);
-        if (cj === "D" || cj === "VAC") {
-          yaHay = true;
-          break;
-        }
-      }
-      if (yaHay) {
-        k++;
-        i++;
-        continue;
-      }
-      // si no: el mismo día, o adelantar, o correr
-      const cands = [i];
-      for (let j = i - 1; j >= desde && kAt[j] !== undefined && kAt[j] >= minAd; j--) cands.push(j);
-      for (let j = i + 1; j < mes.length && k + (j - i) <= C.maxSeguidos - 1; j++) cands.push(j);
-      let c = cands.find(j => valido(j)),
-        motivo = null;
-      if (c === undefined) {
-        c = cands.find(j => valido(j, true));
-        motivo =
-          c !== undefined
-            ? `Descanso con más personas del grupo descansando de las que permite la cobertura del ${+mes[c].slice(8)}.`
-            : null;
-      }
-      if (c === undefined) {
-        c = cands.find(j => valido(j, true, true));
-        motivo =
-          c !== undefined ? `Descanso en un día en que el grupo ${NOMBRE_GRUPO[grupo] || grupo} no debería descansar.` : null;
-      }
-      if (c === undefined) {
-        // nada sirve: se deja sin D y se avisa en el primer día posible
-        avisos.push({ pid: p.id, iso: mes[i], motivo: "No se encontró un día para el descanso: revísalo a mano." });
-        k++;
-        i++;
-        continue;
-      }
-      ponerBloque(c, motivo);
-      // se sigue contando desde el final del bloque
-      i = c + ci.desc;
-      k = 0;
-    }
+    descansosDePersona({ C, cols, mes, cupo, fijo, avisos, revisar, poner, p });
   }
   return { puestos, avisos, revisar };
 }

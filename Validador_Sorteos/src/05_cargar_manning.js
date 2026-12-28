@@ -236,14 +236,8 @@ function filasDeHoja(ws) {
   return filas;
 }
 
-// Carga uno o varios manning a la vez (uno por base o uno nacional con varias bases).
-async function cargarManning(entrada) {
-  const files = [...(entrada instanceof File ? [entrada] : entrada)];
-  if (!files.length) return;
-  const porClave = {},
-    avisos = [],
-    fallidos = [];
-  let brutos = []; // { mes, base, dias, archivo } tal como vienen
+// Lee cada archivo y deja lo que encontró en brutos, lo que hay que avisar en avisos y lo que no abrió en fallidos.
+async function leerManningDe(files, avisos, fallidos, brutos) {
   for (const file of files) {
     let wb;
     try {
@@ -270,6 +264,63 @@ async function cargarManning(entrada) {
     for (const [mes, bases] of Object.entries(datos.meses))
       for (const [base, dias] of Object.entries(bases)) brutos.push({ mes, base, dias, archivo: file.name });
   }
+}
+
+// Lista de bases y meses que trae el manning, para marcar cuáles abrir.
+function htmlEscogerBases(files, opciones, ya, marcar) {
+  const html =
+    `<p>${files.length > 1 ? `Los ${files.length} archivos traen` : "El manning trae"} ${opciones.length} bases o grupos${new Set(opciones.map(o => o.mes)).size > 1 ? " o meses" : ""}. Marca las que te corresponden: cada una queda como una proyección aparte, las trabajas al tiempo cambiando de pestaña arriba y cada una se exporta en su propio Excel.</p>
+      <label class="fila-f" style="margin-bottom:6px">` +
+    `<input type="checkbox" id="opTodas"> <b>Marcar todas</b>` +
+    `</label>
+      <div id="opLista" style="max-height:300px;overflow:auto;border:1px solid var(--linea);border-radius:4px;padding:6px 8px">` +
+    `${opciones
+      .map(
+        (o, i) =>
+          `<label class="fila-f" style="padding:2px 0">` +
+          `<input type="checkbox" data-op="${i}" ${marcar(o) ? "checked" : ""}> <b style="min-width:44px">` +
+          `${esc(nombreUnidad(o.clave))}</b> ${esc(nombreMes(o.mes))}
+         <small style="color:var(--suave)">` +
+          `${Object.values(o.dias).flat().length} vuelos${files.length > 1 ? ` · ${esc(o.archivo)}` : ""}${ya.has(o.clave) ? " · ya tiene proyección" : ""}` +
+          `</small></label>`
+      )
+      .join("")}` +
+    `</div>
+      <label class="fila-f" style="margin-top:10px">` +
+    `<input type="checkbox" id="opRecordar" checked> Recordar las marcadas como mis bases (vendrán marcadas la próxima vez)</label>`;
+  return html;
+}
+
+// Proyección de cada base escogida: la guardada con los vuelos nuevos, o una nueva.
+function registrosDe(elegidos, previos, conservar) {
+  const recs = elegidos.map((o, i) => {
+    const rec =
+      (conservar && previos[i]) ||
+      Object.assign(
+        { clave: o.clave, base: o.base, mes: o.mes, cfg: clon(SC.CONFIG_DEFECTO), dias: {}, hist: [] },
+        o.grupo ? { grupo: o.grupo } : {}
+      );
+    if (!conservar && previos[i]) rec.hist = previos[i].hist || []; // el historial no se pierde al empezar de cero
+    SC.recodificar(o.dias, Object.assign(clon(SC.CONFIG_DEFECTO), rec.cfg || {}));
+    if (conservar && previos[i]) remapearVuelos(rec, o.dias); // vuelos que cambiaron de hora (capítulo 43)
+    rec.vuelos = o.dias;
+    rec.manning = { archivo: o.archivo, cargado: new Date().toISOString() };
+    rec.cfg = Object.assign(clon(SC.CONFIG_DEFECTO), rec.cfg || {});
+    SC.recodificar(rec.vuelos, rec.cfg);
+    return rec;
+  });
+  return recs;
+}
+
+// Carga uno o varios manning a la vez (uno por base o uno nacional con varias bases).
+async function cargarManning(entrada) {
+  const files = [...(entrada instanceof File ? [entrada] : entrada)];
+  if (!files.length) return;
+  const porClave = {},
+    avisos = [],
+    fallidos = [];
+  let brutos = []; // { mes, base, dias, archivo } tal como vienen
+  await leerManningDe(files, avisos, fallidos, brutos);
   // la misma base y mes en dos archivos: se juntan; si comparten días se pregunta (capítulo 43)
   const J = juntarBrutos(brutos);
   brutos = J.brutos;
@@ -325,26 +376,7 @@ async function cargarManning(entrada) {
         : mias.size
           ? mias.has(und(o)) || mias.has(SC.up(o.base))
           : ya.has(o.clave) || (APP.rec && unidad() === und(o));
-    const html =
-      `<p>${files.length > 1 ? `Los ${files.length} archivos traen` : "El manning trae"} ${opciones.length} bases o grupos${new Set(opciones.map(o => o.mes)).size > 1 ? " o meses" : ""}. Marca las que te corresponden: cada una queda como una proyección aparte, las trabajas al tiempo cambiando de pestaña arriba y cada una se exporta en su propio Excel.</p>
-      <label class="fila-f" style="margin-bottom:6px">` +
-      `<input type="checkbox" id="opTodas"> <b>Marcar todas</b>` +
-      `</label>
-      <div id="opLista" style="max-height:300px;overflow:auto;border:1px solid var(--linea);border-radius:4px;padding:6px 8px">` +
-      `${opciones
-        .map(
-          (o, i) =>
-            `<label class="fila-f" style="padding:2px 0">` +
-            `<input type="checkbox" data-op="${i}" ${marcar(o) ? "checked" : ""}> <b style="min-width:44px">` +
-            `${esc(nombreUnidad(o.clave))}</b> ${esc(nombreMes(o.mes))}
-         <small style="color:var(--suave)">` +
-            `${Object.values(o.dias).flat().length} vuelos${files.length > 1 ? ` · ${esc(o.archivo)}` : ""}${ya.has(o.clave) ? " · ya tiene proyección" : ""}` +
-            `</small></label>`
-        )
-        .join("")}` +
-      `</div>
-      <label class="fila-f" style="margin-top:10px">` +
-      `<input type="checkbox" id="opRecordar" checked> Recordar las marcadas como mis bases (vendrán marcadas la próxima vez)</label>`;
+    const html = htmlEscogerBases(files, opciones, ya, marcar);
     const p = dialogo(
       "Escoger bases",
       html +
@@ -449,22 +481,7 @@ async function cargarManning(entrada) {
     if (r <= 0) return;
     conservar = r === 2;
   }
-  const recs = elegidos.map((o, i) => {
-    const rec =
-      (conservar && previos[i]) ||
-      Object.assign(
-        { clave: o.clave, base: o.base, mes: o.mes, cfg: clon(SC.CONFIG_DEFECTO), dias: {}, hist: [] },
-        o.grupo ? { grupo: o.grupo } : {}
-      );
-    if (!conservar && previos[i]) rec.hist = previos[i].hist || []; // el historial no se pierde al empezar de cero
-    SC.recodificar(o.dias, Object.assign(clon(SC.CONFIG_DEFECTO), rec.cfg || {}));
-    if (conservar && previos[i]) remapearVuelos(rec, o.dias); // vuelos que cambiaron de hora (capítulo 43)
-    rec.vuelos = o.dias;
-    rec.manning = { archivo: o.archivo, cargado: new Date().toISOString() };
-    rec.cfg = Object.assign(clon(SC.CONFIG_DEFECTO), rec.cfg || {});
-    SC.recodificar(rec.vuelos, rec.cfg);
-    return rec;
-  });
+  const recs = registrosDe(elegidos, previos, conservar);
   for (const rec of recs.slice(1)) {
     rec.actualizado = new Date().toISOString();
     await DB.put(rec);

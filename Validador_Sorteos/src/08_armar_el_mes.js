@@ -284,22 +284,8 @@ function prepararFuenteRegistro(prev, fuente) {
   }
 }
 
-// Arma un día desde la plantilla de d−7: copia filas, empareja vuelos por número y ETD más cercano, y anota
-// nuevos, retirados, cambios de hora y piezas que no caben.
-function armarDia(d, fuente) {
-  const iso = fechaISO(APP.rec.mes, d),
-    isoSrc = sumarDias(iso, -7);
-  const src = isoSrc.slice(0, 7) === APP.rec.mes ? plantillaDeRegistro(APP.rec, isoSrc.slice(8)) : fuente[isoSrc];
-  const inf = { desde: isoSrc, nuevos: [], retirados: [], hora: [], noCaben: [], personas: [] };
-  if (!src) {
-    inf.sinFuente = true;
-    return inf;
-  }
-  const dia = diaDe(d),
-    filasAntes = dia.filas;
-  // 1. turnos del día (sin ANTERIOR ni puestos fijos, que se generan solos)
-  const pares = [];
-  dia.filas = [];
+// Copia los turnos del día fuente. Los puestos fijos y lo del día anterior no: se generan solos.
+function copiarTurnosDe(src, dia, pares) {
   if (src.quitados && src.quitados.length) dia.fijosQuitados = src.quitados.slice();
   else delete dia.fijosQuitados;
   if (src.filasDia) dia.filasDia = src.filasDia;
@@ -317,18 +303,10 @@ function armarDia(d, fuente) {
     dia.filas.push(f);
     pares.push([sf, f]);
   }
-  aplicarFijos();
-  // día 1: los turnos del último día del mes anterior que pasan medianoche
-  if (isoSrc.slice(0, 7) !== APP.rec.mes && d === diasDelMes()[0]) {
-    const ayer = fuente[sumarDias(iso, -1)];
-    if (ayer)
-      for (const sf of ayer.filas) {
-        if (sf.ant || sf.fijoClave || !sf.horario) continue;
-        if (SC.leerHorario(sf.horario, false, cfg()).cruza)
-          dia.filas.unshift(Object.assign(filaVacia(), { marca: "ANTERIOR", horario: sf.horario }));
-      }
-  }
-  sincronizarAnterior(d);
+}
+
+// Junta cada puesto fijo y cada fila ANTERIOR del día fuente con la suya de este día.
+function emparejarFijasYAnteriores(src, inf, dia, pares) {
   // 2. emparejar puestos fijos y filas ANTERIOR
   for (const sf of src.filas)
     if (!sf.ant && sf.fijoClave) {
@@ -351,41 +329,11 @@ function armarDia(d, fuente) {
       } else
         sf.vuelos.forEach(y => inf.noCaben.push({ codigo: y.codigo, motivo: `la fila ANTERIOR ${sf.horario} ya no existe` }));
     }
-  // 3. cuadritos ajustados a mano: los de este día se cambian por los del día copiado
-  const aj = (APP.rec.ajustes ||= {});
-  for (const k2 of Object.keys(aj)) if (k2.startsWith(d + "|")) delete aj[k2];
-  for (const x of src.ajustes || []) {
-    const v = vuelosDia(d)
-      .filter(v => numS(v.num) === x.num)
-      .sort((a, b) => (b.codigo === x.codigo) - (a.codigo === x.codigo))[0];
-    if (v) aj[claveAjuste(d, v, x.k)] = clon(x.a);
-  }
-  aplicarReglas();
-  // 4. posiciones: cada vuelo que sigue en el manning cae en las franjas de su ETD nuevo. Primero cada quien toma la
-  //    misma posición que tenía; después, con lo que quede, las que ya no existen o no caben.
-  const vs = vuelosDia(d).filter(v => !v.cancelado),
-    usadas = new Set(),
-    maxAuto = turnosCfg().normal.max * 60;
-  const piezaEn = a => {
-    const o = vs.find(v => v.id === a.fid),
-      q = o && SC.piezas(o).find(z => z.k === a.k);
-    return q ? { o, q } : null;
-  };
-  // turno automático: ¿el turno sigue siendo posible con esta posición? (sin pasar del máximo; el partido, de 16 h en total)
-  const cabeAuto = (f, sf, p) => {
-    const l = [
-        ...f.asig
-          .map(piezaEn)
-          .filter(Boolean)
-          .map(x => x.q),
-        p
-      ],
-      a = entradaTurno(Math.min(...l.map(x => x.ini)) * 15),
-      b = Math.ceil(((Math.max(...l.map(x => x.fin)) + 1) * 15) / 30) * 30;
-    const t = tiempos(sf.horario),
-      antes = t ? t.fin - t.ini : 0;
-    return b - a <= Math.max(f.horPartido ? 16 * 60 : maxAuto, antes);
-  };
+}
+
+// Pone los vuelos en las filas copiadas: primero cada quien toma su misma posición y luego se reparten las que faltan.
+// Lo que ya no cabe queda anotado en inf.
+function ponerVuelosCopiados(inf, pares, vs, usadas, cabeAuto) {
   for (const exacta of [true, false])
     for (const [sf, f] of pares) {
       const ant = SC.up(f.marca) === "ANTERIOR";
@@ -436,12 +384,10 @@ function armarDia(d, fuente) {
         y.lista = true;
       }
     }
-  // la pausa se vuelve a buscar con las horas de hoy
-  for (const f of dia.filas) if (f.horPartido && inf.desde) delete f.horPartido.corte;
-  if (limpiarAjustes(d)) aplicarReglas();
-  autoHorarios(d, dia);
-  ordenarDia(dia);
-  conservarPersonas(d, filasAntes, dia.filas, inf);
+}
+
+// Qué cambió frente al día fuente: vuelos nuevos, retirados y con otra hora.
+function anotarCambiosDeVuelos(src, inf, vs) {
   // 5. qué cambió frente al día fuente
   const antes = new Map(src.vuelos.map(v => [v.num, v]));
   const ahora = new Map(vs.map(v => [numS(v.num), v]));
@@ -453,6 +399,81 @@ function armarDia(d, fuente) {
     }
   }
   for (const [n, a] of antes) if (!ahora.has(n)) inf.retirados.push(a.codigo || n);
+}
+
+// Arma un día desde la plantilla de d−7: copia filas, empareja vuelos por número y ETD más cercano, y anota
+// nuevos, retirados, cambios de hora y piezas que no caben.
+function armarDia(d, fuente) {
+  const iso = fechaISO(APP.rec.mes, d),
+    isoSrc = sumarDias(iso, -7);
+  const src = isoSrc.slice(0, 7) === APP.rec.mes ? plantillaDeRegistro(APP.rec, isoSrc.slice(8)) : fuente[isoSrc];
+  const inf = { desde: isoSrc, nuevos: [], retirados: [], hora: [], noCaben: [], personas: [] };
+  if (!src) {
+    inf.sinFuente = true;
+    return inf;
+  }
+  const dia = diaDe(d),
+    filasAntes = dia.filas;
+  // 1. turnos del día (sin ANTERIOR ni puestos fijos, que se generan solos)
+  const pares = [];
+  dia.filas = [];
+  copiarTurnosDe(src, dia, pares);
+  aplicarFijos();
+  // día 1: los turnos del último día del mes anterior que pasan medianoche
+  if (isoSrc.slice(0, 7) !== APP.rec.mes && d === diasDelMes()[0]) {
+    const ayer = fuente[sumarDias(iso, -1)];
+    if (ayer)
+      for (const sf of ayer.filas) {
+        if (sf.ant || sf.fijoClave || !sf.horario) continue;
+        if (SC.leerHorario(sf.horario, false, cfg()).cruza)
+          dia.filas.unshift(Object.assign(filaVacia(), { marca: "ANTERIOR", horario: sf.horario }));
+      }
+  }
+  sincronizarAnterior(d);
+  emparejarFijasYAnteriores(src, inf, dia, pares);
+  // 3. cuadritos ajustados a mano: los de este día se cambian por los del día copiado
+  const aj = (APP.rec.ajustes ||= {});
+  for (const k2 of Object.keys(aj)) if (k2.startsWith(d + "|")) delete aj[k2];
+  for (const x of src.ajustes || []) {
+    const v = vuelosDia(d)
+      .filter(v => numS(v.num) === x.num)
+      .sort((a, b) => (b.codigo === x.codigo) - (a.codigo === x.codigo))[0];
+    if (v) aj[claveAjuste(d, v, x.k)] = clon(x.a);
+  }
+  aplicarReglas();
+  // 4. posiciones: cada vuelo que sigue en el manning cae en las franjas de su ETD nuevo. Primero cada quien toma la
+  //    misma posición que tenía; después, con lo que quede, las que ya no existen o no caben.
+  const vs = vuelosDia(d).filter(v => !v.cancelado),
+    usadas = new Set(),
+    maxAuto = turnosCfg().normal.max * 60;
+  const piezaEn = a => {
+    const o = vs.find(v => v.id === a.fid),
+      q = o && SC.piezas(o).find(z => z.k === a.k);
+    return q ? { o, q } : null;
+  };
+  // turno automático: ¿el turno sigue siendo posible con esta posición? (sin pasar del máximo; el partido, de 16 h en total)
+  const cabeAuto = (f, sf, p) => {
+    const l = [
+        ...f.asig
+          .map(piezaEn)
+          .filter(Boolean)
+          .map(x => x.q),
+        p
+      ],
+      a = entradaTurno(Math.min(...l.map(x => x.ini)) * 15),
+      b = Math.ceil(((Math.max(...l.map(x => x.fin)) + 1) * 15) / 30) * 30;
+    const t = tiempos(sf.horario),
+      antes = t ? t.fin - t.ini : 0;
+    return b - a <= Math.max(f.horPartido ? 16 * 60 : maxAuto, antes);
+  };
+  ponerVuelosCopiados(inf, pares, vs, usadas, cabeAuto);
+  // la pausa se vuelve a buscar con las horas de hoy
+  for (const f of dia.filas) if (f.horPartido && inf.desde) delete f.horPartido.corte;
+  if (limpiarAjustes(d)) aplicarReglas();
+  autoHorarios(d, dia);
+  ordenarDia(dia);
+  conservarPersonas(d, filasAntes, dia.filas, inf);
+  anotarCambiosDeVuelos(src, inf, vs);
   return inf;
 }
 

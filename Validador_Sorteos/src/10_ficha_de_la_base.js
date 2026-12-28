@@ -626,19 +626,8 @@ function bindGrupos(base) {
   };
 }
 
-// Dibuja la ficha de la base: resumen, índice y las nueve secciones.
-function renderReglas(main) {
-  const rc = APP.reglas,
-    base = APP.rec.base;
-  // U: base o grupo. Puestos fijos, reglas especiales y turnos son de U; esquemas, exclusiones y destinos, de la base.
-  const U = unidad(),
-    nU = nombreUnidad(U);
-  const fb = APP.filtroBase ?? base;
-  const usos = {};
-  for (const l of Object.values(APP.rec.vuelos))
-    for (const v of l) if (!v.excluido && v.reglaIdx >= 0) usos[v.reglaIdx] = (usos[v.reglaIdx] || 0) + 1;
-  const bases = [...new Set(rc.reglas.map(r => SC.up(r.base)).concat(base))].sort();
-  const est = APP.estReglas;
+// Filas de la tabla de esquemas: qué pide cada aerolínea y destino, y cuántos vuelos del mes lo usan.
+function htmlFilasEsquemas(rc, fb, usos) {
   const filasR = rc.reglas
     .map((r, i) => ({ r, i }))
     .filter(x => fb === "TODAS" || SC.up(x.r.base) === fb)
@@ -663,6 +652,11 @@ function renderReglas(main) {
       );
     })
     .join("");
+  return filasR;
+}
+
+// Filas de la tabla de vuelos que no cuentan en la base.
+function htmlFilasExclusiones(rc) {
   const filasX = rc.exclusiones
     .map(
       (x, i) =>
@@ -682,11 +676,11 @@ function renderReglas(main) {
       <td><button class="quitar-r" data-quitarx="${i}" title="Quitar exclusión">×</button></td></tr>`
     )
     .join("");
-  const lf = fijosBase(U);
-  const propia = usaPropios(U);
-  const otrasGen = [...new Set((APP.claves || []).map(k => k.split("|")[0]))]
-    .filter(b => b !== U && !usaPropios(b))
-    .map(nombreUnidad);
+  return filasX;
+}
+
+// Filas de la tabla de puestos fijos, con el total de personas y de horas al mes.
+function filasPuestosFijos(lf) {
   const [ya, ma] = APP.rec.mes.split("-").map(Number);
   const dsMes = diasDelMes().map(d => new Date(Date.UTC(ya, ma - 1, +d)).getUTCDay());
   let totPers = 0,
@@ -735,6 +729,219 @@ function renderReglas(main) {
       );
     })
     .join("");
+  return { totPers, totHoras, filasF };
+}
+
+// Tabla de puestos fijos: editar, agregar, quitar y escoger entre los propios de la base y los generales.
+function bindPuestosFijos(base, U, nU, lf, reaplicarFijos) {
+  const tf = $("#tFijos");
+  tf.addEventListener("change", e => {
+    const tr = e.target.closest("tr[data-f]");
+    if (!tr) return;
+    const f = lf[+tr.dataset.f],
+      k = e.target.dataset.k;
+    if (e.target.dataset.dsem !== undefined) f.dias[+e.target.dataset.dsem] = e.target.checked;
+    else if (k === "cantidad") f.cantidad = Math.max(0, Math.min(30, Math.round(+e.target.value || 0)));
+    else if (k === "cubre") {
+      // al cambiar la aerolínea, el texto sugerido cambia con ella (PER CM, TERNA JA, PER TODAS…)
+      const pre = f.tipo === "TERNA" ? "TERNA" : f.tipo === "CARGA" ? "CARGA" : "PER",
+        suf = c => (c === "-" ? "" : esTodas(c) ? (f.tipo === "CARGA" ? "" : "TODAS") : prefijoDe(c));
+      const antes = `${pre} ${suf(f.cubre)}`;
+      f.cubre = esTodas(e.target.value) ? "*" : e.target.value === "-" ? "-" : SC.up(e.target.value);
+      if (f.tipo !== "OTRO" && (!f.etiqueta || SC.up(f.etiqueta) === SC.norm(antes)))
+        f.etiqueta = SC.norm(`${pre} ${suf(f.cubre)}`);
+    } else if (k === "tipo") {
+      f.tipo = e.target.value;
+      if (f.tipo === "CARGA") {
+        f.cubre = f.cubre || "*";
+        f.etiqueta = SC.norm(`CARGA ${esTodas(f.cubre) ? "" : prefijoDe(f.cubre)}`);
+      } else if (f.tipo === "OTRO") {
+        if (/^(PER|TERNA|CARGA)\b/.test(SC.up(f.etiqueta))) f.etiqueta = "";
+        if (!f.cubre) f.cubre = "*";
+      } else {
+        if (esTodas(f.cubre) && f.tipo !== "PERC") f.cubre = f.cubre || "*";
+        f.etiqueta = `${f.tipo === "TERNA" ? "TERNA" : "PER"} ${esTodas(f.cubre) ? "TODAS" : prefijoDe(f.cubre)}`;
+      }
+    } else if (k === "etiqueta") f[k] = SC.up(e.target.value);
+    else if (k === "inicio" || k === "fin") {
+      const durAntes = aMin(f.inicio) !== null && aMin(f.fin) !== null ? (aMin(f.fin) - aMin(f.inicio) + 1440) % 1440 : null;
+      const m = aMin(e.target.value.replace(/^(\d{1,2})(\d{2})$/, "$1:$2"));
+      f[k] = m === null ? SC.norm(e.target.value) : SC.hhmm(m);
+      // al mover la entrada de una percnota se conserva su duración (12 h u otra); la salida se puede escribir libre
+      if (k === "inicio" && (f.tipo === "PERC" || f.tipo === "TERNA") && m !== null)
+        f.fin = SC.hhmm((m + (durAntes || 720)) % 1440);
+    } else if (k) f[k] = e.target.value;
+    reaplicarFijos();
+  });
+  tf.addEventListener("click", e => {
+    const q = e.target.dataset.quitarf;
+    if (q !== undefined) {
+      lf.splice(+q, 1);
+      reaplicarFijos();
+    }
+  });
+  const nuevoFijo = tipo => {
+    lf.push({
+      id: uid(),
+      tipo,
+      etiqueta: { PERC: "PER CM", TERNA: "TERNA CM", CARGA: "CARGA", OTRO: "" }[tipo],
+      cubre: { PERC: "COPA", TERNA: "COPA" }[tipo] || "*",
+      inicio: tipo === "PERC" || tipo === "TERNA" ? "06:00" : "08:00",
+      fin: tipo === "PERC" || tipo === "TERNA" ? "18:00" : "16:00",
+      cantidad: 1,
+      dias: [true, true, true, true, true, true, true]
+    });
+    reaplicarFijos();
+  };
+  $("#bAddPerc").onclick = () => nuevoFijo("PERC");
+  $("#bAddCarga").onclick = () => nuevoFijo("CARGA");
+  $("#bAddTerna").onclick = () => nuevoFijo("TERNA");
+  $("#bAddOtro").onclick = () => nuevoFijo("OTRO");
+  const copiaFijos = l => l.map(f => Object.assign(clon(f), { id: uid() }));
+  if ($("#bFijPropia"))
+    $("#bFijPropia").onclick = () => {
+      APP.reglas.fijos[U] = copiaFijos(APP.reglas.fijos[GENERAL]);
+      APP.reglas.fijosPropios[U] = true;
+      reaplicarFijos();
+      toast(`Ahora estos puestos son solo de ${base}.`);
+    };
+  if ($("#bFijGeneral"))
+    $("#bFijGeneral").onclick = async () => {
+      if (
+        (await dialogo(
+          "Usar los mismos de las demás bases",
+          `<p>${esc(nU)} vuelve a usar los mismos puestos fijos de las demás bases. Los que tenía solo para sí se borran.</p>`,
+          [{ t: "Cancelar" }, { t: "Volver a la general", prim: true }]
+        )) !== 1
+      )
+        return;
+      delete APP.reglas.fijos[U];
+      delete APP.reglas.fijosPropios[U];
+      reaplicarFijos();
+    };
+  if ($("#bFijComoGeneral"))
+    $("#bFijComoGeneral").onclick = async () => {
+      if (
+        (await dialogo(
+          "Pasar estos puestos a las demás bases",
+          `<p>Los puestos fijos de ${esc(nU)} pasan a todas las bases que no tienen los suyos.</p>`,
+          [{ t: "Cancelar" }, { t: "Usar como general", prim: true }]
+        )) !== 1
+      )
+        return;
+      APP.reglas.fijos[GENERAL] = copiaFijos(APP.reglas.fijos[U]);
+      delete APP.reglas.fijos[U];
+      delete APP.reglas.fijosPropios[U];
+      reaplicarFijos();
+      toast(`Los puestos fijos de ${base} ahora los usan todas las bases que no tienen los suyos.`);
+    };
+}
+
+// Tabla de esquemas: de dónde sale lo que pide cada vuelo, filtro por base, editar y quitar.
+function bindTablaEsquemas(main, rc, reaplicar) {
+  main.querySelectorAll('input[name="fuente"]').forEach(
+    r =>
+      (r.onchange = () => {
+        rc.fuente = r.value;
+        reaplicar();
+      })
+  );
+  $("#selBase").onchange = e => {
+    APP.filtroBase = e.target.value;
+    render();
+  };
+  $("#tReglas").addEventListener("change", e => {
+    const tr = e.target.closest("tr");
+    const k = e.target.dataset.k;
+    if (!tr || !k) return;
+    rc.reglas[+tr.dataset.i][k] = ["base", "proyecto"].includes(k) ? SC.up(e.target.value) : SC.norm(e.target.value);
+    reaplicar();
+  });
+  $("#tReglas").addEventListener("click", e => {
+    const q = e.target.dataset.quitar;
+    if (q !== undefined) {
+      rc.reglas.splice(+q, 1);
+      reaplicar();
+    }
+  });
+}
+
+// Agregar un esquema, la tabla de exclusiones y la lista de destinos nacionales.
+function bindExclusiones(rc, base, fb, reaplicar) {
+  $("#bAddR").onclick = () => {
+    rc.reglas.push({ base: fb === "TODAS" ? base : fb, proyecto: "", destino: "TODOS", etdDesde: "", etdHasta: "", tramos: "" });
+    reaplicar();
+  };
+  $("#tExcl").addEventListener("change", e => {
+    const tr = e.target.closest("tr");
+    const k = e.target.dataset.k;
+    if (!tr || !k) return;
+    rc.exclusiones[+tr.dataset.x][k] =
+      k === "activa" ? e.target.checked : ["base", "proyecto"].includes(k) ? SC.up(e.target.value) : SC.norm(e.target.value);
+    reaplicar();
+  });
+  $("#tExcl").addEventListener("click", e => {
+    const q = e.target.dataset.quitarx;
+    if (q !== undefined) {
+      rc.exclusiones.splice(+q, 1);
+      reaplicar();
+      return;
+    }
+    const el = e.target.dataset.elegirx;
+    if (el !== undefined) elegirDestinos(rc.exclusiones[+el], reaplicar);
+  });
+  $("#bAddX").onclick = () => {
+    rc.exclusiones.push({ activa: true, base, proyecto: "", destinos: "", excepto: "", nota: "" });
+    reaplicar();
+  };
+  $("#tNac").onchange = e => {
+    rc.nacionales = e.target.value
+      .split(/[,;\s]+/)
+      .map(SC.up)
+      .filter(Boolean);
+    reaplicar();
+  };
+}
+
+// Restablecer, exportar e importar las reglas.
+function bindReglasArchivo(reaplicar) {
+  $("#bResetR").onclick = async () => {
+    const r = await dialogo(
+      "Restablecer reglas",
+      "<p>Los esquemas, los vuelos que no cuentan y los destinos nacionales vuelven a ser los de la macro. Lo que cambiaste se pierde. Los puestos fijos no se tocan.</p>",
+      [{ t: "Cancelar" }, { t: "Restablecer", prim: true }]
+    );
+    if (r === 1) {
+      Object.assign(APP.reglas, clon(SC.REGLAS_DEFECTO));
+      reaplicar();
+    } // solo esquemas, exclusiones, nacionales y fuente: personal, fijos y demás ajustes se conservan
+  };
+  $("#bExpR").onclick = () =>
+    descargar(JSON.stringify({ tipo: "reglas-sorteo", reglas: APP.reglas }, null, 1), "REGLAS_SORTEO.json", "application/json");
+  $("#bImpR").onclick = () => $("#fReglas").click();
+}
+
+// Dibuja la ficha de la base: resumen, índice y las nueve secciones.
+function renderReglas(main) {
+  const rc = APP.reglas,
+    base = APP.rec.base;
+  // U: base o grupo. Puestos fijos, reglas especiales y turnos son de U; esquemas, exclusiones y destinos, de la base.
+  const U = unidad(),
+    nU = nombreUnidad(U);
+  const fb = APP.filtroBase ?? base;
+  const usos = {};
+  for (const l of Object.values(APP.rec.vuelos))
+    for (const v of l) if (!v.excluido && v.reglaIdx >= 0) usos[v.reglaIdx] = (usos[v.reglaIdx] || 0) + 1;
+  const bases = [...new Set(rc.reglas.map(r => SC.up(r.base)).concat(base))].sort();
+  const est = APP.estReglas;
+  const filasR = htmlFilasEsquemas(rc, fb, usos);
+  const filasX = htmlFilasExclusiones(rc);
+  const lf = fijosBase(U);
+  const propia = usaPropios(U);
+  const otrasGen = [...new Set((APP.claves || []).map(k => k.split("|")[0]))]
+    .filter(b => b !== U && !usaPropios(b))
+    .map(nombreUnidad);
+  let { totPers, totHoras, filasF } = filasPuestosFijos(lf);
   main.innerHTML =
     `
   <div class="cab-dia"><h2>Ficha de ${esc(nU)}</h2>` +
@@ -892,185 +1099,16 @@ function renderReglas(main) {
     const ok = await guardarReglas();
     toast(ok ? "Reglas guardadas en este equipo." : "No se pudieron guardar las reglas.");
   });
-  const tf = $("#tFijos");
-  tf.addEventListener("change", e => {
-    const tr = e.target.closest("tr[data-f]");
-    if (!tr) return;
-    const f = lf[+tr.dataset.f],
-      k = e.target.dataset.k;
-    if (e.target.dataset.dsem !== undefined) f.dias[+e.target.dataset.dsem] = e.target.checked;
-    else if (k === "cantidad") f.cantidad = Math.max(0, Math.min(30, Math.round(+e.target.value || 0)));
-    else if (k === "cubre") {
-      // al cambiar la aerolínea, el texto sugerido cambia con ella (PER CM, TERNA JA, PER TODAS…)
-      const pre = f.tipo === "TERNA" ? "TERNA" : f.tipo === "CARGA" ? "CARGA" : "PER",
-        suf = c => (c === "-" ? "" : esTodas(c) ? (f.tipo === "CARGA" ? "" : "TODAS") : prefijoDe(c));
-      const antes = `${pre} ${suf(f.cubre)}`;
-      f.cubre = esTodas(e.target.value) ? "*" : e.target.value === "-" ? "-" : SC.up(e.target.value);
-      if (f.tipo !== "OTRO" && (!f.etiqueta || SC.up(f.etiqueta) === SC.norm(antes)))
-        f.etiqueta = SC.norm(`${pre} ${suf(f.cubre)}`);
-    } else if (k === "tipo") {
-      f.tipo = e.target.value;
-      if (f.tipo === "CARGA") {
-        f.cubre = f.cubre || "*";
-        f.etiqueta = SC.norm(`CARGA ${esTodas(f.cubre) ? "" : prefijoDe(f.cubre)}`);
-      } else if (f.tipo === "OTRO") {
-        if (/^(PER|TERNA|CARGA)\b/.test(SC.up(f.etiqueta))) f.etiqueta = "";
-        if (!f.cubre) f.cubre = "*";
-      } else {
-        if (esTodas(f.cubre) && f.tipo !== "PERC") f.cubre = f.cubre || "*";
-        f.etiqueta = `${f.tipo === "TERNA" ? "TERNA" : "PER"} ${esTodas(f.cubre) ? "TODAS" : prefijoDe(f.cubre)}`;
-      }
-    } else if (k === "etiqueta") f[k] = SC.up(e.target.value);
-    else if (k === "inicio" || k === "fin") {
-      const durAntes = aMin(f.inicio) !== null && aMin(f.fin) !== null ? (aMin(f.fin) - aMin(f.inicio) + 1440) % 1440 : null;
-      const m = aMin(e.target.value.replace(/^(\d{1,2})(\d{2})$/, "$1:$2"));
-      f[k] = m === null ? SC.norm(e.target.value) : SC.hhmm(m);
-      // al mover la entrada de una percnota se conserva su duración (12 h u otra); la salida se puede escribir libre
-      if (k === "inicio" && (f.tipo === "PERC" || f.tipo === "TERNA") && m !== null)
-        f.fin = SC.hhmm((m + (durAntes || 720)) % 1440);
-    } else if (k) f[k] = e.target.value;
-    reaplicarFijos();
-  });
-  tf.addEventListener("click", e => {
-    const q = e.target.dataset.quitarf;
-    if (q !== undefined) {
-      lf.splice(+q, 1);
-      reaplicarFijos();
-    }
-  });
-  const nuevoFijo = tipo => {
-    lf.push({
-      id: uid(),
-      tipo,
-      etiqueta: { PERC: "PER CM", TERNA: "TERNA CM", CARGA: "CARGA", OTRO: "" }[tipo],
-      cubre: { PERC: "COPA", TERNA: "COPA" }[tipo] || "*",
-      inicio: tipo === "PERC" || tipo === "TERNA" ? "06:00" : "08:00",
-      fin: tipo === "PERC" || tipo === "TERNA" ? "18:00" : "16:00",
-      cantidad: 1,
-      dias: [true, true, true, true, true, true, true]
-    });
-    reaplicarFijos();
-  };
-  $("#bAddPerc").onclick = () => nuevoFijo("PERC");
-  $("#bAddCarga").onclick = () => nuevoFijo("CARGA");
-  $("#bAddTerna").onclick = () => nuevoFijo("TERNA");
-  $("#bAddOtro").onclick = () => nuevoFijo("OTRO");
-  const copiaFijos = l => l.map(f => Object.assign(clon(f), { id: uid() }));
-  if ($("#bFijPropia"))
-    $("#bFijPropia").onclick = () => {
-      APP.reglas.fijos[U] = copiaFijos(APP.reglas.fijos[GENERAL]);
-      APP.reglas.fijosPropios[U] = true;
-      reaplicarFijos();
-      toast(`Ahora estos puestos son solo de ${base}.`);
-    };
-  if ($("#bFijGeneral"))
-    $("#bFijGeneral").onclick = async () => {
-      if (
-        (await dialogo(
-          "Usar los mismos de las demás bases",
-          `<p>${esc(nU)} vuelve a usar los mismos puestos fijos de las demás bases. Los que tenía solo para sí se borran.</p>`,
-          [{ t: "Cancelar" }, { t: "Volver a la general", prim: true }]
-        )) !== 1
-      )
-        return;
-      delete APP.reglas.fijos[U];
-      delete APP.reglas.fijosPropios[U];
-      reaplicarFijos();
-    };
-  if ($("#bFijComoGeneral"))
-    $("#bFijComoGeneral").onclick = async () => {
-      if (
-        (await dialogo(
-          "Pasar estos puestos a las demás bases",
-          `<p>Los puestos fijos de ${esc(nU)} pasan a todas las bases que no tienen los suyos.</p>`,
-          [{ t: "Cancelar" }, { t: "Usar como general", prim: true }]
-        )) !== 1
-      )
-        return;
-      APP.reglas.fijos[GENERAL] = copiaFijos(APP.reglas.fijos[U]);
-      delete APP.reglas.fijos[U];
-      delete APP.reglas.fijosPropios[U];
-      reaplicarFijos();
-      toast(`Los puestos fijos de ${base} ahora los usan todas las bases que no tienen los suyos.`);
-    };
-  main.querySelectorAll('input[name="fuente"]').forEach(
-    r =>
-      (r.onchange = () => {
-        rc.fuente = r.value;
-        reaplicar();
-      })
-  );
-  $("#selBase").onchange = e => {
-    APP.filtroBase = e.target.value;
-    render();
-  };
-  $("#tReglas").addEventListener("change", e => {
-    const tr = e.target.closest("tr");
-    const k = e.target.dataset.k;
-    if (!tr || !k) return;
-    rc.reglas[+tr.dataset.i][k] = ["base", "proyecto"].includes(k) ? SC.up(e.target.value) : SC.norm(e.target.value);
-    reaplicar();
-  });
-  $("#tReglas").addEventListener("click", e => {
-    const q = e.target.dataset.quitar;
-    if (q !== undefined) {
-      rc.reglas.splice(+q, 1);
-      reaplicar();
-    }
-  });
+  bindPuestosFijos(base, U, nU, lf, reaplicarFijos);
+  bindTablaEsquemas(main, rc, reaplicar);
   bindEspeciales(U, reaplicar);
   bindColores();
   bindConfigGeneral();
   bindPalabras();
   bindPosiciones();
   bindGrupos(base);
-  $("#bAddR").onclick = () => {
-    rc.reglas.push({ base: fb === "TODAS" ? base : fb, proyecto: "", destino: "TODOS", etdDesde: "", etdHasta: "", tramos: "" });
-    reaplicar();
-  };
-  $("#tExcl").addEventListener("change", e => {
-    const tr = e.target.closest("tr");
-    const k = e.target.dataset.k;
-    if (!tr || !k) return;
-    rc.exclusiones[+tr.dataset.x][k] =
-      k === "activa" ? e.target.checked : ["base", "proyecto"].includes(k) ? SC.up(e.target.value) : SC.norm(e.target.value);
-    reaplicar();
-  });
-  $("#tExcl").addEventListener("click", e => {
-    const q = e.target.dataset.quitarx;
-    if (q !== undefined) {
-      rc.exclusiones.splice(+q, 1);
-      reaplicar();
-      return;
-    }
-    const el = e.target.dataset.elegirx;
-    if (el !== undefined) elegirDestinos(rc.exclusiones[+el], reaplicar);
-  });
-  $("#bAddX").onclick = () => {
-    rc.exclusiones.push({ activa: true, base, proyecto: "", destinos: "", excepto: "", nota: "" });
-    reaplicar();
-  };
-  $("#tNac").onchange = e => {
-    rc.nacionales = e.target.value
-      .split(/[,;\s]+/)
-      .map(SC.up)
-      .filter(Boolean);
-    reaplicar();
-  };
-  $("#bResetR").onclick = async () => {
-    const r = await dialogo(
-      "Restablecer reglas",
-      "<p>Los esquemas, los vuelos que no cuentan y los destinos nacionales vuelven a ser los de la macro. Lo que cambiaste se pierde. Los puestos fijos no se tocan.</p>",
-      [{ t: "Cancelar" }, { t: "Restablecer", prim: true }]
-    );
-    if (r === 1) {
-      Object.assign(APP.reglas, clon(SC.REGLAS_DEFECTO));
-      reaplicar();
-    } // solo esquemas, exclusiones, nacionales y fuente: personal, fijos y demás ajustes se conservan
-  };
-  $("#bExpR").onclick = () =>
-    descargar(JSON.stringify({ tipo: "reglas-sorteo", reglas: APP.reglas }, null, 1), "REGLAS_SORTEO.json", "application/json");
-  $("#bImpR").onclick = () => $("#fReglas").click();
+  bindExclusiones(rc, base, fb, reaplicar);
+  bindReglasArchivo(reaplicar);
 }
 
 // Importa reglas desde un CONFIGURACION_VALIDADOR.json (por ejemplo, para pasarlas a otro computador).

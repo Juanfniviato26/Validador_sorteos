@@ -8,6 +8,131 @@
    ══════════════════════════════════════════════════════════════════════════ */
 
 /* ---------------------------- vista del día ---------------------------- */
+// Filas de la tabla de vuelos del día.
+function filasDeVuelos(d, v, vOrden, pendPorV, marcaArm) {
+  const filasV = vOrden
+    .map(x => {
+      const i = v.infoV[x.id];
+      const tr = transitoDe(d, x),
+        nov =
+          x.novedad === "NUEVO"
+            ? `<span class="tag-nov nuevo" title="${esc(`Nuevo: no estaba en el manning, ${textoOrigen(x.origenNov || { fuente: x.fuente })}`)}">NUEVO</span>`
+            : x.cancelado
+              ? `<span class="tag-nov cancelado" title="${esc(`No vino ${textoOrigen(x.cancelado) || "en la última actualización"}. Se dejó en el sorteo.`)}">CANCELADO</span>`
+              : x.cambio
+                ? `<span class="tag-nov ${x.cambio.tipo === "ATRASO" ? "atraso" : "adelanto"}" title="${esc(`Antes ${x.cambio.antes}, ${textoOrigen(x.cambio)}`)}">` +
+                  `${x.cambio.tipo} ${x.cambio.tipo === "ATRASO" ? "+" : "−"}${x.cambio.min}′</span>`
+                : "";
+      const tTr = tr
+        ? ` <span class="tag-nov ${tr.dorado ? "dorado" : "tr"}" title="${esc(`Tránsito ${SC.hhmm(tr.min)} desde ${tr.llega} (${tr.reg}), llega ${SC.hhmm(tr.desde)}${tr.archivo ? `\nArchivo: ${tr.archivo}` : ""}`)}">TR ${SC.hhmm(tr.min)}${tr.extra ? ` +${tr.extra * 15}′` : ""}` +
+          `</span>`
+        : "";
+      return (
+        `<tr class="vuelo ${i.ok ? "" : "mal"} ${x.novedad === "NUEVO" ? "v-nuevo" : ""} ${x.cancelado ? "v-cancelado" : ""} ${tr && tr.dorado ? "v-dorado" : ""}" data-fid="${esc(x.id)}">` +
+        `<td class="marca num">` +
+        `${esc(x.codigo)}${tagFerry(x)}${marcaArm(x)}${x.charter ? ` <span class="tag-ch" title="Vuelo charter: no viene en el manning">CHARTER</span>` : ""} ${nov}${tTr}` +
+        `</td><td>${esc(x.proyecto)}</td>
+      <td class="num">${esc(x.etdTxt)}</td><td>${esc(x.destino)}</td>` +
+        `<td class="marca num" title="${esc(x.regla ? "Regla: " + x.regla : "Sin esquema: usa lo que trae el manning")}">` +
+        (`${i.reqMax ? `${i.cob}/${i.reqMax}` : "—"}${x.origenNeed !== "regla" ? " *" : ""}</td>
+      <td class="marca ${i.ok ? "est-ok" : ""}">${esc(i.estado)}</td>` +
+          `<td class="num" style="color:var(--suave)">`) +
+        `${pendPorV[x.id] ? pendPorV[x.id] + " sin asignar" : ""}</td></tr>`
+      );
+    })
+    .join("");
+  return filasV;
+}
+
+// Buscador del día: filtra los vuelos por número o proyecto y resalta sus piezas si queda uno solo.
+function bindBuscadorVuelos() {
+  // buscador del día: filtra la lista de vuelos por número o proyecto (y resalta sus piezas si queda uno solo)
+  const filtrarV = () => {
+    const q = SC.up(APP.busqV || "").replace(/[\s-]+/g, "");
+    let vis = [];
+    document.querySelectorAll("#tVuelos tr.vuelo").forEach(tr => {
+      const ok =
+        !q ||
+        SC.up(tr.textContent)
+          .replace(/[\s-]+/g, "")
+          .includes(q);
+      tr.style.display = ok ? "" : "none";
+      if (ok) vis.push(tr.dataset.fid);
+    });
+    return vis;
+  };
+  filtrarV();
+  $("#busqV").oninput = e => {
+    APP.busqV = e.target.value;
+    const vis = filtrarV();
+    if (vis.length === 1 && APP.marcado !== vis[0]) {
+      APP.marcado = vis[0];
+      guardarScroll();
+      APP.foco = null;
+      render();
+      setTimeout(() => {
+        const x = $("#busqV");
+        if (x) {
+          x.focus();
+          x.setSelectionRange(x.value.length, x.value.length);
+        }
+      }, 0);
+    }
+  };
+}
+
+// Devolver los puestos fijos y las filas quitadas, y agregar una fila.
+function bindFilasDelDia(d) {
+  const brc = $("#bRestCarga");
+  if (brc)
+    brc.onclick = ev => {
+      ev.preventDefault();
+      cambio(d, dd => {
+        delete dd.fijosQuitados;
+        aplicarFijos();
+        sincronizarAnterior(d);
+      });
+    };
+  const brf = $("#bRestFilas");
+  if (brf)
+    brf.onclick = ev => {
+      ev.preventDefault();
+      cambio(d, dd => {
+        delete dd.filasDia;
+        ordenarDia(dd);
+      });
+    };
+  const baf = $("#bAddFila");
+  if (baf)
+    baf.onclick = () => {
+      guardarScroll();
+      cambio(d, dd => {
+        dd.filasDia = dd.filas.length + 1;
+        const k = dd.filas.findIndex(f => f.fijo && SC.up(f.marca) !== "ANTERIOR");
+        dd.filas.splice(k < 0 ? dd.filas.length : k, 0, filaVacia());
+        ordenarDia(dd);
+      });
+    };
+}
+
+// Después de pintar, deja el cursor y el sorteo donde estaban.
+function volverADondeEstaba(main) {
+  if (APP.foco) {
+    const el = main.querySelector(`.fila[data-r="${APP.foco.r}"] [data-campo="${APP.foco.campo}"]`);
+    if (el) {
+      el.focus();
+      if (el.select) el.select();
+    }
+    APP.foco = null;
+  }
+  if (APP.scroll) {
+    const t = $("#tablero");
+    t.scrollLeft = APP.scroll.x;
+    t.scrollTop = APP.scroll.y;
+    APP.scroll = null;
+  }
+}
+
 // Pantalla de un día: vuelos (paso 1), contador (paso 2) y sorteo (paso 3), o Operación y Comparar.
 function renderDia(main) {
   const d = APP.dia,
@@ -40,37 +165,7 @@ function renderDia(main) {
     const h = arm.hora.find(y => y[0] === x.codigo);
     return h ? ` <span class="tag-arm" title="Hora en el día del que se armó: ${h[1]}">antes ${h[1]}</span>` : "";
   };
-  const filasV = vOrden
-    .map(x => {
-      const i = v.infoV[x.id];
-      const tr = transitoDe(d, x),
-        nov =
-          x.novedad === "NUEVO"
-            ? `<span class="tag-nov nuevo" title="${esc(`Nuevo: no estaba en el manning, ${textoOrigen(x.origenNov || { fuente: x.fuente })}`)}">NUEVO</span>`
-            : x.cancelado
-              ? `<span class="tag-nov cancelado" title="${esc(`No vino ${textoOrigen(x.cancelado) || "en la última actualización"}. Se dejó en el sorteo.`)}">CANCELADO</span>`
-              : x.cambio
-                ? `<span class="tag-nov ${x.cambio.tipo === "ATRASO" ? "atraso" : "adelanto"}" title="${esc(`Antes ${x.cambio.antes}, ${textoOrigen(x.cambio)}`)}">` +
-                  `${x.cambio.tipo} ${x.cambio.tipo === "ATRASO" ? "+" : "−"}${x.cambio.min}′</span>`
-                : "";
-      const tTr = tr
-        ? ` <span class="tag-nov ${tr.dorado ? "dorado" : "tr"}" title="${esc(`Tránsito ${SC.hhmm(tr.min)} desde ${tr.llega} (${tr.reg}), llega ${SC.hhmm(tr.desde)}${tr.archivo ? `\nArchivo: ${tr.archivo}` : ""}`)}">TR ${SC.hhmm(tr.min)}${tr.extra ? ` +${tr.extra * 15}′` : ""}` +
-          `</span>`
-        : "";
-      return (
-        `<tr class="vuelo ${i.ok ? "" : "mal"} ${x.novedad === "NUEVO" ? "v-nuevo" : ""} ${x.cancelado ? "v-cancelado" : ""} ${tr && tr.dorado ? "v-dorado" : ""}" data-fid="${esc(x.id)}">` +
-        `<td class="marca num">` +
-        `${esc(x.codigo)}${tagFerry(x)}${marcaArm(x)}${x.charter ? ` <span class="tag-ch" title="Vuelo charter: no viene en el manning">CHARTER</span>` : ""} ${nov}${tTr}` +
-        `</td><td>${esc(x.proyecto)}</td>
-      <td class="num">${esc(x.etdTxt)}</td><td>${esc(x.destino)}</td>` +
-        `<td class="marca num" title="${esc(x.regla ? "Regla: " + x.regla : "Sin esquema: usa lo que trae el manning")}">` +
-        (`${i.reqMax ? `${i.cob}/${i.reqMax}` : "—"}${x.origenNeed !== "regla" ? " *" : ""}</td>
-      <td class="marca ${i.ok ? "est-ok" : ""}">${esc(i.estado)}</td>` +
-          `<td class="num" style="color:var(--suave)">`) +
-        `${pendPorV[x.id] ? pendPorV[x.id] + " sin asignar" : ""}</td></tr>`
-      );
-    })
-    .join("");
+  const filasV = filasDeVuelos(d, v, vOrden, pendPorV, marcaArm);
 
   const cuentan = vuelos.filter(x => !x.cancelado && v.infoV[x.id].reqMax),
     nVal = cuentan.length,
@@ -137,39 +232,7 @@ function renderDia(main) {
   `;
   bindAvisoHist();
   bindDia(d);
-  // buscador del día: filtra la lista de vuelos por número o proyecto (y resalta sus piezas si queda uno solo)
-  const filtrarV = () => {
-    const q = SC.up(APP.busqV || "").replace(/[\s-]+/g, "");
-    let vis = [];
-    document.querySelectorAll("#tVuelos tr.vuelo").forEach(tr => {
-      const ok =
-        !q ||
-        SC.up(tr.textContent)
-          .replace(/[\s-]+/g, "")
-          .includes(q);
-      tr.style.display = ok ? "" : "none";
-      if (ok) vis.push(tr.dataset.fid);
-    });
-    return vis;
-  };
-  filtrarV();
-  $("#busqV").oninput = e => {
-    APP.busqV = e.target.value;
-    const vis = filtrarV();
-    if (vis.length === 1 && APP.marcado !== vis[0]) {
-      APP.marcado = vis[0];
-      guardarScroll();
-      APP.foco = null;
-      render();
-      setTimeout(() => {
-        const x = $("#busqV");
-        if (x) {
-          x.focus();
-          x.setSelectionRange(x.value.length, x.value.length);
-        }
-      }, 0);
-    }
-  };
+  bindBuscadorVuelos();
   const bgt = $("#bGuardarTrD");
   if (bgt) bgt.onclick = guardarCambiosTransitos;
   $("#bAutoV").onclick = () => ubicarVuelosAuto(d);
@@ -184,50 +247,8 @@ function renderDia(main) {
     setTimeout(() => irAPieza(fid), 30);
   }
   document.querySelectorAll("[data-avance]").forEach(b => (b.onclick = () => marcarAvance(d, b.dataset.avance)));
-  const brc = $("#bRestCarga");
-  if (brc)
-    brc.onclick = ev => {
-      ev.preventDefault();
-      cambio(d, dd => {
-        delete dd.fijosQuitados;
-        aplicarFijos();
-        sincronizarAnterior(d);
-      });
-    };
-  const brf = $("#bRestFilas");
-  if (brf)
-    brf.onclick = ev => {
-      ev.preventDefault();
-      cambio(d, dd => {
-        delete dd.filasDia;
-        ordenarDia(dd);
-      });
-    };
-  const baf = $("#bAddFila");
-  if (baf)
-    baf.onclick = () => {
-      guardarScroll();
-      cambio(d, dd => {
-        dd.filasDia = dd.filas.length + 1;
-        const k = dd.filas.findIndex(f => f.fijo && SC.up(f.marca) !== "ANTERIOR");
-        dd.filas.splice(k < 0 ? dd.filas.length : k, 0, filaVacia());
-        ordenarDia(dd);
-      });
-    };
-  if (APP.foco) {
-    const el = main.querySelector(`.fila[data-r="${APP.foco.r}"] [data-campo="${APP.foco.campo}"]`);
-    if (el) {
-      el.focus();
-      if (el.select) el.select();
-    }
-    APP.foco = null;
-  }
-  if (APP.scroll) {
-    const t = $("#tablero");
-    t.scrollLeft = APP.scroll.x;
-    t.scrollTop = APP.scroll.y;
-    APP.scroll = null;
-  }
+  bindFilasDelDia(d);
+  volverADondeEstaba(main);
 }
 
 // Avance del trabajo en cada día, para no perderse: sin marcar → armado (ya se pusieron los turnos) → revisado
@@ -275,17 +296,8 @@ const turnoQuitado = (d, f, quien = undefined) =>
 
 const hayNombresProg = () => !!(APP.rec && APP.rec.prog && activas().length > 0);
 
-// El tablero del sorteo: el eje de horas, la bandeja de posiciones por asignar y una fila por turno con sus cuadritos.
-function htmlTablero(d, v, dia) {
-  const cw = ANCHO_CUADRITO;
-  // eje de horas
-  let eje =
-    `<div class="eje"><div class="izq"><span style="width:34px">#</span>` +
-    `${hayNombresProg() ? `<span style="width:236px">Persona</span>` : ""}<span style="width:72px">Consec.</span>` +
-    `<span style="width:44px">Est.</span><span>Horario</span></div>`;
-  // un encabezado por cuadrito de 15 min, igual que la cuadrícula del Excel (00:00, 00:15, 00:30…)
-  for (let s = 0; s < SC.NF; s++) eje += `<div class="h num">${SC.hhmm(s * 15)}</div>`;
-  eje += `</div>`;
+// Bandeja de posiciones por asignar, acomodadas en renglones para que no se monten.
+function htmlPorAsignar(d, v, cw) {
   // piezas pendientes, acomodadas en carriles
   const pend = [...v.pendientes].sort((a, b) => a.ini - b.ini || b.fin - a.fin);
   const carriles = [];
@@ -315,6 +327,54 @@ function htmlTablero(d, v, dia) {
     pool += `</div></div>`;
   });
   pool += `</div>`;
+  return { porId, pool };
+}
+
+// Los 96 cuadritos de una fila, con su color y su texto.
+function cuadritosDeFila(d, porId, r, vf, pzSlot) {
+  let celdas = "",
+    prev = null;
+  for (let s = 0; s < NF; s++) {
+    const c = vf.celdas[s];
+    const cls = ["c"];
+    let estilo = "";
+    if (c.turno) cls.push("t");
+    const tienePieza = !!pzSlot[s];
+    if (tienePieza) {
+      cls.push("b");
+      const fl = porId[pzSlot[s][0].fid];
+      estilo = `background:${colorProyecto(fl.proyecto)}`;
+      const cn = claseNov(d, fl);
+      if (cn) cls.push(cn);
+      if (APP.marcado && pzSlot[s].some(a => a.fid === APP.marcado)) cls.push("marcada");
+      if (APP.sel && APP.sel.r === r && pzSlot[s].some(a => a.fid === APP.sel.fid && a.k === APP.sel.k)) cls.push("sel");
+    } else if (c.fijo) cls.push("fj");
+    else if (c.texto) cls.push("x");
+    if (c.fuera || c.raro) cls.push("err");
+    else if (c.pasa) cls.push("pasa");
+    const dice = contenidoCelda(d, c),
+      etiqueta = dice && dice !== prev ? `<span>${esc(dice)}</span>` : "";
+    prev = dice;
+    const datos = tienePieza ? ` data-fid="${esc(pzSlot[s][0].fid)}" data-k="${pzSlot[s][0].k}"` : "";
+    celdas +=
+      `<div class="${cls.join(" ")}" data-s="${s}"${datos}${estilo ? ` style="${estilo}"` : ""}${dice ? ` title="${esc(dice)}"` : ""}>` +
+      `${etiqueta}</div>`;
+  }
+  return celdas;
+}
+
+// El tablero del sorteo: el eje de horas, la bandeja de posiciones por asignar y una fila por turno con sus cuadritos.
+function htmlTablero(d, v, dia) {
+  const cw = ANCHO_CUADRITO;
+  // eje de horas
+  let eje =
+    `<div class="eje"><div class="izq"><span style="width:34px">#</span>` +
+    `${hayNombresProg() ? `<span style="width:236px">Persona</span>` : ""}<span style="width:72px">Consec.</span>` +
+    `<span style="width:44px">Est.</span><span>Horario</span></div>`;
+  // un encabezado por cuadrito de 15 min, igual que la cuadrícula del Excel (00:00, 00:15, 00:30…)
+  for (let s = 0; s < SC.NF; s++) eje += `<div class="h num">${SC.hhmm(s * 15)}</div>`;
+  eje += `</div>`;
+  let { porId, pool } = htmlPorAsignar(d, v, cw);
   // filas
   let nConsec = 0,
     filas = "";
@@ -332,34 +392,7 @@ function htmlTablero(d, v, dia) {
           (pzSlot[s] ||= []).push(a);
         });
     }
-    let celdas = "",
-      prev = null;
-    for (let s = 0; s < NF; s++) {
-      const c = vf.celdas[s];
-      const cls = ["c"];
-      let estilo = "";
-      if (c.turno) cls.push("t");
-      const tienePieza = !!pzSlot[s];
-      if (tienePieza) {
-        cls.push("b");
-        const fl = porId[pzSlot[s][0].fid];
-        estilo = `background:${colorProyecto(fl.proyecto)}`;
-        const cn = claseNov(d, fl);
-        if (cn) cls.push(cn);
-        if (APP.marcado && pzSlot[s].some(a => a.fid === APP.marcado)) cls.push("marcada");
-        if (APP.sel && APP.sel.r === r && pzSlot[s].some(a => a.fid === APP.sel.fid && a.k === APP.sel.k)) cls.push("sel");
-      } else if (c.fijo) cls.push("fj");
-      else if (c.texto) cls.push("x");
-      if (c.fuera || c.raro) cls.push("err");
-      else if (c.pasa) cls.push("pasa");
-      const dice = contenidoCelda(d, c),
-        etiqueta = dice && dice !== prev ? `<span>${esc(dice)}</span>` : "";
-      prev = dice;
-      const datos = tienePieza ? ` data-fid="${esc(pzSlot[s][0].fid)}" data-k="${pzSlot[s][0].k}"` : "";
-      celdas +=
-        `<div class="${cls.join(" ")}" data-s="${s}"${datos}${estilo ? ` style="${estilo}"` : ""}${dice ? ` title="${esc(dice)}"` : ""}>` +
-        `${etiqueta}</div>`;
-    }
+    let celdas = cuadritosDeFila(d, porId, r, vf, pzSlot);
     const ro = soloLectura() ? "disabled" : "";
     const cargaHoy = fj && !ant; // percnota o carga de hoy: horario y quitar solo en este día
     const quien = !ant && !APP.ver ? personaDeFila(d, f.id) : null;

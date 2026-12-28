@@ -26,15 +26,9 @@
    Lo escrito a mano no se toca: entra como dato fijo. Lo que había puesto el validador antes se recalcula.
    Objetivo (minimizar): 1000·turnos sin persona + 40·descansos corridos + cambios de horario + avisos. */
 
-// Construye el modelo en formato CPLEX LP. Devuelve el texto y lo necesario para leer la solución.
-// k0..k1: columnas (días) que se deciden en esta corrida. Lo anterior a k0 (incluido lo que puso el
-// validador en bloques ya resueltos) entra como dato fijo; lo posterior a k1 no se mira.
-function modeloOptimo(k0 = 0, k1 = Infinity) {
-  const cols = columnasProg(),
-    ps = activas(),
-    pc = progCfg(),
-    minimo = pc.descansoMin * 60;
-  const K = Math.min(cols.length, k1 + 1);
+// Lo escrito a mano en cada celda y los turnos que ya tienen persona: entra como dato y no se toca.
+// Lo que puso antes el validador se borra y se recalcula.
+function loQueYaEsta(k0, cols, ps) {
   // 1. qué hay fijo (escrito a mano) en cada celda; lo puesto por el validador se borra y se recalcula
   const fijo = {}; // `${pid}|${k}` -> { trabaja, t, rest, ocupada }
   const usadas = new Set(); // filas del sorteo ya tomadas a mano
@@ -53,6 +47,11 @@ function modeloOptimo(k0 = 0, k1 = Infinity) {
       };
     });
   for (const [k, f] of enlacesManuales(cols, ps)) usadas.add(`${k.split("|")[1]}|${f.id}`); // horarios a mano que ya son un turno
+  return { fijo, usadas };
+}
+
+// Los turnos del sorteo por asignar, en lista y agrupados por día.
+function turnosSinPersona(k0, cols, K, usadas) {
   // 2. turnos por asignar, por día del mes
   const turnos = []; // { i, k, iso, fila, t, req, noche }
   const porK = {};
@@ -68,6 +67,12 @@ function modeloOptimo(k0 = 0, k1 = Infinity) {
       (porK[k] ||= []).push(tu);
     }
   });
+  return turnos;
+}
+
+// Una variable por cada pareja persona–turno que se puede dar. El costo es menor si el turno se parece al horario
+// habitual de la persona.
+function combinacionesPosibles(ps, pc, minimo, K, fijo, turnos) {
   // 3. variables x: solo las combinaciones posibles
   const X = []; // { n, p, pi, tu, costo }
   const xs = {}; // `${pi}|${k}` -> [x]
@@ -106,6 +111,21 @@ function modeloOptimo(k0 = 0, k1 = Infinity) {
       (xs[`${pi}|${tu.k}`] ||= []).push(x);
     }
   });
+  return { X, xs };
+}
+
+// Construye el modelo en formato CPLEX LP. Devuelve el texto y lo necesario para leer la solución.
+// k0..k1: columnas (días) que se deciden en esta corrida. Lo anterior a k0 (incluido lo que puso el
+// validador en bloques ya resueltos) entra como dato fijo; lo posterior a k1 no se mira.
+function modeloOptimo(k0 = 0, k1 = Infinity) {
+  const cols = columnasProg(),
+    ps = activas(),
+    pc = progCfg(),
+    minimo = pc.descansoMin * 60;
+  const K = Math.min(cols.length, k1 + 1);
+  const { fijo, usadas } = loQueYaEsta(k0, cols, ps);
+  const turnos = turnosSinPersona(k0, cols, K, usadas);
+  const { X, xs } = combinacionesPosibles(ps, pc, minimo, K, fijo, turnos);
   // 4. restricciones
   const R = [],
     obj = [],

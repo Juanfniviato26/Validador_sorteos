@@ -241,22 +241,8 @@ function coloresTurnos(dias) {
   return Object.fromEntries(orden.map(([k], i) => [k, pal[i % pal.length]]));
 }
 
-// Hoja de Excel de un día con el formato del sorteo actual (manning A:F, CONCECUTIVO, HORARIOS, 96 franjas) y su resumen.
-function hojaDia(wb, d, colores = coloresTurnos([d])) {
-  // Formato del archivo de sorteo: A:F manning · I CONCECUTIVO · J (sin título) · K HORARIOS · L:DC franjas.
-  // Con "incluir la validación": I POSICIONES · J VALIDACIÓN · L CONCECUTIVO · M · N HORARIOS · O:DF franjas, más
-  // contadores y alertas.
-  const conVal = !!cfg().exportarValidacion;
-  const K = conVal ? { con: 12, est: 13, hor: 14, s0: 15 } : { con: 9, est: 10, hor: 11, s0: 12 };
-  const ws = wb.addWorksheet(d, { views: [{ state: "frozen", xSplit: K.hor, ySplit: 1 }] });
-  const vuelos = [...vuelosDia(d)].sort((a, b) => (a.etd ?? 0) - (b.etd ?? 0));
-  const dia = diaDe(d),
-    v = val(d);
-  const anchos = conVal ? [12, 10, 14, 10, 8, 9, 3, 3, 12, 50, 3, 13, 7, 30] : [12, 10, 14, 10, 8, 9, 3, 3, 13, 7, 30];
-  anchos.forEach((w, i) => {
-    ws.getColumn(i + 1).width = w;
-  });
-  for (let s = 0; s < NF; s++) ws.getColumn(K.s0 + s).width = 9;
+// Fila 1: títulos y las 96 horas.
+function encabezadoHoja(conVal, K, ws) {
   // encabezados
   const enc = {
     1: "FECHA",
@@ -296,6 +282,11 @@ function hojaDia(wb, d, colores = coloresTurnos([d])) {
     cel.alignment = { horizontal: "center" };
     cel.border = borde;
   }
+  return conNombres;
+}
+
+// Los vuelos del día, a la izquierda.
+function vuelosEnHoja(conVal, ws, vuelos, v) {
   // vuelos
   vuelos.forEach((fl, i) => {
     const row = ws.getRow(2 + i),
@@ -325,6 +316,30 @@ function hojaDia(wb, d, colores = coloresTurnos([d])) {
       }
     }
   });
+}
+
+// Los 96 cuadritos de una fila, con el color de su turno.
+function franjasEnHoja({ d, conVal, K, codExcel, row, vf, colorFila }) {
+  for (let s = 0; s < NF; s++) {
+    const c = vf.celdas[s],
+      cel = row.getCell(K.s0 + s);
+    if (c.contenido) cel.value = contenidoCelda(d, c, codExcel);
+    cel.border = borde;
+    cel.alignment = { horizontal: "center", vertical: "middle" };
+    if (conVal && (c.fuera || c.raro)) {
+      cel.fill = relleno(C.negro);
+      cel.font = { bold: true, color: { argb: C.blanco } };
+    } else if (conVal && c.pasa) cel.fill = relleno("FFF2C230");
+    else if (c.turno && colorFila) {
+      cel.fill = relleno(colorFila);
+      if (oscuro(colorFila)) cel.font = { color: { argb: C.blanco } };
+    } else if (c.fijo) cel.fill = relleno(C.fijo);
+    else if (c.turno) cel.fill = relleno(C.turno);
+  }
+}
+
+// Las filas del sorteo: consecutivo, nombre, horario y cuadritos.
+function filasEnHoja({ d, colores, conVal, K, ws, dia, v, conNombres }) {
   // sorteo
   const codExcel = codigoExcel(d); // R5834: inicial de la posición y número (capítulo 44)
   let nConsec = 0;
@@ -384,25 +399,12 @@ function hojaDia(wb, d, colores = coloresTurnos([d])) {
       row.getCell(K.hor).fill = relleno(C.negro);
       row.getCell(K.hor).font = { bold: true, color: { argb: C.blanco } };
     }
-    for (let s = 0; s < NF; s++) {
-      const c = vf.celdas[s],
-        cel = row.getCell(K.s0 + s);
-      if (c.contenido) cel.value = contenidoCelda(d, c, codExcel);
-      cel.border = borde;
-      cel.alignment = { horizontal: "center", vertical: "middle" };
-      if (conVal && (c.fuera || c.raro)) {
-        cel.fill = relleno(C.negro);
-        cel.font = { bold: true, color: { argb: C.blanco } };
-      } else if (conVal && c.pasa) cel.fill = relleno("FFF2C230");
-      else if (c.turno && colorFila) {
-        cel.fill = relleno(colorFila);
-        if (oscuro(colorFila)) cel.font = { color: { argb: C.blanco } };
-      } else if (c.fijo) cel.fill = relleno(C.fijo);
-      else if (c.turno) cel.fill = relleno(C.turno);
-    }
+    franjasEnHoja({ d, conVal, K, codExcel, row, vf, colorFila });
   });
-  escribirResumenDia(ws, d, v, ws.lastRow ? ws.lastRow.number + 2 : 4, K.s0 + 24);
-  if (!conVal) return;
+}
+
+// Contadores y alertas debajo del sorteo (solo con "incluir la validación").
+function contadoresEnHoja(ws, vuelos, dia, v) {
   // contadores y alertas debajo
   const base = 2 + Math.max(vuelos.length, dia.filas.length) + 2;
   const cab = (r, c, t) => {
@@ -449,6 +451,30 @@ function hojaDia(wb, d, colores = coloresTurnos([d])) {
     row.getCell(9).alignment = { horizontal: "center" };
     for (let c = 9; c <= 14; c++) row.getCell(c).border = borde;
   });
+}
+
+// Hoja de Excel de un día con el formato del sorteo actual (manning A:F, CONCECUTIVO, HORARIOS, 96 franjas) y su resumen.
+function hojaDia(wb, d, colores = coloresTurnos([d])) {
+  // Formato del archivo de sorteo: A:F manning · I CONCECUTIVO · J (sin título) · K HORARIOS · L:DC franjas.
+  // Con "incluir la validación": I POSICIONES · J VALIDACIÓN · L CONCECUTIVO · M · N HORARIOS · O:DF franjas, más
+  // contadores y alertas.
+  const conVal = !!cfg().exportarValidacion;
+  const K = conVal ? { con: 12, est: 13, hor: 14, s0: 15 } : { con: 9, est: 10, hor: 11, s0: 12 };
+  const ws = wb.addWorksheet(d, { views: [{ state: "frozen", xSplit: K.hor, ySplit: 1 }] });
+  const vuelos = [...vuelosDia(d)].sort((a, b) => (a.etd ?? 0) - (b.etd ?? 0));
+  const dia = diaDe(d),
+    v = val(d);
+  const anchos = conVal ? [12, 10, 14, 10, 8, 9, 3, 3, 12, 50, 3, 13, 7, 30] : [12, 10, 14, 10, 8, 9, 3, 3, 13, 7, 30];
+  anchos.forEach((w, i) => {
+    ws.getColumn(i + 1).width = w;
+  });
+  for (let s = 0; s < NF; s++) ws.getColumn(K.s0 + s).width = 9;
+  const conNombres = encabezadoHoja(conVal, K, ws);
+  vuelosEnHoja(conVal, ws, vuelos, v);
+  filasEnHoja({ d, colores, conVal, K, ws, dia, v, conNombres });
+  escribirResumenDia(ws, d, v, ws.lastRow ? ws.lastRow.number + 2 : 4, K.s0 + 24);
+  if (!conVal) return;
+  contadoresEnHoja(ws, vuelos, dia, v);
 }
 
 // Resumen en palabras de lo que dice el sorteo de un día: qué está bien y qué hay que revisar.

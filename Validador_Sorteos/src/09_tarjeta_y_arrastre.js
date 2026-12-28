@@ -535,6 +535,51 @@ function iniciarPuntero(e, d) {
   }
 }
 
+// Dónde caería la pieza: resalta la fila o la bandeja, y dice si encaja en el turno.
+function marcarDestino({ k, fl, p, fantasma, destino, ultimaFila, tab, ev, fila, pool }) {
+  if (fila) {
+    fila.classList.add("sobre");
+    destino = { r: +fila.dataset.r };
+    // la pieza no se ubica donde sueltas: va a las franjas que le tocan por su ETD. El fantasma lo muestra.
+    const c0 = fila.querySelector(`.c[data-s="${p.ini}"]`);
+    if (c0) {
+      const rc = c0.getBoundingClientRect(),
+        rt = tab.getBoundingClientRect(),
+        w = (p.fin - p.ini + 1) * rc.width;
+      if (destino.r !== ultimaFila) {
+        // que la ventana del vuelo quede a la vista
+        ultimaFila = destino.r;
+        const izq = tab.querySelector(".fila .izq").getBoundingClientRect().right;
+        if (rc.left < izq || rc.left + w > rt.right) tab.scrollLeft += rc.left - izq - 60;
+      }
+      const r2 = c0.getBoundingClientRect();
+      fantasma.style.left = r2.left + "px";
+      fantasma.style.top = r2.top + 1 + "px";
+      fantasma.style.width = w + "px";
+      fantasma.textContent = `${fl.codigo} · ${etiquetaPos(fl, k)} · ${SC.hhmm(p.ini * 15)} a ${SC.hhmm(p.fin * 15)}`;
+      fantasma.classList.add("encaja");
+      const fuera =
+        !fila.classList.contains("anterior") &&
+        p.slots.some(s => {
+          const c = fila.querySelector(`.c[data-s="${s}"]`);
+          return c && !c.classList.contains("t");
+        });
+      fantasma.classList.toggle("fuera", fuera);
+    }
+  } else {
+    ultimaFila = null;
+    fantasma.style.left = ev.clientX + 10 + "px";
+    fantasma.style.top = ev.clientY - 9 + "px";
+    fantasma.style.width = Math.min(260, (p.fin - p.ini + 1) * ANCHO_CUADRITO) + "px";
+    fantasma.textContent = `${fl.codigo} · ${etiquetaPos(fl, k)}`;
+    if (pool) {
+      pool.classList.add("sobre");
+      destino = { pool: true };
+    }
+  }
+  return { destino, ultimaFila };
+}
+
 // Arrastre de piezas: el fantasma se pega a las franjas del vuelo (por su ETD) y al soltar la pieza queda en la fila
 // (si cabe en el turno, la fila puede llevar esa aerolínea y no tiene otra posición del mismo vuelo).
 function arrastrar(e, d, fid, k, origen) {
@@ -568,46 +613,7 @@ function arrastrar(e, d, fid, k, origen) {
     const pool = bajo && bajo.closest("#pool");
     destino = null;
     fantasma.classList.remove("encaja", "fuera");
-    if (fila) {
-      fila.classList.add("sobre");
-      destino = { r: +fila.dataset.r };
-      // la pieza no se ubica donde sueltas: va a las franjas que le tocan por su ETD. El fantasma lo muestra.
-      const c0 = fila.querySelector(`.c[data-s="${p.ini}"]`);
-      if (c0) {
-        const rc = c0.getBoundingClientRect(),
-          rt = tab.getBoundingClientRect(),
-          w = (p.fin - p.ini + 1) * rc.width;
-        if (destino.r !== ultimaFila) {
-          // que la ventana del vuelo quede a la vista
-          ultimaFila = destino.r;
-          const izq = tab.querySelector(".fila .izq").getBoundingClientRect().right;
-          if (rc.left < izq || rc.left + w > rt.right) tab.scrollLeft += rc.left - izq - 60;
-        }
-        const r2 = c0.getBoundingClientRect();
-        fantasma.style.left = r2.left + "px";
-        fantasma.style.top = r2.top + 1 + "px";
-        fantasma.style.width = w + "px";
-        fantasma.textContent = `${fl.codigo} · ${etiquetaPos(fl, k)} · ${SC.hhmm(p.ini * 15)} a ${SC.hhmm(p.fin * 15)}`;
-        fantasma.classList.add("encaja");
-        const fuera =
-          !fila.classList.contains("anterior") &&
-          p.slots.some(s => {
-            const c = fila.querySelector(`.c[data-s="${s}"]`);
-            return c && !c.classList.contains("t");
-          });
-        fantasma.classList.toggle("fuera", fuera);
-      }
-    } else {
-      ultimaFila = null;
-      fantasma.style.left = ev.clientX + 10 + "px";
-      fantasma.style.top = ev.clientY - 9 + "px";
-      fantasma.style.width = Math.min(260, (p.fin - p.ini + 1) * ANCHO_CUADRITO) + "px";
-      fantasma.textContent = `${fl.codigo} · ${etiquetaPos(fl, k)}`;
-      if (pool) {
-        pool.classList.add("sobre");
-        destino = { pool: true };
-      }
-    }
+    ({ destino, ultimaFila } = marcarDestino({ k, fl, p, fantasma, destino, ultimaFila, tab, ev, fila, pool }));
     // desplazamiento automático cerca de los bordes del tablero
     const rect = tab.getBoundingClientRect();
     clearInterval(auto);

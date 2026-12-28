@@ -1248,23 +1248,8 @@ function filasTraVisibles(T, sinCol = -1) {
     .sort((a, b) => a.reg.localeCompare(b.reg) || a.fecha.localeCompare(b.fecha) || a.std - b.std);
 }
 
-// Pestaña Tránsitos: carga del archivo oficial, filtros por columna y la tabla con su botón para aplicar.
-async function renderTra(main) {
-  cerrarFiltroTr();
-  const T = await cargarTransitos(),
-    rec = APP.rec;
-  const av = avisosTransitos(),
-    nColF = Object.keys(APP.trColF).length;
-  const ciudades = [...new Set(T.filas.map(t => t.base))].sort();
-  const fechas = T.filas.map(t => t.fecha).sort(),
-    fMin = fechas[0] || "",
-    fMax = fechas[fechas.length - 1] || "";
-  const fc = APP.trCiudad || "TODAS";
-  const filas = filasTraVisibles(T);
-  const errores = filas.filter(errorTr).length,
-    pern = filas.filter(t => t.obs === "pernocta").length;
-  const dorados = Object.values(rec.transitos || {}).filter(t => t.dorado).length;
-  const viejo = T.filas.length && T.filas.every(t => t.eta === undefined);
+// Filas de la tabla de tránsitos.
+function htmlFilasTransitos(rec, filas) {
   const filasH = filas
     .map((t, i) => {
       const v = vueloDeTransito(t),
@@ -1284,61 +1269,11 @@ async function renderTra(main) {
       );
     })
     .join("");
-  main.innerHTML =
-    `${avisoHist()}<div class="cab-dia"><h2>Tránsitos</h2><span class="sub">` +
-    `${T.filas.length ? `De ${esc(T.archivo || "")} · cargado ${esc(fechaHora(T.cargado))}.` : ""}</span>
-    <span class="guardar-reglas"><span class="sub">${dorados} vuelo(s) en dorado</span>` +
-    `<button class="btn prim" id="bGuardarTr" ${dorados ? "" : "disabled"}>Guardar cambios</button>
-      ${
-        T.filas.length
-          ? `<button class="btn claro" id="bExcelTr">Descargar Excel</button>` +
-            `<button class="btn claro" id="bBorrarTr" title="Vacía la tabla de tránsitos (lo ya aplicado al sorteo se queda)">Borrar tabla</button>`
-          : ""
-      }` +
-    `</span></div>
-    ${
-      T.filas.length
-        ? `<div class="panel"><div class="tr-filtros">
-        <label>Ciudad <select id="selTrCiudad">` +
-          `${["TODAS", ...ciudades].map(b => `<option value="${b}" ${b === fc ? "selected" : ""}>${b === "TODAS" ? "Todas las ciudades" : b}</option>`).join("")}` +
-          `</select></label>
-        <label title="Solo los vuelos entre estas dos fechas (déjalas vacías para ver todas)">Desde <input type="date" id="trDesde" value="${esc(APP.trDesde || "")}" min="${fMin}" max="${fMax}">` +
-          `</label>
-        <label>hasta <input type="date" id="trHasta" value="${esc(APP.trHasta || "")}" min="${fMin}" max="${fMax}">` +
-          `</label>
-        ${APP.trDesde || APP.trHasta ? `<a href="#" id="trSinFechas">todas las fechas</a>` : ""}
-        <input type="search" id="busqTr" class="buscador" placeholder="Buscar vuelo o avión (AC)" value="${esc(APP.trBusca || "")}">
-        <label>` +
-          `<input type="checkbox" id="chkLargos" ${APP.trSoloLargos ? "checked" : ""}> Solo tránsitos de más de <input type="text" id="umbralTr" value="${durTxt(umbralLargo())}" style="width:48px" title="Formato h:mm">` +
-          `</label>
-        ${nColF ? `<a href="#" id="trSinCol">quitar ${nColF === 1 ? "el filtro" : `los ${nColF} filtros`} de columna</a>` : ""}
-        <span class="sub">` +
-          `${filas.length} vuelos · ${pern} pernoctas${errores ? ` · <span class="tr-err-ley">${errores} con error del archivo</span>` : ""}` +
-          `</span></div>
-      ${
-        av.length
-          ? `<div class="aviso-tr"><b>` +
-            `${av.length === 1 ? "Un tránsito que aplicaste cambió" : `${av.length} tránsitos que aplicaste cambiaron`} en el archivo oficial.</b> No se cambió nada en el sorteo: revisa cada uno y, si hace falta, quítalo o vuélvelo a aplicar.
-        <ul>` +
-            `${av.map(a => `<li><a href="#" data-avd="${a.d}">${esc(a.txt)}</a></li>`).join("")}</ul></div>`
-          : ""
-      }
-      ${viejo ? `<p class="nota" style="padding:0 12px">Esta tabla se cargó con una versión anterior: vuelve a cargar el archivo de JetSMART en Novedades para ver ETA, CARRIERCODE y MATERIAL.</p>` : ""}
-      <p class="nota" style="padding:0 12px">Pernocta: primer vuelo del avión después de pasar la noche en tierra. Transito Largo: tiempo que el avión estuvo en tierra antes de ese vuelo; tú decides cuál ubicar con <b>Aplicar</b> (el vuelo queda en dorado en el sorteo y le puedes sumar cuadritos de 15 min). Gris oscuro: el archivo tiene un error en esa fila (pasa el mouse para ver cuál).</p>
-      <div class="desliza" style="max-height:none">` +
-          `<table class="t-xls"><thead><tr>` +
-          `${COLS_TRA.map(
-            (c, i) =>
-              `<th>${esc(c)}` +
-              `<button type="button" class="fx-b ${APP.trColF[i] ? "act" : ""}" data-fx="${i}" title="${APP.trColF[i] ? `Filtrado: se ven ${APP.trColF[i].length} valor(es)` : "Filtrar esta columna"}">▾</button>` +
-              `</th>`
-          ).join("")}` +
-          `<th></th></tr></thead><tbody>${filasH}</tbody></table></div></div>`
-        : `<div class="panel">` +
-          `<p style="padding:12px">Todavía no hay tránsitos. Carga el archivo de JetSMART en <a href="#" id="irNov">Novedades</a>: los tránsitos se calculan solos con el avión (AC) y las horas.</p>` +
-          `</div>`
-    }`;
-  bindAvisoHist();
+  return filasH;
+}
+
+// Filtros y botones de la pestaña Tránsitos.
+function bindTra(main, T, fMin, fMax, fc, filas) {
   const ut = $("#umbralTr");
   if (ut)
     ut.onchange = async () => {
@@ -1458,6 +1393,82 @@ async function renderTra(main) {
         window.scrollTo(0, 0);
       })
   );
+}
+
+// Pestaña Tránsitos: carga del archivo oficial, filtros por columna y la tabla con su botón para aplicar.
+async function renderTra(main) {
+  cerrarFiltroTr();
+  const T = await cargarTransitos(),
+    rec = APP.rec;
+  const av = avisosTransitos(),
+    nColF = Object.keys(APP.trColF).length;
+  const ciudades = [...new Set(T.filas.map(t => t.base))].sort();
+  const fechas = T.filas.map(t => t.fecha).sort(),
+    fMin = fechas[0] || "",
+    fMax = fechas[fechas.length - 1] || "";
+  const fc = APP.trCiudad || "TODAS";
+  const filas = filasTraVisibles(T);
+  const errores = filas.filter(errorTr).length,
+    pern = filas.filter(t => t.obs === "pernocta").length;
+  const dorados = Object.values(rec.transitos || {}).filter(t => t.dorado).length;
+  const viejo = T.filas.length && T.filas.every(t => t.eta === undefined);
+  const filasH = htmlFilasTransitos(rec, filas);
+  main.innerHTML =
+    `${avisoHist()}<div class="cab-dia"><h2>Tránsitos</h2><span class="sub">` +
+    `${T.filas.length ? `De ${esc(T.archivo || "")} · cargado ${esc(fechaHora(T.cargado))}.` : ""}</span>
+    <span class="guardar-reglas"><span class="sub">${dorados} vuelo(s) en dorado</span>` +
+    `<button class="btn prim" id="bGuardarTr" ${dorados ? "" : "disabled"}>Guardar cambios</button>
+      ${
+        T.filas.length
+          ? `<button class="btn claro" id="bExcelTr">Descargar Excel</button>` +
+            `<button class="btn claro" id="bBorrarTr" title="Vacía la tabla de tránsitos (lo ya aplicado al sorteo se queda)">Borrar tabla</button>`
+          : ""
+      }` +
+    `</span></div>
+    ${
+      T.filas.length
+        ? `<div class="panel"><div class="tr-filtros">
+        <label>Ciudad <select id="selTrCiudad">` +
+          `${["TODAS", ...ciudades].map(b => `<option value="${b}" ${b === fc ? "selected" : ""}>${b === "TODAS" ? "Todas las ciudades" : b}</option>`).join("")}` +
+          `</select></label>
+        <label title="Solo los vuelos entre estas dos fechas (déjalas vacías para ver todas)">Desde <input type="date" id="trDesde" value="${esc(APP.trDesde || "")}" min="${fMin}" max="${fMax}">` +
+          `</label>
+        <label>hasta <input type="date" id="trHasta" value="${esc(APP.trHasta || "")}" min="${fMin}" max="${fMax}">` +
+          `</label>
+        ${APP.trDesde || APP.trHasta ? `<a href="#" id="trSinFechas">todas las fechas</a>` : ""}
+        <input type="search" id="busqTr" class="buscador" placeholder="Buscar vuelo o avión (AC)" value="${esc(APP.trBusca || "")}">
+        <label>` +
+          `<input type="checkbox" id="chkLargos" ${APP.trSoloLargos ? "checked" : ""}> Solo tránsitos de más de <input type="text" id="umbralTr" value="${durTxt(umbralLargo())}" style="width:48px" title="Formato h:mm">` +
+          `</label>
+        ${nColF ? `<a href="#" id="trSinCol">quitar ${nColF === 1 ? "el filtro" : `los ${nColF} filtros`} de columna</a>` : ""}
+        <span class="sub">` +
+          `${filas.length} vuelos · ${pern} pernoctas${errores ? ` · <span class="tr-err-ley">${errores} con error del archivo</span>` : ""}` +
+          `</span></div>
+      ${
+        av.length
+          ? `<div class="aviso-tr"><b>` +
+            `${av.length === 1 ? "Un tránsito que aplicaste cambió" : `${av.length} tránsitos que aplicaste cambiaron`} en el archivo oficial.</b> No se cambió nada en el sorteo: revisa cada uno y, si hace falta, quítalo o vuélvelo a aplicar.
+        <ul>` +
+            `${av.map(a => `<li><a href="#" data-avd="${a.d}">${esc(a.txt)}</a></li>`).join("")}</ul></div>`
+          : ""
+      }
+      ${viejo ? `<p class="nota" style="padding:0 12px">Esta tabla se cargó con una versión anterior: vuelve a cargar el archivo de JetSMART en Novedades para ver ETA, CARRIERCODE y MATERIAL.</p>` : ""}
+      <p class="nota" style="padding:0 12px">Pernocta: primer vuelo del avión después de pasar la noche en tierra. Transito Largo: tiempo que el avión estuvo en tierra antes de ese vuelo; tú decides cuál ubicar con <b>Aplicar</b> (el vuelo queda en dorado en el sorteo y le puedes sumar cuadritos de 15 min). Gris oscuro: el archivo tiene un error en esa fila (pasa el mouse para ver cuál).</p>
+      <div class="desliza" style="max-height:none">` +
+          `<table class="t-xls"><thead><tr>` +
+          `${COLS_TRA.map(
+            (c, i) =>
+              `<th>${esc(c)}` +
+              `<button type="button" class="fx-b ${APP.trColF[i] ? "act" : ""}" data-fx="${i}" title="${APP.trColF[i] ? `Filtrado: se ven ${APP.trColF[i].length} valor(es)` : "Filtrar esta columna"}">▾</button>` +
+              `</th>`
+          ).join("")}` +
+          `<th></th></tr></thead><tbody>${filasH}</tbody></table></div></div>`
+        : `<div class="panel">` +
+          `<p style="padding:12px">Todavía no hay tránsitos. Carga el archivo de JetSMART en <a href="#" id="irNov">Novedades</a>: los tránsitos se calculan solos con el avión (AC) y las horas.</p>` +
+          `</div>`
+    }`;
+  bindAvisoHist();
+  bindTra(main, T, fMin, fMax, fc, filas);
 }
 
 // Ventana del filtro de una columna (como el autofiltro de Excel): buscar, (Seleccionar todo), lista de valores con

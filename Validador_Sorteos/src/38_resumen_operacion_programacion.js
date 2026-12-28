@@ -367,17 +367,8 @@ const XL_ROJO = { fill: "FFF8D7DA", font: "FF9C0006" },
   XL_AMAR = { fill: "FFFFEB9C", font: "FF7F6000" };
 const personasTxt = n => `${n} ${n === 1 ? "persona" : "personas"}`;
 
-// Hoja COMPARACIÓN PROGRAMACIÓN: la misma tabla P/O de la pantalla, con las cuentas de cada persona al final de su fila.
-function hojaComparacionProg(wb, D) {
-  const X = opProgPersonas();
-  if (!X) return;
-  const pc = progCfg(),
-    r1 = redondear1,
-    cols = X.cols.filter(enMes),
-    vs = vuelosSorteoPorPersona(),
-    proyX = proyProgPorFila() || {};
-  const porIdx = new Map(D.filas.map(x => [x.idx, x]));
-  const ws = wb.addWorksheet("COMPARACIÓN PROGRAMACIÓN");
+// Columnas de resultados al final de cada fila, por tema.
+function columnasResultado(pc) {
   const GRUPOS = [
     ["HORAS", ["Horas proy.", "Horas oper.", "Diferencia (h)", `Semanas sobre ${pc.topeSemana} h`, "Horas sobre el tope"]],
     [
@@ -413,33 +404,11 @@ function hojaComparacionProg(wb, D) {
     ["EQUIDAD", ["Horas frente a su grupo", "Resultado"]],
     ["LECTURA", ["Qué encontró"]]
   ];
-  const c0 = 5 + cols.length; // primera columna de resultados
-  const nRes = GRUPOS.reduce((n, g) => n + g[1].length, 0),
-    ultima = c0 + nRes - 1;
-  const pinta = (c, f, bold, color) => {
-    if (f) c.fill = relleno(f);
-    if (bold || color) c.font = { bold: !!bold, ...(color ? { color: { argb: color } } : {}) };
-  };
-  const marino = c => {
-    c.fill = relleno(C.marino);
-    c.font = { bold: true, color: { argb: C.blanco } };
-    c.border = borde;
-    c.alignment = { horizontal: "center", vertical: "middle", wrapText: true };
-  };
-  // fila 1: leyenda
-  [
-    ["Igual a la proyección", null],
-    ["P tachada / O: cambió el turno", COLOR_CMP_XL["cmp-turno"]],
-    ["Ausencia", COLOR_CMP_XL["cmp-aus"]],
-    ["Trabajó sin estar proyectado", COLOR_CMP_XL["cmp-nuevo"]],
-    ["Quedó en descanso o sin turno", COLOR_CMP_XL["cmp-desc"]]
-  ].forEach(([t, f], i) => {
-    const c = ws.getRow(1).getCell(2 + i);
-    c.value = t;
-    c.border = borde;
-    c.alignment = { wrapText: true, vertical: "middle", horizontal: "center" };
-    if (f) c.fill = relleno(f);
-  });
+  return GRUPOS;
+}
+
+// Encabezado en dos niveles: datos de la persona, los días del mes y los resultados.
+function encabezadoComparacion(cols, ws, GRUPOS, c0, ultima, marino) {
   const nota = ws.getRow(1).getCell(c0);
   nota.value =
     "Resultados: rojo = rompe una regla · amarillo = vigilar. Pasa el mouse por las celdas con triángulo rojo para ver las fechas.";
@@ -490,6 +459,272 @@ function hojaComparacionProg(wb, D) {
   });
   ws.getColumn(ultima).width = 60;
   ws.views = [{ state: "frozen", xSplit: 4, ySplit: 3 }];
+}
+
+// Las celdas de los días de una persona: igual, o P (proyección) y O (operación) con el color del cambio.
+function celdasComparacion({ cols, vs, pinta, f, row, tp0, cuenta, vuelos, hayCambio, conVuelos }) {
+  cols.forEach((iso, j) => {
+    const c = f.celdas[iso],
+      to = c ? c.t : "",
+      tp = tp0[iso] || "",
+      cel = row.getCell(5 + j);
+    const corto2 = t => (t && claseProg(t) === "turno" ? corto(t) : t);
+    cel.alignment = { horizontal: "center", vertical: "middle", wrapText: true };
+    cel.border = borde;
+    if (normCelda(tp) !== normCelda(to)) {
+      hayCambio = true;
+      const tipo = claseCambioProg(tp, to);
+      cuenta[tipo]++;
+      const V = vs(llaveProgFila(f), iso),
+        nv = V && V.O ? V.O.vuelos.length : 0;
+      vuelos += nv;
+      if (nv) conVuelos = true;
+      cel.value = {
+        richText: [
+          { text: `P: ${corto2(tp) || "vacío"}\n`, font: { strike: true, size: 8, color: { argb: "FF7F7F7F" } } },
+          { text: `O: ${corto2(to) || "vacío"}`, font: { bold: true } },
+          ...(nv ? [{ text: `\n✈ ${nv} ${nv === 1 ? "vuelo" : "vuelos"}`, font: { size: 8, color: { argb: "FF595959" } } }] : [])
+        ]
+      };
+      cel.fill = relleno(COLOR_CMP_XL[tipo]);
+    } else {
+      cel.value = corto2(to);
+      if (claseProg(to) === "descanso") pinta(cel, "FFEAF4E0", true, "FF375623");
+      else if (claseProg(to) === "ausencia") pinta(cel, "FFFCE4E4");
+    }
+  });
+  return { vuelos, hayCambio, conVuelos };
+}
+
+// Notas de Excel con las fechas de cada problema.
+function notasConFechas(r1, c0, row, x, mo) {
+  // fechas en notas (lo que antes eran hojas sueltas)
+  const fm = fechaDM,
+    notaEn = (j, l) => {
+      if (l.length) row.getCell(c0 + j).note = l.join("\n");
+    };
+  notaEn(
+    3,
+    x.semanas.filter(s => s.ho > s.tope + 1e-6).map(s => `Semana del ${fm(s.ini)}: ${r1(s.ho)} h (tope ${s.tope} h)`)
+  );
+  notaEn(
+    9,
+    mo.cortos.map(c => `${fm(c.iso)}: salió ${c.sale}, entró ${c.entra} → ${c.horas} h`)
+  );
+  notaEn(
+    11,
+    mo.dCortos.map(c => `D del ${fm(c.iso)}: salió ${c.sale}, entró ${c.entra} → ${c.horas} h`)
+  );
+  notaEn(
+    13,
+    mo.corridos.map(c => `Del ${fm(c.desde)} al ${fm(c.hasta)}: ${c.dias} días seguidos`)
+  );
+}
+
+// Última columna: los problemas de la persona en una frase.
+function lecturaPersona({ pc, r1, ultima, row, x, mo, sobreH, minDesc, maxCorr, equi }) {
+  // lectura
+  const partes = [];
+  if (x.sobreO) partes.push(`+${r1(sobreH)} h sobre el tope (${x.sobreO} semana${x.sobreO > 1 ? "s" : ""})`);
+  if (mo.cortos.length)
+    partes.push(
+      `${mo.cortos.length} de ${mo.entre} descansos entre turnos de menos de ${pc.descansoMin} h (mín. ${r1(minDesc)} h)`
+    );
+  if (mo.dCortos.length) partes.push(`${mo.dCortos.length} de ${mo.dTot} descansos semanales de menos de 24 h`);
+  if (maxCorr >= 7) partes.push(`${maxCorr} días seguidos sin descanso`);
+  if (mo.max12 > pc.largosMax) partes.push(`${mo.max12} turnos de ${pc.largoHoras} h seguidos`);
+  const grave = partes.length > 0;
+  if (equi) partes.push(`${pctSigno(x.difH)} horas frente a su grupo`);
+  const lec = row.getCell(ultima);
+  lec.value = partes.length ? partes.join(" · ") : mo.turnos ? "Sin problemas" : "Sin turnos en la operación";
+  lec.alignment = { vertical: "middle", wrapText: true };
+  lec.border = borde;
+  if (grave) {
+    lec.fill = relleno(XL_ROJO.fill);
+    lec.font = { color: { argb: XL_ROJO.font } };
+  } else if (partes.length) {
+    lec.fill = relleno(XL_AMAR.fill);
+    lec.font = { color: { argb: XL_AMAR.font } };
+  }
+  return { partes, grave };
+}
+
+// Resultados del mes de una persona, con el color de la regla que rompe, y la suma a los totales.
+function resultadosPersona({ pc, r1, c0, ultima, T, row, x, cuenta, vuelos }) {
+  // resultados del mes
+  const mo = x.mo,
+    mp = x.mp;
+  const sobreH = x.semanas.reduce((n, s) => n + Math.max(0, s.ho - s.tope), 0);
+  const minDesc = mo.cortos.length ? Math.min(...mo.cortos.map(c => c.horas)) : null;
+  const maxCorr = mo.corridos.length ? Math.max(...mo.corridos.map(c => c.dias)) : mo.maxSeg;
+  const nCambios = Object.values(cuenta).reduce((a, b) => a + b, 0);
+  const vals = [
+    r1(mp.horas),
+    r1(mo.horas),
+    r1(mo.horas - mp.horas),
+    `${x.sobreO} de ${x.semanas.length}`,
+    r1(sobreH),
+    mp.turnos,
+    mo.turnos,
+    mo.t12,
+    mo.max12,
+    `${mo.cortos.length} de ${mo.entre}`,
+    minDesc === null ? "" : minDesc,
+    `${mo.dCortos.length} de ${mo.dTot}`,
+    mo.D,
+    maxCorr,
+    nCambios,
+    cuenta["cmp-turno"],
+    cuenta["cmp-aus"],
+    cuenta["cmp-nuevo"],
+    cuenta["cmp-desc"],
+    vuelos,
+    mo.turnos ? pctSigno(x.difH) : "",
+    x.equidad.replace("Trabajó de más", "De más").replace("Trabajó de menos", "De menos")
+  ];
+  // posición del valor → rompe una regla (rojo) o hay que vigilarlo (amarillo)
+  const equi = /de más|de menos/i.test(x.equidad);
+  const rojo = {
+    3: x.sobreO > 0,
+    4: sobreH > 0,
+    8: mo.max12 > pc.largosMax,
+    9: mo.cortos.length > 0,
+    10: mo.cortos.length > 0,
+    11: mo.dCortos.length > 0,
+    13: maxCorr >= 7
+  };
+  const amar = {
+    2: Math.abs(mo.horas - mp.horas) >= 12,
+    8: mo.max12 === pc.largosMax,
+    16: cuenta["cmp-aus"] > 0,
+    20: equi,
+    21: equi
+  };
+  vals.forEach((v, j) => {
+    const cl = row.getCell(c0 + j);
+    cl.value = v;
+    cl.border = borde;
+    cl.alignment = { horizontal: "center", vertical: "middle", wrapText: true };
+    const est = rojo[j] ? XL_ROJO : amar[j] ? XL_AMAR : null;
+    if (est) {
+      cl.fill = relleno(est.fill);
+      cl.font = { bold: true, color: { argb: est.font } };
+    }
+  });
+  notasConFechas(r1, c0, row, x, mo);
+  const { partes, grave } = lecturaPersona({ pc, r1, ultima, row, x, mo, sobreH, minDesc, maxCorr, equi });
+  // totales
+  Object.assign(T, {
+    hp: T.hp + mp.horas,
+    ho: T.ho + mo.horas,
+    sobreS: T.sobreS + (x.sobreO ? 1 : 0),
+    sobreH: T.sobreH + sobreH,
+    tp: T.tp + mp.turnos,
+    to: T.to + mo.turnos,
+    t12: T.t12 + mo.t12,
+    cortos: T.cortos + mo.cortos.length,
+    entre: T.entre + mo.entre,
+    dCortos: T.dCortos + mo.dCortos.length,
+    dTot: T.dTot + mo.dTot,
+    D: T.D + mo.D,
+    corridos: T.corridos + (maxCorr >= 7 ? 1 : 0),
+    celdas: T.celdas + nCambios,
+    turno: T.turno + cuenta["cmp-turno"],
+    aus: T.aus + cuenta["cmp-aus"],
+    nuevo: T.nuevo + cuenta["cmp-nuevo"],
+    desc: T.desc + cuenta["cmp-desc"],
+    vuelos: T.vuelos + vuelos,
+    rompe: T.rompe + (grave ? 1 : 0),
+    vigilar: T.vigilar + (!grave && partes.length ? 1 : 0),
+    mas: T.mas + (/de más/i.test(x.equidad) ? 1 : 0),
+    menos: T.menos + (/de menos/i.test(x.equidad) ? 1 : 0),
+    minDesc: minDesc === null ? T.minDesc : T.minDesc === null ? minDesc : Math.min(T.minDesc, minDesc)
+  });
+}
+
+// Fila TOTAL BASE.
+function filaTotales(X, r1, ws, c0, ultima, T) {
+  // fila de totales
+  const rt = ws.getRow(4 + X.filas.length);
+  rt.getCell(2).value = `TOTAL BASE (${X.filas.length} personas)`;
+  const tv = [
+    r1(T.hp),
+    r1(T.ho),
+    r1(T.ho - T.hp),
+    personasTxt(T.sobreS),
+    r1(T.sobreH),
+    T.tp,
+    T.to,
+    T.t12,
+    "",
+    `${T.cortos} de ${T.entre}`,
+    T.minDesc === null ? "" : T.minDesc,
+    `${T.dCortos} de ${T.dTot}`,
+    T.D,
+    personasTxt(T.corridos),
+    T.celdas,
+    T.turno,
+    T.aus,
+    T.nuevo,
+    T.desc,
+    T.vuelos,
+    "",
+    `${T.mas} de más · ${T.menos} de menos`,
+    `${T.rompe} ${T.rompe === 1 ? "persona rompe" : "personas rompen"} reglas · ${T.vigilar} para vigilar`
+  ];
+  tv.forEach((v, j) => {
+    rt.getCell(c0 + j).value = v;
+  });
+  for (let c = 1; c <= ultima; c++) {
+    const cl = rt.getCell(c);
+    cl.fill = relleno("FFD9E1F2");
+    cl.font = { bold: true };
+    cl.border = borde;
+    cl.alignment = { horizontal: c === ultima || c === 2 ? "left" : "center", vertical: "middle", wrapText: true };
+  }
+  rt.height = 30;
+}
+
+// Hoja COMPARACIÓN PROGRAMACIÓN: la misma tabla P/O de la pantalla, con las cuentas de cada persona al final de su fila.
+function hojaComparacionProg(wb, D) {
+  const X = opProgPersonas();
+  if (!X) return;
+  const pc = progCfg(),
+    r1 = redondear1,
+    cols = X.cols.filter(enMes),
+    vs = vuelosSorteoPorPersona(),
+    proyX = proyProgPorFila() || {};
+  const porIdx = new Map(D.filas.map(x => [x.idx, x]));
+  const ws = wb.addWorksheet("COMPARACIÓN PROGRAMACIÓN");
+  const GRUPOS = columnasResultado(pc);
+  const c0 = 5 + cols.length; // primera columna de resultados
+  const nRes = GRUPOS.reduce((n, g) => n + g[1].length, 0),
+    ultima = c0 + nRes - 1;
+  const pinta = (c, f, bold, color) => {
+    if (f) c.fill = relleno(f);
+    if (bold || color) c.font = { bold: !!bold, ...(color ? { color: { argb: color } } : {}) };
+  };
+  const marino = c => {
+    c.fill = relleno(C.marino);
+    c.font = { bold: true, color: { argb: C.blanco } };
+    c.border = borde;
+    c.alignment = { horizontal: "center", vertical: "middle", wrapText: true };
+  };
+  // fila 1: leyenda
+  [
+    ["Igual a la proyección", null],
+    ["P tachada / O: cambió el turno", COLOR_CMP_XL["cmp-turno"]],
+    ["Ausencia", COLOR_CMP_XL["cmp-aus"]],
+    ["Trabajó sin estar proyectado", COLOR_CMP_XL["cmp-nuevo"]],
+    ["Quedó en descanso o sin turno", COLOR_CMP_XL["cmp-desc"]]
+  ].forEach(([t, f], i) => {
+    const c = ws.getRow(1).getCell(2 + i);
+    c.value = t;
+    c.border = borde;
+    c.alignment = { wrapText: true, vertical: "middle", horizontal: "center" };
+    if (f) c.fill = relleno(f);
+  });
+  encabezadoComparacion(cols, ws, GRUPOS, c0, ultima, marino);
   // filas de personas
   const T = {
     hp: 0,
@@ -537,38 +772,18 @@ function hojaComparacionProg(wb, D) {
     let vuelos = 0,
       hayCambio = false,
       conVuelos = false;
-    cols.forEach((iso, j) => {
-      const c = f.celdas[iso],
-        to = c ? c.t : "",
-        tp = tp0[iso] || "",
-        cel = row.getCell(5 + j);
-      const corto2 = t => (t && claseProg(t) === "turno" ? corto(t) : t);
-      cel.alignment = { horizontal: "center", vertical: "middle", wrapText: true };
-      cel.border = borde;
-      if (normCelda(tp) !== normCelda(to)) {
-        hayCambio = true;
-        const tipo = claseCambioProg(tp, to);
-        cuenta[tipo]++;
-        const V = vs(llaveProgFila(f), iso),
-          nv = V && V.O ? V.O.vuelos.length : 0;
-        vuelos += nv;
-        if (nv) conVuelos = true;
-        cel.value = {
-          richText: [
-            { text: `P: ${corto2(tp) || "vacío"}\n`, font: { strike: true, size: 8, color: { argb: "FF7F7F7F" } } },
-            { text: `O: ${corto2(to) || "vacío"}`, font: { bold: true } },
-            ...(nv
-              ? [{ text: `\n✈ ${nv} ${nv === 1 ? "vuelo" : "vuelos"}`, font: { size: 8, color: { argb: "FF595959" } } }]
-              : [])
-          ]
-        };
-        cel.fill = relleno(COLOR_CMP_XL[tipo]);
-      } else {
-        cel.value = corto2(to);
-        if (claseProg(to) === "descanso") pinta(cel, "FFEAF4E0", true, "FF375623");
-        else if (claseProg(to) === "ausencia") pinta(cel, "FFFCE4E4");
-      }
-    });
+    ({ vuelos, hayCambio, conVuelos } = celdasComparacion({
+      cols,
+      vs,
+      pinta,
+      f,
+      row,
+      tp0,
+      cuenta,
+      vuelos,
+      hayCambio,
+      conVuelos
+    }));
     row.height = conVuelos ? 58 : hayCambio ? 44 : 30;
     [1, 2, 3, 4].forEach(c => {
       const cl = row.getCell(c);
@@ -579,175 +794,7 @@ function hojaComparacionProg(wb, D) {
       row.getCell(c0).value = "Sin datos de la operación para esta fila.";
       return;
     }
-    // resultados del mes
-    const mo = x.mo,
-      mp = x.mp;
-    const sobreH = x.semanas.reduce((n, s) => n + Math.max(0, s.ho - s.tope), 0);
-    const minDesc = mo.cortos.length ? Math.min(...mo.cortos.map(c => c.horas)) : null;
-    const maxCorr = mo.corridos.length ? Math.max(...mo.corridos.map(c => c.dias)) : mo.maxSeg;
-    const nCambios = Object.values(cuenta).reduce((a, b) => a + b, 0);
-    const vals = [
-      r1(mp.horas),
-      r1(mo.horas),
-      r1(mo.horas - mp.horas),
-      `${x.sobreO} de ${x.semanas.length}`,
-      r1(sobreH),
-      mp.turnos,
-      mo.turnos,
-      mo.t12,
-      mo.max12,
-      `${mo.cortos.length} de ${mo.entre}`,
-      minDesc === null ? "" : minDesc,
-      `${mo.dCortos.length} de ${mo.dTot}`,
-      mo.D,
-      maxCorr,
-      nCambios,
-      cuenta["cmp-turno"],
-      cuenta["cmp-aus"],
-      cuenta["cmp-nuevo"],
-      cuenta["cmp-desc"],
-      vuelos,
-      mo.turnos ? pctSigno(x.difH) : "",
-      x.equidad.replace("Trabajó de más", "De más").replace("Trabajó de menos", "De menos")
-    ];
-    // posición del valor → rompe una regla (rojo) o hay que vigilarlo (amarillo)
-    const equi = /de más|de menos/i.test(x.equidad);
-    const rojo = {
-      3: x.sobreO > 0,
-      4: sobreH > 0,
-      8: mo.max12 > pc.largosMax,
-      9: mo.cortos.length > 0,
-      10: mo.cortos.length > 0,
-      11: mo.dCortos.length > 0,
-      13: maxCorr >= 7
-    };
-    const amar = {
-      2: Math.abs(mo.horas - mp.horas) >= 12,
-      8: mo.max12 === pc.largosMax,
-      16: cuenta["cmp-aus"] > 0,
-      20: equi,
-      21: equi
-    };
-    vals.forEach((v, j) => {
-      const cl = row.getCell(c0 + j);
-      cl.value = v;
-      cl.border = borde;
-      cl.alignment = { horizontal: "center", vertical: "middle", wrapText: true };
-      const est = rojo[j] ? XL_ROJO : amar[j] ? XL_AMAR : null;
-      if (est) {
-        cl.fill = relleno(est.fill);
-        cl.font = { bold: true, color: { argb: est.font } };
-      }
-    });
-    // fechas en notas (lo que antes eran hojas sueltas)
-    const fm = fechaDM,
-      notaEn = (j, l) => {
-        if (l.length) row.getCell(c0 + j).note = l.join("\n");
-      };
-    notaEn(
-      3,
-      x.semanas.filter(s => s.ho > s.tope + 1e-6).map(s => `Semana del ${fm(s.ini)}: ${r1(s.ho)} h (tope ${s.tope} h)`)
-    );
-    notaEn(
-      9,
-      mo.cortos.map(c => `${fm(c.iso)}: salió ${c.sale}, entró ${c.entra} → ${c.horas} h`)
-    );
-    notaEn(
-      11,
-      mo.dCortos.map(c => `D del ${fm(c.iso)}: salió ${c.sale}, entró ${c.entra} → ${c.horas} h`)
-    );
-    notaEn(
-      13,
-      mo.corridos.map(c => `Del ${fm(c.desde)} al ${fm(c.hasta)}: ${c.dias} días seguidos`)
-    );
-    // lectura
-    const partes = [];
-    if (x.sobreO) partes.push(`+${r1(sobreH)} h sobre el tope (${x.sobreO} semana${x.sobreO > 1 ? "s" : ""})`);
-    if (mo.cortos.length)
-      partes.push(
-        `${mo.cortos.length} de ${mo.entre} descansos entre turnos de menos de ${pc.descansoMin} h (mín. ${r1(minDesc)} h)`
-      );
-    if (mo.dCortos.length) partes.push(`${mo.dCortos.length} de ${mo.dTot} descansos semanales de menos de 24 h`);
-    if (maxCorr >= 7) partes.push(`${maxCorr} días seguidos sin descanso`);
-    if (mo.max12 > pc.largosMax) partes.push(`${mo.max12} turnos de ${pc.largoHoras} h seguidos`);
-    const grave = partes.length > 0;
-    if (equi) partes.push(`${pctSigno(x.difH)} horas frente a su grupo`);
-    const lec = row.getCell(ultima);
-    lec.value = partes.length ? partes.join(" · ") : mo.turnos ? "Sin problemas" : "Sin turnos en la operación";
-    lec.alignment = { vertical: "middle", wrapText: true };
-    lec.border = borde;
-    if (grave) {
-      lec.fill = relleno(XL_ROJO.fill);
-      lec.font = { color: { argb: XL_ROJO.font } };
-    } else if (partes.length) {
-      lec.fill = relleno(XL_AMAR.fill);
-      lec.font = { color: { argb: XL_AMAR.font } };
-    }
-    // totales
-    Object.assign(T, {
-      hp: T.hp + mp.horas,
-      ho: T.ho + mo.horas,
-      sobreS: T.sobreS + (x.sobreO ? 1 : 0),
-      sobreH: T.sobreH + sobreH,
-      tp: T.tp + mp.turnos,
-      to: T.to + mo.turnos,
-      t12: T.t12 + mo.t12,
-      cortos: T.cortos + mo.cortos.length,
-      entre: T.entre + mo.entre,
-      dCortos: T.dCortos + mo.dCortos.length,
-      dTot: T.dTot + mo.dTot,
-      D: T.D + mo.D,
-      corridos: T.corridos + (maxCorr >= 7 ? 1 : 0),
-      celdas: T.celdas + nCambios,
-      turno: T.turno + cuenta["cmp-turno"],
-      aus: T.aus + cuenta["cmp-aus"],
-      nuevo: T.nuevo + cuenta["cmp-nuevo"],
-      desc: T.desc + cuenta["cmp-desc"],
-      vuelos: T.vuelos + vuelos,
-      rompe: T.rompe + (grave ? 1 : 0),
-      vigilar: T.vigilar + (!grave && partes.length ? 1 : 0),
-      mas: T.mas + (/de más/i.test(x.equidad) ? 1 : 0),
-      menos: T.menos + (/de menos/i.test(x.equidad) ? 1 : 0),
-      minDesc: minDesc === null ? T.minDesc : T.minDesc === null ? minDesc : Math.min(T.minDesc, minDesc)
-    });
+    resultadosPersona({ pc, r1, c0, ultima, T, row, x, cuenta, vuelos });
   });
-  // fila de totales
-  const rt = ws.getRow(4 + X.filas.length);
-  rt.getCell(2).value = `TOTAL BASE (${X.filas.length} personas)`;
-  const tv = [
-    r1(T.hp),
-    r1(T.ho),
-    r1(T.ho - T.hp),
-    personasTxt(T.sobreS),
-    r1(T.sobreH),
-    T.tp,
-    T.to,
-    T.t12,
-    "",
-    `${T.cortos} de ${T.entre}`,
-    T.minDesc === null ? "" : T.minDesc,
-    `${T.dCortos} de ${T.dTot}`,
-    T.D,
-    personasTxt(T.corridos),
-    T.celdas,
-    T.turno,
-    T.aus,
-    T.nuevo,
-    T.desc,
-    T.vuelos,
-    "",
-    `${T.mas} de más · ${T.menos} de menos`,
-    `${T.rompe} ${T.rompe === 1 ? "persona rompe" : "personas rompen"} reglas · ${T.vigilar} para vigilar`
-  ];
-  tv.forEach((v, j) => {
-    rt.getCell(c0 + j).value = v;
-  });
-  for (let c = 1; c <= ultima; c++) {
-    const cl = rt.getCell(c);
-    cl.fill = relleno("FFD9E1F2");
-    cl.font = { bold: true };
-    cl.border = borde;
-    cl.alignment = { horizontal: c === ultima || c === 2 ? "left" : "center", vertical: "middle", wrapText: true };
-  }
-  rt.height = 30;
+  filaTotales(X, r1, ws, c0, ultima, T);
 }
