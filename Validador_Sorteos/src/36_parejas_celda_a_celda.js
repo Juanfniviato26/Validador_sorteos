@@ -18,6 +18,7 @@
 
 const PAREJAS = { proy: {}, dif: {}, calculando: {} };
 
+// Huella corta de un texto, para saber si cambió sin guardarlo entero.
 const hashTxt = s => {
   let h = 5381;
   for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0;
@@ -28,6 +29,7 @@ const hashTxt = s => {
 const firmaProy = () =>
   [APP.rec.clave, APP.rec.actualizado || "", APP.rec.congelada ? "C" : "", hashTxt(JSON.stringify(personas()))].join("|");
 
+// Huella de la copia leída: si cambia, las parejas se vuelven a calcular.
 const firmaCopia = tipo => {
   const o = opRec()[tipo];
   return o ? `${o.leido || ""}|${o.mod || ""}` : "";
@@ -225,6 +227,7 @@ function pedirParejas(tipo) {
     });
 }
 
+// "3 celdas cambiadas en 2 filas · 1 nueva…".
 const resumenParejas = n =>
   `${n.celdas} ${n.celdas === 1 ? "celda cambiada" : "celdas cambiadas"} en ${n.filas} ${n.filas === 1 ? "fila" : "filas"} · ${n.nuevas} ${n.nuevas === 1 ? "fila nueva" : "filas nuevas"} · ${n.borradas} ${n.borradas === 1 ? "fila borrada" : "filas borradas"}`;
 
@@ -275,7 +278,8 @@ function htmlCambiosCelda(tipo, d) {
   );
 }
 
-function bindCambiosCelda(main, tipo) {
+// Clic en un cambio: lleva a esa fila en la Operación.
+function bindCambiosCelda(main) {
   main.querySelectorAll("[data-paridx]").forEach(
     tr =>
       (tr.onclick = () => {
@@ -288,7 +292,7 @@ function bindCambiosCelda(main, tipo) {
 }
 
 // Hoja del Excel de la comparación con todos los cambios celda por celda.
-async function hojaCambiosCelda(wb, hoja) {
+async function hojaCambiosCelda(hoja) {
   const ws = hoja(
     "CAMBIOS CELDA A CELDA",
     ["COPIA", "DÍA", "FILA / PERSONA", "ESTADO", "CAMPO", "PROYECCIÓN", "COPIA DE LA BASE"],

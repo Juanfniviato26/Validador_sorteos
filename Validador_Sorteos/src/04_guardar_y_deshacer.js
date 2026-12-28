@@ -45,6 +45,8 @@ function guardar(inmediato) {
 }
 
 /* ---------------- cambios con deshacer ---------------- */
+// La única puerta para cambiar un día: guarda una copia para deshacer, hace el cambio (fn), recalcula los horarios
+// automáticos y lo que pasa a la noche siguiente, guarda y vuelve a pintar.
 function cambio(d, fn) {
   if (soloLectura()) {
     toast(APP.ver ? "Estás viendo el historial: es solo lectura." : AVISO_CONGELADA);
@@ -68,10 +70,7 @@ function cambio(d, fn) {
   render();
 }
 
-// Entrada del turno: la media hora o la hora en punto ANTERIOR al inicio del vuelo, nunca justa
-// (vuelo desde las 06:00 → 05:30; 01:30 → 01:00; 00:40 o 00:45 → 00:30). No baja de las 00:00 del día.
-// Entrada del turno: se resta el margen de llegada (minutos que la persona entra antes de su primer vuelo, por base,
-// 30 por defecto) y se lleva a la :00 o :30 anterior. Con 30: 06:00 → 05:30, 06:15 → 05:30, 06:30 → 06:00, 06:45 → 06:00.
+// Margen de llegada de la base: minutos que la persona entra antes de su primer vuelo (30 si no se ha cambiado).
 const margenLlegada = () => {
   try {
     return Math.max(0, +turnosCfg().equilibrio.margen || 0);
@@ -80,20 +79,22 @@ const margenLlegada = () => {
   }
 };
 
+// Entrada del turno: se resta el margen de llegada y se lleva a la :00 o :30 anterior, sin bajar de las 00:00.
+// Con 30 minutos: 06:00 → 05:30, 06:15 → 05:30, 06:30 → 06:00, 06:45 → 06:00.
 const entradaTurno = (m, margen = margenLlegada()) => Math.max(0, Math.floor((m - margen) / 30) * 30);
 
-// Horario automático: una fila de turno sin horario escrito a mano toma su horario de las piezas que tiene.
-// Entra en la hora en punto o la media hora anterior al primer vuelo (con margen: entradaTurno) y sale en la siguiente
-// después del último
-// (si el último termina a las 12:45, sale a las 13:00). Los turnos que armó la máquina no bajan de cfg().minHorasTurno. Si
-// escribes el horario a mano, esa fila ya no cambia
-// sola (f.horAuto = false); si lo borras, vuelve a calcularse. Percnotas, carga y filas ANTERIOR no se tocan.
+// Huella de los vuelos de una fila: si cambia, la explicación "?" de la máquina ya no sirve.
 const firmaFila = f =>
   (f.asig || [])
     .map(x => `${x.fid}:${x.k}`)
     .sort()
     .join(",");
 
+// Horario automático: una fila de turno sin horario escrito a mano toma su horario de las piezas que tiene.
+// Entra en la hora en punto o la media hora anterior al primer vuelo (con margen: entradaTurno) y sale en la siguiente
+// después del último (si el último termina a las 12:45, sale a las 13:00). Los turnos que armó la máquina no bajan de
+// cfg().minHorasTurno. Si escribes el horario a mano, esa fila ya no cambia sola (f.horAuto = false); si lo borras,
+// vuelve a calcularse. Percnotas, carga y filas ANTERIOR no se tocan.
 function autoHorarios(d, dia) {
   if (dia.avance === "revisado") dia.avance = "armado"; // cambió algo en un día revisado: hay que volver a revisarlo
   const pz = {};
@@ -276,6 +277,7 @@ function deshacer() {
   render();
 }
 
+// El día siguiente dentro del mes, o undefined si es el último.
 const siguiente = d => {
   const ds = diasDelMes();
   const i = ds.indexOf(d);
@@ -283,6 +285,7 @@ const siguiente = d => {
 };
 
 /* ---------------- avisos y diálogos ---------------- */
+// Aviso corto abajo de la pantalla, que se va solo.
 function toast(t, ms = 3200) {
   const el = document.createElement("div");
   el.className = "toast";

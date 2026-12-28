@@ -50,6 +50,7 @@ async function abrirUltimo() {
 // Redibuja toda la pantalla según APP.dia: inicio, Generar manning, Resumen, Reglas, Programación o un día.
 let PINTANDO = null; // solo mientras se pinta: personas de cada fila, ya buscadas (capítulo 14)
 
+// Vuelve a pintar la pantalla completa y anota cuánto se demoró. Mientras pinta, PINTANDO guarda lo ya calculado.
 function render() {
   const t0 = performance.now();
   const antes = PINTANDO;
@@ -62,6 +63,7 @@ function render() {
   }
 }
 
+// Nombre de cada pantalla, para el medidor de velocidad.
 const nombrePantalla = d =>
   ({
     AUD: "Auditoría de programaciones",
@@ -75,6 +77,7 @@ const nombrePantalla = d =>
     GEN: "Generar manning"
   })[d] || (/^\d+$/.test(d || "") ? "un día del sorteo" : "inicio");
 
+// Decide qué pantalla toca según APP.dia y la pinta, dejando el sorteo en la misma hora y la misma fila.
 function renderInterno() {
   cacheVal = {};
   // Si se vuelve a pintar el mismo día (por un cambio), el sorteo queda donde estabas: misma hora y misma fila.
@@ -486,6 +489,7 @@ const METRICAS_ITI = {
   horas: ["Horas de posición", v => (v.need || []).reduce((a, b) => a + b, 0) / 4]
 };
 
+// Gráfica del Itinerario: vuelos, posiciones u horas de cada día del mes, por aerolínea.
 function htmlGraficaMes() {
   const met = METRICAS_ITI[APP.itiMet] ? APP.itiMet : "vuelos",
     [nomMet, valor] = METRICAS_ITI[met];
@@ -567,6 +571,7 @@ function htmlGraficaMes() {
   );
 }
 
+// Botones y selector de la gráfica del mes.
 function bindGraficaMes() {
   document.querySelectorAll("[data-itimet]").forEach(
     b =>
@@ -591,6 +596,7 @@ function bindGraficaMes() {
   );
 }
 
+// Pestaña Itinerario: generar el manning, la gráfica del mes y la tabla de todos los vuelos con su validación.
 function renderItinerario(main) {
   const [y, m] = APP.rec.mes.split("-").map(Number);
   const filas = [];

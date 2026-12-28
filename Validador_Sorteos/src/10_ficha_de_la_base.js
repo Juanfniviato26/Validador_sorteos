@@ -465,6 +465,7 @@ function htmlPalabras() {
   );
 }
 
+// Ficha → Palabras de la programación: agregar, quitar y volver a las de fábrica.
 function bindPalabras() {
   const U = unidad();
   const guardarP = (k, lista) => {
@@ -1077,6 +1078,7 @@ function renderReglas(main) {
 // nombres decididos de este equipo se conservan. Si el archivo trae personal, se pregunta. Se puede deshacer.
 const DEL_EQUIPO = ["personas", "restricciones", "aud", "aliasNombres", "misBases", "inicioHecho"];
 
+// Carga las reglas exportadas de otro equipo, después de preguntar qué traer.
 async function importarReglas(file) {
   let r;
   try {

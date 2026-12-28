@@ -370,6 +370,7 @@ function datosResumen(d) {
   return { rojo, ama, ok, vuelos: pide.length, cubiertos };
 }
 
+// Color y texto del botón Resumen: manda el rojo, luego el amarillo y, si no hay nada, el verde.
 const tituloResumen = r =>
   r.rojo.length
     ? ["rojo", `${r.rojo.length} ${r.rojo.length === 1 ? "cosa" : "cosas"} por corregir`]

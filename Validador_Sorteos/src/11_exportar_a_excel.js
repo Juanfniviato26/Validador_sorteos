@@ -186,6 +186,7 @@ const PALETA_DEF = [
   "FFE6B3CC"
 ];
 
+// Horario como clave para su color: mayúsculas y un solo espacio.
 const claveHorario = t =>
   SC.up(t || "")
     .replace(/\s+/g, " ")
@@ -200,6 +201,7 @@ const aArgb = h =>
     .padStart(6, "0")
     .slice(-6);
 
+// Colores elegidos en Configuración, completados con los de fábrica.
 const coloresConf = () => {
   let c = APP.reglas.colores || {};
   // los de fábrica anteriores
@@ -721,11 +723,11 @@ async function exportarDias() {
   return exportar(elegidos);
 }
 
-// Pasa el libro a bytes en otro hilo (Worker), para que la pantalla no se congele mientras se guardan los Excel solos.
-// El contenido es el mismo que da ExcelJS aquí; si el navegador no deja usar el otro hilo, se hace aquí.
 let workerExcel = null,
   nExcel = 0;
 
+// Pasa el libro a bytes en otro hilo (Worker), para que la pantalla no se congele mientras se guardan los Excel solos.
+// El contenido es el mismo que da ExcelJS aquí; si el navegador no deja usar el otro hilo, se hace aquí.
 function bytesExcel(wb) {
   const aqui = () => wb.xlsx.writeBuffer();
   let w;

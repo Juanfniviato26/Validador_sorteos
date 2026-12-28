@@ -36,6 +36,7 @@ function htmlCongelar() {
   );
 }
 
+// Botones de congelar y descongelar.
 function bindCongelar() {
   const a = $("#bCongelar");
   if (a) a.onclick = congelarProyeccion;
@@ -43,6 +44,7 @@ function bindCongelar() {
   if (b) b.onclick = descongelarProyeccion;
 }
 
+// Congela la proyección como está ahora o como estaba en una copia del historial.
 async function congelarProyeccion() {
   if (!APP.rec || APP.ver) return;
   const hist = [...(APP.rec.hist || [])].reverse();
@@ -81,6 +83,7 @@ async function congelarProyeccion() {
   toast("Proyección congelada. Lo de la operación se cambia en el Excel de la base.");
 }
 
+// Quita el congelado, después de confirmar.
 async function descongelarProyeccion() {
   if (!proyeccionCongelada()) return;
   const r = await dialogo(

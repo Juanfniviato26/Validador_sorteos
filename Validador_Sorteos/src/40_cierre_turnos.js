@@ -19,6 +19,7 @@
    Deja: turnosDelPlan, hojaTurnosDelPlan, hojaTurnosProyOper.
    ══════════════════════════════════════════════════════════════════════════ */
 
+// Horario escrito siempre igual ("5 A 13" y "05:00 A 13:00" son el mismo), sin el curso.
 const canonH = t => {
   const L = leerDia(t),
     T = (L.curso ? leerDia(L.turno).t : L.t) || tiempos(t);
@@ -27,6 +28,7 @@ const canonH = t => {
 
 const PL_DOW = ["domingos", "lunes", "martes", "miércoles", "jueves", "viernes", "sábados"];
 
+// Valor del medio de una lista de números.
 const medianaN = l => {
   const s = l.slice().sort((a, b) => a - b),
     m = s.length >> 1;

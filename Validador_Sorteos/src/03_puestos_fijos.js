@@ -12,6 +12,7 @@
 // cada día del mes según el día de la semana.
 const DSEM = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];
 
+// "05:30" → 330 minutos, o null.
 const aMin = t => {
   const m = /^(\d{1,2}):(\d{2})/.exec(SC.norm(t));
   return m && +m[1] < 24 && +m[2] < 60 ? +m[1] * 60 + +m[2] : null;
@@ -32,6 +33,7 @@ function migrarFijos() {
   APP.reglas.fijos[GENERAL] ||= [];
 }
 
+// ¿La base tiene sus propios puestos fijos? Si no, usa los generales.
 const usaPropios = base => {
   migrarFijos();
   return !!APP.reglas.fijosPropios[SC.up(base)];
@@ -73,6 +75,7 @@ function proyectosBase() {
   return [...s].sort();
 }
 
+// Prefijo de una aerolínea en el sorteo: JETSMART → JA.
 const prefijoDe = proy => {
   const p = cfg().prefijos || {};
   const k = Object.keys(p).find(x => SC.up(proy).replace(/[\s-]/g, "").startsWith(x.replace(/[\s-]/g, "")));
@@ -191,6 +194,7 @@ function fijoDeFilaImportada(f, d) {
   );
 }
 
+// ¿La fila no tiene horario, estado, vuelos ni textos?
 const esFilaVacia = f =>
   !SC.norm(f.horario) &&
   !SC.norm(f.estado) &&

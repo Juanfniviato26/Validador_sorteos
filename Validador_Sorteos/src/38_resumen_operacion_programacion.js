@@ -105,6 +105,7 @@ function proyProgPorFila() {
 }
 
 /* ---------------- métricas por persona (proyección y operación, con las mismas reglas) ---------------- */
+// El día siguiente a una fecha.
 const diaSig = iso => {
   const d = new Date(iso + "T12:00:00Z");
   d.setUTCDate(d.getUTCDate() + 1);
@@ -301,13 +302,13 @@ async function datosOperProg() {
 }
 
 /* ---------------- hojas del Excel de la comparativa ---------------- */
+// Hojas de la programación de la operación en el Excel de la comparación. Devuelve false si no hay copia leída.
 async function hojasOperProg(wb, hoja) {
   const D = await datosOperProg();
   if (!D) return false;
   hojaComparacionProg(wb, D); // la tabla de la pantalla + resultados por persona
   const r1 = redondear1,
-    F = D.filas,
-    fmt = fechaDM;
+    F = D.filas;
   const suma = (f, k) => F.reduce((n, x) => n + f(x)[k], 0);
   const wr = hoja(
     "RESUMEN OPERACIÓN",
@@ -366,6 +367,7 @@ const XL_ROJO = { fill: "FFF8D7DA", font: "FF9C0006" },
   XL_AMAR = { fill: "FFFFEB9C", font: "FF7F6000" };
 const personasTxt = n => `${n} ${n === 1 ? "persona" : "personas"}`;
 
+// Hoja COMPARACIÓN PROGRAMACIÓN: la misma tabla P/O de la pantalla, con las cuentas de cada persona al final de su fila.
 function hojaComparacionProg(wb, D) {
   const X = opProgPersonas();
   if (!X) return;

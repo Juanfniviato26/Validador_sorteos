@@ -19,6 +19,7 @@
          propuestaTurno(), irAColumna().
    ══════════════════════════════════════════════════════════════════════════ */
 
+// Horario como clave para agrupar turnos iguales, sin importar cómo se escribieron.
 const tiemposReq = h => {
   const t = tiempos(h || "");
   return t ? `${t.ini}|${t.fin}` : null;
@@ -43,7 +44,6 @@ function disponiblesDia(iso) {
 
 /* ---------------- datos del plan ---------------- */
 const TIPO_FILA = f => (!f.fijo ? "VUELO" : { CARGA: "CARGA", PERC: "PERC", TERNA: "TERNA" }[f.fijo.tipo] || "OTRO");
-const NOMBRE_TF = { VUELO: "vuelos", CARGA: "carga", PERC: "percnota", TERNA: "terna", OTRO: "otros puestos" };
 
 // Personas del día por grupo: requeridos, disponibles y cuántos pueden descansar (solo si hay personas en la programación).
 function personasDelDia(d) {
@@ -61,7 +61,7 @@ function personasDelDia(d) {
     .filter(x => x !== "TODO")
     .sort((a, b) => GRUPOS_COB.indexOf(a) - GRUPOS_COB.indexOf(b))
     .map(x => {
-      const r = requeridos(iso, x, delSorteo),
+      const r = requeridos(x, delSorteo),
         req = r ? r.n : null,
         dd = disp[x];
       return {
@@ -152,6 +152,7 @@ function aceptarPropuesta(d) {
 }
 
 /* ---------------- botones del plan (la pantalla está en el capítulo 46) ---------------- */
+// Botones del contador: más o menos personas, cambiar un horario, crear, proponer y copiar.
 function bindPlanDia(d) {
   const root = $("#planDia");
   if (!root) return;
@@ -286,6 +287,7 @@ const filasGrupo = (dia, h) => {
   return k ? dia.filas.filter(f => !f.fijo && !esAnt(f) && tiemposReq(f.horario) === k) : [];
 };
 
+// ¿La fila está libre para poner ahí un turno nuevo?
 const filaLibre = f =>
   !f.fijo && !esAnt(f) && !SC.norm(f.horario || "") && !(f.asig || []).length && !Object.keys(f.texto || {}).length;
 

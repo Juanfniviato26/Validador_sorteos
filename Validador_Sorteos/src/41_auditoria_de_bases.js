@@ -59,6 +59,7 @@ const llaveAud = f =>
         .trim();
 
 /* ---------------- archivos enlazados y lectura ---------------- */
+// Recupera de este navegador el archivo enlazado de una base y lo último que se leyó de él.
 async function cargarAud(B) {
   if (AUD.h[B] === undefined) {
     try {
@@ -130,6 +131,7 @@ async function leerAud(B, forzar, silencioso) {
   }
 }
 
+// Deja escoger el Excel de programación de una base y lo enlaza.
 async function elegirArchivoAud(B) {
   if (!window.showOpenFilePicker) {
     toast("Este navegador no deja enlazar archivos: usa Edge o Chrome.");
@@ -150,6 +152,7 @@ async function elegirArchivoAud(B) {
   render();
 }
 
+// Quita el enlace de una base y lo leído de su archivo.
 async function quitarArchivoAud(B) {
   AUD.h[B] = null;
   AUD.datos[B] = null;
@@ -188,6 +191,7 @@ function fuenteProgOper() {
 // Modo de la base sin darla de alta en la auditoría: si nunca se configuró, es el modo 1 (se proyecta todo).
 const modoBase = (B = baseRec()) => +(((APP.reglas.aud || {})[B] || {}).modo || 1);
 
+// La copia de la operación del mes abierto, con el grupo de cada persona, lista para auditar.
 function fuenteOperAud() {
   if (!APP.rec) return null;
   return {
@@ -382,6 +386,7 @@ function resumenAud(A) {
   return r;
 }
 
+// Hallazgos de una base en una línea.
 const txtResumenAud = r =>
   [
     r.sobre && `${r.sobre} sobre el tope`,
@@ -496,6 +501,7 @@ async function escribirGruposAud(B, F = fuenteBaseAud(B)) {
 }
 
 /* ---------------- Excel de la auditoría (formato de la comparación de CLO, sin proyección) ---------------- */
+// Libro de Excel de la auditoría de una base, o null si no hay nada leído.
 async function libroAuditoria(B, D = AUD.datos[B]) {
   const A = datosAuditoria(B, D);
   if (!A) return null;
@@ -504,6 +510,7 @@ async function libroAuditoria(B, D = AUD.datos[B]) {
   return wb.xlsx.writeBuffer();
 }
 
+// Hoja de la auditoría: la programación con lo que rompe una regla en color y las cuentas de cada persona al final.
 function hojaAuditoria(wb, A) {
   const { pc, isos, filas, D } = A,
     r1 = redondear1;
@@ -703,6 +710,7 @@ function hojaAuditoria(wb, A) {
   return ws;
 }
 
+// Guarda o descarga el Excel de la auditoría.
 async function descargarAuditoria(B, D = AUD.datos[B]) {
   const buf = await libroAuditoria(B, D);
   if (!buf) {
@@ -914,6 +922,7 @@ function bindCuerpoAud(
 }
 
 /* ---------------- pantallas ---------------- */
+// Pantalla Auditoría: primero dice que está cargando y luego se pinta sola.
 function renderAuditoria(main) {
   main.innerHTML = `<section class="aud" id="audSec"><p class="nota">Cargando la auditoría…</p></section>`;
   pintarAuditoria().catch(e => {
@@ -922,6 +931,7 @@ function renderAuditoria(main) {
   });
 }
 
+// Lee los archivos enlazados y pinta el panel de bases o la base abierta.
 async function pintarAuditoria() {
   const sec = $("#audSec");
   if (!sec) return;
@@ -941,6 +951,7 @@ async function pintarAuditoria() {
 
 const chipAud = (t, k) => `<span class="aud-chip ${k}">${esc(t)}</span>`;
 
+// Cómo va una base: etiqueta de color, resumen y su auditoría.
 function estadoAud(B) {
   const cfg = cfgAud(B);
   if (+cfg.modo === 1) return { chip: chipAud("Se compara en la proyección", "gris"), txt: "Programación → Comparar", A: null };
@@ -956,6 +967,7 @@ function estadoAud(B) {
   };
 }
 
+// Panel "Bases que audito": una fila por base con su modo, su archivo y su estado.
 function pintarPanelAud() {
   const sec = $("#audSec"),
     bs = basesAud();
@@ -1017,6 +1029,7 @@ function pintarPanelAud() {
   );
 }
 
+// Agrega una base a la auditoría.
 async function nuevaBaseAud() {
   const ok = await dialogo(
     "Agregar base a la auditoría",
@@ -1041,11 +1054,13 @@ async function nuevaBaseAud() {
   render();
 }
 
+// Casilla de número de los límites de la ficha.
 const numAud = (id, v, lab, sub, unid) =>
   `<label class="aud-num"><span>${lab}</span><span>` +
   `<input type="number" min="1" max="200" step="0.5" id="${id}" value="${v}"> ${unid}</span><small>${sub}</small>` +
   `</label>`;
 
+// Una base abierta: su ficha (modo, archivo y límites) y su auditoría.
 function pintarBaseAud(B) {
   const sec = $("#audSec"),
     cfg = cfgAud(B),

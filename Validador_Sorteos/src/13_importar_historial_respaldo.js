@@ -8,6 +8,7 @@
    ══════════════════════════════════════════════════════════════════════════ */
 
 /* ===================== IMPORTAR UN SORTEO DESDE EXCEL ===================== */
+// Trae un sorteo hecho en Excel: lee cada hoja de día y convierte los textos en posiciones de vuelos.
 async function importarSorteo(file) {
   if (!APP.rec) {
     toast("Primero carga el manning del mes.");
@@ -115,6 +116,7 @@ async function importarSorteo(file) {
 }
 
 /* ============================== HISTORIAL ============================== */
+// Guarda en el historial una foto del sorteo de hoy.
 async function congelar() {
   if (!APP.rec) return;
   const r = await dialogo(
@@ -183,6 +185,7 @@ async function verHistorial() {
 }
 
 /* ============================== RESPALDO ============================== */
+// Descarga la copia de seguridad del mes.
 function respaldo() {
   if (!APP.rec) return;
   descargar(jsonRespaldo(APP.rec), `RESPALDO_SORTEO_${sufijoUnidad()}_${APP.rec.mes}.json`, "application/json");

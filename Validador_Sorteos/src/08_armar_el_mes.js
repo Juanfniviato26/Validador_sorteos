@@ -29,7 +29,6 @@ function plantillaDeRegistro(rec, d) {
   if (!dia) return null;
   const vs = rec.vuelos[d] || [];
   const porId = Object.fromEntries(vs.map(v => [v.id, v]));
-  const fj = fijosBase(unidad(rec));
   const filas = dia.filas.map(f => {
     const ant = SC.up(f.marca) === "ANTERIOR",
       vuelos = [],
@@ -169,6 +168,7 @@ async function plantillasDeExcel(file, mesSupuesto) {
   return out;
 }
 
+// ¿El día todavía no tiene ningún turno de vuelos?
 const diaSinTrabajo = dia =>
   !dia.filas.some(f => SC.up(f.marca) !== "ANTERIOR" && !f.fijo && (f.horario || f.asig.length || Object.keys(f.texto).length));
 

@@ -102,6 +102,7 @@ function cruceMes() {
   return n;
 }
 
+// Resumen en una línea del cruce entre el sorteo y la programación de la base.
 const resumenCruce = n => {
   const tot = n.confirmado + n.distinto + n.novedad + n.repetido + n.sinFila;
   return `Cruce sorteo–programación: ${n.confirmado} de ${tot} turnos confirmados (${tot ? Math.round((n.confirmado / tot) * 100) : 0} %) · ${n.distinto} con horario distinto · ${n.sinFila} con turno y sin fila en el sorteo · ${n.novedad} en el sorteo con D, ausencia o vacío · ${n.repetido} filas repetidas`;
@@ -129,6 +130,7 @@ function cruceRevisar(d) {
 }
 
 /* ---------------- ventana de detalle (Comparar de la programación) ---------------- */
+// Ventana de detalle de una celda de Comparar: turno y vuelos proyectados contra los de la operación.
 function abrirDetalleProg(i, iso) {
   const X = opProgPersonas(),
     f = X && X.filas[i];
@@ -217,6 +219,7 @@ function abrirDetalleProg(i, iso) {
   });
 }
 
+// Hace que cada celda de Comparar abra su detalle.
 function bindDetalleProg(main) {
   main.querySelectorAll("#gridP tbody:first-of-type tr").forEach((tr, i) =>
     tr.querySelectorAll("td.pc[data-iso]").forEach(td => {

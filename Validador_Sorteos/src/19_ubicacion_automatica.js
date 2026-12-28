@@ -471,7 +471,7 @@ function compatibles(a, b) {
 //   carga: su turno no se alarga y a esa hora está con la carga, así que la máquina no le pone vuelos (a mano sí se puede);
 //   "otro puesto" nunca recibe vuelos de la máquina.
 // Devuelve las piezas que siguen por asignar y cuántas se pusieron en cada tipo de puesto.
-function llenarFijos(d, ps, tc = turnosCfg()) {
+function llenarFijos(d, ps) {
   const dia = diaDe(d, APP.rec.dias),
     v = val(d),
     porId = Object.fromEntries(vuelosDia(d).map(x => [x.id, x]));
@@ -631,7 +631,7 @@ async function ubicarVuelosDia(d, segundos = 15, dia = diaDe(d, APP.rec.dias)) {
     todas = conDia(d, dia, () => piezasAuto(d));
   if (!todas.length)
     return { turnos: 0, piezas: 0, metodo: "—", partidos: 0, partime: 0, fijos: { PERC: 0, TERNA: 0, CARGA: 0 }, detalle: [] };
-  const { resto, cuenta: enFijos } = conDia(d, dia, () => llenarFijos(d, todas, tc));
+  const { resto, cuenta: enFijos } = conDia(d, dia, () => llenarFijos(d, todas));
   const ps = resto.map((p, i) => Object.assign({}, p, { i }));
   if (!ps.length) {
     cacheVal = {};

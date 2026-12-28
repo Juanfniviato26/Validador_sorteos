@@ -10,6 +10,7 @@
    Deja: renderManning().
    ══════════════════════════════════════════════════════════════════════════ */
 
+// Pestaña Manning: los vuelos con sus números pintados cada 15 minutos. Solo es para ver.
 function renderManning(main) {
   const rec = APP.rec,
     dias = diasDelMes();

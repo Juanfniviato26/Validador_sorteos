@@ -29,7 +29,7 @@ function grupoCob(p) {
 }
 
 // Personas requeridas de un grupo un día: los turnos que tiene el sorteo de ese día (el plan de turnos, capítulo 29).
-function requeridos(iso, g, delSorteo) {
+function requeridos(g, delSorteo) {
   return delSorteo[g] !== undefined ? { n: delSorteo[g], manual: false } : null;
 }
 
@@ -66,7 +66,7 @@ function datosCobertura(V = validarProg()) {
     }
     const dsp = disponiblesDia(iso); // personas del grupo que pueden trabajar ese día (capítulo 29)
     for (const g of GRUPOS_COB) {
-      const r = requeridos(iso, g, delSorteo),
+      const r = requeridos(g, delSorteo),
         x = fila[g];
       x.disp = (dsp[g] || {}).disp || 0;
       x.req = r ? r.n : null;
@@ -90,6 +90,7 @@ function datosCobertura(V = validarProg()) {
 
 const txtDif = n => (n === null ? "—" : n < 0 ? `Faltan ${-n}` : n > 0 ? `Sobran ${n}` : "Completo");
 const fmtDiaCob = iso => `${DSEM_L[dowISO(iso)].slice(0, 3).toLowerCase()} ${+iso.slice(8)}`;
+// 7.5 → "7 h 30".
 const horasCortas = h =>
   `${Math.floor(h)} h${Math.round((h % 1) * 60) ? ` ${String(Math.round((h % 1) * 60)).padStart(2, "0")}` : ""}`;
 
@@ -283,6 +284,7 @@ function cabProg(V) {
   return htmlCabProg(V);
 } // el mismo de la plantilla (capítulo 45)
 
+// Pestañas de la Programación: plantilla, cobertura y restricciones.
 function bindTabsProg() {
   bindBarraOper();
   document.querySelectorAll("[data-pvista]").forEach(
@@ -317,6 +319,7 @@ function irADiaProg(iso, g) {
   }, 30);
 }
 
+// Desde un aviso: abre la plantilla y lleva hasta la celda de esa persona ese día.
 function irACeldaProg(pid, iso) {
   APP.progVista = "plantilla";
   APP.progSel = { pid, iso };

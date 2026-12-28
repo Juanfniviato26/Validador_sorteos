@@ -62,6 +62,7 @@ const TIPOS_RESTR = {
 // a..b en minutos del día; si b < a el rango pasa por medianoche (22:00 a 02:00)
 const enRango = (m, a, b) => (a <= b ? m >= a && m <= b : m >= a || m <= b);
 
+// Todas las restricciones guardadas de la base o grupo.
 function restriccionesTodas(U = unidad()) {
   return ((APP.reglas.restricciones ||= {})[U] ||= []);
 }
@@ -76,6 +77,7 @@ function aplicaEn(r, iso) {
 
 const restriccionesDe = (pid, iso) => restriccionesTodas().filter(r => r.pid === pid && (!iso || aplicaEn(r, iso)));
 
+// Cuándo aplica una restricción, en palabras.
 const cuandoTxt = r => {
   const c = r.cuando || { modo: "mes" };
   if (c.modo === "semana")

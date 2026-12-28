@@ -39,6 +39,7 @@ const GEN_DEF = {
 const genCfg = () => Object.assign({}, GEN_DEF, APP.reglas.gen || {});
 const sinEspG = s => SC.up(s).replace(/[\s\-_.]/g, "");
 
+// "COPA, WINGO" → ["COPA", "WINGO"].
 const listaG = s =>
   String(s || "")
     .split(/[,;\s]+/)
@@ -73,6 +74,7 @@ const esDeResp = (v, r) => r.proyectos.some(p => sinEspG(v.proyecto).startsWith(
 const carpetaMes = mes => `${MESES_ES[+mes.slice(5, 7) - 1]}_${mes.slice(0, 4)}`;
 
 /* ---------- leer y calcular ---------- */
+// Lee el consolidado de vuelos, le pone a cada uno su esquema y deja listos los libros por exportar.
 async function generarDesdeArchivo(file) {
   let wb;
   try {
@@ -290,6 +292,7 @@ async function permisoCarpetaManning() {
   return CARPETA_M.ok;
 }
 
+// Fecha y hora para el nombre de una versión nueva: 2026-11-28_1530.
 const sello = () => {
   const t = new Date(),
     p = n => String(n).padStart(2, "0");
@@ -311,6 +314,7 @@ async function carpetaManningGeneral() {
 }
 
 /* ---------- exportar ---------- */
+// Guarda los libros de manning marcados en su carpeta del mes o, sin carpeta, los descarga.
 async function exportarManning() {
   const G = APP.gen;
   if (!G) return;
@@ -374,6 +378,7 @@ async function exportarManning() {
 }
 
 /* ---------- llevar al sorteo ---------- */
+// Abre los manning recién generados como proyecciones, sin pasar por archivos.
 async function llevarAlSorteo() {
   const G = APP.gen;
   if (!G) return;

@@ -87,6 +87,7 @@ const basesIniciales = () => [...new Set(basesConocidas().map(b => b.split("#")[
 // se señala la base sin ningún esquema y cada esquema mal escrito.
 const reglasDe = base => (APP.reglas.reglas || []).map((r, i) => ({ r, i })).filter(x => SC.up(x.r.base) === base);
 
+// Destino de un esquema en palabras.
 const TIPO_TXT = d => {
   const u = SC.up(d || "");
   return !u || u === "TODOS"

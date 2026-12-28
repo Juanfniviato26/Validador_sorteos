@@ -37,6 +37,7 @@ function cfgDescansos(U = unidad()) {
   };
 }
 
+// Guarda la configuración de descansos de la base o grupo.
 function guardarCfgDescansos(c, U = unidad()) {
   APP.reglas.descansos ||= {};
   APP.reglas.descansos[U] = c;
@@ -57,6 +58,7 @@ function claseDesc(pid, iso) {
   return "TRABAJO";
 }
 
+// ¿Es un descanso que puso la herramienta? (los escritos a mano no se tocan)
 const esDAuto = (pid, iso) => {
   const c = celda(pid, iso);
   return !!(c && c.dAuto);
@@ -282,6 +284,7 @@ function quitarDescansosAuto() {
 // Se escribió un D a mano a alguien con descansos automáticos: se recalcula su fila desde ahí (dentro de cambioProg).
 const filasARecalcular = new Set();
 
+// Vuelve a poner los descansos de las personas a las que se les escribió un D a mano.
 function recalcularFilasPendientes() {
   if (!filasARecalcular.size) return;
   const pids = [...filasARecalcular];
@@ -300,6 +303,7 @@ const DIAS_DESC = [
   ["D", 0]
 ];
 
+// Restricciones → Descansos automáticos: ciclo y días sin descanso de cada grupo.
 function htmlConfigDescansos() {
   const C = cfgDescansos();
   const grupos = GRUPOS_COB.filter(g => g !== "SUPERVISOR");
@@ -337,6 +341,7 @@ function htmlConfigDescansos() {
   );
 }
 
+// Guarda lo que se cambie en la configuración de descansos.
 function bindConfigDescansos() {
   const t = $("#tDesc");
   if (!t) return;

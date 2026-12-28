@@ -253,7 +253,7 @@ async function excelCierreMes() {
   hojaTurnosProyOper(wb, cab, fila, nomDow); // capítulo 40: horarios de la proyección contra los de la operación
   hojasProyVsOper(wb, cab, fila, nomDow);
   const buf = await wb.xlsx.writeBuffer();
-  const [y, m] = APP.rec.mes.split("-");
+  const [y] = APP.rec.mes.split("-");
   entregar(
     buf,
     `CIERRE_TURNOS_${SC.up(APP.rec.base)}_${nombreMes(APP.rec.mes).split(" ")[0].toUpperCase()}_${y}.xlsx`,

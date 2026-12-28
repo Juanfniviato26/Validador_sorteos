@@ -500,6 +500,7 @@ function contenidoEn(ws, xs) {
 // Lo que decidió la persona sobre un nombre escrito corto: { "<NOMBRE ESCRITO>": id de la persona | "-" (no es nadie) }.
 const aliasBase = () => ((APP.reglas.aliasNombres ||= {})[SC.up(unidad())] ||= {});
 
+// Guarda la respuesta a "¿es esta persona?": pid si es ella, "-" si no se debe volver a preguntar.
 function decidirNombre(escrito, pid) {
   const k = normNombre(escrito);
   if (!k) return;
@@ -566,11 +567,13 @@ function firmaOper() {
   ].join("|");
 }
 
+// Bota lo recordado de la operación cuando cambia la copia, el sorteo o el personal.
 function cacheVigente() {
   const f = firmaOper();
   if (cacheOper.__firma !== f) cacheOper = { __firma: f };
 }
 
+// La hoja de un día de la copia, ya entendida: personas, turnos y vuelos. Se recuerda hasta que algo cambie.
 function interpretarDia(d) {
   cacheVigente();
   const k = "d" + d;
@@ -774,6 +777,7 @@ function opProgPersonas() {
 // Resume qué se leyó de cada copia y qué no, para confiar en la lectura de un vistazo.
 const milesOp = n => Number(n || 0).toLocaleString("es-CO");
 
+// Resumen de cómo se reconoció a las personas de la copia (cédula, código, nombre…).
 function conteoVias(vias) {
   const n = { cedula: 0, codigo: 0, nombre: 0, auto: 0, confirmar: 0, noesta: 0, rechazada: 0 };
   vias.forEach(v => {
@@ -911,6 +915,7 @@ function htmlBarraOper(tipo, titulo = "", acciones = "") {
   );
 }
 
+// Pestañas Proyección, Operación y Comparar, y el botón de las copias.
 function bindBarraOper() {
   document.querySelectorAll("[data-capa]").forEach(
     b =>
@@ -1159,6 +1164,7 @@ function htmlBurbujaOper(I) {
   );
 }
 
+// Panel "Revisar" de la Operación del día: lo que no se entendió de la copia.
 function htmlPanelOper(I) {
   const rev =
     I.revisar
@@ -1195,11 +1201,13 @@ const botonesNombre = (escrito, pid) =>
   `<button class="btn claro mini" data-nomsi="${esc(escrito)}" data-pid="${esc(pid)}">Sí, es</button>` +
   `<button class="btn claro mini" data-nomno="${esc(escrito)}">No</button></span>`;
 
+// Botón para no volver a preguntar por un nombre que no está en el personal.
 const botonIgnorar = escrito =>
   `<span class="op-sino">` +
   `<button class="btn claro mini" data-nomno="${esc(escrito)}" title="Por ejemplo, personal de apoyo que no está en la lista. No se vuelve a preguntar.">No preguntar más</button>` +
   `</span>`;
 
+// Botones Sí, No e Ignorar de los nombres por confirmar.
 function bindBotonesNombre(raiz) {
   raiz.querySelectorAll("[data-nomsi]").forEach(
     b =>
@@ -1217,6 +1225,7 @@ function bindBotonesNombre(raiz) {
   );
 }
 
+// Lleva hasta una fila de la Operación y la hace destellar.
 function irAFilaOper(r) {
   const f = document.querySelector(`#tablero .fila[data-opfila="${r}"]`);
   if (f) {
@@ -1227,6 +1236,7 @@ function irAFilaOper(r) {
   }
 }
 
+// Pestaña Operación de un día: la copia de la base con el mismo diseño del sorteo, solo para ver.
 function renderDiaOperacion(main, d, titulo) {
   const I = interpretarDia(d);
   const cab =
@@ -1378,11 +1388,6 @@ function htmlGridProgOper(X, modo) {
   );
 }
 
-const LEYENDA_OPER =
-  `<div class="leyenda-p"><span class="pc turno tv">Turno</span><span class="pc D">D Descanso</span>` +
-  `<span class="pc curso">Curso</span><span class="pc novedad">Ausencia (AUS, INC, VAC…)</span>` +
-  `<span class="pc warn">${REV_HTML}Revisar</span></div>`;
-
 // Programación → Operación: la copia de la programación que hace la base, auditada con las reglas de la ficha de la base
 // (capítulo 41): marcas en rojo, resultados por persona, selector de grupo y "Escribir grupos en el Excel de la base".
 // En los modos 2 y 3 es la única vista de Programación (no hay proyección).
@@ -1457,6 +1462,7 @@ function htmlBorrarProy() {
   );
 }
 
+// Botón para borrar la programación proyectada del mes.
 function bindBorrarProy() {
   const b = $("#bBorrarProy");
   if (b) b.onclick = borrarProyMes;
@@ -1526,6 +1532,7 @@ function revisarProg(X) {
   return out;
 }
 
+// Burbuja "Revisar" de la programación de la operación.
 function htmlBurbujaProgOper(X) {
   const R = revisarProg(X),
     n = R.length;
@@ -1555,6 +1562,7 @@ function htmlBurbujaProgOper(X) {
   );
 }
 
+// Abre y cierra la burbuja, y lleva a la celda de cada aviso.
 function bindBurbujaProgOper(main) {
   const b = $("#bOpNovP");
   if (b)

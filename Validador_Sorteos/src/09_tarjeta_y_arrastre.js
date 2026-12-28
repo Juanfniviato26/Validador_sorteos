@@ -160,6 +160,7 @@ function ajustarPosicion(d, fid, k, que) {
 }
 
 /* ---------------------------- tarjeta del vuelo ---------------------------- */
+// Cierra la ficha del vuelo.
 function cerrarTarjeta() {
   document.querySelectorAll(".tarjeta-v").forEach(x => x.remove());
 }
@@ -342,6 +343,7 @@ document.addEventListener("keydown", e => {
 });
 
 /* ---------------------------- interacción del día ---------------------------- */
+// Clics de la pantalla del día: tabla de vuelos, filas del sorteo, horarios, estados y piezas.
 function bindDia(d) {
   $("#tVuelos").onclick = e => {
     const tr = e.target.closest("tr");

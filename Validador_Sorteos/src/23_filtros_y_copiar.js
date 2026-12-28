@@ -49,6 +49,7 @@ const sinTildes = s =>
     .replace(/[\u0300-\u036f]/g, "")
     .toUpperCase();
 
+// ¿La persona cumple el buscador y los filtros por día? "salvo": el día que no se mira, para armar su propio filtro.
 function pasaFiltros(p, celdas, salvo) {
   const q = sinTildes(APP.progBuscar || "").trim();
   // buscador por nombre
@@ -224,6 +225,7 @@ function textoCelda(pid, iso) {
 // Formato de Excel: columnas separadas por tabulación y filas por salto de línea; comillas si hace falta.
 const celdaTSV = t => (/[\t\n"]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t);
 
+// Lee lo copiado de Excel (celdas separadas por tabulador, con o sin comillas) como filas y columnas.
 function leerTSV(texto) {
   const filas = [];
   let fila = [],

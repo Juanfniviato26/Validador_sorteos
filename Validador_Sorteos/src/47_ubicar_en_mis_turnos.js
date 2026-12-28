@@ -201,6 +201,7 @@ function diaSinMisTurnos(dia) {
   return x;
 }
 
+// Una propuesta en números: posiciones cubiertas, personas, horas grasa y vuelos que quedan sin cubrir.
 function resumenPropuesta(d, dia) {
   return conDia(d, dia, () => {
     const v = val(d),
@@ -294,6 +295,7 @@ function mapaPropuesta(r) {
   );
 }
 
+// Las dos propuestas lado a lado.
 function htmlComparar(m, a) {
   const f = (t, x, y) => `<tr><th scope="row">${t}</th><td class="num">${x}</td><td class="num">${y}</td></tr>`;
   const sin = (r, de) =>
@@ -346,6 +348,7 @@ function aplicarPropuesta(d, dia, reemplaza) {
   return inf.personas;
 }
 
+// Aviso de las personas de la programación que quedarían sin su turno.
 const txtPersonas = l =>
   l.length
     ? `${l.length} persona${l.length === 1 ? "" : "s"} de la Programación ${l.length === 1 ? "quedó" : "quedaron"} sin turno en el sorteo: ${l.map(x => x.nombre).join(", ")}.`
@@ -417,6 +420,7 @@ async function asiQuedoElDia(d, u, extra = "") {
   );
 }
 
+// Las reglas que usa la app para proponer, en palabras.
 function reglasApp(tc) {
   return (
     `<details><summary>Reglas que usa la app</summary><ul class="nota">` +
@@ -457,6 +461,7 @@ async function calcularApp(d, como, segundos) {
   return { dia, u: await ubicarVuelosDia(d, segundos, dia) };
 }
 
+// La ventana del botón "Ubicar vuelos automáticamente": pregunta el modo y hace lo que se escoja.
 async function ubicarVuelosAuto(d, modo = "") {
   if (soloLectura()) return;
   const n = misTurnos(diaDe(d)).length,
@@ -531,6 +536,7 @@ async function ubicarVuelosAuto(d, modo = "") {
   else if (l.length) toast(txtPersonas(l), 7000);
 }
 
+// Cuenta cómo quedó "En mis turnos" y qué quedó por asignar.
 async function quedoEnMisTurnos(d, { dia, x }) {
   if (x.puestas) aplicarPropuesta(d, dia, false);
   if (!x.sin.length) {
@@ -545,6 +551,7 @@ async function quedoEnMisTurnos(d, { dia, x }) {
   );
 }
 
+// Calcula las dos propuestas en copias del día y deja escoger. El sorteo cambia solo al escoger.
 async function compararPropuestas(d, segundos) {
   const c = await mientrasCalcula("Calculando las dos propuestas…", async () => {
     const mia = clon(diaDe(d, APP.rec.dias)),

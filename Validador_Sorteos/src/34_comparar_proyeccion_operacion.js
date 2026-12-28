@@ -29,11 +29,7 @@ function tramos(fn) {
   return out;
 }
 
-const horasTurno = t => {
-  const x = t ? tiempos(t) : null;
-  return x ? x.dur / 60 : 0;
-};
-
+// Horas en palabras: 7.5 → "7 h 30".
 const hTxt = h => {
   const m = Math.round(h * 60);
   return `${Math.floor(Math.abs(m) / 60)} h${Math.abs(m) % 60 ? " " + String(Math.abs(m) % 60).padStart(2, "0") : ""}`;
@@ -54,6 +50,8 @@ function personasDeFilas(d) {
 
 const grupoP = p => (p ? grupoCob(p) : "TODO");
 
+// Un día de la operación contra la proyección. Devuelve { vuelos, fuera, personas, porFila }: por vuelo, cuadrito por
+// cuadrito contra lo que pide; por persona, si faltó, cambió de turno, hizo otra función o fue apoyo.
 function compararDia(d) {
   const I = interpretarDia(d);
   if (!I) return null;
@@ -226,6 +224,7 @@ function compararDia(d) {
 }
 
 /* ---------------- programación: horas por semana ---------------- */
+// El lunes de la semana de una fecha.
 const lunesDe = iso => {
   const d = new Date(iso + "T00:00:00Z"),
     w = (d.getUTCDay() + 6) % 7;
@@ -248,6 +247,7 @@ function semanasMes() {
 // Horas de un texto de programación (proyección: infoCelda; operación: texto de la copia).
 const horasInf = inf => (inf && inf.t && ["turno", "manual", "curso"].includes(inf.tipo) ? inf.t.dur / 60 : 0);
 
+// Programación proyectada contra la de la operación: horas de cada persona por semana, contra el tope.
 function compararProg() {
   const X = opProgPersonas();
   if (!X) return null;
@@ -314,6 +314,7 @@ const chipC = (k, t) => {
   return `<span class="cmp-chip ${c[0]}">${esc(t || c[1] || String(k || ""))}</span>`;
 };
 
+// Pestaña Comparar de un día: lo contado por persona, la tabla por vuelo y los cambios celda a celda.
 function renderDiaComparar(main, d, titulo) {
   const R = compararDia(d);
   const cab =
@@ -411,11 +412,12 @@ function renderDiaComparar(main, d, titulo) {
         irAVuelo(d, tr.dataset.rfid);
       })
   );
-  bindCambiosCelda(main, "sorteo");
-  bindContado(main, "sorteo");
+  bindCambiosCelda(main);
+  bindContado(main);
   $("#bExcelCmp").onclick = excelComparacion;
 }
 
+// Pestaña Comparar de la programación.
 function renderProgComparar(main) {
   // Solo la tabla de la programación: P (proyección) y O (operación) en cada celda que cambió. Los detalles
   // por persona (horas, tope, 12 h, descansos, vuelos de cada cambio) van en el Excel del resumen.
@@ -468,6 +470,7 @@ function renderProgComparar(main) {
 }
 
 /* ---------------- Excel del mes ---------------- */
+// Excel de la comparación del mes: por vuelo, por persona, semanas y lo que pasó.
 async function excelComparacion() {
   const wb = new ExcelJS.Workbook();
   const hoja = (nombre, enc, anchos) => titulosExcel(wb.addWorksheet(nombre), enc, anchos);
@@ -510,8 +513,8 @@ async function excelComparacion() {
       )
     );
   }
-  const hayParejas = await hojaCambiosCelda(wb, hoja); // capítulo 36
-  if (hayParejas) hojaContado(wb, hoja); // capítulo 37
+  const hayParejas = await hojaCambiosCelda(hoja); // capítulo 36
+  if (hayParejas) hojaContado(hoja); // capítulo 37
   if (wv.rowCount < 2 && !P && !hayParejas && !hayProgOper) {
     toast("Todavía no hay copia de la base leída para comparar.");
     return;

@@ -19,6 +19,7 @@ const SC = (() => {
   const NF = 96; // franjas de 15 min
 
   /* ---------------- utilidades ---------------- */
+  // Texto limpio: sin espacios dobles, sin espacios raros de Excel y sin espacios al inicio o al final.
   const norm = s =>
     String(s ?? "")
       .replace(/ /g, " ")
@@ -27,6 +28,7 @@ const SC = (() => {
 
   const up = s => norm(s).toUpperCase();
 
+  // Minutos del día a hora escrita: 330 → "05:30". Vacío si no hay hora.
   const hhmm = m => {
     if (m === null || m === undefined || m === "") return "";
     m = ((Math.round(m) % 1440) + 1440) % 1440;
@@ -63,6 +65,7 @@ const SC = (() => {
     return null;
   }
 
+  // Lo que se ve en una celda de Excel, aunque sea una fórmula, un enlace o un texto con formato.
   const valorCelda = v =>
     v && typeof v === "object" && !(v instanceof Date)
       ? v.result !== undefined
@@ -423,6 +426,7 @@ const SC = (() => {
 
   const sinEsp = s => up(s).replace(/[\s\-_.]/g, "");
 
+  // "CTG, SMR; bog" → ["CTG", "SMR", "BOG"].
   const lista = s =>
     String(s ?? "")
       .split(/[,;\s]+/)
@@ -454,6 +458,7 @@ const SC = (() => {
     return { segs, error: "", aviso };
   }
 
+  // Minutos a duración escrita: 90 → "1 h 30".
   const durTxt = m => {
     const h = Math.floor(m / 60),
       mi = m % 60;
@@ -547,6 +552,7 @@ const SC = (() => {
     return (nacionales || NACIONALES).map(up).includes(d) ? "NACIONAL" : "INTERNACIONAL";
   }
 
+  // Hora escrita a minutos, o null si está vacía o no se entiende.
   const aMin = v => {
     const m = aMinutos(v);
     return m === null ? null : m;
@@ -663,6 +669,7 @@ const SC = (() => {
   // "LATAM CARGO" no es LATAM de pasajeros: un vuelo de carga solo toma el esquema de una regla que también diga carga.
   const mismaAero = (pn, rn) => pn.startsWith(rn) && (!/CARG/.test(pn) || /CARG/.test(rn));
 
+  // Esquema que le toca a un vuelo: el de su base, aerolínea y tipo de destino. El que tiene rango de hora de salida manda.
   function buscarRegla(fl, base, rc) {
     const tipo = tipoDestino(fl.destino, rc.nacionales);
     const pn = sinEsp(fl.proyecto);
@@ -1315,6 +1322,7 @@ const SC = (() => {
   }
 
   /* ---------------- comparación proyección vs historial ---------------- */
+  // Cuántas filas cambiaron entre dos versiones del mismo día (para el historial).
   function compararDias(a, b) {
     // cuenta filas cuyo horario o contenido cambió
     const firma = f =>

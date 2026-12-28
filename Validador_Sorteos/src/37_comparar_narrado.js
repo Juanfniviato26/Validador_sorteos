@@ -4,7 +4,7 @@
    Sorteo contra sorteo y programación contra programación, en lenguaje de operación:
      · Sorteo, en pantalla y en el Excel: por persona (personasDia). Quién no vino, quién tomó el turno de quién
        (quedó en el consecutivo que la proyección le daba a otra), cadenas e intercambios, y vuelos que quedaron
-       cortos con quién los tenía. contarDia (por consecutivo) queda para quien lo necesite.
+       cortos con quién los tenía.
        "Proyección: X · 05:00 A 13:00 · cubría A, B, C → Operación: Y · 05:30 A 13:00.
         A lo cubrió Y ✓ · B lo cubrieron Z y W ✖ faltó 1 de 05:30 a 06:45 · C nadie. ¿Y X? Pasó al
         consecutivo 15 / no aparece este día (AUS …)".
@@ -14,7 +14,7 @@
    leída con el mismo escáner), así se compara igual con igual.
    Usa:  PAREJAS / pedirParejas / filasComunes / normCelda (36), interpretarDia / interpretarFilas (33),
          tiempos (14), vuelosDia, tramos, rangoTxt (34).
-   Deja: htmlContadoDia, bindContado, quienesProy, personasDia, contarDia, nombreBonito.
+   Deja: htmlContadoDia, bindContado, quienesProy, personasDia, nombreBonito.
    ══════════════════════════════════════════════════════════════════════════ */
 
 // La proyección leída (capítulo 36) si ya está lista para la versión actual; si no, la pide.
@@ -25,6 +25,7 @@ function proyLista(tipo) {
   return null;
 }
 
+// Nombre de quien está en una fila de la copia o, si no tiene, su consecutivo.
 const nomFila = f =>
   f.ant
     ? "fila del día anterior"
@@ -34,6 +35,7 @@ const nomFila = f =>
         ? f.nombre
         : `consecutivo ${f.consec || "?"}`;
 
+// Llave de la persona para seguirla de la proyección a la operación: su identidad o, si no está en el personal, su nombre.
 const llavePer = f =>
   f.per && f.per.p ? "P:" + f.per.p.id : f.nombre && SC.up(f.nombre) !== "SIN ASIGNAR" ? "N:" + normNombre(f.nombre) : "";
 const vuelosFila = f => [...new Set(f.piezas.filter(p => p.tipo === "vuelo").map(p => p.fid))];
@@ -49,13 +51,12 @@ function quienesProy(d) {
   return out;
 }
 
-// Lo común a contar un día por fila (contarDia) y por persona (personasDia): proyección e interpretación de las
-// dos copias, estado de cada vuelo en la operación, dónde quedó cada persona y su novedad de la programación.
+// Lo que necesita personasDia para contar un día: la proyección y la operación interpretadas, cómo quedó cada vuelo en
+// la operación y la novedad de cada persona en la programación de la base.
 function baseCmpDia(d) {
   const P = proyLista("sorteo");
   const I = interpretarDia(d);
   if (!P || !I || !P.dias || !P.dias[d]) return null;
-  const B = { P, I };
   const IP = interpretarFilas(d, P.dias[d]);
   const vs = vuelosDia(d).filter(x => !x.cancelado && !x.excluido),
     porId = Object.fromEntries(vs.map(v => [v.id, v]));
@@ -64,33 +65,17 @@ function baseCmpDia(d) {
   I.filas.forEach(f => vuelosFila(f).forEach(fid => (cubren[fid] ||= new Set()).add(nomFila(f))));
   const estadoV = fid => {
     const v = porId[fid];
-    if (!v) return { ok: true, det: "" };
+    if (!v) return { ok: true, faltas: [] };
     const need = v.need || [],
       op = I.conteo[fid] || [],
       menos = tramos(s => (op[s] || 0) < (need[s] || 0));
-    if (!menos.length) return { ok: true, det: "completo", faltas: [] };
+    if (!menos.length) return { ok: true, faltas: [] };
     const faltas = menos.map(([a, b]) => ({
       n: Math.max(...need.slice(a, b + 1)) - Math.min(...op.slice(a, b + 1)),
       rango: rangoTxt(a, b)
     }));
-    return { ok: false, det: faltas.map(x => `faltó ${x.n} de ${x.rango}`).join(" · "), faltas };
+    return { ok: false, faltas };
   };
-  const vueloTxt = fid => {
-    const e = estadoV(fid),
-      q = [...(cubren[fid] || [])];
-    return {
-      codigo: (porId[fid] || {}).codigo || "?",
-      quien: q.length ? q.join(", ") : "nadie",
-      ok: e.ok && q.length > 0,
-      det: q.length ? e.det : "quedó sin cubrir"
-    };
-  };
-  // dónde quedó cada persona en la operación
-  const enOper = new Map();
-  I.filas.forEach((f, i) => {
-    const k = llavePer(f);
-    if (k && !f.ant) enOper.set(k, { f, i });
-  });
   const progOp = opProgPersonas(),
     iso = fechaISO(APP.rec.mes, d);
   const novedadDe = f => {
@@ -101,85 +86,7 @@ function baseCmpDia(d) {
   };
   const kP = filasComunes("sorteo", P.dias[d]),
     kO = filasComunes("sorteo", opRec().sorteo.dias[d]);
-  return Object.assign(B, { IP, porId, cubren, estadoV, vueloTxt, enOper, novedadDe, kP, kO });
-}
-
-// Historias del sorteo de un día, por fila: [{ tipo, titulo, proy, oper, vuelos:[{codigo, quien, ok, det}], extra, donde, idx }]
-function contarDia(d) {
-  const X = baseCmpDia(d);
-  if (!X) return null;
-  const { P, I, IP, porId, vueloTxt, enOper, novedadDe } = X;
-  // parejas por consecutivo (mismas llaves del capítulo 36)
-  const { kP, kO } = X;
-  const mapO = new Map(kO.map(x => [x.llave, x.idx])),
-    vistas = new Set(),
-    out = [];
-  const lado = f => ({
-    quien: f.per && f.per.p ? f.per.p.nombre : f.nombre && SC.up(f.nombre) !== "SIN ASIGNAR" ? f.nombre : "sin nombre",
-    horario: f.horario || "sin horario",
-    vuelos: vuelosFila(f)
-      .map(fid => (porId[fid] || {}).codigo)
-      .filter(Boolean)
-  });
-  for (const kp of kP) {
-    const fp = IP.filas[kp.idx];
-    if (fp.ant) continue;
-    const oi = mapO.get(kp.llave);
-    const fo = oi === undefined ? null : I.filas[oi];
-    if (oi !== undefined) vistas.add(kp.llave);
-    const vP = vuelosFila(fp);
-    if (!fo) {
-      if (!fp.horario) continue;
-      out.push({
-        tipo: "quitada",
-        titulo: `Consecutivo ${fp.consec}`,
-        proy: lado(fp),
-        oper: null,
-        vuelos: vP.map(vueloTxt),
-        extra: [],
-        idx: null
-      });
-      continue;
-    }
-    const cambiaPer = llavePer(fp) !== llavePer(fo),
-      cambiaTur = normCelda(fp.horario) !== normCelda(fo.horario);
-    const vO = vuelosFila(fo),
-      cambiaV = vP.length !== vO.length || vP.some(x => !vO.includes(x));
-    if (!cambiaPer && !cambiaTur && !cambiaV) continue;
-    const tipo = cambiaPer && cambiaTur ? "ambos" : cambiaPer ? "persona" : cambiaTur ? "turno" : "vuelos";
-    const titulo = `Consecutivo ${fp.consec}`;
-    const extra = [];
-    const nuevos = vO
-      .filter(x => !vP.includes(x))
-      .map(fid => (porId[fid] || {}).codigo)
-      .filter(Boolean);
-    if (nuevos.length) extra.push(`En la operación además cubrió ${nuevos.join(", ")}.`);
-    if (cambiaPer && llavePer(fp)) {
-      const e = enOper.get(llavePer(fp));
-      if (e)
-        extra.push(`¿Y ${nomFila(fp)}? Pasó al consecutivo ${e.f.consec || e.i + 1}, turno ${e.f.horario || "sin horario"}.`);
-      else {
-        const nv = novedadDe(fp);
-        extra.push(`¿Y ${nomFila(fp)}? No aparece en la operación de este día${nv ? ` (programación: ${nv})` : ""}.`);
-      }
-    }
-    out.push({ tipo, titulo, proy: lado(fp), oper: lado(fo), vuelos: vP.map(vueloTxt), extra, idx: oi });
-  }
-  for (const ko of kO) {
-    if (vistas.has(ko.llave)) continue;
-    const fo = I.filas[ko.idx];
-    if (fo.ant || (!fo.horario && !fo.piezas.length)) continue;
-    out.push({
-      tipo: "nueva",
-      titulo: fo.consec ? `Consecutivo ${fo.consec}` : "Fila sin consecutivo",
-      proy: null,
-      oper: lado(fo),
-      vuelos: [],
-      extra: [],
-      idx: ko.idx
-    });
-  }
-  return out;
+  return { I, IP, porId, cubren, estadoV, novedadDe, kP, kO };
 }
 
 // Nombre en mayúscula inicial ("ANA MARIA PEREZ RUIZ" → "Ana Maria Perez Ruiz"). No se acorta: el personal
@@ -529,7 +436,8 @@ function vuelosTxt(d, fids) {
   return c.length ? c.join(", ") : "sin vuelos";
 }
 
-function bindContado(main, tipo) {
+// Clics de "Qué pasó": llevan a la fila de la Operación.
+function bindContado(main) {
   main.querySelectorAll("[data-contidx]").forEach(c => {
     const ir = e => {
       if (e) e.preventDefault();
@@ -566,7 +474,7 @@ function bindContado(main, tipo) {
 }
 
 // Hoja del Excel de la comparación con las historias (después de hojaCambiosCelda, que deja lista la proyección leída).
-function hojaContado(wb, hoja) {
+function hojaContado(hoja) {
   const ws = hoja(
     "QUÉ PASÓ",
     [

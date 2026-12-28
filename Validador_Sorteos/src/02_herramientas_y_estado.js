@@ -10,6 +10,7 @@
 const NF = SC.NF;
 const ANCHO_CUADRITO = 48; // px de cada cuadrito de 15 min en el sorteo (igual a --cw en app.html)
 const $ = s => document.querySelector(s);
+// Texto que viene de un archivo o de una persona, seguro para ponerlo en la pantalla.
 const esc = s =>
   String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const clon = o => JSON.parse(JSON.stringify(o));
@@ -34,6 +35,7 @@ const COLORES = {
   GOL: "#c47d12"
 };
 
+// Color de la aerolínea (COPA, JETSMART…). Si no tiene uno propio, sale de su nombre: siempre el mismo para ella.
 const colorProyecto = p => {
   const k = Object.keys(COLORES).find(x => String(p).replace(/[\s-]/g, "").startsWith(x));
   if (k) return COLORES[k];
@@ -198,6 +200,7 @@ const horaCorta = t => t.toLocaleTimeString("es-CO", { hour: "2-digit", minute: 
 // cada grupo tiene propio: puestos fijos, reglas especiales, turnos para ubicar y personal (ver capítulo 5).
 const unidad = (rec = APP.rec) => (rec ? (rec.grupo ? `${SC.up(rec.base)}#${rec.grupo}` : SC.up(rec.base)) : "");
 
+// Vuelve a calcular cuántas personas pide cada vuelo del mes con las reglas de la base abierta.
 function aplicarReglas() {
   if (!APP.rec) return;
   APP.verVuelos = (APP.verVuelos || 0) + 1; // los vuelos se recalculan: las validaciones guardadas ya no sirven
@@ -315,6 +318,7 @@ function ordenarDia(dia, filasPorDia = cfg().filasPorDia) {
 // qué es lo que se demora: Archivo → Rendimiento. Solo mide; no cambia nada.
 const MEDIDAS = { lista: [], por: {} };
 
+// Hace fn y anota cuánto se demoró (Archivo → medidor de velocidad).
 function medir(que, fn) {
   const t0 = performance.now();
   try {
@@ -324,6 +328,7 @@ function medir(que, fn) {
   }
 }
 
+// Suma una medida a su grupo; las de 30 ms o más quedan además en la lista de las lentas.
 function anotarMedida(que, ms) {
   const p = (MEDIDAS.por[que] ||= { n: 0, total: 0, max: 0 });
   p.n++;

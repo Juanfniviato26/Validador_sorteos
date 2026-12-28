@@ -25,11 +25,11 @@ const franjaDe = ini => FRANJAS.findIndex(([, a, b]) => ini % 1440 >= a && ini %
 const ROTA_MAX = 0.75; // más de este porcentaje en una sola franja = no rotó
 const EQUIDAD_TOL = 0.15; // ±15 % del promedio del grupo
 
-// Turno de una persona un día: de la copia de la operación si está leída y la persona está ahí; si no, de la proyección.
 // Horas por encima del tope sumando las semanas del mes.
 const semanasMesH = (sem, porIso) =>
   sem.reduce((n, s) => n + Math.max(0, s.dias.reduce((a, i) => a + (porIso[i] || 0), 0) - s.tope), 0);
 
+// Turno de una persona un día: de la copia de la operación si está leída y la persona está ahí; si no, de la proyección.
 function turnoPersona(p, iso, X) {
   const fo = X && X.get(p.id);
   if (fo) {
@@ -40,9 +40,9 @@ function turnoPersona(p, iso, X) {
   return { t: inf && inf.t && ["turno", "manual", "curso"].includes(inf.tipo) ? inf.t : null, oper: false };
 }
 
+// Cuentas del mes de cada persona: horas, semanas sobre el tope, turnos de 12 h, días seguidos, descansos y franjas.
 function datosPersonalMes() {
   const pc = progCfg(),
-    V = validarProg(),
     isos = diasDelMes().map(d => fechaISO(APP.rec.mes, d));
   const Xo = opProgPersonas(),
     X = Xo ? new Map(Xo.filas.filter(f => f.p).map(f => [f.p.id, f])) : null;
@@ -182,6 +182,7 @@ function promediosPorGrupo(lista, medidas) {
 // otra ausencia, para no decir que trabajó de menos quien no podía trabajar.
 const horasDisponible = (h, aus, dias) => (dias > aus ? (h * dias) / (dias - aus) : h);
 
+// Equidad del mes: cada persona contra el promedio de su grupo en horas, turnos de 12 h, domingos y madrugadas.
 function datosEquidad(P) {
   const prom = promediosPorGrupo(P.filas, {
     ho: x => x.ho,
@@ -240,12 +241,14 @@ const VISTAS_RES = [
   ["equidad", "Equidad y rotación"]
 ];
 
+// Sub-pestañas del Resumen del mes y su botón de Excel.
 const htmlSubRes = () =>
   `<div class="res-sub">` +
   `${VISTAS_RES.map(([k, t]) => `<button data-resv="${k}" class="${(APP.resVista || "oper") === k ? "act" : ""}">${t}</button>`).join("")}` +
   `<span style="flex:1"></span><button class="btn prim" id="bExcelRes">Descargar resumen del mes (Excel)</button>` +
   `</div>`;
 
+// Conecta las sub-pestañas del Resumen del mes.
 function bindSubRes() {
   document.querySelectorAll("[data-resv]").forEach(
     b =>
@@ -274,6 +277,7 @@ function bindSubRes() {
   document.querySelectorAll("#main [data-copias]").forEach(b => (b.onclick = abrirCopias));
 }
 
+// Barra de colores con las franjas en que entró una persona (madrugada, mañana, mediodía, noche).
 const barraFr = fr => {
   const t = fr.reduce((a, b) => a + b, 0) || 1;
   return (
@@ -285,11 +289,13 @@ const barraFr = fr => {
 
 const chipR = ([k, t]) => `<span class="cmp-chip ${k}">${esc(t)}</span>`;
 
+// Leyenda de las franjas de entrada.
 const legFr = () =>
   `<p class="nota res-leg">` +
   `${FRANJAS.map(([n, a, b, c]) => `<span><i style="background:${c}"></i><b>${n}</b> entra ${SC.hhmm(a)}–${SC.hhmm(b - 1)}</span>`).join("")}` +
   `</p>`;
 
+// El contenido de cada sub-pestaña: días fuertes y flojos, personal, o equidad y rotación.
 function htmlResumenVista(vista) {
   if (vista === "dias") {
     const D = datosDiasMes(),
@@ -404,6 +410,7 @@ function htmlPersonalAud() {
 }
 
 /* ---------------- Excel ---------------- */
+// Excel del Resumen del mes: operación, días, personal y equidad.
 async function excelResumenMes() {
   const wb = new ExcelJS.Workbook();
   const hoja = (nombre, enc, anchos) => titulosExcel(wb.addWorksheet(nombre), enc, anchos);
@@ -475,7 +482,7 @@ async function excelResumenMes() {
   // modos 2 y 3: personal = la programación de la base con las reglas de la ficha
   const Aud = modoBase() !== 1 ? (auditoriaMesAbierto() || {}).A : null;
   if (Aud) hojaAuditoria(wb, Aud);
-  else hojaPersonalOper(wb, hoja, P);
+  else hojaPersonalOper(hoja, P);
   if (!Aud) {
     const ws = hoja(
       "SEMANAS",
@@ -535,7 +542,7 @@ async function excelResumenMes() {
 
 // Hoja PERSONAL: resumen arriba, filas por gravedad (horas sobre el tope), columnas por tema con color según la regla,
 // descansos contados contra su total y una lectura con todos los problemas. Quien no está en la copia va aparte.
-function hojaPersonalOper(wb, hoja, P) {
+function hojaPersonalOper(hoja, P) {
   const pc = progCfg(),
     r1 = redondear1,
     fmt = fechaDM;

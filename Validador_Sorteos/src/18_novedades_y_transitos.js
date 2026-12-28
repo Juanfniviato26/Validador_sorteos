@@ -31,6 +31,7 @@ const TRANSITO_LARGO = 63; // minutos: más de 1:03 es tránsito largo (como el 
 const TRANSITO_MAX = 360; // más de 6 h en tierra: sigue siendo tránsito largo, con nota "revisar manualmente"
 const PERNOCTA_MIN = 180; // el avión cambia de día y pasa más de 3 h en tierra: PERNOCTA (no es tránsito)
 
+// Minutos en tierra desde los que un tránsito es largo (1:03 si no se ha cambiado).
 const umbralLargo = () => {
   const u = APP.reglas && APP.reglas.transitoLargo;
   return u >= 0 && u !== null && u !== "" ? +u : TRANSITO_LARGO;
@@ -95,6 +96,7 @@ function fechaCopa(v, diaTxt) {
   return f;
 }
 
+// Texto sin tildes, espacios ni signos, para comparar encabezados.
 const sinEspC = t =>
   SC.up(t)
     .normalize("NFD")
@@ -148,6 +150,7 @@ const claveV = v => claveVuelo(v.vuelo ?? v.num); // clave de un vuelo del sorte
 // Vuelo con E al final (5991E): posible vuelo ferry (traslado), distinto del vuelo normal 5991
 const esFerry = v => /\d+E$/.test(claveVuelo(typeof v === "object" && v ? (v.vuelo ?? v.num) : v));
 
+// Etiqueta "POSIBLE FERRY" de los vuelos con E al final.
 const tagFerry = v =>
   esFerry(v)
     ? ` <span class="tag-nov ferry" title="Vuelo con E al final: posible vuelo ferry (traslado), distinto del vuelo normal">POSIBLE FERRY</span>`
@@ -156,6 +159,7 @@ const tagFerry = v =>
 // 26:15, no se da la vuelta a las 24 h
 const durTxt = m => `${m < 0 ? "−" : ""}${Math.floor(Math.abs(m) / 60)}:${String(Math.abs(m) % 60).padStart(2, "0")}`;
 
+// Solo el número de un vuelo: "JA 5301" → 5301.
 const numVuelo = v => {
   const s = SC.norm(String(SC.valorCelda(v) ?? ""));
   const n = SC.numeroDe(s);
@@ -187,6 +191,7 @@ function encontrarEncabezado(wb, buscar) {
   return null;
 }
 
+// Posición de la primera columna que coincide con alguno de los nombres pedidos, o −1.
 const idx = (cab, ...pruebas) => {
   for (const p of pruebas) {
     const i = cab.findIndex(c => (p instanceof RegExp ? p.test(c) : c === p));
@@ -866,6 +871,7 @@ function guardarCambiosTransitos() {
   toast(`Cambios guardados: ${ts.length} vuelo(s) con tránsito largo quedaron normales.`);
 }
 
+// ¿El vuelo tiene un tránsito aplicado que falta por guardar? (se pinta dorado)
 const doradoDe = (d, v) => {
   const t = APP.rec && (APP.rec.transitos || {})[`${d}|${claveV(v)}`];
   return t && t.dorado ? t : null;
@@ -997,6 +1003,7 @@ async function excelNovedades(lista, nombre, sub, silencio) {
   );
 }
 
+// Nombre del Excel de cambios, con fecha y hora.
 const nombreResumen = sufijo =>
   `CAMBIOS_${sufijoUnidad()}_${APP.rec.mes}_${sufijo}_${new Date().toISOString().slice(0, 16).replace(/[-:T]/g, "")}.xlsx`;
 
@@ -1241,6 +1248,7 @@ function filasTraVisibles(T, sinCol = -1) {
     .sort((a, b) => a.reg.localeCompare(b.reg) || a.fecha.localeCompare(b.fecha) || a.std - b.std);
 }
 
+// Pestaña Tránsitos: carga del archivo oficial, filtros por columna y la tabla con su botón para aplicar.
 async function renderTra(main) {
   cerrarFiltroTr();
   const T = await cargarTransitos(),
@@ -1550,6 +1558,7 @@ function abrirFiltroTr(k, btn, T) {
   pop.querySelector("#fxBus").focus();
 }
 
+// Cierra la ventanita del filtro de una columna.
 function cerrarFiltroTr() {
   const p = document.getElementById("fxPop");
   if (!p) return;

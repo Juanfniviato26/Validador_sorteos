@@ -23,6 +23,7 @@ function piezasDelDia(d) {
 // ¿La fila cuenta para los choques? Solo filas de vuelos del día (no puestos fijos ni la cola del día anterior).
 const filaDeVuelos = f => !f.fijo && SC.up(f.marca) !== "ANTERIOR";
 
+// Cuadritos que ocupa una posición asignada.
 const slotsDe = (pz, a) => {
   const p = (pz[a.fid] || []).find(x => x.k === a.k);
   return p ? p.slots : null;
@@ -126,6 +127,7 @@ function textoChoques(res) {
     }`;
 }
 
+// Cuenta en un cuadro qué vuelos se movieron de fila o volvieron a la bandeja.
 async function avisoChoques(res) {
   const n = res.reubicadas.length + res.bandeja.length;
   if (!n) return;

@@ -110,11 +110,13 @@ function elegirColorP(pid, x, y) {
 const CURSO_DEF = ["CURSO", "CAP", "CAPACITACION", "CAPACITACIÓN"];
 const CURSO_DIA_DEF = ["CEA", "AVSEC", "MMP"]; // cursos de todo el día, sin horario escrito
 
+// Palabras de la programación de una base: ausencias, cursos con horario y cursos de todo el día.
 function palabrasProg(U = AUD_CALC || unidad()) {
   const g = (APP.reglas.palabrasProg || {})[U] || (APP.reglas.palabrasProg || {})[String(U).split("#")[0]] || {};
   return { novedad: g.novedad || progCfg().ausencias, curso: g.curso || CURSO_DEF, cursoDia: g.cursoDia || CURSO_DIA_DEF };
 }
 
+// ¿El texto tiene alguna de estas palabras completas? ("INC" no cuenta dentro de "INCLUIR").
 const tienePalabra = (txt, lista) =>
   lista.some(w =>
     new RegExp(`(^|[^A-ZÁÉÍÓÚÑ0-9])${SC.up(w).replace(/[.*+?^${}()|[\]\\/]/g, "\\$&")}($|[^A-ZÁÉÍÓÚÑ0-9])`).test(SC.up(txt))
@@ -157,6 +159,7 @@ function horasParte(txt) {
     : [];
 }
 
+// Entrada del lector: descarta lo vacío y recuerda lo ya leído, para no leer dos veces el mismo texto.
 function leerDia(txt) {
   const u = SC.up(
     String(txt ?? "")
@@ -174,6 +177,7 @@ function leerDia(txt) {
   return r;
 }
 
+// Lee un texto que no está vacío: descanso, ausencia, curso, turno, o turno con curso al lado.
 function leerDiaTexto(u, P, nada) {
   if (DESCANSO_DEF.test(u)) return Object.assign({}, nada, { clase: "descanso" });
   if (P.novedad.some(a => u.startsWith(SC.up(a)))) return Object.assign({}, nada, { clase: "ausencia" });
@@ -402,6 +406,7 @@ function evaluar(p, req) {
   return out;
 }
 
+// Primer motivo en rojo por el que la persona no puede hacer ese turno, o null si puede.
 const noCumple = (p, req) => {
   const r = evaluar(p, req).find(a => a[0] === "rojo");
   return r ? r[1] : null;
@@ -437,13 +442,14 @@ function infoCelda(pid, iso) {
   return { tipo: "novedad", texto: t, c, trabaja: true };
 }
 
+// Si varios turnos coinciden con lo escrito, gana el primero de este orden.
+const ORDEN_ENLACE = { PERCNOTA: 0, TERNA: 1, CARGA: 2, "AGENTE DE VUELO": 3 };
+
 // Horarios escritos a mano que coinciden con un turno del sorteo de ese día (hasta 30 min de diferencia en la
 // entrada y en la salida) y que nadie ha tomado: se toman como ese turno. Así, "02:00 A 10:00" escrito a mano
 // cuenta como el turno de carga de esa hora, sale de los turnos por asignar y se valida igual que si se
 // hubiera arrastrado. Si hay varios, primero el exacto, luego el del grupo de la persona, luego percnota, terna,
 // carga y vuelo. Devuelve Map `${pid}|${iso}` -> fila del sorteo.
-const ORDEN_ENLACE = { PERCNOTA: 0, TERNA: 1, CARGA: 2, "AGENTE DE VUELO": 3 };
-
 function enlacesManuales(cols = columnasProg(), ps = activas()) {
   const out = new Map();
   for (const iso of cols) {
@@ -754,6 +760,7 @@ function pasanTope(V = validarProg()) {
 }
 
 /* ---------- ubicación automática ---------- */
+// Reparto rápido de los turnos sin persona, día por día. Es la referencia con la que se compara HiGHS (capítulo 17).
 function ubicarPersonas() {
   const cols = columnasProg(),
     ps = activas(),
@@ -791,7 +798,7 @@ function ubicarPersonas() {
     if (!enMes(iso)) return;
     const d = iso.slice(8);
     const ya = new Set(ps.map(p => (celda(p.id, iso) || {}).fila).filter(Boolean));
-    for (const [k, f] of enlacesManuales([iso], ps)) ya.add(f.id); // horarios escritos a mano que ya son ese turno
+    for (const f of enlacesManuales([iso], ps).values()) ya.add(f.id); // horarios escritos a mano que ya son ese turno
     const filas = filasSorteo(d)
       .filter(f => !ya.has(f.id))
       .map(f => ({ f, req: requisitos(d, f) }));
@@ -886,6 +893,7 @@ function ubicarPersonas() {
 }
 
 /* ---------- pantalla ---------- */
+// Días seleccionados en la plantilla, de la primera celda a la última.
 function seleccionadas() {
   const sl = APP.progSel;
   if (!sl) return [];
@@ -1266,7 +1274,7 @@ ${
     : `<div class="det-p panel det-vacio" id="detP">Haz clic en una celda para ver su detalle, escribir una nota o ponerle descanso.</div>`
 }
 `;
-  bindProg(V);
+  bindProg();
   bindTabsProg();
   bindCabProg();
   $("#detReglas").ontoggle = e => {
@@ -1350,7 +1358,7 @@ function marcarFoco() {
 }
 
 // Conecta los eventos de la Programación: ubicar, importar, exportar, clics en celdas y etiquetas, arrastre desde la bandeja.
-function bindProg(V) {
+function bindProg() {
   const g = $("#gridP");
   $("#cfgFoco").onchange = e => {
     APP.focoP = e.target.checked;
@@ -1916,6 +1924,7 @@ async function libroProg(rango = null) {
 }
 
 /* ---------- importar la programación actual (Excel) ---------- */
+// Texto de la columna GRUPO → grupos de personal de la app. "PERNOCTA" y "PERCNOTA" son lo mismo.
 function grupoATipos(g) {
   const u = SC.up(g || "");
   if (!u) return ["TODO"];

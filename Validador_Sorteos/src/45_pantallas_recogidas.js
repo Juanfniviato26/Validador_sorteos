@@ -20,6 +20,7 @@ function menuC(txt, cont, { cls = "btn claro", izq = false, tit = "" } = {}) {
   );
 }
 
+// Cierra los menús desplegables que estén abiertos.
 function cerrarMenusC() {
   document.querySelectorAll(".menu-c .menu-pop.abierto").forEach(m => {
     m.classList.remove("abierto");
@@ -71,7 +72,7 @@ document.addEventListener("click", e => {
 });
 
 // "Día: sin marcar ▾"
-function htmlDiaMarca(d, dia) {
+function htmlDiaMarca(dia) {
   const a = dia.avance || "",
     ds = diasDelMes(),
     n = k => ds.filter(x => ((APP.rec.dias[x] || {}).avance || "") === k).length;
@@ -91,6 +92,7 @@ function htmlDiaMarca(d, dia) {
 }
 
 /* ---------------- encabezado de la programación ---------------- */
+// Encabezado de la Programación: botones, menús y pestañas.
 function htmlCabProg(V) {
   const vista = ["cobertura", "restricciones"].includes(APP.progVista) ? APP.progVista : "plantilla",
     ro = soloLectura();
@@ -146,6 +148,7 @@ function htmlCabProg(V) {
   );
 }
 
+// Conecta el encabezado de la Programación.
 function bindCabProg() {
   const on = (id, fn) => {
     const b = $(id);

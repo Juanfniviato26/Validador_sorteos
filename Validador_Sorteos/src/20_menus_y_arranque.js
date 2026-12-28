@@ -8,6 +8,7 @@
    ══════════════════════════════════════════════════════════════════════════ */
 
 /* ============================== MENÚS ============================== */
+// Conecta los menús Archivo y Exportar Excel y todas sus acciones.
 function menus() {
   const pares = [
     ["#bArchivo", "#mArchivo"],
@@ -278,7 +279,6 @@ window.__acciones = {
   parejas,
   parejasListas,
   libroProg,
-  contarDia,
   personasDia,
   DB,
   activas,

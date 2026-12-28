@@ -16,6 +16,7 @@
    Deja: genteDia(), grasaDia(), txtGrasa(), hComa(), htmlPlanDia(), bindContador().
    ══════════════════════════════════════════════════════════════════════════ */
 
+// Horas con coma y sin ceros de sobra: 35.250 → "35,25".
 function hComa(n) {
   return n
     .toFixed(2)
@@ -95,6 +96,7 @@ function grasaDia(d, G = null) {
   return { h, pct: g.total ? (h / g.total) * 100 : 0, total: g.total, est: true };
 }
 
+// "35,25 h grasa, 21 %".
 function txtGrasa(d, G = null) {
   const g = grasaDia(d, G);
   return g.total ? `${hComa(g.h)} h grasa${g.est ? " estimada" : ""}, ${g.pct.toFixed(0)} %` : "Sin horas grasa";
@@ -152,6 +154,7 @@ function renglonesContador(d) {
   return [...g.values()].sort((a, b) => orden(a) - orden(b) || (a.fj ? a.r - b.r : a.ini - b.ini));
 }
 
+// El contador: una fila por horario con las personas en cada cuadrito, y abajo el total, en vuelos y falta o sobra.
 function htmlContador(d, G, ren) {
   const ro = soloLectura(),
     ds = diasDelMes(),
@@ -235,6 +238,7 @@ function htmlContador(d, G, ren) {
       ${fila("<b>Falta o sobra</b>", cel(difer), "dif")}</div></div>`;
 }
 
+// Gráfica del día: cubierto, falta y sobra en cada cuadrito.
 function htmlGraficaDia(G) {
   const mx = Math.max(1, ...G.need, ...G.have),
     u = 130 / mx;
@@ -354,6 +358,7 @@ document.addEventListener(
   true
 );
 
+// Deja el contador en la misma hora del sorteo y conecta la casilla del turno nuevo.
 function bindContador(d) {
   const c = $("#contador");
   if (!c) return;

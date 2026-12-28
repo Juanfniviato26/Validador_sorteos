@@ -38,12 +38,14 @@ function casoPos(fl) {
   return l.length === 4 && l[0] === l[1] && l[1] > l[2] && l[2] === l[3] ? "2+2" : String(l.length);
 }
 
+// Nombre de la posición k de un vuelo, o vacío si no tiene.
 function nombrePos(fl, k) {
   return SC.norm((posConf()[casoPos(fl)] || [])[k - 1] || "");
 }
 // "Puerta", o "posición 5" si no tiene nombre
 const etiquetaPos = (fl, k) => nombrePos(fl, k) || `posición ${k}`;
 
+// Mayúsculas y sin tildes.
 const sinTilde = t =>
   SC.up(t)
     .normalize("NFD")
@@ -95,6 +97,7 @@ const inicialTexto = (t, num) => {
   return m ? m[1] : "";
 };
 
+// 1 si la inicial del texto es la de esa posición; 0 si no. Desempata al leer un Excel.
 function esPosDe(v, k, t) {
   const i = inicialTexto(t, v.num);
   return i && inicialPos(v, k) === i ? 1 : 0;
@@ -110,6 +113,7 @@ const CASOS_POS = [
   ["4", "4 personas al mismo tiempo"]
 ];
 
+// Ficha → Nombres de las posiciones.
 function htmlPosiciones() {
   const B = baseRec(),
     c = posConf(B),
@@ -162,6 +166,7 @@ function htmlPosiciones() {
   );
 }
 
+// Guarda los nombres que se cambien en la ficha.
 function bindPosiciones() {
   const B = baseRec();
   document.querySelectorAll("[data-pos]").forEach(
@@ -196,6 +201,7 @@ function transitoArchivo(d, fl) {
   return TRANSITOS.filas.find(t => t.fecha === f && t.base === b && (t.clave || claveVuelo(t.vuelo)) === k) || null;
 }
 
+// El tránsito del archivo dentro de la ficha del vuelo.
 function htmlTransitoArchivo(d, fl) {
   const t = transitoArchivo(d, fl);
   if (!t) return "";

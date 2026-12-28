@@ -60,6 +60,7 @@ function anotarVista() {
 
 const puedeVolver = () => NAV.pila.length > 1 || !enInicio();
 
+// Botón ← Volver: regresa a la vista anterior, aunque sea de otra base o de otro mes.
 async function volver() {
   if (NAV.pila.length < 2) {
     if (!enInicio()) await salir();
@@ -161,6 +162,7 @@ function htmlRuta() {
   };
 }
 
+// Enlaces de la ruta de arriba (Inicio › base · mes › pestaña).
 function bindRuta(cont) {
   cont.querySelectorAll("[data-ruta]").forEach(
     a =>

@@ -34,6 +34,7 @@ const GRUPOS_DEF = {
   ]
 };
 
+// "COPA y WINGO" → "COPA-WINGO": el nombre del grupo como clave, sin tildes ni signos.
 const idGrupo = nombre =>
   SC.up(nombre)
     .normalize("NFD")
@@ -219,6 +220,7 @@ function partirPorGrupo(base, dias) {
 }
 
 /* ---------------- carga del manning ---------------- */
+// Abre un archivo de Excel.
 async function leerLibro(file) {
   const wb = new ExcelJS.Workbook();
   await wb.xlsx.load(await file.arrayBuffer());
@@ -523,6 +525,7 @@ function abrirRegistro(rec, dia = "RES") {
 }
 
 /* ---------------- varias bases: selector de la barra ---------------- */
+// Vuelve a leer qué proyecciones hay guardadas en este navegador.
 async function refrescarClaves() {
   try {
     APP.claves = (await DB.claves()).sort();
@@ -532,6 +535,7 @@ async function refrescarClaves() {
   pintarCtx();
 }
 
+// "2026-11" → "nov 2026".
 const mesCorto = m => {
   const [y, mm] = m.split("-");
   return new Date(Date.UTC(+y, +mm - 1, 15)).toLocaleDateString("es-CO", { month: "short", year: "numeric", timeZone: "UTC" });
@@ -593,6 +597,7 @@ async function cambiarRegistro(clave) {
   }
 }
 
+// "2026-11" → "noviembre de 2026".
 const nombreMes = m => {
   const [y, mm] = m.split("-");
   return new Date(Date.UTC(+y, +mm - 1, 15)).toLocaleDateString("es-CO", { month: "long", year: "numeric", timeZone: "UTC" });
@@ -600,6 +605,7 @@ const nombreMes = m => {
 
 const fechaHora = iso => (iso ? new Date(iso).toLocaleString("es-CO", { dateStyle: "medium", timeStyle: "short" }) : "—");
 
+// Día de la semana de una fecha, en corto.
 const diaSemana = (mes, d) => {
   const [y, m] = mes.split("-");
   return DIAS_SEM[new Date(Date.UTC(+y, +m - 1, +d)).getUTCDay()];
@@ -613,6 +619,7 @@ let cacheVal = {};
 // vuelve a validar los 30 días después de cada cambio, solo el que se tocó.
 const memoVal = {};
 
+// La validación de un día (capítulo 1), guardada en memoria: solo se vuelve a calcular si algo del día cambió.
 function val(d) {
   if (cacheVal[d]) return cacheVal[d];
   return medir("validar día", () => {

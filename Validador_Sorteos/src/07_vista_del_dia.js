@@ -8,6 +8,7 @@
    ══════════════════════════════════════════════════════════════════════════ */
 
 /* ---------------------------- vista del día ---------------------------- */
+// Pantalla de un día: vuelos (paso 1), contador (paso 2) y sorteo (paso 3), o Operación y Comparar.
 function renderDia(main) {
   const d = APP.dia,
     vuelos = vuelosDia(d),
@@ -77,7 +78,7 @@ function renderDia(main) {
     nExc = excluidosDia(d).length;
   main.innerHTML =
     `${avisoHist()}
-  ${htmlBarraOper("dia", esc(titulo[0].toUpperCase() + titulo.slice(1)), htmlDiaMarca(d, dia))}
+  ${htmlBarraOper("dia", esc(titulo[0].toUpperCase() + titulo.slice(1)), htmlDiaMarca(dia))}
   ${htmlChartersDia(d)}
   ${htmlPaso(
     1,
@@ -237,6 +238,7 @@ const AVANCES = [
   ["revisado", "Revisado"]
 ];
 
+// Marca el día como armado o revisado, o le quita la marca.
 function marcarAvance(d, k) {
   if (soloLectura()) return;
   const dia = diaDe(d, APP.rec.dias);
@@ -273,6 +275,7 @@ const turnoQuitado = (d, f, quien = undefined) =>
 
 const hayNombresProg = () => !!(APP.rec && APP.rec.prog && activas().length > 0);
 
+// El tablero del sorteo: el eje de horas, la bandeja de posiciones por asignar y una fila por turno con sus cuadritos.
 function htmlTablero(d, v, dia) {
   const cw = ANCHO_CUADRITO;
   // eje de horas
