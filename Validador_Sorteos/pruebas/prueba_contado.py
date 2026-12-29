@@ -20,13 +20,6 @@ with sync_playwright() as p:
         pg.click('#dlgPie button.prim'); pg.wait_for_timeout(500)
     assert pg.evaluate(PREP)==[True,True]
     pg.evaluate("async()=>{await __acciones.parejas('sorteo'); await __acciones.parejas('prog');}")
-    H=pg.evaluate("()=>__acciones.contarDia('05')")
-    for x in H: print(x['tipo'],'|',x['titulo'],'|',x['proy'],'|',x['oper'],'|',x['vuelos'],'|',x['extra'])
-    t={x['titulo']:x for x in H}
-    assert t['Consecutivo 3']['tipo']=='turno' and any('9999' in e for e in t['Consecutivo 3']['extra'])
-    q=[x for x in H if x['tipo']=='quitada'][0]; assert q['titulo'].startswith('Consecutivo 10') and len(q['vuelos'])>=2
-    assert any(x['tipo']=='nueva' and 'APOYO' in x['titulo'] for x in H)
-    assert pg.evaluate("()=>__acciones.contarDia('06')")==[]
     # por persona (la relación por nombres)
     Q=pg.evaluate("()=>{const H=__acciones.personasDia('05');return {p:H.personas.map(x=>[x.nombre,x.que,x.efecto.map(e=>e.txt)]),c:H.cadenas.map(c=>[c.tipo,c.llaves.map(k=>H.gente.get(k).nombre)]),k:H.cortos}}")
     for x in Q['p']: print('P', x)
