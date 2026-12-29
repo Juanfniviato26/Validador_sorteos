@@ -14,7 +14,7 @@ COHERENTE = """d=>{const P=__prog,iso='2026-11-'+d,mal=[],n=[0,0,0];const clave=
   if(clave()!==antes)return ['cambió los datos'];
   for(const g of D.gente){if(g.nivel>2||g.inf.tipo!=='vacio')continue;n[g.nivel]++;const a=rojos(V0,g.p.id).length;const c=P.celda(g.p.id,iso);P.ponerCelda(g.p.id,iso,{fila:f.id});const V1=P.validarProg(),l=rojos(V1,g.p.id),b=l.length,
      am=V1.celdas[g.p.id+'|'+iso].al.length;P.ponerCelda(g.p.id,iso,c);
-     if(g.nivel===0&&(b>a||am))mal.push([g.p.nombre,f.horario,'decía que puede']);if(g.nivel===1&&(b>a||!am))mal.push([g.p.nombre,f.horario,'decía advertencia',a,b,am]);if(g.nivel===2&&b<=a)mal.push([g.p.nombre,f.horario,'decía que no',g.texto,a,b])}}
+     if(g.nivel===0&&(b>a||am))mal.push([g.p.nombre,f.horario,'decía que puede']);if(g.nivel===1&&(b>a||!am&&g.texto!=='Ya pasa el promedio del mes'))mal.push([g.p.nombre,f.horario,'decía advertencia',a,b,am]);if(g.nivel===2&&b<=a)mal.push([g.p.nombre,f.horario,'decía que no',g.texto,a,b])}}
  __APP.dzFila=null;return [n,mal.slice(0,5),mal.length]}"""
 ELEGIR = """()=>{const P=__prog.validarProg().pendientes['2026-11-05'];for(const f of P){__APP.dzFila=f.id;if(__prog.datosArmarDia('05').pueden.length>2)break}__acciones.render();return __APP.dzFila}"""
 with sync_playwright() as p:
@@ -25,7 +25,7 @@ with sync_playwright() as p:
     pg.click('[data-dia="PROG"]'); pg.wait_for_timeout(300); assert pg.locator('.dz-barra').count() == 1 and 'sin turnos' in pg.inner_text('.dz-tit'); pg.click('[data-pvista="mes"]'); pg.click('[data-pvista="dia"]')
     V(LLENAR, dias); V("(l)=>{__APP.reglas.personas={CLO:l};__APP.dzDia=null;__APP.dia='05';__acciones.render()}", gente)
     # 1. desde el día 5 del sorteo, la Programación abre en Armar el día 5
-    pg.click('[data-dia="PROG"]'); pg.wait_for_timeout(300); assert pg.inner_text('.dz-tit').startswith('Jueves 5: faltan'); assert 'Armar el día' in pg.inner_text('.barra')
+    pg.click('[data-dia="PROG"]'); pg.wait_for_timeout(300); assert pg.inner_text('.dz-tit').startswith('Jueves 5: faltan') and 'Horas del mes' in pg.inner_text('.dz-th'); assert 'Armar el día' in pg.inner_text('.barra')
     npend = lambda d='05': V("d=>__prog.validarProg().pendientes['2026-11-'+d].length", d)
     # 2. lo que dice de cada persona es lo que pasa
     V("()=>{for(const [p,d,t] of [['p1','04','15:00 A 23:30'],['p2','06','00:00 A 07:00'],['p5','05','D'],['p9','05','VACACIONES'],['p10','05','08:00 A 12:00']])__prog.ponerCelda(p,'2026-11-'+d,{t});for(let d=2;d<=8;d++)if(d!==5)__prog.ponerCelda('p11','2026-11-0'+d,{t:'06:00 A 13:30'});for(let d=26;d<=31;d++)__prog.ponerCelda('p12','2026-10-'+d,{t:'06:00 A 12:00'})}")
@@ -82,10 +82,10 @@ with sync_playwright() as p:
     V("()=>__acciones.cambio('05',()=>{__APP.rec.dias['05'].filas.find(x=>x.id===__nuevo).horario=''})"); V("f=>__acciones.cambio('05',()=>{const D=__APP.rec.dias['05'];D.filas=D.filas.filter(x=>x.id!==f)})", f1); V("()=>{__APP.dia='PROG';__acciones.render()}"); assert 'ya no está en el sorteo' in V("()=>__prog.resumenProg(['05']).rojo.map(x=>x.t).join()")
     # 8. la segunda ventana: el mes se actualiza solo y un clic allá abre el día aquí
     with ctx.expect_page() as w: pg.click('#bMesVent')
-    w = w.value; w.wait_for_timeout(2500); assert w.locator('.dz-mes').count() == 1; antes = w.inner_text('.dz-mes thead'); pg.bring_to_front(); V(ELEGIR); pg.locator('[data-zasig]').first.click(); pg.wait_for_timeout(800); w.wait_for_timeout(300)
+    w = w.value; w.wait_for_timeout(2500); assert w.locator('.dz-mes').count() == 1; antes = w.inner_text('.dz-mes thead'); pg.bring_to_front(); V("()=>{for(const p of __APP.rec.dias?__prog.personas():[])delete __APP.rec.prog.celdas[p.id]}"); V(ELEGIR); w.wait_for_timeout(300); antes = w.inner_text('.dz-mes thead'); pg.locator('[data-zasig]').first.click(); pg.wait_for_timeout(800); w.wait_for_timeout(300)
     vis = w.evaluate("()=>document.hidden"); w.bring_to_front(); w.wait_for_timeout(400); assert w.inner_text('.dz-mes thead') != antes, vis; w.locator('.dz-mes thead [data-zmes="12"]').click(); pg.wait_for_timeout(400); assert pg.inner_text('.dz-tit').startswith('Jueves 12') and w.locator('.dz-mes').count() == 1; w.close()
-    # 9. solo revisar el promedio del mes; proyección congelada: se ve pero no se cambia
-    V("()=>{__APP.reglas.aud={CLO:{modo:1,limites:{porSemana:false}}};__acciones.render()}"); assert 'Horas del mes' in pg.inner_text('.dz-th'); r = V(COHERENTE, '12'); print('promedio', r); assert r[2] == 0
+    # 9. si la base revisa semana por semana; proyección congelada: se ve pero no se cambia
+    V("()=>{__APP.reglas.aud={CLO:{modo:1,limites:{porSemana:true}}};__acciones.render()}"); assert 'Horas de la semana' in pg.inner_text('.dz-th'); r = V(COHERENTE, '12'); print('por semana', r); assert r[2] == 0
     V("()=>{__APP.reglas.aud={};__APP.rec.congelada={fecha:Date.now()};__acciones.render()}"); c0 = V("()=>JSON.stringify(__APP.rec.prog.celdas)"); print('congelada', pg.locator('.dz-barra').count())
     if pg.locator('[data-zasig]').count(): assert pg.locator('[data-zasig]').first.is_disabled(); arr('[data-zf]', '.dz-p.puede')
     assert V("()=>JSON.stringify(__APP.rec.prog.celdas)") == c0; V("()=>{delete __APP.rec.congelada;__acciones.render()}")

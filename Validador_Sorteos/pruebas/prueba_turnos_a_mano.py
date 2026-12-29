@@ -44,6 +44,7 @@ with sync_playwright() as p:
     V("""()=>{for(const p of __prog.personas())for(const i of __prog.columnasProg())__prog.ponerCelda(p.id,i,null);
         const P=(p,d)=>__prog.ponerCelda(p,'2026-11-'+String(d).padStart(2,'0'),{t:'06:00 A 14:00'});for(let d=9;d<=14;d++)P('p1',d);for(let d=1;d<=30;d++)if(new Date(Date.UTC(2026,10,d)).getUTCDay())P('p4',d);__APP.dia='PROG';__acciones.render()}""")
     sem = lambda: V("()=>__prog.validarProg().casos.filter(c=>c.tipo==='semana').map(c=>c.p.id)")
+    s1 = sem(); print('sin tocar nada:', s1); assert 'p1' not in s1 and s1.count('p4') == 1; V("()=>{__APP.reglas.aud={CLO:{modo:1,limites:{porSemana:true}}};__acciones.render()}") # de fábrica solo el promedio
     s0 = sem(); print('por semana:', s0); assert 'p1' in s0 and s0.count('p4') >= 4; assert '42 h por semana' in pg.inner_text('#detReglas summary')
     pg.click('#detReglas summary'); pg.wait_for_timeout(200); pg.uncheck('#cfgPorSem'); pg.wait_for_timeout(400)
     s1 = sem(); print('promedio:', s1); assert s1 == ['p4']; assert 'promedio de 42 h por semana en el mes' in pg.inner_text('#detReglas summary')

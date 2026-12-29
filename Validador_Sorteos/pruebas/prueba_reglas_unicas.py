@@ -11,7 +11,7 @@ with sync_playwright() as p:
     pg.evaluate("()=>{const f=__APP.rec.dias['31'].filas.find(f=>!f.horario&&!f.fijo);__acciones.cambio('31',()=>{f.horario='20:00 A 04:00'})}"); pg.wait_for_timeout(1200)
     pg.set_input_files('#fManning',DAT+'manning_clo_nov.xlsx'); pg.wait_for_timeout(3500)
     N="()=>__APP.rec.dias['01'].filas.filter(f=>f.marca==='ANTERIOR').map(f=>f.horario)"; assert pg.evaluate(N)==['20:00 A 04:00']
-    pg.evaluate("()=>{__APP.reglas.personas={CLO:['a','b','c','d'].map((x,i)=>({id:x,nombre:x.toUpperCase()+' UNO',cedula:''+i,tipos:[i===3?'SUPERVISOR':'TODO']}))};__APP.rec.prog={celdas:{a:{},b:{},c:{},d:{}}}}")
+    pg.evaluate("()=>{__APP.reglas.progCfg=Object.assign({},__APP.reglas.progCfg,{porSemana:true});__APP.reglas.personas={CLO:['a','b','c','d'].map((x,i)=>({id:x,nombre:x.toUpperCase()+' UNO',cedula:''+i,tipos:[i===3?'SUPERVISOR':'TODO']}))};__APP.rec.prog={celdas:{a:{},b:{},c:{},d:{}}}}")
     # textos: mismas horas en las dos pantallas
     T={'CEA':(8,480,1020),'AVSEC':(8,480,1020),'MMP':(8,480,1020),'05:00 A 13:00 || CURSO DE JA DE 13 A 17':(12,300,1020),'CURSO DE COPA DE 13 A 17 || CURSO DE JA DE 8 A 12':(8,480,1020),
        'CURSO DE JA DE 13 A 17':(4,780,1020),'6 A 14':(8,360,840),'06:00 A 14:00':(8,360,840),'CAP 13:00 17:00 // 22:00 A 10:00':(16,780,2040),'05:30 A 09:00 || CURSO DE COPA DE 8 A 12':(7.5,330,720)}

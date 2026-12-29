@@ -58,6 +58,7 @@ with sync_playwright() as pw:
     b = pw.chromium.launch(); pg = b.new_page(viewport={'width': 1500, 'height': 1000}, accept_downloads=True); err = []
     pg.on('pageerror', lambda e: err.append(str(e)))
     pg.goto('file://' + APP + '/Validador_Sorteos.html'); pg.wait_for_timeout(800)
+    pg.evaluate("()=>{__APP.reglas.progCfg=Object.assign({},__APP.reglas.progCfg,{porSemana:true})}")  # esta prueba revisa el tope semana por semana
     assert pg.evaluate(PREP, base64.b64encode(XLSX).decode()) is True
     D = pg.evaluate(DATOS)
     print({k: (v if not isinstance(v, dict) else {kk: vv for kk, vv in v.items() if kk != 'marcas'}) for k, v in D.items()})

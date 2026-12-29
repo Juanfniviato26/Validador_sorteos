@@ -88,10 +88,11 @@ with sync_playwright() as p:
     print('  cambio en la ventana 2 visto en la original:', tiene, '| turno nuevo en la bandeja:', chip); assert tiene and chip == 1
     # cambio en la original (programación): la ventana 2 se redibuja; deshacer es compartido
     w2.click(f'[data-dia="PROG"]'); w2.wait_for_timeout(500)
+    previo = pg.locator(c('p40', '2026-11-25')).inner_text()
     pg.click(c('p40', '2026-11-25')); pg.wait_for_timeout(200); pg.keyboard.press('Escape'); V(PEGAR, 'VAC'); pg.wait_for_timeout(600)
     t2 = w2.locator(c('p40', '2026-11-25')).inner_text(); print('  la ventana 2 ve lo pegado en la original:', t2); assert t2 == 'VAC'
     w2.click('#bDeshacer'); pg.wait_for_timeout(600)
-    print('  deshacer desde la ventana 2:', repr(pg.locator(c('p40', '2026-11-25')).inner_text())); assert pg.locator(c('p40', '2026-11-25')).inner_text() == ''
+    print('  deshacer desde la ventana 2:', repr(pg.locator(c('p40', '2026-11-25')).inner_text())); assert pg.locator(c('p40', '2026-11-25')).inner_text() == previo
     # solo la original guarda: tras recargar la original, el cambio hecho en la ventana 2 sigue ahí
     w2.screenshot(path=os.path.join(SAL, 'ventana2.png')); pg.screenshot(path=os.path.join(SAL, 'ventana1.png'))
     assert w2.locator('[data-acc="carpeta"]').is_disabled()
