@@ -85,7 +85,7 @@ Nombres que se repiten: `d` es un día ("05"), `iso` una fecha ("2026-11-05"), `
 
 ## Convenciones
 - **Lo escrito a mano no es del sorteo:** una persona tiene un turno del sorteo solo si la celda está ligada a él (`{ fila }`): lo arrastró alguien o lo puso la ubicación automática. Un horario escrito, pegado o importado (`{ t }`) nunca se empareja por la hora.
-- **Tope de horas:** los períodos salen de `periodosTope` (capítulo 34): cada semana, o el mes entero cuando la base solo revisa el promedio (`porSemana: false` en sus límites).
+- **Tope de horas:** los períodos salen de `periodosTope` (capítulo 34): cada semana si la base lo pide (`porSemana: true` en sus límites), o el mes entero como promedio, que es lo normal.
 - **Un solo número:** los vuelos que cuentan y los completos salen de `contadoresDelDia` (capítulo 1); lo que hay por corregir y las alertas, de `datosResumen` (capítulo 26). Ninguna pantalla ni Excel los cuenta por su lado.
 
 - **Una franja** es un bloque de 15 minutos; el día tiene 96 (índice 0 = 00:00).

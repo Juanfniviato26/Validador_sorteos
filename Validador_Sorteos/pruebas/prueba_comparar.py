@@ -15,6 +15,7 @@ with sync_playwright() as p:
     pg.click('#bAutoV'); pg.wait_for_timeout(300); pg.click('#dlgPie button.prim')
     pg.wait_for_function("()=>/Así quedó el día/.test((document.querySelector('#dlg')||{}).textContent||'')",timeout=90000)
     pg.click('#dlgPie button.prim'); pg.wait_for_timeout(600)
+    pg.evaluate("()=>{__APP.reglas.progCfg=Object.assign({},__APP.reglas.progCfg,{porSemana:true})}")  # esta prueba revisa el tope semana por semana
     pg.evaluate(PREP)
     pg.evaluate("async()=>{await __acciones.leerCopia('sorteo',true,true); await __acciones.leerCopia('prog',true,true)}")
     R=pg.evaluate("()=>{const R=__acciones.compararDia('05');return {menos:R.vuelos.filter(x=>x.res==='menos').map(x=>x.v.codigo+' '+x.det), fuera:R.fuera.map(x=>x.num), igual:R.vuelos.filter(x=>x.igual).length, n:R.vuelos.length}}"); print(R, pg.evaluate("()=>window.__quit"))

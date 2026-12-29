@@ -21,7 +21,7 @@ const PROG_DEF = {
   largosMax: 4,
   largoHoras: 12,
   topeSemana: 42,
-  porSemana: true, // false: el tope se revisa solo como promedio del mes, no semana por semana
+  porSemana: false, // false: el tope se revisa solo como promedio del mes; true: también avisa semana por semana
   supDias: 6,
   ausencias: [
     "N/A",

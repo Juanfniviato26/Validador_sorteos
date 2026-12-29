@@ -14,6 +14,7 @@ with sync_playwright() as p:
       const c=(__APP.rec.prog={celdas:{p1:{},p2:{}}}).celdas, H=['05:00 A 13:00','09:00 A 17:00','13:00 A 21:00','17:00 A 23:00'];
       for(let d=2; d<=21; d++){ const iso='2026-11-'+String(d).padStart(2,'0'); c.p1[iso]={t:'02:00 A 14:00'}; if(d%7!==1) c.p2[iso]={t:H[d%4]}; }
     }""")
+    pg.evaluate("()=>{__APP.reglas.progCfg=Object.assign({},__APP.reglas.progCfg,{porSemana:true})}")  # esta prueba revisa el tope semana por semana
     pg.click('[data-dia="RES"]'); pg.wait_for_timeout(500)
     tabs=pg.evaluate("()=>[...document.querySelectorAll('[data-resv]')].map(b=>b.textContent)"); print(tabs)
     assert tabs==['Operación','Días fuertes y flojos','Personal','Equidad y rotación'] and pg.locator('table.resumen').count()==1

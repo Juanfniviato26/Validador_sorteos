@@ -174,6 +174,13 @@ function datosArmarDia(d, V = validarProg()) {
     }
     const av = probarTurno(p, iso, fila.id, V, X),
       malo = av.find(a => a[0] === "rojo");
+    // ya va por encima del promedio del mes: ese aviso está en otro día, pero aquí también hay que saberlo
+    if (!malo && sem && sem.mes && !esPercP(p) && g.horas > sem.tope)
+      av.unshift([
+        "ama",
+        "Ya pasa el promedio del mes",
+        `Lleva ${hTxt(g.horas)} en el mes; el promedio da hasta ${hTxt(sem.tope)}.`
+      ]);
     g.nivel = malo ? 2 : av.length ? 1 : 0;
     const a = ayer && V.celdas[`${p.id}|${ayer}`].inf;
     g.suma = req.t.dur / 60;
@@ -636,6 +643,8 @@ function renderArmarDia(main) {
   bindPieArmar();
   bindArmarDia(D, ro);
   ajustarAltoDia();
+  const act = $("#dzLista .dz-f.act");
+  if (act) act.scrollIntoView({ block: "nearest" }); // el turno señalado siempre a la vista
   const l = $("#dzGente");
   l.scrollTop = APP.dzArriba || 0;
   l.onscroll = () => (APP.dzArriba = l.scrollTop);

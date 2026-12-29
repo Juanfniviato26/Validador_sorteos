@@ -19,6 +19,7 @@ with sync_playwright() as p:
         pg.click('#bAutoV'); pg.wait_for_timeout(300); pg.click('#dlgPie button.prim')
         pg.wait_for_function("()=>/Así quedó el día/.test((document.querySelector('#dlg')||{}).textContent||'')",timeout=90000)
         pg.click('#dlgPie button.prim'); pg.wait_for_timeout(500)
+    pg.evaluate("()=>{__APP.reglas.progCfg=Object.assign({},__APP.reglas.progCfg,{porSemana:true})}")  # esta prueba revisa el tope semana por semana
     assert pg.evaluate(PREP)==[True,True]
     D=pg.evaluate("async()=>{const D=await __acciones.datosOperProg(); return D.filas.map(f=>({n:f.nombre,mo:f.mo,mp:f.mp,sobreO:f.sobreO,eq:f.equidad}))}")
     g={x['n']:x for x in D}
