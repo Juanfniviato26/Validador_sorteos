@@ -269,14 +269,8 @@ const tiposDe = p => {
   },
   cursosDe = p => (p.cursos || []).map(SC.up);
 
-// ¿el validador puede ponerle turnos solo? Los supervisores y los no operativos se programan a mano.
-function ubicableAuto(p) {
-  const t = tiposDe(p),
-    reales = t.filter(x => TIPOS_P.includes(x));
-  if (t.includes("NO OPERATIVO")) return false;
-  if (!t.includes("TODO") && reales.length && reales.every(x => x === "SUPERVISOR")) return false;
-  return true;
-}
+// ¿el validador puede ponerle turnos solo? Los supervisores (aunque tengan otro grupo) y los no operativos se programan a mano.
+const ubicableAuto = p => !tiposDe(p).some(t => t === "SUPERVISOR" || t === "NO OPERATIVO");
 
 // Personas que salen en la programación del mes abierto. prog.fuera: las que se quitaron de este mes con
 // "Borrar programación del mes" pero siguen en la base porque tienen turnos en otros meses.
@@ -1289,6 +1283,7 @@ function renderProg(main) {
     `<b>Turnos por asignar</b><small>` +
     `${totPend} sin persona · arrástralos hacia arriba</small>
       <button class="btn prim" id="bUbicar" ${ps.length && totPend ? "" : "disabled"}>Ubicar turnos automáticamente</button>` +
+    `<button class="btn claro" data-borrauto ${soloLectura() ? "disabled" : ""} title="Quita solo los turnos y descansos que puso la app. Lo que hiciste a mano se queda">Borrar lo automático</button>` +
     `</td>${bandeja}</tr></tfoot></table>` +
     `</div>
 ${
@@ -1514,9 +1509,9 @@ function ponerTurnoEn(origen, pid) {
       ponerCelda(
         origen.pid,
         iso,
-        dc && (dc.fila || dc.t) ? Object.assign({}, dc, { auto: false, nota: oc.nota }) : { nota: oc.nota }
+        dc && (dc.fila || dc.t) ? Object.assign({}, dc, { auto: false, dAuto: false, nota: oc.nota }) : { nota: oc.nota }
       );
-      ponerCelda(pid, iso, Object.assign({}, oc, { auto: false, nota: notaDst }));
+      ponerCelda(pid, iso, Object.assign({}, oc, { auto: false, dAuto: false, nota: notaDst }));
     } else ponerCelda(pid, iso, { fila: origen.fila, auto: false, nota: notaDst });
   });
   const x = validarProg().celdas[`${pid}|${iso}`];
@@ -1608,6 +1603,7 @@ function bindAccionesProg() {
   $("#bDescQuitar").onclick = quitarDescansosAuto;
   $("#bImpProg").onclick = () => $("#fProg").click();
   $("#bBorrarProg").onclick = borrarProgMes;
+  document.querySelectorAll("[data-borrauto]").forEach(b => (b.onclick = borrarAutomatico));
   $("#bPersonal").onclick = menuPersonal;
 }
 

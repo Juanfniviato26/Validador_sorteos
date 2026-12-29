@@ -291,6 +291,52 @@ function quitarDescansosAuto() {
   toast("Se quitaron los descansos automáticos. Los D escritos a mano quedaron.");
 }
 
+// Las casillas del mes que llenó la herramienta: { turnos: [[pid, iso]], desc: [[pid, iso]] }. Lo que se puso, movió o
+// escribió a mano no lleva la marca y no está aquí.
+function casillasAuto() {
+  const out = { turnos: [], desc: [] };
+  for (const p of activas())
+    for (const iso of columnasProg().filter(enMes)) {
+      const c = celda(p.id, iso);
+      if (c && (c.auto || c.dAuto)) out[c.fila ? "turnos" : "desc"].push([p.id, iso]);
+    }
+  return out;
+}
+
+// Borra solo lo automático (turnos y descansos). Lo hecho a mano y las notas quedan; el sorteo no se toca.
+async function borrarAutomatico() {
+  if (soloLectura()) {
+    toast(APP.ver ? "Estás viendo el historial: es solo lectura." : AVISO_CONGELADA);
+    return;
+  }
+  const { turnos, desc } = casillasAuto(),
+    dice = enLista(
+      [
+        turnos.length ? cuantos(turnos.length, "turno", "turnos") : "",
+        desc.length ? cuantos(desc.length, "descanso", "descansos") : ""
+      ].filter(Boolean)
+    );
+  if (!dice) {
+    toast("No hay nada puesto automáticamente este mes.");
+    return;
+  }
+  const r = await dialogo(
+    "Borrar lo automático",
+    `<p>Se quitan <b>${dice}</b> que puso la app en ${esc(nombreMes(APP.rec.mes))}.</p>` +
+      `<p>Lo que asignaste, moviste o escribiste tú se queda igual. El sorteo no cambia y puedes usar Deshacer.</p>`,
+    [{ t: "Cancelar" }, { t: "Borrar lo automático", prim: true }]
+  );
+  if (r !== 1) return;
+  cambioProg(() => {
+    for (const [pid, iso] of [...turnos, ...desc]) {
+      const { nota } = celda(pid, iso);
+      ponerCelda(pid, iso, nota ? { nota } : null);
+    }
+    progRec().avisosDesc = {};
+  });
+  toast(`Se borraron ${dice}. Lo tuyo quedó igual.`);
+}
+
 // Se escribió un D a mano a alguien con descansos automáticos: se recalcula su fila desde ahí (dentro de cambioProg).
 const filasARecalcular = new Set();
 

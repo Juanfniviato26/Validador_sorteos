@@ -196,13 +196,14 @@ function datosArmarDia(d, V = validarProg()) {
     g.orden =
       g.nivel === 2
         ? (pesa[claseAlerta(malo[2])] || 0) + g.horas
-        : g.horas * 10 + (a && a.t ? Math.abs(a.t.ini - req.t.ini) / 60 : 6);
+        : (ubicableAuto(p) ? 0 : 1e6) + g.horas * 10 + (a && a.t ? Math.abs(a.t.ini - req.t.ini) / 60 : 6);
     return g;
   });
   const foco = g => (g.p.id === APP.dzFoco ? 0 : 1);
   gente.sort((a, b) => foco(a) - foco(b) || a.nivel - b.nivel || a.orden - b.orden || a.i - b.i);
   const pueden = gente.filter(g => !g.esta && (g.nivel === 0 || g.nivel === 1));
-  if (pueden[0]) pueden[0].mejor = true;
+  const mejor = pueden.find(g => ubicableAuto(g.p)); // un supervisor no se propone
+  if (mejor) mejor.mejor = true;
   return { d, iso, V, pend, fila, req, gente, pueden, sem, total: todas.length };
 }
 
@@ -630,6 +631,7 @@ function renderArmarDia(main) {
         `${D.total ? "No queda ninguno." : "Agrega un turno, o escríbelos en el sorteo de este día y aparecen aquí."}</p>`) +
     `</div>` +
     `<button class="btn prim" id="bUbicar" ${D.V.ps.length && Object.values(D.V.pendientes).some(l => l.length) && !ro ? "" : "disabled"}>Ubicar automáticamente</button>` +
+    `<button class="btn claro" data-borrauto ${ro ? "disabled" : ""} title="Quita solo los turnos y descansos que puso la app, en todo el mes. Lo que hiciste a mano se queda">Borrar lo automático</button>` +
     (`<small>${ro ? "Solo lectura." : "Arrástralos a una persona; para quitar uno, tráelo aquí. Clic en un turno: sus vuelos. Clic en una persona: descanso, escribir, nota…"}` +
       `</small></div>`) +
     (`<div class="dz-g"><div class="dz-gente" id="dzGente"><div class="dz-th"><span>` +

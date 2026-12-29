@@ -1488,7 +1488,8 @@ b.ct-n{justify-content:center}
 }
 .dz-lista.sobre{background:#ffe9a3}
 .dz-fs{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:7px;margin:0 -8px;padding:5px 8px}
-.dz-lista>#bUbicar{flex:none}
+.dz-lista>#bUbicar,.dz-lista>[data-borrauto]{flex:none}
+tfoot [data-borrauto]{margin:5px 0 0 6px}
 @media (max-height:640px){.dz-lista>small{display:none}}
 .dz-lista>small{color:#4a5463;font-size:11.5px;line-height:1.3}
 .dz-fin{margin:16px 6px;text-align:center;font-weight:600;color:#4a5463}
@@ -10521,14 +10522,8 @@ const tiposDe = p => {
   },
   cursosDe = p => (p.cursos || []).map(SC.up);
 
-// ¿el validador puede ponerle turnos solo? Los supervisores y los no operativos se programan a mano.
-function ubicableAuto(p) {
-  const t = tiposDe(p),
-    reales = t.filter(x => TIPOS_P.includes(x));
-  if (t.includes("NO OPERATIVO")) return false;
-  if (!t.includes("TODO") && reales.length && reales.every(x => x === "SUPERVISOR")) return false;
-  return true;
-}
+// ¿el validador puede ponerle turnos solo? Los supervisores (aunque tengan otro grupo) y los no operativos se programan a mano.
+const ubicableAuto = p => !tiposDe(p).some(t => t === "SUPERVISOR" || t === "NO OPERATIVO");
 
 // Personas que salen en la programación del mes abierto. prog.fuera: las que se quitaron de este mes con
 // "Borrar programación del mes" pero siguen en la base porque tienen turnos en otros meses.
@@ -11541,6 +11536,7 @@ function renderProg(main) {
     `<b>Turnos por asignar</b><small>` +
     `${totPend} sin persona · arrástralos hacia arriba</small>
       <button class="btn prim" id="bUbicar" ${ps.length && totPend ? "" : "disabled"}>Ubicar turnos automáticamente</button>` +
+    `<button class="btn claro" data-borrauto ${soloLectura() ? "disabled" : ""} title="Quita solo los turnos y descansos que puso la app. Lo que hiciste a mano se queda">Borrar lo automático</button>` +
     `</td>${bandeja}</tr></tfoot></table>` +
     `</div>
 ${
@@ -11766,9 +11762,9 @@ function ponerTurnoEn(origen, pid) {
       ponerCelda(
         origen.pid,
         iso,
-        dc && (dc.fila || dc.t) ? Object.assign({}, dc, { auto: false, nota: oc.nota }) : { nota: oc.nota }
+        dc && (dc.fila || dc.t) ? Object.assign({}, dc, { auto: false, dAuto: false, nota: oc.nota }) : { nota: oc.nota }
       );
-      ponerCelda(pid, iso, Object.assign({}, oc, { auto: false, nota: notaDst }));
+      ponerCelda(pid, iso, Object.assign({}, oc, { auto: false, dAuto: false, nota: notaDst }));
     } else ponerCelda(pid, iso, { fila: origen.fila, auto: false, nota: notaDst });
   });
   const x = validarProg().celdas[`${pid}|${iso}`];
@@ -11860,6 +11856,7 @@ function bindAccionesProg() {
   $("#bDescQuitar").onclick = quitarDescansosAuto;
   $("#bImpProg").onclick = () => $("#fProg").click();
   $("#bBorrarProg").onclick = borrarProgMes;
+  document.querySelectorAll("[data-borrauto]").forEach(b => (b.onclick = borrarAutomatico));
   $("#bPersonal").onclick = menuPersonal;
 }
 
@@ -18523,6 +18520,52 @@ function quitarDescansosAuto() {
     progRec().avisosDesc = {};
   });
   toast("Se quitaron los descansos automáticos. Los D escritos a mano quedaron.");
+}
+
+// Las casillas del mes que llenó la herramienta: { turnos: [[pid, iso]], desc: [[pid, iso]] }. Lo que se puso, movió o
+// escribió a mano no lleva la marca y no está aquí.
+function casillasAuto() {
+  const out = { turnos: [], desc: [] };
+  for (const p of activas())
+    for (const iso of columnasProg().filter(enMes)) {
+      const c = celda(p.id, iso);
+      if (c && (c.auto || c.dAuto)) out[c.fila ? "turnos" : "desc"].push([p.id, iso]);
+    }
+  return out;
+}
+
+// Borra solo lo automático (turnos y descansos). Lo hecho a mano y las notas quedan; el sorteo no se toca.
+async function borrarAutomatico() {
+  if (soloLectura()) {
+    toast(APP.ver ? "Estás viendo el historial: es solo lectura." : AVISO_CONGELADA);
+    return;
+  }
+  const { turnos, desc } = casillasAuto(),
+    dice = enLista(
+      [
+        turnos.length ? cuantos(turnos.length, "turno", "turnos") : "",
+        desc.length ? cuantos(desc.length, "descanso", "descansos") : ""
+      ].filter(Boolean)
+    );
+  if (!dice) {
+    toast("No hay nada puesto automáticamente este mes.");
+    return;
+  }
+  const r = await dialogo(
+    "Borrar lo automático",
+    `<p>Se quitan <b>${dice}</b> que puso la app en ${esc(nombreMes(APP.rec.mes))}.</p>` +
+      `<p>Lo que asignaste, moviste o escribiste tú se queda igual. El sorteo no cambia y puedes usar Deshacer.</p>`,
+    [{ t: "Cancelar" }, { t: "Borrar lo automático", prim: true }]
+  );
+  if (r !== 1) return;
+  cambioProg(() => {
+    for (const [pid, iso] of [...turnos, ...desc]) {
+      const { nota } = celda(pid, iso);
+      ponerCelda(pid, iso, nota ? { nota } : null);
+    }
+    progRec().avisosDesc = {};
+  });
+  toast(`Se borraron ${dice}. Lo tuyo quedó igual.`);
 }
 
 // Se escribió un D a mano a alguien con descansos automáticos: se recalcula su fila desde ahí (dentro de cambioProg).
@@ -27755,6 +27798,7 @@ function htmlCabProg(V) {
       <button type="button" id="bDescAuto" title="Pone los D del mes con el ciclo de cada grupo (Restricciones → Descansos automáticos)">Poner descansos…</button>` +
     `<button type="button" id="bDescQuitar" title="Quita los D que puso la herramienta; los escritos a mano quedan">Quitar descansos automáticos</button>` +
     `<hr>
+      <button type="button" data-borrauto ${ro ? "disabled" : ""} title="Quita solo los turnos y descansos que puso la app. Lo que hiciste a mano se queda">Borrar lo automático…</button>
       <button type="button" class="peligro" id="bBorrarProg" ${ro ? "disabled" : ""} title="Deja vacía la programación de este mes: sin turnos y sin personas. No toca el sorteo ni los otros meses.">Borrar programación del mes…</button>`;
   const acc =
     `<button class="btn prim" id="bImpProg" ${ro ? "disabled" : ""}>Importar programación</button>` +
@@ -29073,13 +29117,14 @@ function datosArmarDia(d, V = validarProg()) {
     g.orden =
       g.nivel === 2
         ? (pesa[claseAlerta(malo[2])] || 0) + g.horas
-        : g.horas * 10 + (a && a.t ? Math.abs(a.t.ini - req.t.ini) / 60 : 6);
+        : (ubicableAuto(p) ? 0 : 1e6) + g.horas * 10 + (a && a.t ? Math.abs(a.t.ini - req.t.ini) / 60 : 6);
     return g;
   });
   const foco = g => (g.p.id === APP.dzFoco ? 0 : 1);
   gente.sort((a, b) => foco(a) - foco(b) || a.nivel - b.nivel || a.orden - b.orden || a.i - b.i);
   const pueden = gente.filter(g => !g.esta && (g.nivel === 0 || g.nivel === 1));
-  if (pueden[0]) pueden[0].mejor = true;
+  const mejor = pueden.find(g => ubicableAuto(g.p)); // un supervisor no se propone
+  if (mejor) mejor.mejor = true;
   return { d, iso, V, pend, fila, req, gente, pueden, sem, total: todas.length };
 }
 
@@ -29507,6 +29552,7 @@ function renderArmarDia(main) {
         `${D.total ? "No queda ninguno." : "Agrega un turno, o escríbelos en el sorteo de este día y aparecen aquí."}</p>`) +
     `</div>` +
     `<button class="btn prim" id="bUbicar" ${D.V.ps.length && Object.values(D.V.pendientes).some(l => l.length) && !ro ? "" : "disabled"}>Ubicar automáticamente</button>` +
+    `<button class="btn claro" data-borrauto ${ro ? "disabled" : ""} title="Quita solo los turnos y descansos que puso la app, en todo el mes. Lo que hiciste a mano se queda">Borrar lo automático</button>` +
     (`<small>${ro ? "Solo lectura." : "Arrástralos a una persona; para quitar uno, tráelo aquí. Clic en un turno: sus vuelos. Clic en una persona: descanso, escribir, nota…"}` +
       `</small></div>`) +
     (`<div class="dz-g"><div class="dz-gente" id="dzGente"><div class="dz-th"><span>` +

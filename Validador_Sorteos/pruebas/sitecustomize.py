@@ -21,7 +21,7 @@ def _envolver(clase, nombre, con_selector):
 import sys
 if Page:
     # las pruebas de la tabla abren la Programación en Tabla (la app recuerda la última vista que se usó)
-    if not any(x in ' '.join(sys.argv) for x in ('armar_el_dia', 'turno_ojt')):
+    if not any(x in ' '.join(sys.argv) for x in ('armar_el_dia', 'turno_ojt', 'borrar_auto', 'supervisores')):
         from playwright.sync_api import Browser
         _vista = "try{localStorage.getItem('sl_vistaProg')||localStorage.setItem('sl_vistaProg','plantilla')}catch(e){}"
         _contexto = Browser.new_context
