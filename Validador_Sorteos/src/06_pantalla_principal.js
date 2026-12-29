@@ -242,7 +242,7 @@ function renderDias() {
       av = dd.avance || "",
       est = !n ? "ok" : !av && (!dd.filas || diaSinTrabajo(dd)) ? "nada" : "mal";
     return (
-      `<button class="dia-t ${est} ${APP.dia === d ? "act" : ""} ${av ? "av-" + av : ""}" data-dia="${d}" title="${est === "nada" ? "Sin empezar" : n ? `${n} pendiente(s)` : "Listo"}${av ? ` · ${av === "revisado" ? "Revisado" : "Armado"}` : ""}">
+      `<button class="dia-t ${est} ${APP.dia === d ? "act" : ""} ${av ? "av-" + av : ""}" data-dia="${d}" title="${est === "nada" ? "Sin empezar" : n ? "Con pendientes: mira el Resumen del día" : "Listo"}${av ? ` · ${av === "revisado" ? "Revisado" : "Armado"}` : ""}">
       <span class="s">` + `${diaSemana(APP.rec.mes, d)}</span><span class="d num">${+d}</span><span class="e"></span></button>`
     );
   });
@@ -657,8 +657,8 @@ function renderItinerario(main) {
   bindAvisoHist();
   bindGraficaMes();
   renderGen($("#genZona"), true);
-  $("#genIti").ontoggle = () => {
-    APP.genIti = $("#genIti").open;
+  $("#genIti").ontoggle = e => {
+    APP.genIti = e.currentTarget.open;
   };
   const filtrar = () => {
     const ts = SC.up(APP.busqI || "")
@@ -693,10 +693,11 @@ function renderItinerario(main) {
 function renderResumen(main) {
   const cmp = APP.comparar;
   let filas = "",
-    tot = { v: 0, c: 0, u: 0, n: 0, p: 0, ht: 0, ha: 0, a: 0, ch: 0 };
+    tot = { v: 0, c: 0, u: 0, n: 0, p: 0, ht: 0, ha: 0, r: 0, a: 0, ch: 0 };
   for (const d of diasDelMes()) {
     const v = val(d),
-      c = v.cont;
+      c = v.cont,
+      R = datosResumen(d); // lo mismo que dice el botón Resumen de ese día
     const ch = cmp ? SC.compararDias(diaDe(d), cmp.dias[d]) : 0;
     tot.v += c.vuelos;
     tot.c += c.completas;
@@ -708,7 +709,8 @@ function renderResumen(main) {
     tot.tv = (tot.tv || 0) + c.turnosVuelo;
     tot.tc = (tot.tc || 0) + c.turnosCarga;
     tot.tp = (tot.tp || 0) + c.turnosPerc;
-    tot.a += v.alertas.length;
+    tot.r += R.rojo.length;
+    tot.a += R.ama.length;
     tot.ch += ch;
     filas +=
       `<tr data-dia="${d}"><td>${diaSemana(APP.rec.mes, d)} ${+d}</td><td class="num">${c.vuelos}</td>` +
@@ -718,8 +720,8 @@ function renderResumen(main) {
       <td class="num ${c.piezasPendientes ? "malo" : ""}">${c.piezasPendientes}</td><td class="num">` +
       `${c.horasTurno.toFixed(2)}</td>
       <td class="num">${c.horasAsig.toFixed(2)}</td><td class="num">${c.turnosVuelo}</td><td class="num">` +
-      `${c.turnosCarga}</td><td class="num">${c.turnosPerc}</td><td class="num ${v.alertas.length ? "malo" : ""}">` +
-      `${v.alertas.length}</td>
+      `${c.turnosCarga}</td><td class="num">${c.turnosPerc}</td><td class="num ${R.rojo.length ? "malo" : ""}">` +
+      `${R.rojo.length}</td><td class="num">${R.ama.length}</td>
       ${cmp ? `<td class="num">${ch}</td>` : ""}</tr>`;
   }
   main.innerHTML =
@@ -743,10 +745,11 @@ function renderResumen(main) {
     }
     <div class="panel">` +
           `<div class="desliza" style="max-height:none"><table class="resumen">
-      <thead><tr><th>Día</th><th>Vuelos</th><th>Posiciones completas</th><th>Una sola posición</th>` +
+      <thead><tr><th>Día</th><th>Vuelos</th><th>Vuelos completos</th><th>Una sola posición</th>` +
           `<th>No aparecen</th>
       <th>Piezas sin asignar</th><th>Horas en turno</th><th>Horas asignadas</th><th>Turnos de vuelo</th>` +
-          (`<th>Turnos de carga</th><th>Turnos de percnota</th><th>Alertas</th>${cmp ? "<th>Filas cambiadas</th>" : ""}` +
+          (`<th>Turnos de carga</th><th>Turnos de percnota</th><th>Por corregir</th><th>Alertas</th>` +
+            `${cmp ? "<th>Filas cambiadas</th>" : ""}` +
             `</tr>`) +
           `</thead>
       <tbody>${filas}</tbody>
@@ -756,7 +759,8 @@ function renderResumen(main) {
           (`<td class="num">${tot.ha.toFixed(2)}</td>
       <td class="num">${tot.tv}</td><td class="num">${tot.tc}</td><td class="num">${tot.tp}</td>` +
             `<td class="num">`) +
-          `${tot.a}</td>${cmp ? `<td class="num">${tot.ch}</td>` : ""}</tr></tfoot></table></div></div>`
+          (`${tot.r}</td><td class="num">${tot.a}</td>${cmp ? `<td class="num">${tot.ch}</td>` : ""}</tr></tfoot></table>` +
+            `</div></div>`)
     }`;
   bindSubRes();
   main.querySelectorAll("tbody").forEach(

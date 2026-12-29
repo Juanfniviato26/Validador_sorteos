@@ -167,9 +167,8 @@ function renderDia(main) {
   };
   const filasV = filasDeVuelos(d, v, vOrden, pendPorV, marcaArm);
 
-  const cuentan = vuelos.filter(x => !x.cancelado && v.infoV[x.id].reqMax),
-    nVal = cuentan.length,
-    nMal = cuentan.filter(x => !v.infoV[x.id].ok).length,
+  const nVal = v.cont.vuelos,
+    nMal = nVal - v.cont.completas,
     nExc = excluidosDia(d).length;
   main.innerHTML =
     `${avisoHist()}

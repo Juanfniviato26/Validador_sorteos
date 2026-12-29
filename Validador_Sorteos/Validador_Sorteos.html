@@ -2801,7 +2801,11 @@ const SC = (() => {
   function avisarEncimados({ encimado, infoV, porId, alertasVuelo }) {
     encimado.forEach(id => {
       if (!infoV[id]) return;
-      infoV[id].encimado = true;
+      const i = infoV[id],
+        t = "una de sus personas tiene otro vuelo al mismo tiempo";
+      i.encimado = true;
+      i.estado = i.ok ? `✖ ${t[0].toUpperCase()}${t.slice(1)}` : `${i.estado} · ${t}`;
+      i.ok = false;
       const v = porId[id];
       alertasVuelo.push(
         `Vuelo ${v.codigo} (${v.etdTxt}): una de sus personas tiene otro vuelo al mismo tiempo; no cuenta como completo.`
@@ -2826,14 +2830,16 @@ const SC = (() => {
 
   // Paso 4 · Los contadores del día.
   function contadoresDelDia({ vuelos, infoV, n }, pendientes) {
-    const completo = x => x.total > 0 && x.reqMax > 0 && !x.faltan && !x.encimado;
+    // los vuelos que cuentan: piden gente y no están cancelados. Completo = validación en OK: toda su gente, a su hora y
+    // dentro del turno. Todas las pantallas y los Excel usan estos mismos números.
+    const cuentan = vuelos.filter(v => !v.cancelado && infoV[v.id].reqMax);
     return {
-      completas: vuelos.filter(v => completo(infoV[v.id])).length,
+      completas: cuentan.filter(v => infoV[v.id].ok).length,
       unaPos: vuelos.filter(v => infoV[v.id].reqMax === 1).length,
-      noAparecen: vuelos.filter(v => !v.cancelado && !infoV[v.id].total).length,
+      noAparecen: cuentan.filter(v => !infoV[v.id].total).length,
       horasTurno: n.franjasTurno / 4,
       horasAsig: n.celdasAsignadas / 4,
-      vuelos: vuelos.length,
+      vuelos: cuentan.length,
       piezasPendientes: pendientes.length,
       fijos: n.fijosPers,
       turnosVuelo: n.tVuelo,
@@ -4764,7 +4770,7 @@ function renderDias() {
       av = dd.avance || "",
       est = !n ? "ok" : !av && (!dd.filas || diaSinTrabajo(dd)) ? "nada" : "mal";
     return (
-      `<button class="dia-t ${est} ${APP.dia === d ? "act" : ""} ${av ? "av-" + av : ""}" data-dia="${d}" title="${est === "nada" ? "Sin empezar" : n ? `${n} pendiente(s)` : "Listo"}${av ? ` · ${av === "revisado" ? "Revisado" : "Armado"}` : ""}">
+      `<button class="dia-t ${est} ${APP.dia === d ? "act" : ""} ${av ? "av-" + av : ""}" data-dia="${d}" title="${est === "nada" ? "Sin empezar" : n ? "Con pendientes: mira el Resumen del día" : "Listo"}${av ? ` · ${av === "revisado" ? "Revisado" : "Armado"}` : ""}">
       <span class="s">` + `${diaSemana(APP.rec.mes, d)}</span><span class="d num">${+d}</span><span class="e"></span></button>`
     );
   });
@@ -5179,8 +5185,8 @@ function renderItinerario(main) {
   bindAvisoHist();
   bindGraficaMes();
   renderGen($("#genZona"), true);
-  $("#genIti").ontoggle = () => {
-    APP.genIti = $("#genIti").open;
+  $("#genIti").ontoggle = e => {
+    APP.genIti = e.currentTarget.open;
   };
   const filtrar = () => {
     const ts = SC.up(APP.busqI || "")
@@ -5215,10 +5221,11 @@ function renderItinerario(main) {
 function renderResumen(main) {
   const cmp = APP.comparar;
   let filas = "",
-    tot = { v: 0, c: 0, u: 0, n: 0, p: 0, ht: 0, ha: 0, a: 0, ch: 0 };
+    tot = { v: 0, c: 0, u: 0, n: 0, p: 0, ht: 0, ha: 0, r: 0, a: 0, ch: 0 };
   for (const d of diasDelMes()) {
     const v = val(d),
-      c = v.cont;
+      c = v.cont,
+      R = datosResumen(d); // lo mismo que dice el botón Resumen de ese día
     const ch = cmp ? SC.compararDias(diaDe(d), cmp.dias[d]) : 0;
     tot.v += c.vuelos;
     tot.c += c.completas;
@@ -5230,7 +5237,8 @@ function renderResumen(main) {
     tot.tv = (tot.tv || 0) + c.turnosVuelo;
     tot.tc = (tot.tc || 0) + c.turnosCarga;
     tot.tp = (tot.tp || 0) + c.turnosPerc;
-    tot.a += v.alertas.length;
+    tot.r += R.rojo.length;
+    tot.a += R.ama.length;
     tot.ch += ch;
     filas +=
       `<tr data-dia="${d}"><td>${diaSemana(APP.rec.mes, d)} ${+d}</td><td class="num">${c.vuelos}</td>` +
@@ -5240,8 +5248,8 @@ function renderResumen(main) {
       <td class="num ${c.piezasPendientes ? "malo" : ""}">${c.piezasPendientes}</td><td class="num">` +
       `${c.horasTurno.toFixed(2)}</td>
       <td class="num">${c.horasAsig.toFixed(2)}</td><td class="num">${c.turnosVuelo}</td><td class="num">` +
-      `${c.turnosCarga}</td><td class="num">${c.turnosPerc}</td><td class="num ${v.alertas.length ? "malo" : ""}">` +
-      `${v.alertas.length}</td>
+      `${c.turnosCarga}</td><td class="num">${c.turnosPerc}</td><td class="num ${R.rojo.length ? "malo" : ""}">` +
+      `${R.rojo.length}</td><td class="num">${R.ama.length}</td>
       ${cmp ? `<td class="num">${ch}</td>` : ""}</tr>`;
   }
   main.innerHTML =
@@ -5265,10 +5273,11 @@ function renderResumen(main) {
     }
     <div class="panel">` +
           `<div class="desliza" style="max-height:none"><table class="resumen">
-      <thead><tr><th>Día</th><th>Vuelos</th><th>Posiciones completas</th><th>Una sola posición</th>` +
+      <thead><tr><th>Día</th><th>Vuelos</th><th>Vuelos completos</th><th>Una sola posición</th>` +
           `<th>No aparecen</th>
       <th>Piezas sin asignar</th><th>Horas en turno</th><th>Horas asignadas</th><th>Turnos de vuelo</th>` +
-          (`<th>Turnos de carga</th><th>Turnos de percnota</th><th>Alertas</th>${cmp ? "<th>Filas cambiadas</th>" : ""}` +
+          (`<th>Turnos de carga</th><th>Turnos de percnota</th><th>Por corregir</th><th>Alertas</th>` +
+            `${cmp ? "<th>Filas cambiadas</th>" : ""}` +
             `</tr>`) +
           `</thead>
       <tbody>${filas}</tbody>
@@ -5278,7 +5287,8 @@ function renderResumen(main) {
           (`<td class="num">${tot.ha.toFixed(2)}</td>
       <td class="num">${tot.tv}</td><td class="num">${tot.tc}</td><td class="num">${tot.tp}</td>` +
             `<td class="num">`) +
-          `${tot.a}</td>${cmp ? `<td class="num">${tot.ch}</td>` : ""}</tr></tfoot></table></div></div>`
+          (`${tot.r}</td><td class="num">${tot.a}</td>${cmp ? `<td class="num">${tot.ch}</td>` : ""}</tr></tfoot></table>` +
+            `</div></div>`)
     }`;
   bindSubRes();
   main.querySelectorAll("tbody").forEach(
@@ -5504,9 +5514,8 @@ function renderDia(main) {
   };
   const filasV = filasDeVuelos(d, v, vOrden, pendPorV, marcaArm);
 
-  const cuentan = vuelos.filter(x => !x.cancelado && v.infoV[x.id].reqMax),
-    nVal = cuentan.length,
-    nMal = cuentan.filter(x => !v.infoV[x.id].ok).length,
+  const nVal = v.cont.vuelos,
+    nMal = nVal - v.cont.completas,
     nExc = excluidosDia(d).length;
   main.innerHTML =
     `${avisoHist()}
@@ -8967,7 +8976,7 @@ function contadoresEnHoja(ws, vuelos, dia, v) {
   cab(base, 10, "CONTADOR");
   const cont = v.cont;
   [
-    [cont.completas, "VUELOS CON POSICIONES COMPLETAS"],
+    [cont.completas, "VUELOS COMPLETOS"],
     [cont.unaPos, "VUELOS CON UNA SOLA POSICIÓN"],
     [cont.noAparecen, "VUELOS QUE NO APARECEN EN EL SORTEO"],
     [cont.horasTurno, "HORAS EN TURNO"],
@@ -9027,9 +9036,9 @@ function hojaDia(wb, d, colores = coloresTurnos([d])) {
 
 // Resumen en palabras de lo que dice el sorteo de un día: qué está bien y qué hay que revisar.
 function resumenDia(d, v = val(d)) {
-  const vs = vuelosDia(d),
-    c = v.cont,
-    info = id => v.infoV[id];
+  const info = id => v.infoV[id],
+    vs = vuelosDia(d).filter(x => !x.cancelado && info(x.id).reqMax), // los que cuentan, como en la pantalla
+    c = v.cont;
   const [y, m] = APP.rec.mes.split("-").map(Number);
   const fecha = new Date(Date.UTC(y, m - 1, +d)).toLocaleDateString("es-CO", {
     weekday: "long",
@@ -9049,7 +9058,7 @@ function resumenDia(d, v = val(d)) {
   secciones.push([
     "",
     [
-      `${vs.length} vuelos en el manning: ${c.completas} con las posiciones completas${faltan.length ? `, ${faltan.length} con posiciones faltantes` : ""}${noEstan.length ? `, ${noEstan.length} que no aparecen en el sorteo` : ""}.`,
+      `${vs.length} vuelos en el manning: ${c.completas} completos${faltan.length ? `, ${faltan.length} con posiciones faltantes` : ""}${noEstan.length ? `, ${noEstan.length} que no aparecen en el sorteo` : ""}.`,
       `Turnos que empiezan este día: ${c.turnosVuelo} de vuelo, ${c.turnosCarga} de carga y ${c.turnosPerc} de percnota. Horas en turno: ${c.horasTurno.toFixed(2)}; horas asignadas a vuelos: ${c.horasAsig.toFixed(2)} (${pct}%).`,
       ...(excluidosDia(d).length ? [`${excluidosDia(d).length} vuelo(s) que no cuentan en ${APP.rec.base}: no se revisan.`] : [])
     ],
@@ -9112,11 +9121,10 @@ function resumenDia(d, v = val(d)) {
       true
     ]);
   if (v.alertasFila.length) secciones.push(["Turnos con observaciones", v.alertasFila.slice(), true]);
-  const nRev = faltan.length + noEstan.length + (nPend ? 1 : 0) + fuera.length + v.alertasFila.length;
   return {
     ok,
     fecha,
-    titulo: `RESUMEN DEL DÍA · ${fecha.toUpperCase()} · ${ok ? "TODO EN ORDEN" : `REVISAR (${nRev} punto${nRev === 1 ? "" : "s"})`}`,
+    titulo: `RESUMEN DEL DÍA · ${fecha.toUpperCase()} · ${ok ? "TODO EN ORDEN" : "REVISAR"}`,
     secciones,
     corto: ok
       ? "OK"
@@ -9156,7 +9164,7 @@ function hojaResumen(wb, dias) {
   const enc = [
     "DÍA",
     "VUELOS",
-    "POSICIONES COMPLETAS",
+    "VUELOS COMPLETOS",
     "UNA SOLA POSICIÓN",
     "NO APARECEN",
     "PIEZAS SIN ASIGNAR",
@@ -9165,6 +9173,7 @@ function hojaResumen(wb, dias) {
     "TURNOS DE VUELO",
     "TURNOS DE CARGA",
     "TURNOS DE PERCNOTA",
+    "POR CORREGIR",
     "ALERTAS",
     "ESTADO DEL DÍA"
   ];
@@ -9177,6 +9186,7 @@ function hojaResumen(wb, dias) {
   dias.forEach((d, i) => {
     const v = val(d),
       c = v.cont,
+      S = datosResumen(d), // lo mismo que dice el botón Resumen de ese día
       row = ws.getRow(2 + i);
     [
       +d,
@@ -9190,21 +9200,23 @@ function hojaResumen(wb, dias) {
       c.turnosVuelo,
       c.turnosCarga,
       c.turnosPerc,
-      v.alertas.length
+      S.rojo.length,
+      S.ama.length
     ].forEach((x, j) => {
       const cel = row.getCell(j + 1);
       cel.value = x;
       cel.border = borde;
       cel.alignment = { horizontal: "center" };
     });
-    if (v.alertas.length) row.getCell(12).font = { bold: true, color: { argb: C.rojo } };
-    const est = row.getCell(13),
-      R = resumenDia(d, v);
-    est.value = R.ok ? "✔ Todo en orden" : "Revisar: " + R.corto;
+    if (S.rojo.length) row.getCell(12).font = { bold: true, color: { argb: C.rojo } };
+    const est = row.getCell(14),
+      R = resumenDia(d, v),
+      bien = R.ok && !S.rojo.length; // un turno sin persona no lo ve la validación, pero sí hay que corregirlo
+    est.value = bien ? "✔ Todo en orden" : "Revisar: " + (R.ok ? S.rojo.map(x => x.t).join(" · ") : R.corto);
     est.border = borde;
-    est.font = { bold: !R.ok, color: { argb: R.ok ? "FF2E7D4F" : C.rojo } };
+    est.font = { bold: !bien, color: { argb: bien ? "FF2E7D4F" : C.rojo } };
   });
-  ws.getColumn(13).width = 70;
+  ws.getColumn(14).width = 70;
 }
 
 // Exporta el día abierto o el mes completo de la proyección a Excel (carpeta de trabajo o descarga).
@@ -18674,11 +18686,7 @@ function alertasTransitos(d, vs, ama) {
 // Vuelos nuevos, cancelados o con otra hora. Si son más de 5 de un tipo, salen juntos.
 function alertasNovedades(vs, ama, inf) {
   const est = x =>
-      x.excluido || !inf(x) || !inf(x).reqMax
-        ? ""
-        : inf(x).ok && !inf(x).encimado
-          ? " Ya está cubierto."
-          : " Todavía no está cubierto.",
+      x.excluido || !inf(x) || !inf(x).reqMax ? "" : inf(x).ok ? " Ya está cubierto." : " Todavía no está cubierto.",
     org = o => {
       const t = textoOrigen(o);
       return t ? ` ${t}` : "";
@@ -18760,8 +18768,7 @@ function datosResumen(d) {
   const cod = id => (vs.find(x => x.id === id) || {}).codigo || "";
   const vuelos = vs.filter(x => !x.excluido && !x.cancelado && v.infoV[x.id]).sort(porSalida),
     inf = x => v.infoV[x.id];
-  const pide = vuelos.filter(x => inf(x).reqMax),
-    cubiertos = pide.filter(x => inf(x).ok && !inf(x).encimado).length;
+  const pide = vuelos.filter(x => inf(x).reqMax);
   const pend = {};
   for (const p of v.pendientes) (pend[p.fid] ||= []).push(p);
   const turnos = dia.filas.filter(f => tiempos(f.horario || "")).length;
@@ -18784,7 +18791,7 @@ function datosResumen(d) {
   const tr = alertasTransitos(d, vs, ama);
   alertasNovedades(vs, ama, inf);
   listaPerfecto({ d, v, dia, vs, ok, inf, pide, turnos, fuera, gente, choques, canc, sinP, tr });
-  return { rojo, ama, ok, vuelos: pide.length, cubiertos };
+  return { rojo, ama, ok, vuelos: v.cont.vuelos, cubiertos: v.cont.completas };
 }
 
 // Color y texto del botón Resumen: manda el rojo, luego el amarillo y, si no hay nada, el verde.
@@ -22934,7 +22941,7 @@ async function excelResumenMes() {
     [
       "DÍA",
       "VUELOS",
-      "POSICIONES COMPLETAS",
+      "VUELOS COMPLETOS",
       "UNA SOLA POSICIÓN",
       "NO APARECEN",
       "PIEZAS SIN ASIGNAR",
@@ -22943,13 +22950,14 @@ async function excelResumenMes() {
       "TURNOS DE VUELO",
       "TURNOS DE CARGA",
       "TURNOS DE PERCNOTA",
+      "POR CORREGIR",
       "ALERTAS"
     ],
-    [10, 9, 12, 10, 10, 10, 10, 10, 10, 10, 10, 9]
+    [10, 9, 12, 10, 10, 10, 10, 10, 10, 10, 10, 10, 9]
   );
   for (const d of diasDelMes()) {
-    const v = val(d),
-      c = v.cont;
+    const c = val(d).cont,
+      R = datosResumen(d);
     wo.addRow([
       `${diaSemana(APP.rec.mes, d)} ${+d}`,
       c.vuelos,
@@ -22962,7 +22970,8 @@ async function excelResumenMes() {
       c.turnosVuelo,
       c.turnosCarga,
       c.turnosPerc,
-      v.alertas.length
+      R.rojo.length,
+      R.ama.length
     ]);
   }
   const D = datosDiasMes();

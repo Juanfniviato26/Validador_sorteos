@@ -419,7 +419,7 @@ async function excelResumenMes() {
     [
       "DÍA",
       "VUELOS",
-      "POSICIONES COMPLETAS",
+      "VUELOS COMPLETOS",
       "UNA SOLA POSICIÓN",
       "NO APARECEN",
       "PIEZAS SIN ASIGNAR",
@@ -428,13 +428,14 @@ async function excelResumenMes() {
       "TURNOS DE VUELO",
       "TURNOS DE CARGA",
       "TURNOS DE PERCNOTA",
+      "POR CORREGIR",
       "ALERTAS"
     ],
-    [10, 9, 12, 10, 10, 10, 10, 10, 10, 10, 10, 9]
+    [10, 9, 12, 10, 10, 10, 10, 10, 10, 10, 10, 10, 9]
   );
   for (const d of diasDelMes()) {
-    const v = val(d),
-      c = v.cont;
+    const c = val(d).cont,
+      R = datosResumen(d);
     wo.addRow([
       `${diaSemana(APP.rec.mes, d)} ${+d}`,
       c.vuelos,
@@ -447,7 +448,8 @@ async function excelResumenMes() {
       c.turnosVuelo,
       c.turnosCarga,
       c.turnosPerc,
-      v.alertas.length
+      R.rojo.length,
+      R.ama.length
     ]);
   }
   const D = datosDiasMes();

@@ -74,6 +74,7 @@ Se carga el **manning** del mes (5); el **núcleo** convierte cada vuelo en posi
 Nombres que se repiten: `d` es un día ("05"), `iso` una fecha ("2026-11-05"), `f` una fila del sorteo, `fl` o `v` un vuelo, `p` una persona (en la programación) o una posición (en el sorteo), `s` un cuadrito, `ws` una hoja de Excel. Las funciones que empiezan por `html` arman pantalla, las que empiezan por `bind` conectan botones y las que empiezan por `render` pintan una pantalla completa.
 
 ## Convenciones
+- **Un solo número:** los vuelos que cuentan y los completos salen de `contadoresDelDia` (capítulo 1); lo que hay por corregir y las alertas, de `datosResumen` (capítulo 26). Ninguna pantalla ni Excel los cuenta por su lado.
 
 - **Una franja** es un bloque de 15 minutos; el día tiene 96 (índice 0 = 00:00).
 - **Una pieza** es una posición de un vuelo: el tramo de franjas que cubre una persona.

@@ -1243,7 +1243,11 @@ const SC = (() => {
   function avisarEncimados({ encimado, infoV, porId, alertasVuelo }) {
     encimado.forEach(id => {
       if (!infoV[id]) return;
-      infoV[id].encimado = true;
+      const i = infoV[id],
+        t = "una de sus personas tiene otro vuelo al mismo tiempo";
+      i.encimado = true;
+      i.estado = i.ok ? `✖ ${t[0].toUpperCase()}${t.slice(1)}` : `${i.estado} · ${t}`;
+      i.ok = false;
       const v = porId[id];
       alertasVuelo.push(
         `Vuelo ${v.codigo} (${v.etdTxt}): una de sus personas tiene otro vuelo al mismo tiempo; no cuenta como completo.`
@@ -1268,14 +1272,16 @@ const SC = (() => {
 
   // Paso 4 · Los contadores del día.
   function contadoresDelDia({ vuelos, infoV, n }, pendientes) {
-    const completo = x => x.total > 0 && x.reqMax > 0 && !x.faltan && !x.encimado;
+    // los vuelos que cuentan: piden gente y no están cancelados. Completo = validación en OK: toda su gente, a su hora y
+    // dentro del turno. Todas las pantallas y los Excel usan estos mismos números.
+    const cuentan = vuelos.filter(v => !v.cancelado && infoV[v.id].reqMax);
     return {
-      completas: vuelos.filter(v => completo(infoV[v.id])).length,
+      completas: cuentan.filter(v => infoV[v.id].ok).length,
       unaPos: vuelos.filter(v => infoV[v.id].reqMax === 1).length,
-      noAparecen: vuelos.filter(v => !v.cancelado && !infoV[v.id].total).length,
+      noAparecen: cuentan.filter(v => !infoV[v.id].total).length,
       horasTurno: n.franjasTurno / 4,
       horasAsig: n.celdasAsignadas / 4,
-      vuelos: vuelos.length,
+      vuelos: cuentan.length,
       piezasPendientes: pendientes.length,
       fijos: n.fijosPers,
       turnosVuelo: n.tVuelo,

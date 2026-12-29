@@ -314,11 +314,7 @@ function alertasTransitos(d, vs, ama) {
 // Vuelos nuevos, cancelados o con otra hora. Si son más de 5 de un tipo, salen juntos.
 function alertasNovedades(vs, ama, inf) {
   const est = x =>
-      x.excluido || !inf(x) || !inf(x).reqMax
-        ? ""
-        : inf(x).ok && !inf(x).encimado
-          ? " Ya está cubierto."
-          : " Todavía no está cubierto.",
+      x.excluido || !inf(x) || !inf(x).reqMax ? "" : inf(x).ok ? " Ya está cubierto." : " Todavía no está cubierto.",
     org = o => {
       const t = textoOrigen(o);
       return t ? ` ${t}` : "";
@@ -400,8 +396,7 @@ function datosResumen(d) {
   const cod = id => (vs.find(x => x.id === id) || {}).codigo || "";
   const vuelos = vs.filter(x => !x.excluido && !x.cancelado && v.infoV[x.id]).sort(porSalida),
     inf = x => v.infoV[x.id];
-  const pide = vuelos.filter(x => inf(x).reqMax),
-    cubiertos = pide.filter(x => inf(x).ok && !inf(x).encimado).length;
+  const pide = vuelos.filter(x => inf(x).reqMax);
   const pend = {};
   for (const p of v.pendientes) (pend[p.fid] ||= []).push(p);
   const turnos = dia.filas.filter(f => tiempos(f.horario || "")).length;
@@ -424,7 +419,7 @@ function datosResumen(d) {
   const tr = alertasTransitos(d, vs, ama);
   alertasNovedades(vs, ama, inf);
   listaPerfecto({ d, v, dia, vs, ok, inf, pide, turnos, fuera, gente, choques, canc, sinP, tr });
-  return { rojo, ama, ok, vuelos: pide.length, cubiertos };
+  return { rojo, ama, ok, vuelos: v.cont.vuelos, cubiertos: v.cont.completas };
 }
 
 // Color y texto del botón Resumen: manda el rojo, luego el amarillo y, si no hay nada, el verde.
