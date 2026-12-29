@@ -375,9 +375,10 @@ function requisitos(d, f) {
   if (f.fijo && f.fijo.tipo !== "CARGA" && f.fijo.cubre && f.fijo.cubre !== "-" && !esTodas(f.fijo.cubre))
     cursos.add(SC.up(prefijoDe(f.fijo.cubre)));
   const t = tiempos(f.horario);
+  const ojt = SC.esOjt(f.horario); // capacitación: la hace cualquier grupo y sin tener el curso
   return {
-    tipo,
-    cursos: [...cursos],
+    tipo: ojt ? "OJT" : tipo,
+    cursos: ojt ? [] : [...cursos],
     t,
     codigos: (f.asig || []).map(a => (vs.find(x => x.id === a.fid) || {}).codigo).filter(Boolean)
   };
@@ -395,7 +396,14 @@ function evaluar(p, req) {
     out.push(["rojo", `Es part time y el turno dura ${(req.t.dur / 60).toFixed(1)} h (máx. ${pc.ptMax} h).`]);
   if (t.includes("NO OPERATIVO")) out.push(["amarillo", "Persona NO OPERATIVA: revisa si puede hacer este turno."]);
   const reales = t.filter(x => TIPOS_P.includes(x));
-  if (req.tipo && !t.includes("TODO") && reales.length && !reales.includes(req.tipo) && !reales.includes("SUPERVISOR"))
+  if (
+    req.tipo &&
+    req.tipo !== "OJT" &&
+    !t.includes("TODO") &&
+    reales.length &&
+    !reales.includes(req.tipo) &&
+    !reales.includes("SUPERVISOR")
+  )
     out.push(["rojo", `No es del grupo ${req.tipo} (es ${reales.join(", ")}).`]);
   if (req.cursos && req.cursos.length) {
     if (!cursos.length) out.push(["amarillo", "No tiene cursos registrados: revisar cursos con el equipo de entrenamientos."]);
@@ -658,6 +666,56 @@ function avisarRepetidos(usadas, celdas) {
       );
 }
 
+// Pasa una persona por todas sus reglas, día por día, y deja en X lo que encuentra. Sin X.porDia ni X.usadas solo revisa a
+// la persona (así se prueba un turno antes de ponerlo: capítulo 48).
+function revisarPersona(p, X) {
+  const { cols, celdas, porDia, usadas, casos, cfgD, pcV, semDe } = X;
+  // cómo viene la persona al llegar a cada día: días seguidos, último turno, horas de la semana y casos abiertos
+  const e = {
+    racha: 0,
+    prev: null,
+    ult: null,
+    huboD: false,
+    libres: 0,
+    bloque: [],
+    casoRacha: null,
+    racha12: 0, // turnos largos (12 h o más) en días seguidos
+    caso12: null,
+    semAct: null,
+    hSem: 0, // horas que lleva en la semana
+    casoSem: null
+  };
+  const perc = esPercP(p),
+    lim = perc ? 4 : limiteSeguidos(grupoCob(p));
+  cols.forEach((iso, ci) => {
+    const inf = infoCelda(p.id, iso);
+    const al = [];
+    if (inf.mal) al.push(["rojo", inf.mal]);
+    const avD = inf.tipo === "D" && (progRec().avisosDesc || {})[`${p.id}|${iso}`];
+    if (avD) al.push(["amarillo", "Descanso automático: " + avD]);
+    const k = porDia ? porDia[iso] : {};
+    if (inf.tipo === "turno" || inf.tipo === "manual" || inf.tipo === "curso") k.turno++;
+    else if (inf.tipo === "vacio") k.disp++;
+    else if (inf.tipo === "D") k.desc++;
+    else k.nov++;
+    if (inf.tipo === "roto") al.push(["rojo", "El turno que tenía ya no está en el sorteo de ese día."]);
+    if (inf.tipo === "turno") {
+      if (usadas) (usadas[`${iso}|${inf.fila.id}`] ||= []).push(p);
+      al.push(...evaluar(p, inf.req));
+    } else if (inf.tipo === "manual") al.push(...evaluar(p, { t: inf.t }));
+    revisarEntreTurnos({ e, p, iso, ci, inf, al, casos, cols });
+    revisarDescansoD({ e, p, iso, ci, inf, perc, al, casos, cols, pcV });
+    revisarCicloPercnota(e, inf, perc, al);
+    anotarDia(e, ci, inf);
+    revisarSemana({ e, p, iso, inf, perc, al, casos, semDe });
+    revisarSeguidos({ e, p, iso, ci, inf, perc, lim, al, casos, cols });
+    revisarLargos({ e, p, iso, ci, inf, al, casos, cols });
+    revisarReglasPropias(p, iso, inf, al, cfgD);
+    celdas[`${p.id}|${iso}`] = { inf, al, racha: e.racha };
+    e.prev = inf;
+  });
+}
+
 // validación de toda la programación: alertas por celda y contadores por día
 function validarProg() {
   const cols = columnasProg(),
@@ -672,52 +730,7 @@ function validarProg() {
     pcV = progCfg();
   const semDe = {};
   for (const s of semanasMes()) for (const i of s.dias) semDe[i] = s; // semanas del mes con su tope
-  for (const p of ps) {
-    // cómo viene la persona al llegar a cada día: días seguidos, último turno, horas de la semana y casos abiertos
-    const e = {
-      racha: 0,
-      prev: null,
-      ult: null,
-      huboD: false,
-      libres: 0,
-      bloque: [],
-      casoRacha: null,
-      racha12: 0, // turnos largos (12 h o más) en días seguidos
-      caso12: null,
-      semAct: null,
-      hSem: 0, // horas que lleva en la semana
-      casoSem: null
-    };
-    const perc = esPercP(p),
-      lim = perc ? 4 : limiteSeguidos(grupoCob(p));
-    cols.forEach((iso, ci) => {
-      const inf = infoCelda(p.id, iso);
-      const al = [];
-      if (inf.mal) al.push(["rojo", inf.mal]);
-      const avD = inf.tipo === "D" && (progRec().avisosDesc || {})[`${p.id}|${iso}`];
-      if (avD) al.push(["amarillo", "Descanso automático: " + avD]);
-      const k = porDia[iso];
-      if (inf.tipo === "turno" || inf.tipo === "manual" || inf.tipo === "curso") k.turno++;
-      else if (inf.tipo === "vacio") k.disp++;
-      else if (inf.tipo === "D") k.desc++;
-      else k.nov++;
-      if (inf.tipo === "roto") al.push(["rojo", "El turno que tenía ya no está en el sorteo de ese día."]);
-      if (inf.tipo === "turno") {
-        (usadas[`${iso}|${inf.fila.id}`] ||= []).push(p);
-        al.push(...evaluar(p, inf.req));
-      } else if (inf.tipo === "manual") al.push(...evaluar(p, { t: inf.t }));
-      revisarEntreTurnos({ e, p, iso, ci, inf, al, casos, cols });
-      revisarDescansoD({ e, p, iso, ci, inf, perc, al, casos, cols, pcV });
-      revisarCicloPercnota(e, inf, perc, al);
-      anotarDia(e, ci, inf);
-      revisarSemana({ e, p, iso, inf, perc, al, casos, semDe });
-      revisarSeguidos({ e, p, iso, ci, inf, perc, lim, al, casos, cols });
-      revisarLargos({ e, p, iso, ci, inf, al, casos, cols });
-      revisarReglasPropias(p, iso, inf, al, cfgD);
-      celdas[`${p.id}|${iso}`] = { inf, al, racha: e.racha };
-      e.prev = inf;
-    });
-  }
+  for (const p of ps) revisarPersona(p, { cols, celdas, porDia, usadas, casos, cfgD, pcV, semDe });
   avisarRepetidos(usadas, celdas);
   const pendientes = {};
   for (const iso of cols)
@@ -796,7 +809,7 @@ function ubicarPersonas() {
     const d = iso.slice(8);
     const ya = new Set(ps.map(p => (celda(p.id, iso) || {}).fila).filter(Boolean));
     const filas = filasSorteo(d)
-      .filter(f => !ya.has(f.id))
+      .filter(f => !ya.has(f.id) && !SC.esOjt(f.horario)) // el OJT se asigna a mano
       .map(f => ({ f, req: requisitos(d, f) }));
     const orden = x => (x.req.tipo === "PERCNOTA" ? 0 : x.req.tipo === "TERNA" ? 1 : x.req.tipo === "CARGA" ? 2 : 3);
     filas.sort((a, b) => orden(a) - orden(b) || a.req.t.ini - b.req.t.ini);
@@ -910,13 +923,15 @@ function menuCelda() {
   document.querySelectorAll(".menu-p").forEach(x => x.remove());
   if (!APP.progMenu || !APP.progSel) return;
   APP.progMenu = false;
-  const td = document.querySelector(`td.pc[data-p="${APP.progSel.pid}"][data-iso="${APP.progSel.hasta || APP.progSel.iso}"]`);
+  const td = document.querySelector(
+    `td.pc[data-p="${APP.progSel.pid}"][data-iso="${APP.progSel.hasta || APP.progSel.iso}"], .dz-h[data-p="${APP.progSel.pid}"]`
+  );
   if (!td) return;
   const n = selCeldas().length,
     np = selPids().length;
   const rotosDia = celdasRotas(APP.progSel.iso).length;
   const m = document.createElement("div");
-  m.className = "menu-p";
+  m.className = `menu-p ${soloLectura() ? "solo-ver" : ""}`;
   const p1 = personas().find(x => x.id === APP.progSel.pid),
     inf1 = infoCelda(APP.progSel.pid, APP.progSel.iso);
   const ligadas = selLigadas(),
@@ -927,7 +942,8 @@ function menuCelda() {
       ? `${n} celdas seleccionadas${np > 1 ? ` (${np} personas)` : ""}`
       : `${esc(p1 ? p1.nombre : "")} · ${DSEM_L[dowISO(APP.progSel.iso)].slice(0, 3).toLowerCase()} ${+APP.progSel.iso.slice(8)}${inf1.texto ? ` · <b>${esc(inf1.texto)}</b>` : ""}${ligadas.length ? ` · viene del sorteo${filaN ? ` (fila ${filaN})` : ""}` : manual1 ? " · escrito a mano" : ""}`;
   m.innerHTML =
-    `<div class="menu-cab">${cab}</div>
+    `<div class="menu-cab">${cab}</div>` +
+    `${n === 1 && inf1.fila ? htmlVuelosTurno(APP.progSel.iso.slice(8), inf1.fila) : ""}
     <button data-m="D"><span class="m-tit">D · Descanso</span>${n > 1 ? ` (${n} celdas)` : ""}</button>
     <button data-m="vaciar"><span class="m-tit">${ligadas.length ? "Borrar" : "Vaciar"}</span>` +
     `<span class="m-sub">` +
@@ -947,7 +963,7 @@ function menuCelda() {
     <button data-m="nota"><span class="m-tit">Nota…</span>` +
     `</button>
     ${rotosDia ? `<button data-m="rotos" class="m-rojo">Limpiar los turnos borrados de este día (${rotosDia})</button>` : ""}
-    <div class="menu-t">Mayús + clic en otra celda para elegir varios días o varias personas</div>`;
+    ${vistaProg() === "plantilla" ? `<div class="menu-t">Mayús + clic en otra celda para elegir varios días o varias personas</div>` : ""}`;
   document.body.appendChild(m);
   const r = td.getBoundingClientRect();
   m.style.left = Math.min(r.right + 4, innerWidth - m.offsetWidth - 8) + "px";
@@ -968,7 +984,7 @@ function menuCelda() {
       if (t) {
         t.focus();
         t.scrollIntoView({ block: "center" });
-      }
+      } else escribirNota(APP.progSel.pid, APP.progSel.iso);
     }
   };
   setTimeout(
@@ -999,6 +1015,7 @@ function corto(texto) {
       .replace(/\b(A|Y|-|\/)+\b/g, " ")
       .replace(/[\/\-]+/g, " ")
   );
+  if (h.ojt) return `OJT ${base}${resto.replace(/\bOJT\b/, "").trim() ? ` ${SC.norm(resto.replace(/\bOJT\b/, ""))}` : ""}`;
   return resto ? `${base} ${resto}` : base;
 }
 
@@ -1173,6 +1190,8 @@ function renderProg(main) {
       ? renderProgComparar(main)
       : renderProgOperacion(main);
   if (!APP.rec.prog) APP.rec.prog = { celdas: {} };
+  if (vistaProg() === "dia") return renderArmarDia(main); // capítulo 48
+  if (vistaProg() === "mes") return renderArmarMes(main);
   const V = validarProg();
   const { cols, ps, celdas, porDia, pendientes } = V;
   const fmt = fechaDM;
@@ -1352,8 +1371,12 @@ function ajustarAltoGrid() {
 }
 
 window.addEventListener("resize", () => {
-  if (APP.dia === "PROG") ajustarAltoGrid();
+  if (APP.dia === "PROG") {
+    ajustarAltoGrid();
+    ajustarAltoDia();
+  }
 });
+
 /* celda de foco: fila y columna de la celda seleccionada resaltadas */
 function marcarFoco() {
   const g = $("#gridP");
@@ -1473,6 +1496,35 @@ function clicEnPlantilla(e) {
   }
 }
 
+// Pone un turno en una persona. origen: { iso, fila } si viene de la lista, o { iso, pid } si lo tenía otra persona (si las dos
+// tienen algo ese día, se intercambian). Devuelve si se puso.
+function ponerTurnoEn(origen, pid) {
+  const iso = origen.iso;
+  if (origen.pid === pid) return false;
+  const dc = celda(pid, iso);
+  if (!origen.pid && dc && (dc.fila || (SC.norm(dc.t || "") && !dc.auto))) {
+    toast("Esa persona ya tiene algo ese día. Vacía la celda o suelta el turno en otra persona.");
+    return false;
+  }
+  cambioProg(() => {
+    const notaDst = (dc || {}).nota;
+    if (origen.pid) {
+      // mover / intercambiar entre personas
+      const oc = celda(origen.pid, iso);
+      ponerCelda(
+        origen.pid,
+        iso,
+        dc && (dc.fila || dc.t) ? Object.assign({}, dc, { auto: false, nota: oc.nota }) : { nota: oc.nota }
+      );
+      ponerCelda(pid, iso, Object.assign({}, oc, { auto: false, nota: notaDst }));
+    } else ponerCelda(pid, iso, { fila: origen.fila, auto: false, nota: notaDst });
+  });
+  const x = validarProg().celdas[`${pid}|${iso}`];
+  const r = x && x.al.find(a => a[0] === "rojo");
+  if (r) toast("Quedó con error: " + r[1]);
+  return true;
+}
+
 // Arrastra un turno de la bandeja, o una celda, hasta la persona donde se suelta. Sin mover, solo selecciona.
 function arrastrarTurno(g, guardaScroll, e) {
   const chip = e.target.closest(".chip-t"),
@@ -1540,31 +1592,23 @@ function arrastrarTurno(g, guardaScroll, e) {
       toast("Ese turno es de otro día: suéltalo en la columna de su mismo día.");
       return;
     }
-    if (td && dst.dataset.p === origen.pid) return;
-    const dc = celda(dst.dataset.p, dst.dataset.iso);
-    if (!td && dc && (dc.fila || (SC.norm(dc.t || "") && !dc.auto))) {
-      toast("Esa persona ya tiene algo ese día. Vacía la celda o suelta el turno en otra persona.");
-      return;
-    }
-    cambioProg(() => {
-      const notaDst = (dc || {}).nota;
-      if (td) {
-        // mover / intercambiar entre personas
-        const oc = celda(origen.pid, origen.iso);
-        ponerCelda(
-          origen.pid,
-          origen.iso,
-          dc && (dc.fila || dc.t) ? Object.assign({}, dc, { auto: false, nota: oc.nota }) : { nota: oc.nota }
-        );
-        ponerCelda(dst.dataset.p, dst.dataset.iso, Object.assign({}, oc, { auto: false, nota: notaDst }));
-      } else ponerCelda(dst.dataset.p, dst.dataset.iso, { fila: origen.fila, auto: false, nota: notaDst });
-    });
-    const x = validarProg().celdas[`${dst.dataset.p}|${dst.dataset.iso}`];
-    const r = x && x.al.find(a => a[0] === "rojo");
-    if (r) toast("Quedó con error: " + r[1]);
+    ponerTurnoEn(origen, dst.dataset.p);
   };
   addEventListener("pointermove", mover);
   addEventListener("pointerup", soltar);
+}
+
+// Botones y menús que son los mismos en la tabla, en el día y en el mes.
+function bindAccionesProg() {
+  $("#bAddPersona").onclick = () => editarPersona(null);
+  $("#bAddTurno").onclick = () => agregarTurno();
+  if ($("#bUbicar")) $("#bUbicar").onclick = () => ventanaRepartir();
+  $("#bExpProg").onclick = exportarProg;
+  $("#bDescAuto").onclick = ponerDescansos;
+  $("#bDescQuitar").onclick = quitarDescansosAuto;
+  $("#bImpProg").onclick = () => $("#fProg").click();
+  $("#bBorrarProg").onclick = borrarProgMes;
+  $("#bPersonal").onclick = menuPersonal;
 }
 
 // Conecta los eventos de la Programación: ubicar, importar, exportar, clics en celdas y etiquetas, arrastre desde la bandeja.
@@ -1583,16 +1627,7 @@ function bindProg() {
     APP.progScroll = { x: g.scrollLeft, y: g.scrollTop };
   };
   g.addEventListener("scroll", guardaScroll);
-  $("#bAddPersona").onclick = () => editarPersona(null);
-  $("#bUbicar").onclick = async () => {
-    return await ventanaRepartir();
-  };
-  $("#bExpProg").onclick = exportarProg;
-  $("#bDescAuto").onclick = ponerDescansos;
-  $("#bDescQuitar").onclick = quitarDescansosAuto;
-  $("#bImpProg").onclick = () => $("#fProg").click();
-  $("#bBorrarProg").onclick = borrarProgMes;
-  $("#bPersonal").onclick = menuPersonal;
+  bindAccionesProg();
   const cfgN = (k, el) =>
     (el.onchange = () => {
       const v = +el.value;

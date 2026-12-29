@@ -64,6 +64,16 @@ Se carga el **manning** del mes (5); el **núcleo** convierte cada vuelo en posi
 | 45 | `45_pantallas_recogidas.js` | Rediseño (Propuesta C): menús desplegables, pasos 1 y 2 del día que se recogen y recuerdan la elección, marca del día, encabezado y reglas recogidas de la Programación. No toca el tablero. |
 | 46 | `46_contador_de_turnos.js` | Paso 2 del día. El contador agrupa las filas del sorteo por horario y pinta las personas cada 15 min, con el mismo encabezado; no guarda nada propio, así que contador y sorteo nunca se contradicen. Total, en vuelos, falta o sobra, gráfica del día y la cifra única de horas grasa (`grasaDia`): percnota, carga y terna entran como ocupadas. |
 | 47 | `47_ubicar_en_mis_turnos.js` | La ventana de "Ubicar vuelos automáticamente": **En mis turnos** (reparte lo que falta en los turnos escritos, sin crear ni cambiar ninguno; exacto con HiGHS), **Que proponga la app** (capítulo 19; si ya hay turnos, pregunta) y **Comparar las dos** (las calcula en copias del día y las muestra lado a lado). |
+| 48 | `48_armar_el_dia.js` | Programación, vistas **Armar el día** (turnos por asignar a la izquierda, personas a la derecha con quién puede y el motivo de quien no) y **El mes** (faltantes y errores por día), y el botón Resumen. Usa las mismas celdas (`ponerTurnoEn`) y las mismas reglas (`revisarPersona`) que la Tabla, capítulo 14: aquí no hay reglas propias. Recuerda la última vista usada (`sl_vistaProg`). También **Agregar turno** (normal u OJT, queda en el sorteo) y los vuelos de un turno al presionarlo. Pruebas: `prueba_armar_el_dia.py` y `prueba_turno_ojt.py`. |
+
+## Turnos OJT (capacitación)
+
+Un turno es OJT si su horario lo dice: `OJT 05:00 A 15:00` (`SC.esOjt`). Con las mismas horas, un turno normal y uno OJT son turnos distintos.
+
+- Un OJT solo recibe posiciones OJT (`OJT R342`): acompañan, no cubren el vuelo y la posición sigue por asignar. Al arrastrar un vuelo a un OJT, se copia; donde estaba se queda.
+- No entra en la ubicación automática de vuelos ni de personas, ni suma en "En vuelos" del contador, ni es hora grasa.
+- Lo puede hacer cualquier grupo y sin tener el curso. En Cobertura la persona cuenta en capacitación.
+- Al armar el mes no se copia de una semana a otra.
 
 ## Cómo leer un capítulo
 

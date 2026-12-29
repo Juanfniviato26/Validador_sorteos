@@ -246,11 +246,12 @@ const SC = (() => {
       if (v.num !== null) (porNum[v.num] ||= []).push(v);
     });
     const usadas = new Set();
-    dia.filas.forEach(f => (f.asig || []).forEach(a => usadas.add(`${a.fid}|${a.k}`)));
+    dia.filas.filter(f => !esOjt(f.horario)).forEach(f => (f.asig || []).forEach(a => usadas.add(`${a.fid}|${a.k}`)));
     let n = 0;
     for (const f of dia.filas) {
       f.asig ||= [];
       f.texto ||= {};
+      const ojt = esOjt(f.horario); // sus posiciones acompañan: no se gastan
       const nums = new Set();
       Object.values(f.texto).forEach(t => numerosCelda(t).forEach(x => nums.add(x)));
       for (const num of nums)
@@ -267,10 +268,10 @@ const SC = (() => {
           for (const p of piezas(v).sort(
             (a, b) => justa(b) - justa(a) || (ini ? ini(v, b.k, txt0) - ini(v, a.k, txt0) : 0) || a.k - b.k
           )) {
-            if (usadas.has(`${v.id}|${p.k}`)) continue;
+            if (!ojt && usadas.has(`${v.id}|${p.k}`)) continue;
             if (!p.slots.every(s => slotsTxt.has(s))) continue;
             f.asig.push({ fid: v.id, k: p.k });
-            usadas.add(`${v.id}|${p.k}`);
+            if (!ojt) usadas.add(`${v.id}|${p.k}`);
             n++;
             for (const s of p.slots) {
               const resto = norm(f.texto[s])
@@ -801,10 +802,13 @@ const SC = (() => {
   }
 
   /* ---------------- horarios ---------------- */
+  // Turno de capacitación (OJT): "OJT 05:00 A 15:00". Acompaña: solo recibe posiciones OJT, que no cuentan como cubiertas.
+  const esOjt = texto => /\bOJT\b/.test(up(texto));
+
   // Lee todas las horas HH:MM del texto (sirve para "05:30 A 07:00  15:00a22:00", "14:00 EK 17:00 // 17:00 UX 02:00")
   function leerHorario(texto, esAnterior, cfg) {
     const t = up(texto);
-    const r = { texto: t, vacio: !t, estado: false, valido: false, segs: [], dur: 0, horas: [] };
+    const r = { texto: t, ojt: esOjt(t), vacio: !t, estado: false, valido: false, segs: [], dur: 0, horas: [] };
     if (!t) return r;
     if (cfg.estados.map(up).includes(t)) {
       r.estado = true;
@@ -857,6 +861,9 @@ const SC = (() => {
     r.partido = tramos.length === 2;
     return r;
   }
+
+  // "CM-342" → "OJT CM-342" (si ya lo dice, queda igual).
+  const conOjt = t => (t && !esOjt(t) ? `OJT ${t}` : t);
 
   const enTurno = (h, s) => h.valido && h.segs.some(([a, b]) => s * 15 >= a && s * 15 <= b);
   // Los 15 minutos después del final: el cuadrito que sigue a la salida. Un vuelo que viene del turno puede terminar ahí
@@ -921,7 +928,7 @@ const SC = (() => {
       avisos: [], // los mismos avisos de las filas, con su tipo (los usa el Resumen del día)
       infoV: {},
       alertasVuelo: [],
-      n: { franjasTurno: 0, celdasAsignadas: 0, fijosPers: 0, fijosHoras: 0, tVuelo: 0, tCarga: 0, tPerc: 0 }
+      n: { franjasTurno: 0, celdasAsignadas: 0, fijosPers: 0, fijosHoras: 0, tVuelo: 0, tCarga: 0, tPerc: 0, tOjt: 0 }
     };
     for (const v of vuelos) {
       if (v.num !== null) (V.porNum[v.num] ||= []).push(v);
@@ -945,7 +952,7 @@ const SC = (() => {
     for (const a of fila.asig || []) {
       const fl = porId[a.fid];
       const p = (pz[a.fid] || []).find(x => x.k === a.k);
-      if (!fj && !ant && fl && p)
+      if (!fj && !ant && !h.ojt && fl && p)
         for (const b of fila.asig) {
           // la misma persona en dos vuelos a la vez (más de un cuadrito)
           const q = b.fid !== a.fid && (pz[b.fid] || []).find(x => x.k === b.k);
@@ -962,7 +969,7 @@ const SC = (() => {
       for (const s of p.slots) {
         celdas[s].codigos.push(fl.codigo);
         celdas[s].pos.push({ fid: fl.id, k: a.k });
-        celdas[s].fids.push(fl.id);
+        if (!h.ojt) celdas[s].fids.push(fl.id); // en un turno OJT acompaña: no cubre el vuelo
       }
     }
     // texto libre (PER CM, códigos escritos a mano o importados)
@@ -971,6 +978,7 @@ const SC = (() => {
         t = norm(txt);
       if (!t) continue;
       celdas[s].texto = t;
+      if (h.ojt || esOjt(t)) continue; // "OJT R342" acompaña al vuelo, no lo cubre
       for (const n of numerosCelda(t)) {
         const cands = porNum[n];
         if (cands)
@@ -1041,6 +1049,21 @@ const SC = (() => {
     if (!c.turno) marcarFuera(V, c, r, s, cuenta);
   }
 
+  // Un cuadrito de un turno OJT: está ocupado todo el turno, y lo que lleva dice OJT ("OJT CM-342").
+  function contarCeldaOjt(V, c, s, cuenta) {
+    const l = [...c.codigos, ...(c.texto ? [c.texto] : [])];
+    c.ojt = true;
+    c.contenido = conOjt(l.join(" // "));
+    if (c.turno) {
+      V.n.franjasTurno++;
+      V.n.celdasAsignadas++;
+    } else if (c.contenido) {
+      c.fuera = true;
+      cuenta.nFuera++;
+      if (cuenta.primFuera === null) cuenta.primFuera = s;
+    }
+  }
+
   // Un cuadrito de un turno de vuelos: qué dice, a qué vuelos suma y si está dentro del turno.
   function contarCelda(V, celdas, h, ant, r, s, cuenta) {
     const c = celdas[s];
@@ -1092,7 +1115,10 @@ const SC = (() => {
       kError = true;
     }
     if (h.vacio && nCont) avisar("sinHor", `Fila ${n}: tiene asignaciones pero no tiene horario.`);
-    if (h.valido && nFuera)
+    if (h.ojt) {
+      if (nFuera && !ant)
+        avisar("ojtFuera", `Fila ${n}: acompaña un vuelo a las ${hhmm(primFuera * 15)}, fuera de su turno OJT.`);
+    } else if (h.valido && nFuera)
       avisar("fuera", `Fila ${n}: el turno dice ${h.texto} pero hay asignación a las ${hhmm(primFuera * 15)} (fuera del turno).`);
     if (nPasa) avisar("pasa", `Fila ${n}: un vuelo termina 15 min después del final del turno (${h.texto}).`);
     if (h.valido && h.dur >= cfg.horasAlerta * 60) {
@@ -1113,14 +1139,21 @@ const SC = (() => {
     if (fj && !ant) V.n.fijosPers++;
     if (!ant && h.valido && h.segs.length) {
       // turnos que empiezan este día
-      if (!fj) V.n.tVuelo++;
+      if (h.ojt) V.n.tOjt++;
+      else if (!fj) V.n.tVuelo++;
       else if (fj.tipo === "CARGA") V.n.tCarga++;
       else V.n.tPerc++;
     }
     const { celdas, huerfanas, enFijo } = celdasDeFila(V, fila, h, ant);
     const etiquetaFijo = etiquetarFijo(fj, celdas);
     const cuenta = { nFuera: 0, primFuera: null, nCont: 0, nPasa: 0 };
-    celdas.forEach((c, s) => (fj ? contarCeldaFija(V, c, r, s, cuenta) : contarCelda(V, celdas, h, ant, r, s, cuenta)));
+    celdas.forEach((c, s) =>
+      fj
+        ? contarCeldaFija(V, c, r, s, cuenta)
+        : h.ojt
+          ? contarCeldaOjt(V, c, s, cuenta)
+          : contarCelda(V, celdas, h, ant, r, s, cuenta)
+    );
 
     const avisar = (t, txt) => {
       V.alertasFila.push(txt);
@@ -1260,6 +1293,7 @@ const SC = (() => {
   function posicionesPendientes({ vuelos, porId, pz, filas }, dia) {
     const usadas = new Set();
     dia.filas.forEach((f, i) => {
+      if (filas[i].horario.ojt) return; // un OJT acompaña: la posición sigue por asignar
       for (const a of f.asig || []) {
         const fl = porId[a.fid],
           p = (pz[a.fid] || []).find(x => x.k === a.k);
@@ -1287,6 +1321,7 @@ const SC = (() => {
       turnosVuelo: n.tVuelo,
       turnosCarga: n.tCarga,
       turnosPerc: n.tPerc,
+      turnosOjt: n.tOjt,
       horasFijos: n.fijosHoras / 4
     };
   }
@@ -1374,6 +1409,8 @@ const SC = (() => {
     piezas,
     needDePiezas,
     leerHorario,
+    esOjt,
+    conOjt,
     enTurno,
     pasaFinal,
     cabeTurno,

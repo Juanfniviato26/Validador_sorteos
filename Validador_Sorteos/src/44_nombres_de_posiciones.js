@@ -70,7 +70,8 @@ function contenidoCelda(
         return fl ? como(fl, a.k) : "";
       })
       .filter(Boolean);
-  return [...l, ...(c.texto && !c.fijo ? [c.texto] : [])].join(" // ");
+  const t = [...l, ...(c.texto && !c.fijo ? [c.texto] : [])].join(" // ");
+  return c.ojt ? SC.conOjt(t) : t;
 }
 
 // En el Excel: inicial y número, sin la aerolínea ("P5834"). Si dos aerolíneas comparten número ese día, "P JA-5834".

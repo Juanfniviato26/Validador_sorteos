@@ -222,7 +222,7 @@ function datosDiasMes() {
       dow: dowISO(fechaISO(APP.rec.mes, d)),
       vuelos: vs.length,
       demanda,
-      turnos: v.cont.turnosVuelo + v.cont.turnosCarga + v.cont.turnosPerc,
+      turnos: v.cont.turnosVuelo + v.cont.turnosCarga + v.cont.turnosPerc + v.cont.turnosOjt,
       persOper,
       grasa: g.total ? g.pct : 0
     };

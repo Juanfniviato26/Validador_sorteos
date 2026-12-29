@@ -59,6 +59,7 @@ function cambio(d, fn) {
     sig: siguiente(d) ? clon(diaDe(siguiente(d), APP.rec.dias)) : null
   });
   if (APP.undo.length > 60) APP.undo.shift();
+  soltarRepetidas(diaDe(d, APP.rec.dias)); // recuerda cuáles eran OJT antes del cambio
   fn(diaDe(d, APP.rec.dias));
   if (limpiarAjustes(d)) {
     aplicarReglas();
@@ -90,6 +91,19 @@ const firmaFila = f =>
     .sort()
     .join(",");
 
+// Un turno que deja de ser OJT no puede quedarse con posiciones que ya tiene otra persona: esas salen de su fila.
+function soltarRepetidas(dia) {
+  for (const f of dia.filas) {
+    if (SC.esOjt(f.horario)) f.ojt = true;
+    else if (f.ojt) {
+      delete f.ojt;
+      const otra = a =>
+        dia.filas.some(x => x !== f && !SC.esOjt(x.horario) && (x.asig || []).some(b => b.fid === a.fid && b.k === a.k));
+      f.asig = (f.asig || []).filter(a => !otra(a));
+    }
+  }
+}
+
 // Horario automático: una fila de turno sin horario escrito a mano toma su horario de las piezas que tiene.
 // Entra en la hora en punto o la media hora anterior al primer vuelo (con margen: entradaTurno) y sale en la siguiente
 // después del último (si el último termina a las 12:45, sale a las 13:00). Los turnos que armó la máquina no bajan de
@@ -113,6 +127,7 @@ function autoHorarios(d, dia) {
     return [ini, fin];
   };
   const txt = ([a, b]) => `${SC.hhmm(a)} A ${SC.hhmm(b % 1440)}`;
+  soltarRepetidas(dia);
   for (const f of dia.filas) {
     if (f.fijo || SC.up(f.marca) === "ANTERIOR") continue;
     // si a una fila armada por la máquina le pasan o le quitan vuelos, su "?" ya no es cierto: se borra, y el corte del
@@ -181,7 +196,7 @@ function autoHorarios(d, dia) {
 // alcanza a cubrir, el horario se amplía lo justo: entra con el margen de llegada antes del vuelo y sale en la media hora
 // siguiente a que termine. Nunca se acorta lo escrito. Devuelve el horario nuevo, o null si ya lo cubría.
 function ampliarHorario(d, f, fid, k) {
-  if (!f || f.fijo || SC.up(f.marca) === "ANTERIOR" || f.horAuto || !SC.norm(f.horario || "")) return null;
+  if (!f || f.fijo || SC.up(f.marca) === "ANTERIOR" || f.horAuto || !SC.norm(f.horario || "") || SC.esOjt(f.horario)) return null;
   const h = SC.leerHorario(f.horario, false, cfg());
   if (!h.valido || !(h.horas.length === 2 || h.horas.length === 4)) return null;
   const fl = vuelosDia(d).find(x => x.id === fid),
@@ -272,7 +287,7 @@ function deshacer() {
   } // cuadritos ajustados a mano
   APP.rec.dias[u.d] = u.dia;
   if (u.sig && siguiente(u.d)) APP.rec.dias[siguiente(u.d)] = u.sig;
-  APP.dia = u.d;
+  APP.dia = u.en || u.d; // un turno agregado desde la Programación se deshace sin salir de ella
   guardar();
   render();
 }

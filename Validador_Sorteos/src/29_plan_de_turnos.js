@@ -22,7 +22,7 @@
 // Horario como clave para agrupar turnos iguales, sin importar cómo se escribieron.
 const tiemposReq = h => {
   const t = tiempos(h || "");
-  return t ? `${t.ini}|${t.fin}` : null;
+  return t ? `${SC.esOjt(h) ? "OJT|" : ""}${t.ini}|${t.fin}` : null; // con las mismas horas, OJT y normal son turnos distintos
 };
 
 // Personas de cada grupo un día: total, descansan, en curso (solo curso), con novedad y disponibles.
@@ -36,14 +36,16 @@ function disponiblesDia(iso) {
     x.personas++;
     if (inf.tipo === "D") x.desc++;
     else if (inf.tipo === "ausencia") x.nov++;
-    else if (inf.tipo === "curso") x.curso++;
+    else if (inf.tipo === "curso" || (inf.req && inf.req.tipo === "OJT")) x.curso++;
     else x.disp++;
   }
   return out;
 }
 
 /* ---------------- datos del plan ---------------- */
-const TIPO_FILA = f => (!f.fijo ? "VUELO" : { CARGA: "CARGA", PERC: "PERC", TERNA: "TERNA" }[f.fijo.tipo] || "OTRO");
+// Qué clase de turno es la fila: OJT, de vuelos o el puesto fijo que tenga.
+const TIPO_FILA = f =>
+  SC.esOjt(f.horario) ? "OJT" : !f.fijo ? "VUELO" : { CARGA: "CARGA", PERC: "PERC", TERNA: "TERNA" }[f.fijo.tipo] || "OTRO";
 
 // Personas del día por grupo: requeridos, disponibles y cuántos pueden descansar (solo si hay personas en la programación).
 function personasDelDia(d) {

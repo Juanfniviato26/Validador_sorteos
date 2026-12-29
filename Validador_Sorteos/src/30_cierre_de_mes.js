@@ -28,7 +28,7 @@ function analizarDiaCierre(d) {
     rango = sl => `${hh(sl[0])} a ${hh(sl[sl.length - 1] + 1)}`;
   const turnos = [];
   dia.filas.forEach((f, r) => {
-    if (f.fijo || esAnt(f) || !tiempos(f.horario || "")) return;
+    if (f.fijo || esAnt(f) || SC.esOjt(f.horario) || !tiempos(f.horario || "")) return;
     const vf = v.filas[r];
     if (!vf) return;
     const enTurno = new Set(),

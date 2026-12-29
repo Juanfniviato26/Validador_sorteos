@@ -150,7 +150,8 @@ function revisarFilasDelDia({ v, dia, rojo, ama, cod, inf, pide }) {
       q = nombreFila(a.r),
       filas = [a.r];
     // sin un horario que sirva, sus vuelos quedan por fuera: es el mismo problema, no otro
-    const sinTurno = ["horMal", "sinHor", "estado"].includes(a.t) ? [...new Set((f.asig || []).map(x => x.fid))] : [];
+    const sinTurno =
+      ["horMal", "sinHor", "estado"].includes(a.t) && !SC.esOjt(f.horario) ? [...new Set((f.asig || []).map(x => x.fid))] : [];
     sinTurno.forEach(id => dichos.add(id));
     const afecta = sinTurno.some(cod) ? ` Afecta a ${enLista(sinTurno.map(cod).filter(Boolean))}.` : "";
     if (a.t === "fuera") {
@@ -221,7 +222,9 @@ function revisarFilasDelDia({ v, dia, rojo, ama, cod, inf, pide }) {
         s: `El turno es ${f.horario} y no se alarga.`,
         filas
       });
-    } else if (a.t === "largo")
+    } else if (a.t === "ojtFuera")
+      ama.push({ q, t: "Acompaña un vuelo fuera de su turno OJT", s: `El turno es ${f.horario}.`, filas });
+    else if (a.t === "largo")
       ama.push({ q, t: `Turno de ${hComa(vf.horario.dur / 60)} horas`, s: `${f.horario}. Revisa si lleva horas extras.`, filas });
     else rojo.push({ q, t: a.txt.replace(/^Fila \d+[^:]*: /, ""), s: "", filas });
   }
