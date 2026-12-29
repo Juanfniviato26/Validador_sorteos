@@ -225,16 +225,6 @@ function fuenteOperAud() {
 }
 
 /* ---------------- reglas por persona ---------------- */
-// Semanas (lunes a domingo) de los días auditados, con el tope proporcional a los días del mes que trae cada una.
-function semanasDeIsos(isos, tope) {
-  const out = {};
-  isos.forEach(iso => {
-    const l = lunesDe(iso);
-    (out[l] ||= { ini: l, dias: [] }).dias.push(iso);
-  });
-  return Object.values(out).map(s => Object.assign(s, { tope: Math.round(((tope * s.dias.length) / 7) * 10) / 10 }));
-}
-
 // Días de una persona que rompen una regla, con la etiqueta que se muestra en la celda.
 function marcasAud(f, pc, isos) {
   const mk = {},
@@ -286,7 +276,7 @@ function datosAuditoria(B, D = AUD.datos[B]) {
     const pc = progCfg(),
       r1 = redondear1;
     const isos = (D.cols || []).filter(i => i.slice(0, 7) === D.mes),
-      sem = semanasDeIsos(isos, pc.topeSemana);
+      sem = periodosTope(isos, pc);
     const filas = D.filas.map((f, idx) => {
       const llave = llaveAud(f),
         delArchivo = grupoDeTexto(f.grupo),
@@ -310,9 +300,18 @@ function datosAuditoria(B, D = AUD.datos[B]) {
       };
       x.limSeg = limiteSeguidos(grupo);
       x.m = metricasProg(x.celdas, isos, optsMetricas(grupo));
-      x.semanas = sem.map(s => ({ ini: s.ini, tope: s.tope, h: s.dias.reduce((n, i) => n + (x.m.porIso[i] || 0), 0) }));
+      x.semanas = sem.map(s => ({
+        ini: s.ini,
+        mes: s.mes,
+        tope: s.tope,
+        h: s.dias.reduce((n, i) => n + (x.m.porIso[i] || 0), 0)
+      }));
       x.sobre = x.semanas.filter(s => s.h > s.tope + 1e-6);
       x.sobreH = x.sobre.reduce((n, s) => n + s.h - s.tope, 0);
+      x.promS = promSemana(
+        x.semanas.reduce((n, s) => n + s.h, 0),
+        isos.length
+      ); // horas por semana, en promedio
       x.aplica12 = grupo !== "percnota";
       x.pasa12 = x.aplica12 && x.m.max12 > pc.largosMax;
       x.maxCorr = x.m.corridos.length ? Math.max(...x.m.corridos.map(c => c.dias)) : x.m.maxSeg;
@@ -333,7 +332,9 @@ function datosAuditoria(B, D = AUD.datos[B]) {
         amar = [];
       if (f.sobre.length)
         rojo.push(
-          `+${r1(f.sobreH)} h sobre el tope de ${pc.topeSemana} h (${f.sobre.length} ${f.sobre.length === 1 ? "semana" : "semanas"})`
+          !pc.porSemana
+            ? sobreTxt(pc, f.sobreH, 1, f.promS)
+            : `+${r1(f.sobreH)} h sobre el tope de ${pc.topeSemana} h (${f.sobre.length} ${f.sobre.length === 1 ? "semana" : "semanas"})`
         );
       if (f.m.cortos.length)
         rojo.push(
@@ -537,10 +538,10 @@ function encabezadoAuditoria(isos, ws, RES, c0, ultima) {
 }
 
 // Resultados de una persona, en rojo los que rompen una regla, y su lectura al final.
-function resultadosAuditoria({ r1, c0, ultima, ROJO, AMAR, f, row }) {
+function resultadosAuditoria({ pc, r1, c0, ultima, ROJO, AMAR, f, row }) {
   const v = [
     r1(f.m.horas),
-    `${f.sobre.length} de ${f.semanas.length}`,
+    pc.porSemana ? `${f.sobre.length} de ${f.semanas.length}` : r1(f.promS),
     r1(f.sobreH),
     f.m.turnos,
     f.m.t12,
@@ -600,7 +601,7 @@ function notasAuditoria(r1, c0, f, row) {
   };
   nota(
     1,
-    f.sobre.map(s => `Semana del ${fechaDM(s.ini)}: ${r1(s.h)} h (tope ${s.tope} h)`)
+    f.sobre.map(s => periodoTxt(s, s.h))
   );
   nota(
     6,
@@ -661,7 +662,7 @@ function hojaAuditoria(wb, A) {
   const ws = wb.addWorksheet("AUDITORÍA PROGRAMACIÓN");
   const RES = [
     "Horas del mes",
-    `Semanas sobre ${pc.topeSemana} h`,
+    pc.porSemana ? `Semanas sobre ${pc.topeSemana} h` : `Promedio por semana (máx. ${pc.topeSemana} h)`,
     "Horas sobre el tope",
     "Turnos",
     `Turnos de ${pc.largoHoras} h`,
@@ -681,7 +682,7 @@ function hojaAuditoria(wb, A) {
     `AUDITORÍA DE LA PROGRAMACIÓN · ${A.B} · ${nombreMes(D.mes).toUpperCase()} · ${MODOS_AUD[A.cfg.modo] || ""}`;
   ws.getRow(1).getCell(1).font = { bold: true, size: 13, color: { argb: C.marino } };
   ws.getRow(2).getCell(1).value =
-    `Auditado con: tope ${pc.topeSemana} h semanales · ${pc.descansoMin} h entre turnos · D de ${pc.descansoD} h · máx. ${pc.largosMax} turnos de ${pc.largoHoras} h seguidos (todos menos percnotas) · vuelo y carga 6x1 · supervisores ${pc.supDias}x1 · percnotas 4x2. Archivo: ${D.archivo}, leído ${new Date(D.leido).toLocaleString("es-CO")}.`;
+    `Auditado con: ${pc.porSemana ? `tope ${pc.topeSemana} h semanales` : topeTxt(pc)} · ${pc.descansoMin} h entre turnos · D de ${pc.descansoD} h · máx. ${pc.largosMax} turnos de ${pc.largoHoras} h seguidos (todos menos percnotas) · vuelo y carga 6x1 · supervisores ${pc.supDias}x1 · percnotas 4x2. Archivo: ${D.archivo}, leído ${new Date(D.leido).toLocaleString("es-CO")}.`;
   ws.getRow(2).getCell(1).font = { italic: true, color: { argb: "FF444444" } };
   encabezadoAuditoria(isos, ws, RES, c0, ultima);
   const ROJO = { fill: "FFF8D7DA", font: "FF9C0006" },
@@ -717,7 +718,7 @@ function hojaAuditoria(wb, A) {
         c.font = { bold: true, color: { argb: "FF375623" } };
       } else if (cl === "ausencia") c.fill = relleno("FFFCE4E4");
     });
-    resultadosAuditoria({ r1, c0, ultima, ROJO, AMAR, f, row });
+    resultadosAuditoria({ pc, r1, c0, ultima, ROJO, AMAR, f, row });
     notasAuditoria(r1, c0, f, row);
     row.height = 32;
     [1, 2, 3, 4].forEach(c => {
@@ -770,7 +771,13 @@ function htmlCuerpoAud(A, F, opt = {}) {
           .includes(q))
   );
   const chips = [
-    [R.sobre, `personas sobre el tope de ${pc.topeSemana} h`, "rojo"],
+    [
+      R.sobre,
+      pc.porSemana
+        ? `personas sobre el tope de ${pc.topeSemana} h`
+        : `personas con promedio de más de ${pc.topeSemana} h por semana`,
+      "rojo"
+    ],
     [R.cortos, `descansos de menos de ${pc.descansoMin} h entre turnos`, "rojo"],
     [R.dCortos, `D de menos de ${pc.descansoD} h`, "rojo"],
     [R.corridos, "personas con días seguidos de más", "rojo"],
@@ -822,7 +829,7 @@ function htmlCuerpoAud(A, F, opt = {}) {
         `${f.sinGrupo ? `<option value="" selected>Sin grupo</option>` : ""}${opts(f)}</select>${origen(f)}` +
         `</td>
     ${dias ? A.isos.map(i => cel(f, i)).join("") : ""}
-    ${rc(redondear1(f.m.horas), "", true)}${rc(`${f.sobre.length} de ${f.semanas.length}`, f.sobre.length ? "rojo" : "")}${rc(f.aplica12 ? f.m.max12 : "No aplica", f.pasa12 ? "rojo" : "")}
+    ${rc(redondear1(f.m.horas), "", true)}${rc(A.pc.porSemana ? `${f.sobre.length} de ${f.semanas.length}` : redondear1(f.promS), f.sobre.length ? "rojo" : "")}${rc(f.aplica12 ? f.m.max12 : "No aplica", f.pasa12 ? "rojo" : "")}
     ${rc(`${f.m.cortos.length} de ${f.m.entre}`, f.m.cortos.length ? "rojo" : "")}${rc(`${f.m.dCortos.length} de ${f.m.dTot}`, f.m.dCortos.length ? "rojo" : "")}
     ${rc(`${f.maxCorr} / ${f.limSeg}`, f.m.corridosRojo.length ? "rojo" : f.m.corridos.length ? "amar" : "")}${rc(f.grupo === "percnota" ? (f.m.libresCortos.length ? `${f.m.libresCortos.length} corto(s)` : "Bien") : "—", f.m.libresCortos.length ? "rojo" : "")}
     ${rc(f.m.turnos ? pctSigno(f.difH) : "—", f.equidad === "De más" || f.equidad === "De menos" ? "amar" : "")}
@@ -874,8 +881,9 @@ function htmlCuerpoAud(A, F, opt = {}) {
     `</div>
     <div class="aud-scroll" id="audTabla"><table class="aud-p"><thead><tr><th>#</th><th>Persona</th>` +
     `<th>Grupo</th>` +
-    `${dias ? A.isos.map(i => `<th>${DSEM_L[dowISO(i)].slice(0, 3)}<br>${fechaDM(i)}</th>`).join("") : ""}
-      <th class="aud-sep">Horas del mes</th><th>Semanas sobre ${pc.topeSemana} h</th><th>` +
+    (`${dias ? A.isos.map(i => `<th>${DSEM_L[dowISO(i)].slice(0, 3)}<br>${fechaDM(i)}</th>`).join("") : ""}
+      <th class="aud-sep">Horas del mes</th><th>` +
+      (`${pc.porSemana ? `Semanas sobre ${pc.topeSemana} h` : `Promedio por semana (máx. ${pc.topeSemana} h)`}</th>` + `<th>`)) +
     `${pc.largoHoras} h seguidos (máx. ${pc.largosMax})</th><th>Entre turnos &lt;${pc.descansoMin} h</th>` +
     `<th>D de &lt;${pc.descansoD} h</th><th>Días seguidos / límite</th><th>Ciclo 4x2</th><th>Horas vs su grupo</th>` +
     `<th class="aud-sep">Qué encontró</th></tr></thead>
@@ -1126,12 +1134,14 @@ function pintarBaseAud(B) {
     <div class="aud-bloque">` +
     `<h3>Límites de la base</h3>` +
     `<div class="aud-nums">
-      ${numAud("audTope", pc.topeSemana, "Tope semanal", "Horas trabajadas en la semana. Todos los grupos.", "h")}
+      ${numAud("audTope", pc.topeSemana, pc.porSemana ? "Tope semanal" : "Promedio semanal máximo", pc.porSemana ? "Horas trabajadas en la semana. Todos los grupos." : "Horas del mes entre sus semanas. Todos los grupos.", "h")}
       ${numAud("audDesc", pc.descansoMin, "Descanso entre turnos", "De la salida de un turno a la entrada del siguiente. Todos.", "h")}
       ${numAud("audD", pc.descansoD, "Descanso semanal (D)", "De la salida antes de la D a la entrada siguiente. Todos.", "h")}
       ${numAud("audL12", pc.largosMax, `Turnos de ${pc.largoHoras} h seguidos`, "Máximo. Todos menos percnotas.", "")}
       ${numAud("audSup", pc.supDias, "Supervisores", "Días de trabajo antes del descanso (6 = 6x1).", "x1")}
     </div>` +
+    (`<label class="fila-f">` +
+      `<input type="checkbox" id="audPorSem" ${pc.porSemana ? "checked" : ""}> Revisar horas semana por semana (apagado: solo el promedio del mes)</label>`) +
     `<p class="nota">Agentes de vuelo y carga: 6x1 · Percnotas: ciclo de 4 días de trabajo y 2 de descanso, sin tope de turnos de 12 h. El grupo sale de la columna GRUPO del Excel de la base; si está vacío o no corresponde, lo corriges en la tabla (tu valor manda). Sin grupo, se audita como agente de vuelo.</p>` +
     `</div>
   </details>`;
@@ -1177,6 +1187,11 @@ function pintarBaseAud(B) {
       };
   };
   lim("audTope", "topeSemana");
+  $("#audPorSem").onchange = e => {
+    cfg.limites.porSemana = e.target.checked;
+    guardarReglas();
+    render();
+  };
   lim("audDesc", "descansoMin");
   lim("audD", "descansoD");
   lim("audL12", "largosMax");

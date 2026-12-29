@@ -214,7 +214,8 @@ async function limpiarRotos(iso) {
 
 /* ---------------- copiar, cortar y pegar ---------------- */
 // texto: lo último copiado en la herramienta (sirve para el botón Pegar); marcas: celdas con el borde punteado
-const PORTAPAPELES = { texto: null, marcas: new Set() };
+// cortadas: turnos del sorteo que se cortaron, para que al pegarlos el mismo día sigan siendo ese turno y no un texto
+const PORTAPAPELES = { texto: null, marcas: new Set(), cortadas: [] };
 
 // Texto de una celda tal como se escribiría a mano (un turno del sorteo se copia como su horario)
 function textoCelda(pid, iso) {
@@ -265,6 +266,9 @@ function copiarSel(cortar, evento) {
     isos = seleccionadas();
   const texto = pids.map(pid => isos.map(iso => celdaTSV(textoCelda(pid, iso))).join("\t")).join("\r\n");
   PORTAPAPELES.texto = texto;
+  PORTAPAPELES.cortadas = cortar
+    ? pids.flatMap(pid => isos.map(iso => ({ iso, inf: infoCelda(pid, iso) }))).filter(x => x.inf.tipo === "turno")
+    : [];
   PORTAPAPELES.marcas = new Set(cortar ? [] : pids.flatMap(pid => isos.map(iso => `${pid}|${iso}`)));
   if (evento && evento.clipboardData) {
     evento.clipboardData.setData("text/plain", texto);
@@ -319,10 +323,21 @@ function pegarTexto(texto) {
     if (fuera) setTimeout(() => toast(`${fuera} celda(s) no cupieron: se pasaban de la última persona o del último día.`), 3300);
   }
   if (!destino.length) return;
+  const igual = x =>
+      String(x || "")
+        .replace(/\r\n?/g, "\n")
+        .trim(),
+    cortadas = igual(texto) === igual(PORTAPAPELES.texto) ? PORTAPAPELES.cortadas : [];
   cambioProg(() =>
     destino.forEach(([pid, iso, v]) => {
       const t = SC.norm(String(v || "")),
         nota = (celda(pid, iso) || {}).nota;
+      // un turno del sorteo que se cortó y se pega el mismo día: se pasa de una persona a otra
+      const i = cortadas.findIndex(x => x.iso === iso && SC.norm(x.inf.texto) === t);
+      if (i >= 0) {
+        ponerCelda(pid, iso, { fila: cortadas.splice(i, 1)[0].inf.fila.id, nota });
+        return;
+      }
       ponerCelda(pid, iso, t ? { t: SC.up(t) === "D" ? "D" : t, nota } : { nota });
     })
   );

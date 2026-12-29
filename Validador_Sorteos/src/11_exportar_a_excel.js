@@ -419,7 +419,7 @@ function contadoresEnHoja(ws, vuelos, dia, v) {
   cab(base, 10, "CONTADOR");
   const cont = v.cont;
   [
-    [cont.completas, "VUELOS CON POSICIONES COMPLETAS"],
+    [cont.completas, "VUELOS COMPLETOS"],
     [cont.unaPos, "VUELOS CON UNA SOLA POSICIÓN"],
     [cont.noAparecen, "VUELOS QUE NO APARECEN EN EL SORTEO"],
     [cont.horasTurno, "HORAS EN TURNO"],
@@ -479,9 +479,9 @@ function hojaDia(wb, d, colores = coloresTurnos([d])) {
 
 // Resumen en palabras de lo que dice el sorteo de un día: qué está bien y qué hay que revisar.
 function resumenDia(d, v = val(d)) {
-  const vs = vuelosDia(d),
-    c = v.cont,
-    info = id => v.infoV[id];
+  const info = id => v.infoV[id],
+    vs = vuelosDia(d).filter(x => !x.cancelado && info(x.id).reqMax), // los que cuentan, como en la pantalla
+    c = v.cont;
   const [y, m] = APP.rec.mes.split("-").map(Number);
   const fecha = new Date(Date.UTC(y, m - 1, +d)).toLocaleDateString("es-CO", {
     weekday: "long",
@@ -501,7 +501,7 @@ function resumenDia(d, v = val(d)) {
   secciones.push([
     "",
     [
-      `${vs.length} vuelos en el manning: ${c.completas} con las posiciones completas${faltan.length ? `, ${faltan.length} con posiciones faltantes` : ""}${noEstan.length ? `, ${noEstan.length} que no aparecen en el sorteo` : ""}.`,
+      `${vs.length} vuelos en el manning: ${c.completas} completos${faltan.length ? `, ${faltan.length} con posiciones faltantes` : ""}${noEstan.length ? `, ${noEstan.length} que no aparecen en el sorteo` : ""}.`,
       `Turnos que empiezan este día: ${c.turnosVuelo} de vuelo, ${c.turnosCarga} de carga y ${c.turnosPerc} de percnota. Horas en turno: ${c.horasTurno.toFixed(2)}; horas asignadas a vuelos: ${c.horasAsig.toFixed(2)} (${pct}%).`,
       ...(excluidosDia(d).length ? [`${excluidosDia(d).length} vuelo(s) que no cuentan en ${APP.rec.base}: no se revisan.`] : [])
     ],
@@ -564,11 +564,10 @@ function resumenDia(d, v = val(d)) {
       true
     ]);
   if (v.alertasFila.length) secciones.push(["Turnos con observaciones", v.alertasFila.slice(), true]);
-  const nRev = faltan.length + noEstan.length + (nPend ? 1 : 0) + fuera.length + v.alertasFila.length;
   return {
     ok,
     fecha,
-    titulo: `RESUMEN DEL DÍA · ${fecha.toUpperCase()} · ${ok ? "TODO EN ORDEN" : `REVISAR (${nRev} punto${nRev === 1 ? "" : "s"})`}`,
+    titulo: `RESUMEN DEL DÍA · ${fecha.toUpperCase()} · ${ok ? "TODO EN ORDEN" : "REVISAR"}`,
     secciones,
     corto: ok
       ? "OK"
@@ -608,7 +607,7 @@ function hojaResumen(wb, dias) {
   const enc = [
     "DÍA",
     "VUELOS",
-    "POSICIONES COMPLETAS",
+    "VUELOS COMPLETOS",
     "UNA SOLA POSICIÓN",
     "NO APARECEN",
     "PIEZAS SIN ASIGNAR",
@@ -617,6 +616,7 @@ function hojaResumen(wb, dias) {
     "TURNOS DE VUELO",
     "TURNOS DE CARGA",
     "TURNOS DE PERCNOTA",
+    "POR CORREGIR",
     "ALERTAS",
     "ESTADO DEL DÍA"
   ];
@@ -629,6 +629,7 @@ function hojaResumen(wb, dias) {
   dias.forEach((d, i) => {
     const v = val(d),
       c = v.cont,
+      S = datosResumen(d), // lo mismo que dice el botón Resumen de ese día
       row = ws.getRow(2 + i);
     [
       +d,
@@ -642,21 +643,23 @@ function hojaResumen(wb, dias) {
       c.turnosVuelo,
       c.turnosCarga,
       c.turnosPerc,
-      v.alertas.length
+      S.rojo.length,
+      S.ama.length
     ].forEach((x, j) => {
       const cel = row.getCell(j + 1);
       cel.value = x;
       cel.border = borde;
       cel.alignment = { horizontal: "center" };
     });
-    if (v.alertas.length) row.getCell(12).font = { bold: true, color: { argb: C.rojo } };
-    const est = row.getCell(13),
-      R = resumenDia(d, v);
-    est.value = R.ok ? "✔ Todo en orden" : "Revisar: " + R.corto;
+    if (S.rojo.length) row.getCell(12).font = { bold: true, color: { argb: C.rojo } };
+    const est = row.getCell(14),
+      R = resumenDia(d, v),
+      bien = R.ok && !S.rojo.length; // un turno sin persona no lo ve la validación, pero sí hay que corregirlo
+    est.value = bien ? "✔ Todo en orden" : "Revisar: " + (R.ok ? S.rojo.map(x => x.t).join(" · ") : R.corto);
     est.border = borde;
-    est.font = { bold: !R.ok, color: { argb: R.ok ? "FF2E7D4F" : C.rojo } };
+    est.font = { bold: !bien, color: { argb: bien ? "FF2E7D4F" : C.rojo } };
   });
-  ws.getColumn(13).width = 70;
+  ws.getColumn(14).width = 70;
 }
 
 // Exporta el día abierto o el mes completo de la proyección a Excel (carpeta de trabajo o descarga).

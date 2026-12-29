@@ -46,7 +46,6 @@ function loQueYaEsta(k0, cols, ps) {
         ocupada: true
       };
     });
-  for (const [k, f] of enlacesManuales(cols, ps)) usadas.add(`${k.split("|")[1]}|${f.id}`); // horarios a mano que ya son un turno
   return { fijo, usadas };
 }
 
@@ -206,18 +205,19 @@ function modeloOptimo(k0 = 0, k1 = Infinity) {
           fijos = ks.reduce((a, j) => a + trabajaFijo(j), 0);
         if (vars.length && fijos <= 7 && fijos + vars.length > 7) fila(suma(vars), "<=", 7 - fijos);
       }
-      // tope de horas de la semana: las que pasen se castigan, pero un turno sin persona pesa más
+      // tope de horas de la semana (o del promedio del mes): las que pasen se castigan, pero un turno sin persona pesa más
       semanasMes().forEach((s, si) => {
         const ks = s.dias.map(i => cols.indexOf(i)).filter(k => k >= 0 && k < K),
           vars = ks.flatMap(W);
         if (!vars.length) return;
         const fijas = ks.reduce((n, k) => n + (fx(k) && fx(k).t ? fx(k).t.dur / 60 : 0), 0);
-        if (fijas + vars.reduce((n, x) => n + x.tu.t.dur / 60, 0) <= s.tope) return;
+        const tope = s.mes ? (s.tope * ks.length) / s.dias.length : s.tope; // promedio: lo que corresponde a los días que van
+        if (fijas + vars.reduce((n, x) => n + x.tu.t.dur / 60, 0) <= tope) return;
         obj.push(`+ 60 e${pi}_${si}`);
         fila(
           `${vars.map(x => `+ ${(x.tu.t.dur / 60).toFixed(2)} ${x.n}`).join(" ")} - e${pi}_${si}`,
           "<=",
-          (s.tope - fijas).toFixed(2)
+          (tope - fijas).toFixed(2)
         );
       });
     } else {

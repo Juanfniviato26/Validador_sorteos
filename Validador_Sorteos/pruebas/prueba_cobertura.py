@@ -66,15 +66,15 @@ with sync_playwright() as p:
     print('5 hojas:', wb.sheetnames); assert 'COBERTURA' in wb.sheetnames and 'DESCANSOS' in wb.sheetnames
     filasD = [[c.value for c in r] for r in wb['DESCANSOS'].iter_rows(min_row=2) if r[2].value]
     print('  DESCANSOS:', [(f[2], f[6], f[7], f[9]) for f in filasD]); assert len(filasD) == len(casos)
-    # 5b. horario escrito a mano igual (o 15 min distinto) a un turno del sorteo sin persona: se toma como ese turno
+    # 5b. horario escrito a mano parecido a un turno del sorteo: es de la persona, no ocupa el turno del sorteo
     en = V("""()=>{const V0=__prog.validarProg();const pend=V0.pendientes['2026-11-04'];const f=pend[0];
         const h=f.horario.match(/(\d\d):(\d\d)/g);const ini=+h[0].slice(0,2)*60+ +h[0].slice(3),m=ini+15;
         const txt=String(Math.floor(m/60)%24).padStart(2,'0')+':'+String(m%60).padStart(2,'0')+' A '+h[h.length-1];
         __prog.ponerCelda('p10','2026-11-04',{t:txt});
         const V1=__prog.validarProg();const inf=V1.celdas['p10|2026-11-04'].inf;const C=__prog.datosCobertura(V1).porDia['2026-11-04'];
-        return {escrito:txt,turno:f.horario,antes:pend.length,despues:V1.pendientes['2026-11-04'].length,enlazado:!!inf.enlazado,tipo:inf.req&&inf.req.tipo,total:C.TOTAL}}""")
+        return {escrito:txt,turno:f.horario,antes:pend.length,despues:V1.pendientes['2026-11-04'].length,tipo:inf.tipo,total:C.TOTAL}}""")
     print('5b horario a mano:', en)
-    assert en['enlazado'] and en['despues'] == en['antes'] - 1 and en['total']['req'] is not None
+    assert en['tipo'] == 'manual' and en['despues'] == en['antes'] and en['total']['req'] is not None
     # 6. gráfica del itinerario
     pg.click('[data-dia="ITI"]'); pg.wait_for_timeout(500)
     nb = pg.locator('.g-barra').count(); print('6 barras:', nb); assert nb == 30
