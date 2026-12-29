@@ -17,7 +17,7 @@
    Deja: abrirVentana(), avisarVentanas(), refrescarDesde(), iniciarVentanaHija(), cerrarVentanasHijas().
    ══════════════════════════════════════════════════════════════════════════ */
 
-// Abre otra ventana. Con vista ("mes"), abre esa vista de la Programación. Si no, muestra la Programación si aquí estás en
+// Abre otra ventana. Con vista ("sabana"), abre esa vista de la Programación. Si no, muestra la Programación si aquí estás en
 // el sorteo, y el día abierto si estás en la Programación.
 function abrirVentana(ev, vista) {
   if (VENTANA.P) {

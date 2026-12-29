@@ -214,6 +214,11 @@ window.addEventListener(
     if (document.querySelector("dialog[open], .tarjeta-v, .menu-p, .menu-fil, .menu-color, #fxPop, .editor, .menu-pop.abierto"))
       return;
     if (typeof PORTAPAPELES !== "undefined" && PORTAPAPELES.marcas && PORTAPAPELES.marcas.size) return;
+    if (APP.dia === "PROG" && APP.dzFila && $("#sabana")) {
+      e.preventDefault();
+      soltarSabana(); // primero suelta el turno señalado en la sábana
+      return;
+    }
     if (!puedeVolver()) return;
     e.preventDefault();
     volver();

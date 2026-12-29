@@ -918,7 +918,7 @@ function menuCelda() {
   if (!APP.progMenu || !APP.progSel) return;
   APP.progMenu = false;
   const td = document.querySelector(
-    `td.pc[data-p="${APP.progSel.pid}"][data-iso="${APP.progSel.hasta || APP.progSel.iso}"], .dz-h[data-p="${APP.progSel.pid}"]`
+    `td.pc[data-p="${APP.progSel.pid}"][data-iso="${APP.progSel.hasta || APP.progSel.iso}"], .sb-c[data-p="${APP.progSel.pid}"][data-iso="${APP.progSel.iso}"]`
   );
   if (!td) return;
   const n = selCeldas().length,
@@ -1184,8 +1184,7 @@ function renderProg(main) {
       ? renderProgComparar(main)
       : renderProgOperacion(main);
   if (!APP.rec.prog) APP.rec.prog = { celdas: {} };
-  if (vistaProg() === "dia") return renderArmarDia(main); // capítulo 48
-  if (vistaProg() === "mes") return renderArmarMes(main);
+  if (vistaProg() === "sabana") return renderSabana(main); // capítulo 48
   const V = validarProg();
   const { cols, ps, celdas, porDia, pendientes } = V;
   const fmt = fechaDM;

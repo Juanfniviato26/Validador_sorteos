@@ -1,20 +1,22 @@
 /* ══════════════════════════════════════════════════════════════════════════
-   CAPÍTULO 48 · Armar el día y ver el mes (Programación)
+   CAPÍTULO 48 · La sábana (Programación)
    ──────────────────────────────────────────────────────────────────────────
-   Otra forma de hacer la misma programación de la tabla (capítulo 14):
-   - Armar el día: a la izquierda los turnos del sorteo sin persona; al centro la gente. Al tomar un turno suben los que
-     pueden hacerlo, con el hueco en su hora, y los demás dicen por qué no. Se arrastra o se toca Asignar.
-   - El mes: todas las personas y todos los días en pequeño. Se puede abrir en otra ventana (segunda pantalla).
-   - Resumen: por corregir, advertencias, por asignar y lo que está perfecto, del día o del mes.
+   Otra forma de hacer la misma programación de la tabla (capítulo 14), sin perder de vista el mes:
+   - Todas las personas y todos los días. Debajo de cada día están los turnos del sorteo sin persona.
+   - Al tocar un turno se abre la columna de su día: en verde quien puede; los demás dicen por qué no. Arriba salen los vuelos
+     del turno y las tres personas que pueden con menos horas. Se asigna con un clic o arrastrando.
+   - Resumen: por corregir, advertencias, por asignar y lo que está perfecto en el mes.
    No guarda nada propio ni tiene reglas propias: lee y escribe las mismas celdas (ponerCelda) y pregunta a las mismas reglas
    (revisarPersona). Para saber si alguien puede, pone el turno de mentira, revisa a esa persona y lo quita.
-   Lo que no cumple conserva su color y lleva una marca roja; la advertencia, una amarilla.
-   Usa:  validarProg(), revisarPersona(), ponerTurnoEn(), menuCelda() (capítulo 14), semanasMes() (34), abrirVentana() (24).
-   Deja: vistaProg(), ponerVistaProg(), renderArmarDia(), renderArmarMes(), resumenProg(), irADiaArmar(), ajustarAltoDia().
+   Lo que no cumple conserva su color y lleva un borde rojo; la advertencia, un punto amarillo.
+   En pantalla: APP.dzDia es el día abierto ("" ninguno), APP.dzFila el turno señalado, APP.dzFoco la persona que se busca.
+   Usa:  validarProg(), revisarPersona(), ponerTurnoEn(), menuCelda() (capítulo 14), semanasMes() (34), abrirVentana() (24),
+         borrarAutomatico() (25), ponerFilas() (29).
+   Deja: vistaProg(), ponerVistaProg(), renderSabana(), resumenProg(), irADiaArmar(), agregarTurno(), ajustarAltoDia().
    ══════════════════════════════════════════════════════════════════════════ */
 
-const NOMBRE_VISTA = { dia: "Armar el día", mes: "El mes" };
-const VISTAS_PROG = ["dia", "mes", "plantilla", "cobertura", "restricciones"];
+const NOMBRE_VISTA = { sabana: "Sábana" };
+const VISTAS_PROG = ["sabana", "plantilla", "cobertura", "restricciones"];
 
 /* ---------------- qué vista se ve ---------------- */
 // La vista abierta; si no hay ninguna, la última que se usó en este computador.
@@ -24,37 +26,31 @@ function vistaProg() {
   try {
     v = localStorage.getItem("sl_vistaProg");
   } catch (e) {}
-  return ["dia", "mes", "plantilla"].includes(v) ? v : "dia";
+  return v === "plantilla" ? v : "sabana";
 }
 
 // Cambia de vista y la recuerda para la próxima vez (Cobertura y Restricciones no se recuerdan).
 function ponerVistaProg(v) {
   APP.progVista = v;
   APP.verResProg = false;
-  if (["dia", "mes", "plantilla"].includes(v))
+  if (["sabana", "plantilla"].includes(v))
     try {
       localStorage.setItem("sl_vistaProg", v);
     } catch (e) {}
 }
 
-// El día que se está armando: el último que se abrió aquí, el del sorteo que se estaba viendo o el primero con turnos sin
-// persona.
-function diaArmar(V) {
+// El día con la columna abierta: el último que se abrió o, al llegar del sorteo, el que se estaba viendo. "" si ninguno.
+function diaAbierto() {
   const ds = diasDelMes();
-  if (ds.includes(APP.dzDia)) return APP.dzDia;
-  if (ds.includes(APP.diaSorteo)) return APP.diaSorteo;
-  return ds.find(d => (V.pendientes[fechaISO(APP.rec.mes, d)] || []).length) || ds[0];
+  if (APP.dzDia === "" || ds.includes(APP.dzDia)) return APP.dzDia;
+  return ds.includes(APP.diaSorteo) ? APP.diaSorteo : "";
 }
 
-// Abre un día para armarlo, con una persona o un turno señalado. Desde la ventana del mes, lo abre en la original.
+// Muestra un día de la sábana, con una persona o un turno señalado.
 function irADiaArmar(d, { pid = null, fila = null } = {}) {
-  if (VENTANA.P && VENTANA.P.irADiaArmar) {
-    VENTANA.P.irADiaArmar(d, { pid, fila });
-    return;
-  }
   APP.dia = "PROG";
   APP.capaProg = "proy";
-  Object.assign(APP, { progVista: "dia", dzDia: d, dzFila: fila, dzFoco: pid, dzArriba: 0, verResProg: false, progSel: null });
+  Object.assign(APP, { progVista: "sabana", dzDia: d, dzFila: fila, dzFoco: pid, dzVer: true, verResProg: false, progSel: null });
   render();
 }
 
@@ -136,7 +132,8 @@ function probarTurno(p, iso, filaId, V, X) {
 // Horas de una persona en la semana de ese día (o en el mes, si la base solo revisa el promedio).
 const horasPeriodo = (p, s) => (s ? s.dias.reduce((n, i) => n + horasInf(infoCelda(p.id, i)), 0) : 0);
 
-// Todo lo que muestra Armar el día: { iso, pend, fila, req, gente: [{ p, inf, al, v, nivel, texto, … }], pueden }.
+// Qué tal le queda a cada persona el turno señalado del día d: { iso, pend, fila, req, gente: [{ p, inf, al, v, nivel,
+// texto, … }], pueden }.
 // nivel: 0 puede; 1 puede con una advertencia; 2 no debería; 3 ya tiene algo ese día.
 function datosArmarDia(d, V = validarProg()) {
   const iso = fechaISO(APP.rec.mes, d),
@@ -144,9 +141,9 @@ function datosArmarDia(d, V = validarProg()) {
       .map(f => ({ f, req: requisitos(d, f) }))
       .sort((a, b) => a.req.t.ini - b.req.t.ini || a.req.t.fin - b.req.t.fin),
     sem = semanasMes().find(s => s.dias.includes(iso));
-  // el turno señalado: uno sin persona o, si se está moviendo, el que ya tiene alguien
+  // el turno señalado (APP.dzFila): uno sin persona o, si se está moviendo, el que ya tiene alguien
   const todas = filasSorteo(d),
-    fila = todas.find(f => f.id === APP.dzFila) || (pend[0] || {}).f || null,
+    fila = todas.find(f => f.id === APP.dzFila) || null,
     req = fila ? requisitos(d, fila) : null,
     X = contextoReglas(V.cols),
     ayer = V.cols[V.cols.indexOf(iso) - 1];
@@ -363,7 +360,7 @@ function htmlVuelosTurno(d, f) {
 }
 
 // Agrega turnos a un día desde la Programación: normal (recibe vuelos) u OJT (capacitación). Quedan en el sorteo de ese día.
-async function agregarTurno(d = vistaProg() === "dia" ? APP.dzDia : APP.dzDia || diasDelMes()[0]) {
+async function agregarTurno(d = diaAbierto() || diasDelMes()[0]) {
   if (soloLectura()) {
     toast(APP.ver ? "Estás viendo el historial: es solo lectura." : AVISO_CONGELADA);
     return;
@@ -406,7 +403,7 @@ async function agregarTurno(d = vistaProg() === "dia" ? APP.dzDia : APP.dzDia ||
   cambio(d, dd => {
     ponerFilas(dd, h, n);
     const f = dd.filas.find(x => !antes.has(x.id) && SC.norm(x.horario || "") === h);
-    Object.assign(APP, { dzDia: d, dzFila: f ? f.id : null, dzArriba: 0 });
+    Object.assign(APP, { dzDia: d, dzFila: f ? f.id : null, dzVer: true });
   });
   APP.undo[APP.undo.length - 1].en = "PROG";
   toast(
@@ -464,8 +461,10 @@ function htmlPieArmar(R) {
         : "") +
       `</div></div>`;
   return (
-    `<div class="dz-pie"><span><i class="dz-m rojo">!</i>No cumple una regla</span><span>` +
-    `<i class="dz-m ama">!</i>Advertencia</span>` +
+    `<div class="dz-pie"><span><i class="z-mad"></i>Madrugada</span><span><i class="z-man"></i>Mañana</span><span>` +
+    (`<i class="z-med"></i>Mediodía</span><span><i class="z-tar"></i>Tarde y noche</span><span><i class="mano">` +
+      `</i>A mano</span>`) +
+    `<span><i class="rojo"></i>No cumple una regla</span><span><i class="ama"></i>Advertencia</span>` +
     (`<button class="burbuja-res ${c}" id="bResProg" aria-expanded="${!!abre}">` +
       `${R.una ? "Resumen" : "Resumen del mes"}: ${t[0].toLowerCase()}${t.slice(1)}</button></div>${panel}`)
   );
@@ -488,175 +487,268 @@ function bindPieArmar() {
   );
 }
 
-/* ---------------- armar el día ---------------- */
+/* ---------------- la sábana ---------------- */
 // Franja del día en que entra un turno: da el color de la ficha (las mismas del Resumen del mes).
 const franjaTurno = t => ["z-mad", "z-man", "z-med", "z-tar"][franjaDe(t.ini)];
 
-// Los días del mes con lo que les falta.
-function htmlDiasArmar(D, malos) {
-  return (
-    `<div class="dz-dias" role="group" aria-label="Días del mes">` +
-    diasDelMes()
-      .map(d => {
-        const iso = fechaISO(APP.rec.mes, d),
-          n = D.V.pendientes[iso].length,
-          hay = filasSorteo(d).length,
-          m = malos[d] || 0;
-        const est = n ? `faltan ${n}` : !hay ? "sin turnos en el sorteo" : m ? "por revisar" : "listo";
-        return (
-          `<button data-zdia="${d}" class="${d === D.d ? "act" : ""} ${!n && hay && !m ? "listo" : ""}" title="${diaLargo(iso)}: ${est}${m ? `, ${m} por corregir` : ""}">` +
-          (`<small>${DSEM_L[dowISO(iso)][0]}</small><b>${+d}</b><span class="${n ? "f" : ""}">` +
-            `${n || (!hay ? "–" : m ? "0" : "listo")}</span>${m ? `<i class="dz-m rojo">!</i>` : ""}</button>`)
-        );
-      })
-      .join("") +
-    `</div>`
-  );
-}
+// Horario en una columna angosta: la entrada arriba y la salida abajo. Con el día abierto, completo.
+const horaSabana = (t, texto, abierta) =>
+  abierta ? `<b class="una">${esc(corto(texto))}</b>` : `<b>${SC.hhmm(t.ini % 1440)}</b><b>${SC.hhmm(t.fin % 1440)}</b>`;
 
-// Barra del día: cuánto falta y qué sigue.
-function htmlBarraDia(D, malos) {
-  const n = D.pend.length,
-    m = malos[D.d] || 0,
-    lleno = !n && D.total,
-    bien = lleno && !m,
-    ds = diasDelMes(),
-    i = ds.indexOf(D.d),
-    sig = [...ds.slice(i + 1), ...ds.slice(0, i)].find(d => D.V.pendientes[fechaISO(APP.rec.mes, d)].length);
-  const np = D.pueden.length;
-  const guia = !D.total
-    ? "Este día no tiene turnos en el sorteo."
-    : !D.V.ps.length
-      ? "Primero agrega las personas: Más, Agregar persona o Importar programación."
-      : lleno
-        ? m
-          ? `Todos los turnos tienen persona, pero hay ${cuantos(m, "cosa", "cosas")} por corregir. Mira el Resumen.`
-          : "Todos los turnos tienen persona y no se rompió ninguna regla."
-        : `Sigue el turno de <b>${esc(corto(D.fila.horario))}` +
-          `</b>. ${np ? `Lo ${np === 1 ? "puede" : "pueden"} hacer ${cuantos(np, "persona", "personas")}.` : "Nadie puede sin romper una regla: mira el motivo de cada uno."}`;
+// La franja amarilla: qué turno está señalado y quién puede, cómo va el día abierto o cuánto falta en el mes.
+function htmlGuiaSabana({ V, d, D, malos, ro }) {
+  const nMes = Object.values(V.pendientes).reduce((n, l) => n + l.length, 0),
+    hay = diasDelMes().some(x => filasSorteo(x).length),
+    b = (id, t, tit) => `<button class="btn claro" id="${id}" title="${tit}">${t}</button>`,
+    verSorteo = b("bZSorteo", "Ver el sorteo", "Abre el sorteo de este día");
+  if (D) {
+    const l = vuelosDeTurno(d, D.fila),
+      n = D.pueden.length,
+      mejores = D.pueden.filter(g => ubicableAuto(g.p)).slice(0, 3);
+    const vuelos = l.length
+      ? l
+          .map(({ v, p, cod }) => {
+            const nom = nombrePos(v, p.k),
+              h = `${SC.hhmm(p.ini * 15)}–${SC.hhmm(((p.fin + 1) * 15) % 1440)}`;
+            return (
+              `<span title="Sale ${esc(v.etdTxt)}${v.destino ? ` a ${esc(v.destino)}` : ""}"><b>${esc(cod)}</b>` +
+              `${nom ? ` ${esc(nom)}` : ""} ${h}</span>`
+            );
+          })
+          .join(" ")
+      : D.req.tipo === "AGENTE DE VUELO"
+        ? "Sin vuelos asignados"
+        : esc(pideTurno(D.req));
+    return (
+      `<div class="sb-guia"><div class="sb-g1"><b>${diaLargo(D.iso)}, ${esc(corto(D.fila.horario))}</b>` +
+      `<div class="sb-vs">${vuelos}</div></div>` +
+      (`<div class="sb-g2"><span>` +
+        `${n ? (n === 1 ? "Puede 1" : `Pueden ${n}`) : "Nadie puede sin romper una regla: en su columna está el motivo."}`) +
+      `${mejores.length ? ":" : ""}</span>` +
+      mejores
+        .map(
+          (g, i) =>
+            `<button class="btn ${i ? "claro" : "prim"}" data-zasig="${g.p.id}" ${ro ? "disabled" : ""} title="${esc(`Asignarle el turno. ${g.texto}`)}">` +
+            `<span>${esc(g.p.nombre)}</span> ${hTxt(g.horas)}</button>`
+        )
+        .join("") +
+      `</div>${verSorteo}${b("bZSoltar", "Soltar", "Deja de señalar este turno")}</div>`
+    );
+  }
+  const mas = `<button class="btn claro" id="bTurnoDia" ${ro ? "disabled" : ""} title="Un turno normal o de capacitación (OJT)">+ Turno</button>`;
+  if (d) {
+    const iso = fechaISO(APP.rec.mes, d),
+      n = V.pendientes[iso].length,
+      m = malos[d] || 0,
+      hayD = filasSorteo(d).length;
+    const t = !hayD
+      ? "sin turnos en el sorteo"
+      : n
+        ? n === 1
+          ? "falta 1 turno"
+          : `faltan ${n} turnos`
+        : "todos los turnos tienen persona";
+    return (
+      `<div class="sb-guia ${hayD && !n && !m ? "ok" : ""}"><div class="sb-g1"><b>${diaLargo(iso)}: ${t}</b><span>` +
+      `${m ? `${cuantos(m, "cosa", "cosas")} por corregir, con borde rojo.` : n ? "Toca un turno de abajo para ver quién puede." : ""}</span></div>` +
+      (`<div class="sb-g2"></div>` +
+        `${mas}${verSorteo}${b("bZSoltar", "Cerrar el día", "Deja la columna del mismo ancho que las demás")}</div>`)
+    );
+  }
+  const t = !hay
+      ? "Todavía no hay turnos en el sorteo de este mes"
+      : !V.ps.length
+        ? "Primero agrega las personas"
+        : nMes
+          ? nMes === 1
+            ? "Falta 1 turno en el mes"
+            : `Faltan ${nMes} turnos en el mes`
+          : "Mes completo: todos los turnos tienen persona",
+    s = !hay
+      ? "Escríbelos en el sorteo de cada día o agrégalos aquí."
+      : !V.ps.length
+        ? "Más, Agregar persona o Importar programación."
+        : nMes
+          ? "Toca o arrastra uno: en su día sale en verde quien puede."
+          : "";
   return (
-    `<div class="dz-barra ${bien ? "ok" : ""}"><b class="dz-tit">` +
-    `${diaLargo(D.iso)}: ${!D.total ? "sin turnos" : lleno ? (m ? "por revisar" : "completo") : n === 1 ? "falta 1" : `faltan ${n}`}` +
-    `</b>` +
-    (`<span class="dz-av" aria-hidden="true"><i style="width:${D.total ? ((D.total - n) / D.total) * 100 : 0}%"></i>` +
-      `</span><span class="dz-guia">${guia}</span>`) +
-    (lleno && sig
-      ? `<button class="btn prim" data-zdia="${sig}">Seguir con el ${diaLargo(fechaISO(APP.rec.mes, sig)).toLowerCase()}` +
-        `</button>`
-      : "") +
-    (`<button class="btn claro" id="bZSorteo" title="Abre el sorteo de este día">Ver el sorteo</button>` +
-      `<button class="btn claro" id="bMesVent" title="Para tener el mes en la segunda pantalla: se actualiza solo con cada cambio">El mes en otra ventana</button>` +
+    `<div class="sb-guia ${hay && V.ps.length && !nMes ? "ok" : ""}"><div class="sb-g1"><b>${t}</b><span>${s}` +
+    `</span>` +
+    `</div>` +
+    (`<div class="sb-g2"></div>` +
+      `${mas}${b("bMesVent", "En otra ventana", "Para tener la sábana en la segunda pantalla: se actualiza sola con cada cambio")}` +
       `</div>`)
   );
 }
 
-// Una persona: nombre, horas, su turno en la línea de 24 horas y si puede con el turno señalado.
-function htmlPersonaDia(g, D) {
-  const { p, inf } = g,
-    pc = x => `${(Math.min(1440, x) / 1440) * 100}%`,
-    tope = D.sem ? D.sem.tope : 0,
-    perc = esPercP(p),
-    puede = g.nivel < 2;
-  const hueco =
-    g.nivel < 3 && D.req
-      ? `<span class="dz-hueco" style="left:${pc(D.req.t.ini % 1440)};width:calc(${pc(D.req.t.fin - (D.req.t.ini - (D.req.t.ini % 1440)))} - ${pc(D.req.t.ini % 1440)})">` +
-        `</span>`
-      : "";
-  let ficha = "";
-  if (["turno", "manual", "curso"].includes(inf.tipo) && inf.t) {
-    const a = inf.t.ini % 1440,
-      z = Math.min(1440, a + inf.t.fin - inf.t.ini),
-      f = inf.fila && inf.fila.fijo && inf.req.tipo !== "OJT" ? inf.req.tipo : "";
-    ficha =
-      `<span class="dz-t ${franjaTurno(inf.t)} ${inf.tipo === "turno" ? "" : "mano"} ${SC.esOjt(inf.texto) ? "ojt" : ""} ${g.marca} ${g.esta ? "esta" : ""} ${APP.dzUlt === `${p.id}|${D.iso}` ? "pop" : ""}" data-zt="${inf.tipo === "turno" ? inf.fila.id : ""}" style="left:${pc(a)};width:calc(${pc(z)} - ${pc(a)})" ` +
-      `title="${esc(`${inf.texto}${inf.req ? `\n${pideTurno(inf.req)}` : ""}${g.tit ? `\n${g.tit}` : ""}`)}">${esc(corto(inf.texto))}${f ? ` · ${f[0]}${f.slice(1).toLowerCase()}` : ""}${inf.tipo === "turno" ? "" : " ✎"}` +
-      `${g.marca ? `<i class="dz-m ${g.marca}">!</i>` : ""}</span>`;
-  } else if (inf.texto && inf.tipo !== "D") ficha = `<span class="dz-nov">${esc(inf.texto)}</span>`;
-  const uso = tope && !perc ? Math.min(100, (g.horas / tope) * 100) : 0,
-    mas = puede && tope && !perc ? Math.min(100 - uso, (g.suma / tope) * 100) : 0,
-    cur = cursosDe(p).join(", ") || "Sin cursos registrados";
+// Una casilla de la sábana. g: qué tal le queda el turno señalado a esa persona (solo en la columna del día abierto).
+function htmlCeldaSabana(p, d, { V, g, abierta }) {
+  const iso = fechaISO(APP.rec.mes, d),
+    { inf, al } = V.celdas[`${p.id}|${iso}`],
+    datos = `data-p="${p.id}" data-iso="${iso}"`,
+    avisos = al.map(a => `\n${a[1]}`).join(""),
+    nota = inf.c && inf.c.nota ? `\nNota: ${inf.c.nota}` : "";
+  if (g && g.nivel < 3 && !g.esta) {
+    const puede = g.nivel < 2;
+    return (
+      `<td class="sb-c ab ${puede ? `si n${g.nivel}` : "no"}" ${datos} title="${esc(`${p.nombre}: ${g.texto}${g.tit ? `\n${g.tit}` : ""}`)}">` +
+      `${puede ? "✓ puede" : `<span>${esc(g.texto)}</span>`}</td>`
+    );
+  }
+  // "sin cursos registrados" es de la persona, no de la casilla: va una sola vez en el Resumen
+  const rojo = al.some(a => a[0] === "rojo"),
+    ama = !rojo && al.some(a => !/^No tiene cursos registrados/.test(a[1])),
+    marca = rojo ? "rojo" : ama ? "ama" : "";
+  let x = "";
+  if (inf.t) {
+    const partido = (SC.leerHorario(inf.texto, false, cfg()).horas || []).length === 4;
+    x =
+      `<span class="sb-t ${franjaTurno(inf.t)} ${inf.tipo === "turno" ? "" : "mano"} ${SC.esOjt(inf.texto) ? "ojt" : ""} ${partido ? "partido" : ""} ${marca} ${g && g.esta ? "esta" : ""} ${APP.dzUlt === `${p.id}|${iso}` ? "pop" : ""}" data-zt="${inf.tipo === "turno" ? inf.fila.id : ""}">` +
+      `${horaSabana(inf.t, inf.texto, abierta)}</span>`;
+  } else if (inf.texto || marca)
+    x =
+      `<span class="sb-x ${inf.tipo === "D" ? "d" : ""} ${marca}">` +
+      `${esc(inf.tipo === "roto" ? "?" : abierta ? inf.texto : SC.up(inf.texto || "").slice(0, 4))}</span>`;
+  const dice = inf.texto ? (inf.req ? `${corto(inf.texto)}\n${pideTurno(inf.req)}` : inf.texto) : "sin turno";
   return (
-    `<div class="dz-p n${g.nivel} ${puede ? "puede" : ""}" data-zp="${p.id}">` +
-    (`<div class="dz-q" title="${esc(`${p.nombre}\n${tiposDe(p).join(", ")}\n${cur}`)}"><b>` +
-      `${esc(p.nombre || "(sin nombre)")}</b><small>${esc(
-        [
-          tiposDe(p)
-            .filter(x => x !== "TODO")
-            .join(", "),
-          cur
-        ]
-          .filter(Boolean)
-          .join(" · ")
-      )}</small></div>`) +
-    (`<div class="dz-hs" title="${D.sem && D.sem.mes ? "Horas del mes" : "Horas de la semana, de lunes a domingo"}${tope && !perc ? `. Tope: ${hTxt(tope)}` : ""}">` +
-      `<span><i style="width:${uso}%" class="${tope && !perc && g.horas > tope + 1e-6 ? "pasa" : ""}"></i>` +
-      `<i class="mas n${g.nivel}" style="width:${mas}%"></i></span>${hTxt(g.horas)}</div>`) +
-    `<div class="dz-h" data-p="${p.id}" data-iso="${D.iso}">${hueco}${ficha}</div>` +
-    (`<div class="dz-e ${g.marca}" title="${esc(g.tit || g.texto)}"><span>` +
-      `${g.mejor ? "<b>Mejor opción.</b> " : ""}${esc(g.texto)}</span>` +
-      (`${puede ? `<button class="btn ${g.mejor ? "prim" : "claro"}" data-zasig="${p.id}">Asignar</button>` : ""}` + `</div>`) +
-      `</div>`)
+    `<td class="sb-c ${abierta ? "ab" : ""}" ${datos} title="${esc(`${p.nombre}, ${diaLargo(iso).toLowerCase()}: ${dice}${avisos}${nota}`)}">` +
+    `${x}${nota ? `<i class="nota-i"></i>` : ""}</td>`
   );
 }
 
-// Pantalla Armar el día.
-function renderArmarDia(main) {
+// Horas de cada persona en el mes, y si pasa el tope: { h, pasa }.
+function horasSabana(V, p, ds) {
+  const mes = semanasMes().find(s => s.mes);
+  let h = 0,
+    pasa = false;
+  for (const d of ds) {
+    const x = V.celdas[`${p.id}|${fechaISO(APP.rec.mes, d)}`];
+    h += horasInf(x.inf);
+    if (x.al.some(a => a[0] === "rojo" && claseAlerta(a[1]) === "horas")) pasa = true;
+  }
+  return { h, pasa: pasa || !!(mes && !esPercP(p) && h > mes.tope + 1e-6) };
+}
+
+// Los turnos sin persona de un día, debajo de su columna.
+function htmlSinPersona(V, d, abierta) {
+  const iso = fechaISO(APP.rec.mes, d),
+    l = V.pendientes[iso]
+      .map(f => ({ f, req: requisitos(d, f) }))
+      .sort((a, b) => a.req.t.ini - b.req.t.ini || a.req.t.fin - b.req.t.fin);
+  return (
+    `<td class="${abierta ? "ab" : ""}" data-zdia="${d}">` +
+    (l.length
+      ? `<small>${l.length}</small><div class="sb-fs">` +
+        `${l
+          .map(
+            ({ f, req }) =>
+              `<button class="sb-t ${franjaTurno(req.t)} ${req.tipo === "OJT" ? "ojt" : ""} ${APP.dzFila === f.id ? "act" : ""}" data-zf="${f.id}" data-iso="${iso}" aria-pressed="${APP.dzFila === f.id}" title="${esc(`${corto(f.horario)}\n${pideTurno(req)}`)}">` +
+              `${horaSabana(req.t, f.horario, abierta)}</button>`
+          )
+          .join("")}` +
+        `</div>`
+      : `<small class="l">${filasSorteo(d).length ? "✓" : "–"}</small>`) +
+    `</td>`
+  );
+}
+
+// Pantalla La sábana.
+function renderSabana(main) {
+  const antes = $("#sabana");
+  if (antes) Object.assign(APP, { dzArriba: antes.scrollTop, dzIzq: antes.scrollLeft });
   const V = validarProg(),
-    d = diaArmar(V);
-  APP.dzDia = d;
-  const D = datosArmarDia(d, V),
+    ds = diasDelMes(),
     malos = malosPorDia(V),
-    ro = soloLectura();
+    ro = soloLectura(),
+    d = diaAbierto();
+  let D = d && APP.dzFila ? datosArmarDia(d, V) : null;
+  if (!D || !D.fila) {
+    D = null;
+    APP.dzFila = null; // el turno señalado ya no está o es de otro día
+  }
+  const por = D ? Object.fromEntries(D.gente.map(g => [g.p.id, g])) : {},
+    n = Object.values(V.pendientes).reduce((x, l) => x + l.length, 0);
   APP.progOrden = V.ps.map(p => p.id); // para copiar y pegar desde el menú
-  const horas = [0, 4, 8, 12, 16, 20, 24]
-    .map(h => `<span style="left:${(h / 24) * 100}%">${String(h).padStart(2, "0")}</span>`)
+  const cab = ds
+    .map(x => {
+      const iso = fechaISO(APP.rec.mes, x),
+        dw = dowISO(iso);
+      return (
+        `<th data-zdia="${x}" class="${x === d ? "ab" : ""} ${dw === 0 || dw === 6 ? "fin" : ""}" title="${diaLargo(iso)}${malos[x] ? `: ${malos[x]} por corregir` : ""}. Clic para abrirlo">` +
+        `<small>${DSEM_L[dw][0]}</small>${+x}${malos[x] ? `<i></i>` : ""}</th>`
+      );
+    })
+    .join("");
+  const filas = V.ps
+    .map(p => {
+      const { h, pasa } = horasSabana(V, p, ds);
+      return (
+        `<tr data-zp="${p.id}">` +
+        `<th class="q" title="${esc(`${p.nombre}\n${tiposDe(p).join(", ")}\n${cursosDe(p).join(", ") || "Sin cursos registrados"}`)}"${estiloColorP(p)}>` +
+        (`${esc(p.nombre || "(sin nombre)")}</th><td class="hs ${pasa ? "pasa" : ""}" title="${hTxt(h)} en el mes">` +
+          `${Math.round(h)}</td>`) +
+        `${ds.map(x => htmlCeldaSabana(p, x, { V, g: x === d ? por[p.id] : null, abierta: x === d })).join("")}</tr>`
+      );
+    })
     .join("");
   main.innerHTML =
-    `${avisoHist()}${htmlCabProg(V)}<div class="dz" id="diaP">${htmlDiasArmar(D, malos)}${htmlBarraDia(D, malos)}` +
-    `<div class="dz-c">` +
-    (`<div class="dz-lista" id="dzLista"><div class="dz-lt"><b>Turnos por asignar</b>` +
-      `<button class="btn claro" id="bTurnoDia" ${ro ? "disabled" : ""} title="Un turno normal o de capacitación (OJT)">+ Turno</button>` +
-      `</div><div class="dz-fs">`) +
-    D.pend
-      .map(
-        ({ f, req }) =>
-          `<button class="dz-f ${franjaTurno(req.t)} ${req.tipo === "OJT" ? "ojt" : ""} ${D.fila && f.id === D.fila.id ? "act" : ""}" data-zf="${f.id}" aria-pressed="${!!(D.fila && f.id === D.fila.id)}">` +
-          (`<b>${esc(corto(f.horario))}</b>` +
-            `${APP.dzFila === f.id ? htmlVuelosTurno(d, f) : `<span>${esc(pideTurno(req))}</span>`}</button>`)
-      )
-      .join("") +
-    (D.pend.length
-      ? ""
-      : `<p class="dz-fin">` +
-        `${D.total ? "No queda ninguno." : "Agrega un turno, o escríbelos en el sorteo de este día y aparecen aquí."}</p>`) +
-    `</div>` +
-    `<button class="btn prim" id="bUbicar" ${D.V.ps.length && Object.values(D.V.pendientes).some(l => l.length) && !ro ? "" : "disabled"}>Ubicar automáticamente</button>` +
-    `<button class="btn claro" data-borrauto ${ro ? "disabled" : ""} title="Quita solo los turnos y descansos que puso la app, en todo el mes. Lo que hiciste a mano se queda">Borrar lo automático</button>` +
-    (`<small>${ro ? "Solo lectura." : "Arrástralos a una persona; para quitar uno, tráelo aquí. Clic en un turno: sus vuelos. Clic en una persona: descanso, escribir, nota…"}` +
-      `</small></div>`) +
-    (`<div class="dz-g"><div class="dz-gente" id="dzGente"><div class="dz-th"><span>` +
-      `${D.fila ? "Primero, quienes pueden" : "Persona"}</span><span>` +
-      `${D.sem && D.sem.mes ? "Horas del mes" : "Horas de la semana"}</span><span class="dz-hh">${horas}</span><span>` +
-      `</span></div>`) +
-    (`${D.gente.map(g => htmlPersonaDia(g, D)).join("")}</div></div></div>` + `${htmlPieArmar(resumenProg([d], V))}</div>`);
+    `${avisoHist()}${htmlCabProg(V)}<div class="dz" id="diaP">${htmlGuiaSabana({ V, d, D, malos, ro })}` +
+    (`<div class="sb" id="sabana"><table><colgroup><col class="c1"><col class="c2">` +
+      `${ds.map(x => `<col${x === d ? ` class="cab"` : ""}>`).join("")}`) +
+    (`</colgroup><thead><tr><th class="q">Persona</th><th class="hs">Horas</th>${cab}</tr></thead><tbody>${filas}` + `</tbody>`) +
+    `<tfoot><tr><th class="q" colspan="2"><b>Sin persona: ${n}</b>` +
+    `<button class="btn prim" id="bUbicar" ${V.ps.length && n && !ro ? "" : "disabled"}>Ubicar automáticamente</button>` +
+    (`<button class="btn claro" data-borrauto ${ro ? "disabled" : ""} title="Quita solo los turnos y descansos que puso la app, en todo el mes. Lo que hiciste a mano se queda">Borrar lo automático</button>` +
+      `</th>`) +
+    `${ds.map(x => htmlSinPersona(V, x, x === d)).join("")}</tr></tfoot></table></div>` +
+    `${htmlPieArmar(resumenProg(ds, V))}</div>`;
   bindTabsProg();
   bindCabProg();
   bindAccionesProg();
   bindPieArmar();
-  bindArmarDia(D, ro);
+  bindSabana(D, d, ro);
   ajustarAltoDia();
-  const act = $("#dzLista .dz-f.act");
-  if (act) act.scrollIntoView({ block: "nearest" }); // el turno señalado siempre a la vista
-  const l = $("#dzGente");
-  l.scrollTop = APP.dzArriba || 0;
-  l.onscroll = () => (APP.dzArriba = l.scrollTop);
-  if (APP.dzFoco) {
-    const x = l.querySelector(`[data-zp="${APP.dzFoco}"]`);
-    if (x) x.classList.add("destello");
-    APP.dzFoco = null;
-  }
+  dejarALaVista(D);
   APP.dzUlt = null;
   menuCelda();
+}
+
+// Deja la sábana donde estaba. Si se acaba de señalar un turno o de buscar a alguien, lo pone a la vista.
+function dejarALaVista(D) {
+  const s = $("#sabana"),
+    alto = () => s.clientHeight - s.querySelector("thead").offsetHeight - s.querySelector("tfoot").offsetHeight;
+  s.scrollTop = APP.dzArriba || 0;
+  s.scrollLeft = APP.dzIzq || 0;
+  const ver = tr => {
+    const y = tr.offsetTop - s.querySelector("thead").offsetHeight;
+    if (y < s.scrollTop || y + tr.offsetHeight > s.scrollTop + alto()) s.scrollTop = Math.max(0, y - alto() / 2);
+  };
+  if (APP.dzFoco) {
+    const tr = s.querySelector(`[data-zp="${APP.dzFoco}"]`);
+    if (tr) {
+      ver(tr);
+      tr.classList.add("destello");
+    }
+  } else if (APP.dzVer && D) {
+    const mejor = D.pueden[0],
+      vis = D.pueden.some(g => {
+        const y = s.querySelector(`[data-zp="${g.p.id}"]`).offsetTop - s.querySelector("thead").offsetHeight;
+        return y >= s.scrollTop && y + 20 < s.scrollTop + alto();
+      });
+    if (mejor && !vis) ver(s.querySelector(`[data-zp="${mejor.p.id}"]`));
+  }
+  if (APP.dzVer && s.scrollWidth > s.clientWidth) {
+    const th = s.querySelector("thead th.ab");
+    if (th) s.scrollLeft = Math.max(0, th.offsetLeft - s.clientWidth / 2);
+  }
+  APP.dzFoco = null;
+  APP.dzVer = false;
+  const act = s.querySelector(".sb-fs .act");
+  if (act) act.parentElement.scrollTop = Math.max(0, act.offsetTop - act.parentElement.offsetTop - 30);
+  s.onscroll = () => {
+    APP.dzArriba = s.scrollTop;
+    APP.dzIzq = s.scrollLeft;
+  };
 }
 
 // Cuántas personas tienen algo que no cumple en cada día.
@@ -669,85 +761,123 @@ function malosPorDia(V) {
   return n;
 }
 
-// Pone el turno señalado en una persona y pasa al siguiente.
-function asignarEnDia(D, pid, origen) {
-  APP.dzUlt = `${pid}|${D.iso}`;
-  APP.dzFila = null;
-  APP.dzArriba = 0;
+// Pone el turno señalado en una persona y señala el siguiente de ese día.
+function asignarEnDia(iso, pid, origen) {
+  APP.dzUlt = `${pid}|${iso}`;
+  const queda = filaId => {
+    const l = validarProg()
+      .pendientes[iso].map(f => ({ f, t: tiempos(f.horario) }))
+      .filter(x => x.f.id !== filaId)
+      .sort((a, b) => a.t.ini - b.t.ini || a.t.fin - b.t.fin);
+    return l.length ? l[0].f.id : null;
+  };
+  APP.dzFila = origen.fila ? queda(origen.fila) : null;
   if (!ponerTurnoEn(origen, pid)) render();
 }
 
-// Conecta los clics y el arrastre de Armar el día.
-function bindArmarDia(D, ro) {
-  document.querySelectorAll("[data-zdia]").forEach(
-    b =>
-      (b.onclick = () => {
-        Object.assign(APP, { dzDia: b.dataset.zdia, dzFila: null, dzArriba: 0, verResProg: false });
-        render();
-      })
-  );
-  const s = $("#bZSorteo");
-  s.onclick = () => {
-    APP.dia = D.d;
+// Suelta el turno señalado; si no hay, cierra el día abierto.
+function soltarSabana() {
+  if (APP.dzFila) APP.dzFila = null;
+  else APP.dzDia = "";
+  render();
+}
+
+// Conecta los botones de la franja amarilla y el arrastre.
+function bindSabana(D, d, ro) {
+  const on = (id, fn) => {
+    const b = $(id);
+    if (b) b.onclick = fn;
+  };
+  on("#bZSorteo", () => {
+    APP.dia = d;
     APP.capa = "proy";
     render();
     window.scrollTo(0, 0);
-  };
-  $("#bTurnoDia").onclick = () => agregarTurno(D.d);
-  $("#bMesVent").onclick = () => abrirVentana(null, "mes");
-  document.querySelectorAll("[data-zasig]").forEach(b => {
-    b.disabled = ro;
-    b.onclick = () => {
-      const de = D.gente.find(g => g.esta);
-      asignarEnDia(D, b.dataset.zasig, de ? { iso: D.iso, pid: de.p.id } : { iso: D.iso, fila: D.fila.id });
-    };
   });
-  $("#diaP").onpointerdown = e => tomarTurnoDia(D, ro, e);
+  on("#bZSoltar", soltarSabana);
+  on("#bTurnoDia", () => agregarTurno());
+  on("#bMesVent", () => abrirVentana(null, "sabana"));
+  document
+    .querySelectorAll("[data-zasig]")
+    .forEach(b => (b.onclick = () => asignarEnDia(D.iso, b.dataset.zasig, origenSenalado(D))));
+  document.querySelectorAll("#sabana thead [data-zdia]").forEach(
+    b =>
+      (b.onclick = () => {
+        Object.assign(APP, { dzDia: b.dataset.zdia === d ? "" : b.dataset.zdia, dzFila: null });
+        render();
+      })
+  );
+  $("#sabana").onpointerdown = e => tomarTurnoSabana(D, ro, e);
 }
 
-// Clic o arrastre de un turno. Con un clic se señala el turno (en la lista) o se abre el menú de la persona.
-function tomarTurnoDia(D, ro, e) {
+// De dónde sale el turno señalado: de la lista de abajo o de la persona que lo tiene.
+const origenSenalado = D => {
+  const de = D.gente.find(g => g.esta);
+  return de ? { iso: D.iso, pid: de.p.id } : { iso: D.iso, fila: D.fila.id };
+};
+
+// Clic en un turno: lo señala. Clic en una casilla: asigna si está en verde; si no, abre su menú.
+function clicSabana(D, ro, { f, c }) {
+  if (f) {
+    const ya = APP.dzFila === f.dataset.zf;
+    Object.assign(APP, { dzDia: f.dataset.iso.slice(8), dzFila: ya ? null : f.dataset.zf, dzVer: !ya });
+  } else if (!ro && D && c.classList.contains("si")) {
+    asignarEnDia(D.iso, c.dataset.p, origenSenalado(D));
+    return;
+  } else if (!ro || c.querySelector("[data-zt]")) {
+    APP.progSel = { pid: c.dataset.p, iso: c.dataset.iso };
+    APP.progMenu = true;
+  }
+  render();
+}
+
+// Clic o arrastre de un turno. Se mueve solo dentro de su día: a otra persona, o de vuelta abajo para quitarlo.
+function tomarTurnoSabana(D, ro, e) {
   const f = e.target.closest("[data-zf]"),
-    t = e.target.closest(".dz-t"),
-    h = e.target.closest(".dz-h");
-  if ((!f && !h) || e.button) return;
+    c = e.target.closest(".sb-c");
+  if ((!f && !c) || e.button) return;
   e.preventDefault();
-  const fila = f ? f.dataset.zf : t ? t.dataset.zt : "",
-    pid = f ? null : h.dataset.p,
-    texto = (f ? f.querySelector("b") : t || h).textContent.replace(/!$/, ""),
-    clase = (f || t || h).className.match(/z-\w+/),
+  const t = f || c.querySelector("[data-zt]"),
+    iso = (f || c).dataset.iso,
+    dia = iso.slice(8),
+    fila = f ? f.dataset.zf : t ? t.dataset.zt : "",
+    pid = f ? null : c.dataset.p,
+    clase = t ? t.className.match(/z-\w+/) : null,
+    fl = fila && filasSorteo(dia).find(x => x.id === fila),
     x0 = e.clientX,
     y0 = e.clientY;
   let fant = null;
   const bajo = ev => {
-    const x = document.elementFromPoint(ev.clientX, ev.clientY);
-    return x ? { p: x.closest("[data-zp]"), lista: x.closest("#dzLista") } : {};
+    const x = document.elementFromPoint(ev.clientX, ev.clientY),
+      cel = x && x.closest(".sb-c"),
+      pie = x && x.closest("tfoot td");
+    return { c: cel && cel.dataset.iso === iso ? cel : null, pie: pie && pie.dataset.zdia === dia ? pie : null };
   };
-  const limpiar = () => document.querySelectorAll(".dz .sobre").forEach(x => x.classList.remove("sobre"));
+  const limpiar = () => document.querySelectorAll(".sb .sobre").forEach(x => x.classList.remove("sobre"));
   const mover = ev => {
     if (!fant) {
       if (!fila || ro || Math.hypot(ev.clientX - x0, ev.clientY - y0) < 6) return;
-      // al empezar a moverlo, suben quienes pueden
+      // al empezar a moverlo se abre su día y se ve quién puede
       if (APP.dzFila !== fila) {
-        APP.dzFila = fila;
-        APP.dzArriba = 0;
+        Object.assign(APP, { dzDia: dia, dzFila: fila });
         render();
       }
       fant = document.createElement("div");
       fant.className = `fant-p dz-fant ${clase ? clase[0] : ""}`;
-      fant.textContent = texto;
+      fant.textContent = fl ? corto(fl.horario) : "";
       document.body.appendChild(fant);
     }
     fant.style.left = ev.clientX - 30 + "px";
     fant.style.top = ev.clientY - 18 + "px";
     limpiar();
     const b = bajo(ev),
-      l = $("#dzGente");
-    if (b.p) b.p.classList.add("sobre");
-    else if (b.lista && pid) b.lista.classList.add("sobre");
-    const r = l.getBoundingClientRect();
-    if (ev.clientX > r.left && ev.clientY < r.top + 26) l.scrollTop -= 14;
-    else if (ev.clientX > r.left && ev.clientY > r.bottom - 26) l.scrollTop += 14;
+      s = $("#sabana"),
+      r = s.getBoundingClientRect(),
+      pie = s.querySelector("tfoot").getBoundingClientRect().top;
+    if (b.c) b.c.classList.add("sobre");
+    else if (b.pie && pid) b.pie.classList.add("sobre");
+    if (ev.clientY < r.top + 60) s.scrollTop -= 14;
+    else if (ev.clientY > pie - 30 && ev.clientY < pie) s.scrollTop += 14;
   };
   const quitar = () => {
     removeEventListener("pointermove", mover);
@@ -760,21 +890,10 @@ function tomarTurnoDia(D, ro, e) {
     const movio = !!fant,
       b = bajo(ev);
     quitar();
-    if (!movio) {
-      if (f) {
-        APP.dzFila = fila;
-        APP.dzArriba = 0;
-      } else if (!ro || (t && fila)) {
-        APP.progSel = { pid, iso: D.iso };
-        APP.progMenu = true;
-      }
-      render();
-      return;
-    }
-    if (b.lista && pid) {
-      APP.dzFila = fila; // sigue señalado, para dárselo a otra persona
-      cambioProg(() => ponerCelda(pid, D.iso, { nota: (celda(pid, D.iso) || {}).nota }));
-    } else if (b.p && b.p.dataset.zp !== pid) asignarEnDia(D, b.p.dataset.zp, pid ? { iso: D.iso, pid } : { iso: D.iso, fila });
+    if (!movio) clicSabana(D, ro, { f, c });
+    else if (b.pie && pid)
+      cambioProg(() => ponerCelda(pid, iso, { nota: (celda(pid, iso) || {}).nota })); // sigue señalado
+    else if (b.c && b.c.dataset.p !== pid) asignarEnDia(iso, b.c.dataset.p, pid ? { iso, pid } : { iso, fila });
     else if (pid) {
       APP.dzFila = null;
       render();
@@ -785,7 +904,7 @@ function tomarTurnoDia(D, ro, e) {
   addEventListener("pointercancel", quitar);
 }
 
-// La vista ocupa el alto de la pantalla: solo se desplaza la lista de personas.
+// La vista ocupa el alto de la pantalla: solo se desplaza la sábana.
 function ajustarAltoDia() {
   const g = $("#diaP");
   if (!g) return;
@@ -799,69 +918,4 @@ async function escribirNota(pid, iso) {
   if ((await dialogo("Nota del día", html, [{ t: "Cancelar" }, { t: "Guardar", prim: true }])) !== 1) return;
   const n = SC.norm($("#txtNota").value);
   cambioProg(() => ponerCelda(pid, iso, Object.assign({}, celda(pid, iso) || {}, { nota: n || undefined })));
-}
-
-/* ---------------- el mes ---------------- */
-// Pantalla El mes: una fila por persona y una casilla por día con la hora de entrada.
-function renderArmarMes(main) {
-  const V = validarProg(),
-    ds = diasDelMes(),
-    malos = malosPorDia(V),
-    act = VENTANA.P ? null : APP.dzDia;
-  const cab = ds
-    .map(d => {
-      const iso = fechaISO(APP.rec.mes, d),
-        n = V.pendientes[iso].length,
-        hay = filasSorteo(d).length;
-      return (
-        `<th data-zmes="${d}" class="${d === act ? "act" : ""}" title="${diaLargo(iso)}: ${n ? `faltan ${n}` : hay ? "todos con persona" : "sin turnos en el sorteo"}${malos[d] ? `, ${malos[d]} por corregir` : ""}. Clic para armarlo">` +
-        (`<small>${DSEM_L[dowISO(iso)][0]}</small>${+d}<span class="${n ? "f" : hay ? "l" : ""}">` +
-          `${n || (hay ? "✓" : "–")}`) +
-        `</span></th>`
-      );
-    })
-    .join("");
-  const celdaMes = (p, d) => {
-    const iso = fechaISO(APP.rec.mes, d),
-      { inf, al } = V.celdas[`${p.id}|${iso}`],
-      m = al.length ? (al.some(a => a[0] === "rojo") ? "rojo" : "ama") : "",
-      t = inf.t
-        ? SC.hhmm(inf.t.ini % 1440).replace(/:00$/, "")
-        : inf.tipo === "vacio"
-          ? ""
-          : inf.tipo === "roto"
-            ? "?"
-            : SC.up(inf.texto).slice(0, 3);
-    return (
-      `<td data-zmes="${d}" data-zmp="${p.id}" class="${d === act ? "act" : ""}"${inf.texto || al.length ? ` title="${esc(`${p.nombre}, ${+d}: ${inf.texto || "sin asignar"}${al.map(a => `\n${a[1]}`).join("")}`)}"` : ""}>` +
-      (`<span class="${inf.t ? franjaTurno(inf.t) : inf.texto ? "dz-g3" : ""} ${inf.t && inf.tipo !== "turno" ? "mano" : ""}">` +
-        `${esc(t)}${m ? `<i class="${m}"></i>` : ""}</span></td>`)
-    );
-  };
-  main.innerHTML =
-    `${avisoHist()}${htmlCabProg(V)}<div class="dz" id="diaP"><div class="dz-ley"><span><i class="z-mad">` +
-    `</i>Madrugada</span><span><i class="z-man"></i>Mañana</span><span><i class="z-med"></i>Mediodía</span><span>` +
-    `<i class="z-tar"></i>Tarde y noche</span><span><i class="z-man mano"></i>Escrito a mano</span>` +
-    `<em>El número es la hora de entrada. Toca un día para armarlo.</em></div>` +
-    (`<div class="dz-mes" id="dzGente"><table><thead><tr><th class="q">Turnos sin persona</th>${cab}</tr></thead>` + `<tbody>`) +
-    V.ps
-      .map(
-        p =>
-          `<tr><th class="q" title="${esc(p.nombre)}">${esc(p.nombre || "(sin nombre)")}</th>` +
-          `${ds.map(d => celdaMes(p, d)).join("")}</tr>`
-      )
-      .join("") +
-    `</tbody></table></div>${htmlPieArmar(resumenProg(ds, V))}</div>`;
-  bindTabsProg();
-  bindCabProg();
-  bindAccionesProg();
-  bindPieArmar();
-  ajustarAltoDia();
-  const l = $("#dzGente");
-  l.scrollTop = APP.dzArribaMes || 0;
-  l.onscroll = () => (APP.dzArribaMes = l.scrollTop);
-  l.onclick = e => {
-    const c = e.target.closest("[data-zmes]");
-    if (c) irADiaArmar(c.dataset.zmes, { pid: c.dataset.zmp || null });
-  };
 }

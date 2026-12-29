@@ -8,17 +8,17 @@ with sync_playwright() as p:
     b = p.chromium.launch(); pg = b.new_page(viewport={'width': 1366, 'height': 768}); err = []; pg.on('pageerror', lambda e: err.append(str(e))); V = pg.evaluate
     pg.goto('file://' + os.path.join(os.path.dirname(AQUI), 'Validador_Sorteos.html')); pg.wait_for_timeout(400); V("()=>{indexedDB.deleteDatabase('validador-sorteos')}"); pg.reload(); pg.wait_for_timeout(700)
     pg.set_input_files('#fManning', os.path.join(DAT, 'manning_clo_nov.xlsx')); pg.wait_for_timeout(3000)
-    V(LLENAR, [f'{d:02d}' for d in range(1, 31)]); V("l=>{__APP.reglas.personas={CLO:l};localStorage.setItem('sl_vistaProg','dia');__APP.progVista='dia';__APP.dzDia='05';__APP.dia='PROG';__acciones.render()}", gente); pg.wait_for_timeout(300)
+    V(LLENAR, [f'{d:02d}' for d in range(1, 31)]); V("l=>{__APP.reglas.personas={CLO:l};localStorage.setItem('sl_vistaProg','sabana');__APP.progVista='sabana';__APP.dzDia='05';__APP.dia='PROG';__acciones.render()}", gente); pg.wait_for_timeout(300)
     npend = lambda: V("()=>__prog.validarProg().pendientes['2026-11-05'].length")
     fila = lambda h, d='05': V("([h,d])=>{const l=__APP.rec.dias[d].filas;const i=l.findIndex(f=>f.horario===h&&f.marca!=='ANTERIOR');return i<0?null:{i,id:l[i].id,asig:l[i].asig,n:l.filter(f=>f.horario===h).length}}", [h, d])
     estado = lambda: V("()=>{const v=__acciones.val('05');return JSON.stringify([v.pendientes.map(p=>p.fid+p.k),Object.values(v.infoV).map(i=>[i.ok,i.cob,i.faltan]),__acciones.datosResumen('05').rojo.length])}")
     # 1. al presionar un turno dice sus vuelos: en la lista y en la persona
     f0 = V("()=>{const P=__prog.validarProg().pendientes['2026-11-05'].find(f=>f.asig.length>1);return {id:f0=P.id,cods:P.asig.map(a=>__APP.rec.vuelos['05'].find(v=>v.id===a.fid).codigo)}}".replace('f0=', ''))
-    pg.click(f'[data-zf="{f0["id"]}"]'); t = pg.inner_text(f'[data-zf="{f0["id"]}"]'); print(t.replace('\n', ' | ')); assert all(c in t for c in f0['cods']) and 'Sale' in t
-    V("f=>__prog.ponerCelda('p9','2026-11-05',{fila:f})", f0['id']); V("()=>{__APP.dzFoco='p9';__acciones.render()}"); pg.click('[data-zp="p9"] .dz-t'); pg.wait_for_timeout(150); t = pg.inner_text('.menu-p'); assert all(c in t for c in f0['cods']) and 'Descanso' in t; pg.screenshot(path=os.path.join(SAL, 'ojt_vuelos.png')); pg.keyboard.press('Escape')
+    pg.click(f'[data-zf="{f0["id"]}"]'); t = pg.inner_text('.sb-guia'); print(t.replace('\n', ' | ')); assert all(c in t for c in f0['cods'])
+    V("f=>__prog.ponerCelda('p9','2026-11-05',{fila:f})", f0['id']); V("()=>{__APP.dzFoco='p9';__acciones.render()}"); pg.keyboard.press('Escape'); pg.locator('.sb-c[data-p="p9"][data-iso="2026-11-05"]').click(); pg.wait_for_timeout(150); t = pg.inner_text('.menu-p'); assert all(c in t for c in f0['cods']) and 'Descanso' in t; pg.screenshot(path=os.path.join(SAL, 'ojt_vuelos.png')); pg.keyboard.press('Escape')
     # 2. agregar un turno normal y uno OJT con el mismo horario
-    def agregar(h, tipo='', n=1, abrir='#bTurnoDia'):
-        pg.click(abrir); pg.wait_for_timeout(150); pg.click(f'.at-t label:has([value="{tipo}"])'); pg.fill('#atHor', h); pg.fill('#atN', str(n)); pg.screenshot(path=os.path.join(SAL, 'ojt_dialogo.png')); pg.click('#dlgPie button.prim'); pg.wait_for_timeout(300)
+    def agregar(h, tipo='', n=1):
+        V("()=>{__APP.dzFila=null;__APP.dzDia='05';__acciones.render()}"); pg.click('#bTurnoDia'); pg.wait_for_timeout(150); pg.click(f'.at-t label:has([value="{tipo}"])'); pg.fill('#atHor', h); pg.fill('#atN', str(n)); pg.screenshot(path=os.path.join(SAL, 'ojt_dialogo.png')); pg.click('#dlgPie button.prim'); pg.wait_for_timeout(300)
     n0 = npend(); e0 = estado(); agregar('5 a 3'); assert 'Escribe el horario' in pg.inner_text('.at-e') and npend() == n0; pg.fill('#atHor', '05:00 a 15:00'); pg.click('#dlgPie button.prim'); pg.wait_for_timeout(300)
     N = fila('05:00 A 15:00'); assert N and npend() == n0 + 1 and V("()=>__APP.dzFila") == N['id']
     e1 = estado(); agregar('05:00 A 15:00', 'OJT', 2); O = fila('OJT 05:00 A 15:00'); assert O['n'] == 2 and npend() == n0 + 3 and V("()=>__APP.dia") == 'PROG'
@@ -26,9 +26,9 @@ with sync_playwright() as p:
     # deshacer: se queda en la Programación; y se vuelve a poner
     pg.click('#bDeshacer'); pg.wait_for_timeout(200); assert fila('OJT 05:00 A 15:00') is None and V("()=>__APP.dia") == 'PROG'; agregar('05:00 A 15:00', 'OJT'); O = fila('OJT 05:00 A 15:00')
     # el OJT lo puede hacer quien no tiene cursos o es de otro grupo; la automática no lo reparte
-    pg.click(f'[data-zf="{O["id"]}"]'); x = V("()=>__prog.datosArmarDia('05').gente.filter(g=>['p3','p6'].includes(g.p.id)).map(g=>[g.p.id,g.nivel,g.texto])"); print(x); assert all(g[1] == 0 for g in x)
+    V("f=>{__APP.dzFila=f;__acciones.render()}", O['id']); x = V("()=>__prog.datosArmarDia('05').gente.filter(g=>['p3','p6'].includes(g.p.id)).map(g=>[g.p.id,g.nivel,g.texto])"); print(x); assert all(g[1] == 0 for g in x)
     V("()=>{__prog.ubicarPersonas()}"); assert V("f=>__prog.validarProg().pendientes['2026-11-05'].some(x=>x.id===f)", O['id'])
-    V("f=>{__APP.dzFila=f;__APP.dia='PROG';__acciones.render()}", O['id']); V("()=>{delete __APP.rec.prog.celdas.p3;__APP.dzFoco='p3';__acciones.render()}"); pg.click('[data-zasig="p3"]'); pg.wait_for_timeout(200); assert V("()=>__prog.celda('p3','2026-11-05').fila") == O['id'] and pg.locator('.dz-t.ojt').count() >= 1
+    V("f=>{__APP.dzFila=f;__APP.dia='PROG';__acciones.render()}", O['id']); V("()=>{delete __APP.rec.prog.celdas.p3;__APP.dzFoco='p3';__acciones.render()}"); pg.click('[data-zasig="p3"]'); pg.wait_for_timeout(200); assert V("()=>__prog.celda('p3','2026-11-05').fila") == O['id'] and pg.locator('.sb-t.ojt').count() >= 1
     # 3. en el sorteo: la posición arrastrada al OJT queda como OJT y sigue por asignar; al normal, la cubre
     pg.click('#bZSorteo'); pg.wait_for_timeout(500); assert pg.locator('#tablero .fila', has_text='PERSONA 03').count() == 1
     V("()=>{const D=__APP.rec.dias['05'];for(const f of D.filas)if(f.horario==='05:00 A 15:00')f.asig=[];__APP.rec.dias['05'].filas.filter(f=>f.asig.length&&!f.fijo&&/^0[5-7]/.test(f.horario)).slice(0,2).forEach(f=>f.asig=[]);__acciones.cambio('05',()=>{})}"); pg.wait_for_timeout(300)
@@ -43,7 +43,7 @@ with sync_playwright() as p:
     N = fila('05:00 A 15:00'); arr(pz, N['i']); assert not pend() and cob() > c0 and len(fila('05:00 A 15:00')['asig']) == 1
     N = fila('05:00 A 15:00'); O = fila('OJT 05:00 A 15:00'); arr(f'#tablero .fila[data-r="{O["i"]}"] .c.b', N['i']); assert len(fila('05:00 A 15:00')['asig']) == 1 and len(fila('OJT 05:00 A 15:00')['asig']) == 1
     # la programación del OJT sigue sin pedir curso y sus vuelos dicen OJT
-    V("()=>{__APP.dia='PROG';__APP.dzFoco='p3';__acciones.render()}"); pg.click('[data-zp="p3"] .dz-t'); pg.wait_for_timeout(150); t = pg.inner_text('.menu-p'); assert f'OJT {cod}' in t; pg.keyboard.press('Escape'); assert V("()=>__prog.validarProg().celdas['p3|2026-11-05'].al.filter(a=>/curso/.test(a[1])).length") == 0
+    V("()=>{__APP.dia='PROG';__APP.dzFoco='p3';__acciones.render()}"); pg.locator('.sb-c[data-p="p3"][data-iso="2026-11-05"]').click(); pg.wait_for_timeout(150); t = pg.inner_text('.menu-p'); assert f'OJT {cod}' in t; pg.keyboard.press('Escape'); assert V("()=>__prog.validarProg().celdas['p3|2026-11-05'].al.filter(a=>/curso/.test(a[1])).length") == 0
     # 4. la ubicación automática de vuelos no le pone nada, en ninguna de las dos formas
     a0 = fila('OJT 05:00 A 15:00')['asig']
     V("async()=>{await __acciones.ubicarEnMisTurnos('05');__acciones.render()}") if V("()=>!!__acciones.ubicarEnMisTurnos") else None; pg.wait_for_timeout(1500); assert fila('OJT 05:00 A 15:00')['asig'] == a0
@@ -60,7 +60,7 @@ with sync_playwright() as p:
     V("()=>__acciones.cambio('05',d=>{d.filas.find(f=>f.horario==='OJT 05:00 A 15:00').horario='05:00 A 15:00'})"); assert V("q=>__APP.rec.dias['05'].filas.filter(f=>f.asig.some(a=>a.fid===q[0]&&a.k===q[1])).length", q) == 1; assert fila('OJT 05:00 A 15:00') is None
     # 8. desde la tabla y desde El mes también se agrega
     V("()=>{__APP.dia='PROG';__acciones.render()}")
-    for v in ('plantilla', 'mes'):
+    for v in ('plantilla', 'sabana'):
         pg.click(f'[data-pvista="{v}"]'); pg.wait_for_timeout(200); pg.evaluate("()=>document.querySelector('#bAddTurno').click()"); pg.wait_for_timeout(200); pg.select_option('#atDia', '09'); pg.fill('#atHor', 'OJT 06:00 A 12:00'); pg.click('#dlgPie button.prim'); pg.wait_for_timeout(250)
     assert fila('OJT 06:00 A 12:00', '09')['n'] == 2
     print('errores', err); assert not err; b.close()

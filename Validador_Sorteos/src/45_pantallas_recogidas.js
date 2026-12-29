@@ -95,7 +95,7 @@ function htmlDiaMarca(dia) {
 // Encabezado de la Programación: botones, menús y pestañas.
 function htmlCabProg(V) {
   const vista = vistaProg(),
-    nueva = vista === "dia" || vista === "mes",
+    nueva = vista === "sabana",
     ro = soloLectura();
   const nPend = Object.values(V.pendientes).reduce((n, l) => n + l.length, 0);
   let rojos = 0;
@@ -124,9 +124,9 @@ function htmlCabProg(V) {
   const t = (k, txt, n = "") => `<button data-pvista="${k}" class="${vista === k ? "act" : ""}">${txt}${n}</button>`;
   const tabs =
     `<div class="tabs-p">` +
-    `${t("dia", "Armar el día")}${t("mes", "El mes")}${t("plantilla", "Tabla")}${t("cobertura", "Cobertura", V.casos.length ? ` <i class="tab-n" title="Descansos y horas por revisar">${V.casos.length}</i>` : "")}${t("restricciones", "Restricciones", restriccionesTodas().length ? ` <i class="tab-n gris">${restriccionesTodas().length}</i>` : "")}` +
+    `${t("sabana", "Sábana")}${t("plantilla", "Tabla")}${t("cobertura", "Cobertura", V.casos.length ? ` <i class="tab-n" title="Descansos y horas por revisar">${V.casos.length}</i>` : "")}${t("restricciones", "Restricciones", restriccionesTodas().length ? ` <i class="tab-n gris">${restriccionesTodas().length}</i>` : "")}` +
     `</div>`;
-  // Armar el día y El mes llevan todo en un renglón, para dejarle el alto a la gente
+  // La sábana lleva todo en un renglón, para dejarle el alto a la gente
   if (nueva) return `${htmlBarraOper("prog", "", accMas, tabs)}`;
   return (
     `${htmlBarraOper("prog", `Programación de ${esc(nombreMes(m).split(" ")[0])}`, vista === "plantilla" ? acc : "")}
