@@ -50,7 +50,9 @@ function datosCobertura(V = validarProg()) {
     for (const p of V.ps) {
       const inf = V.celdas[`${p.id}|${iso}`].inf,
         gp = grupoCob(p);
-      if (inf.tipo === "turno") fila[GRUPOS_COB.includes(inf.req.tipo) ? inf.req.tipo : gp].turno++;
+      if (inf.tipo === "turno" && inf.req.tipo === "OJT")
+        fila[gp].curso++; // en capacitación
+      else if (inf.tipo === "turno") fila[GRUPOS_COB.includes(inf.req.tipo) ? inf.req.tipo : gp].turno++;
       else if (inf.tipo === "manual") {
         // horario escrito a mano: grupo de la persona (TODO hace vuelos)
         const gm = gp === "TODO" ? "AGENTE DE VUELO" : gp;
@@ -305,7 +307,7 @@ function bindTabsProg() {
   document.querySelectorAll("[data-pvista]").forEach(
     b =>
       (b.onclick = () => {
-        APP.progVista = b.dataset.pvista;
+        ponerVistaProg(b.dataset.pvista);
         render();
         window.scrollTo(0, 0);
       })

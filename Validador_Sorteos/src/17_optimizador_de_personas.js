@@ -58,7 +58,7 @@ function turnosSinPersona(k0, cols, K, usadas) {
     if (!enMes(iso) || k < k0 || k >= K) return;
     const d = iso.slice(8);
     for (const f of filasSorteo(d)) {
-      if (usadas.has(`${iso}|${f.id}`)) continue;
+      if (usadas.has(`${iso}|${f.id}`) || SC.esOjt(f.horario)) continue; // el OJT se asigna a mano
       const t = tiempos(f.horario);
       if (!t) continue;
       const tu = { i: turnos.length, k, iso, fila: f, t, req: requisitos(d, f), noche: esNoche(t) };

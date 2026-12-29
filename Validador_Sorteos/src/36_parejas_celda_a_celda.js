@@ -89,7 +89,7 @@ function filasComunes(tipo, filas) {
 function mismosVuelos(a, b) {
   const f = t => {
     const n = SC.numerosCelda(t || "");
-    return n.length && !/\bOJT\b/.test(SC.up(t)) ? n.sort().join() : normCelda(t);
+    return n.length ? (SC.esOjt(t) ? "OJT " : "") + n.sort().join() : normCelda(t);
   };
   return f(a) === f(b);
 }

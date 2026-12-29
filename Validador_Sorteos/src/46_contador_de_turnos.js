@@ -38,6 +38,7 @@ function genteDia(d) {
     tol = cero(),
     pers = cero(),
     fijos = cero(),
+    ojt = cero(),
     encima = cero(),
     activos = new Set();
   for (const x of APP.rec.vuelos[d] || []) {
@@ -69,6 +70,8 @@ function genteDia(d) {
           fijos[s]++;
           encima[s] += new Set((q.fids || []).filter(id => activos.has(id))).size;
         }
+      } else if (vf.horario.ojt) {
+        if (q.turno) ojt[s]++; // en capacitación: no cubre vuelos
       } else if (q.turno) pers[s]++;
       else if (q.pasa) encima[s]++; // se queda 15 min más con su vuelo
     });
@@ -85,7 +88,7 @@ function genteDia(d) {
     if (u && u.b === s && u.n === n) u.b++;
     else tramos.push({ a: s, b: s + 1, n });
   });
-  return { need, min, have, pers, fijos, falta, sobra, cruce, tramos };
+  return { need, min, have, pers, fijos, ojt, falta, sobra, cruce, tramos };
 }
 
 // Horas grasa del día, la misma cifra en el contador, el sorteo y el resumen.
@@ -183,7 +186,7 @@ function htmlContador(d, G, ren) {
           cs,
           `fj f-${x.tipo}`
         );
-      const gr = x.en ? ` · ${Math.round(((x.en - x.con) / x.en) * 100)} % sin vuelos` : "",
+      const gr = x.en && x.tipo !== "OJT" ? ` · ${Math.round(((x.en - x.con) / x.en) * 100)} % sin vuelos` : "",
         H = esc(x.h);
       return fila(
         ro
@@ -198,7 +201,7 @@ function htmlContador(d, G, ren) {
     })
     .join("");
   const hoy = ren.filter(x => !x.ant),
-    nV = hoy.filter(x => !x.fj).reduce((n, x) => n + x.n, 0),
+    nV = hoy.filter(x => !x.fj && x.tipo !== "OJT").reduce((n, x) => n + x.n, 0),
     nT = hoy.reduce((n, x) => n + x.n, 0);
   const nuevo = ro
     ? ""
@@ -229,7 +232,7 @@ function htmlContador(d, G, ren) {
     ${filas}${nuevo}
     <div class="ct-pie">${fila(
       `<b>Total de personas</b><span class="ct-d">${nT} en el día</span>`,
-      cel(s => [G.fijos[s] + G.pers[s] || ""]),
+      cel(s => [G.fijos[s] + G.pers[s] + G.ojt[s] || ""]),
       "tot"
     )}
       ${fila(
@@ -286,7 +289,8 @@ function htmlPlanDia(d) {
     ["CARGA", "de carga"],
     ["PERC", "percnota"],
     ["TERNA", "terna"],
-    ["OTRO", "de otros puestos"]
+    ["OTRO", "de otros puestos"],
+    ["OJT", "en OJT"]
   ]
     .map(([k, x]) => [hoy.filter(y => y.tipo === k).reduce((a, y) => a + y.n, 0), x])
     .filter(([a]) => a)

@@ -14,7 +14,7 @@
 const claveAjuste = (d, v, k) => `${d}|${claveV(v)}|${k}`;
 // ¿Esa posición está puesta en alguna fila del día?
 const posEnSorteo = (d, fid, k) =>
-  ((APP.rec.dias[d] || {}).filas || []).some(f => (f.asig || []).some(a => a.fid === fid && a.k === k));
+  ((APP.rec.dias[d] || {}).filas || []).some(f => !SC.esOjt(f.horario) && (f.asig || []).some(a => a.fid === fid && a.k === k));
 
 // Pone los ajustes en los vuelos: guarda el esquema sin ajustar (needBase) y recalcula las personas por franja.
 function aplicarAjustesPosicion(rec) {
@@ -149,7 +149,7 @@ function ajustarPosicion(d, fid, k, que) {
   aplicarReglas();
   cacheVal = {};
   for (const q of ks) {
-    const fila = diaDe(d, rec.dias).filas.find(f => (f.asig || []).some(x => x.fid === fid && x.k === q));
+    const fila = diaDe(d, rec.dias).filas.find(f => !SC.esOjt(f.horario) && (f.asig || []).some(x => x.fid === fid && x.k === q));
     if (fila && fila.horario && !fila.horAuto && !fila.fijo) ampliarHorario(d, fila, fid, q);
   }
   autoHorarios(d, diaDe(d, rec.dias));
@@ -667,14 +667,23 @@ function arrastrar(e, d, fid, k, origen) {
       toast(`La fila ${destino.r + 1} ya tiene una posición del ${fl.codigo}.`);
       return;
     }
+    const deOjt = origen !== null && SC.esOjt(dia.filas[origen].horario),
+      aOjt = SC.esOjt(dia.filas[destino.r].horario);
+    if (deOjt && !aOjt && posEnSorteo(d, fid, k)) {
+      toast(`Otra fila ya tiene esa posición del ${fl.codigo}. El OJT la acompaña.`);
+      return;
+    }
     let ampliado = null;
     cambio(d, dd => {
-      if (origen !== null) dd.filas[origen].asig = dd.filas[origen].asig.filter(a => !(a.fid === fid && a.k === k));
+      // a un turno OJT va como acompañante: la posición sigue donde estaba
+      if (origen !== null && (deOjt || !aOjt))
+        dd.filas[origen].asig = dd.filas[origen].asig.filter(a => !(a.fid === fid && a.k === k));
       dd.filas[destino.r].asig.push({ fid, k });
       ampliado = ampliarHorario(d, dd.filas[destino.r], fid, k);
     });
     APP.sel = null;
-    if (ampliado) toast(`El turno de la fila ${destino.r + 1} no alcanzaba a cubrir el ${fl.codigo}: quedó ${ampliado}.`);
+    if (aOjt) toast(`OJT ${fl.codigo} en la fila ${destino.r + 1}: acompaña, no cuenta como posición cubierta.`);
+    else if (ampliado) toast(`El turno de la fila ${destino.r + 1} no alcanzaba a cubrir el ${fl.codigo}: quedó ${ampliado}.`);
     else if (!fjD) avisarCruceManual(d, fid); // a mano: se permite, pero avisa (capítulo 31)
   };
   document.addEventListener("pointermove", mover);
@@ -719,6 +728,13 @@ function porQueNoFijo(fj, fila, d) {
     : `${base} hasta que sale su avión, a las ${SC.hhmm(m)}; desde ahí recibe vuelos de cualquier aerolínea que quepan en su turno`;
 }
 
+// La posición que acompaña un OJT: la de la inicial que se escribió ("OJT R342" → Rampa) o la primera.
+function posicionOjt(fl, t) {
+  const sin = SC.up(t).replace(/\bOJT\b/, ""),
+    ps = SC.piezas(fl);
+  return ps.find(p => esPosDe(fl, p.k, sin)) || ps[0];
+}
+
 // Si lo escrito es el código de un vuelo del día, se ubica la pieza en sus franjas (por su ETD), no donde se seleccionó.
 function ubicarEscrito(d, r, t) {
   const nums = SC.numerosCelda(t);
@@ -726,7 +742,9 @@ function ubicarEscrito(d, r, t) {
   const vs = vuelosDia(d).filter(v => v.num === nums[0]);
   if (!vs.length) return false;
   const dia = diaDe(d),
-    fila = dia.filas[r];
+    fila = dia.filas[r],
+    enOjt = SC.esOjt(fila.horario);
+  if (SC.esOjt(t) && !enOjt) return false; // "OJT R342" en un turno normal queda como texto: no ocupa la posición
   if (
     fila.fijo &&
     !vs.some(fl =>
@@ -741,13 +759,13 @@ function ubicarEscrito(d, r, t) {
   const v = val(d);
   for (const fl of vs) {
     if (fila.asig.some(x => x.fid === fl.id)) continue;
-    const p = v.pendientes.find(x => x.fid === fl.id);
+    const p = enOjt ? posicionOjt(fl, t) : v.pendientes.find(x => x.fid === fl.id);
     if (!p) continue;
     cambio(d, dd => {
       dd.filas[r].asig.push({ fid: fl.id, k: p.k });
     });
     toast(
-      `${fl.codigo} ${etiquetaPos(fl, p.k)} ubicada de ${SC.hhmm(p.ini * 15)} a ${SC.hhmm(p.fin * 15)} (sale a las ${fl.etdTxt}).`
+      `${enOjt ? "OJT " : ""}${fl.codigo} ${etiquetaPos(fl, p.k)} ubicada de ${SC.hhmm(p.ini * 15)} a ${SC.hhmm(p.fin * 15)} (sale a las ${fl.etdTxt}).`
     );
     return true;
   }

@@ -884,10 +884,13 @@ const REV_HTML = `<span class="op-rev" title="Revisar">!</span>`;
 
 // Proyección | Operación | Comparar, la hora de la última lectura y el botón de las copias.
 // Con título, es el encabezado completo de la pantalla en un renglón (capítulo 45): título, capas, copia y acciones.
-function htmlBarraOper(tipo, titulo = "", acciones = "") {
+function htmlBarraOper(tipo, titulo = "", acciones = "", medio = "") {
   const h2 = titulo ? `<h2>${titulo}</h2>` : "";
   if (!APP.rec || APP.ver)
-    return (titulo ? `<div class="cab-dia cab-c">${h2}<span class="der">${acciones}</span></div>` : "") + htmlCongelar();
+    return (
+      (titulo || medio ? `<div class="cab-dia cab-c">${h2}${medio}<span class="der">${acciones}</span></div>` : "") +
+      htmlCongelar()
+    );
   const capa = (tipo === "prog" ? APP.capaProg : APP.capa) || "proy";
   const o = opRec()[tipo === "prog" ? "prog" : "sorteo"];
   const b = (k, t) =>
@@ -904,9 +907,9 @@ function htmlBarraOper(tipo, titulo = "", acciones = "") {
     ? ""
     : `<button class="btn claro" id="bCongelar" title="Cuando copies el libro a la carpeta compartida con la base, congela la proyección: queda fija para comparar.">Congelar proyección</button>`;
   return (
-    `<div class="${titulo ? "cab-dia cab-c" : "op-barra"}">${h2}<span class="op-capas">` +
+    `<div class="${titulo || medio ? "cab-dia cab-c" : "op-barra"}">${h2}<span class="op-capas">` +
     `${b("proy", "Proyección")}${b("oper", "Operación")}${b("comp", "Comparar")}` +
-    `</span>
+    `</span>${medio}
     <button type="button" class="copia" data-copias="1" title="Copias de la operación: enlazar, leer y revisar la lectura">` +
     `${estado}</button>` +
     `${htmlSenalLectura(tipo === "prog" ? "prog" : "sorteo")}

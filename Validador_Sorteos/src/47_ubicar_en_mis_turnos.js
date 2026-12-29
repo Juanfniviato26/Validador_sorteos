@@ -33,7 +33,8 @@ function conDia(d, dia, fn) {
 }
 
 const MOTIVO_SIN = { nadie: "a esa hora ya no hay nadie libre", turno: "ningún turno tuyo cubre esa hora" };
-const esMio = f => !f.fijo && !esAnt(f) && !!tiempos(f.horario || ""); // turno de vuelos escrito en este día
+// turno de vuelos escrito en este día
+const esMio = f => !f.fijo && !esAnt(f) && !SC.esOjt(f.horario) && !!tiempos(f.horario || "");
 const misTurnos = dia => dia.filas.filter(esMio);
 
 /* ---------------- en mis turnos ---------------- */
@@ -44,7 +45,7 @@ function gruposDeTurnos(d, dia, ps) {
     porId = Object.fromEntries(vuelosDia(d).map(x => [x.id, x])),
     G = new Map();
   for (const f of dia.filas) {
-    if (f.fijo || !SC.norm(f.horario || "")) continue;
+    if (f.fijo || !SC.norm(f.horario || "") || SC.esOjt(f.horario)) continue;
     const h = SC.leerHorario(f.horario, esAnt(f), cfg());
     if (!h.valido || !h.segs.length) continue;
     const ya = (f.asig || [])
@@ -197,7 +198,9 @@ async function ubicarEnMisTurnos(d, segundos = 15, dia = diaDe(d, APP.rec.dias))
 // Copia del día sin sus turnos de vuelos: filas nuevas, para que nadie de la programación quede con un turno que cambió.
 function diaSinMisTurnos(dia) {
   const x = clon(dia);
-  x.filas = x.filas.map(f => (esMio(f) || (!f.fijo && !esAnt(f) && (f.asig || []).length) ? filaVacia() : f));
+  x.filas = x.filas.map(f =>
+    esMio(f) || (!f.fijo && !esAnt(f) && !SC.esOjt(f.horario) && (f.asig || []).length) ? filaVacia() : f
+  );
   return x;
 }
 
@@ -221,7 +224,7 @@ function resumenPropuesta(d, dia) {
     const filas = [];
     dia.filas.forEach((f, r) => {
       const vf = v.filas[r];
-      if (f.fijo || !vf || !vf.horario.valido || !vf.horario.segs.length) return;
+      if (f.fijo || !vf || vf.horario.ojt || !vf.horario.valido || !vf.horario.segs.length) return;
       const l = (f.asig || [])
         .map(a => {
           const p = (v.piezas[a.fid] || []).find(x => x.k === a.k);

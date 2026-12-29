@@ -523,13 +523,14 @@ function devolverPiezas(dias, ids) {
       f.asig = (f.asig || []).filter(a => {
         if (!ids.has(a.fid)) return true;
         const p = (pz[a.fid] || []).find(x => x.k === a.k);
+        const ojt = h.ojt ? 0 : 1; // un OJT no devuelve nada a la bandeja
         if (!p) {
-          n++;
+          n += ojt;
           return false;
         } // la posición ya no existe
         if (f.horAuto || !h.valido) return true;
         const cabe = SC.cabeTurno(h, p.slots);
-        if (!cabe) n++;
+        if (!cabe) n += ojt;
         return cabe;
       });
     }

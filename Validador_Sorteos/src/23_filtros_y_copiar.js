@@ -352,7 +352,7 @@ function pegarTexto(texto) {
 
 // ¿El teclado está trabajando sobre la plantilla? (no en un campo de texto ni con un diálogo abierto)
 function plantillaActiva() {
-  if (APP.dia !== "PROG" || (APP.progVista && APP.progVista !== "plantilla") || !APP.progSel || soloLectura()) return false;
+  if (APP.dia !== "PROG" || vistaProg() !== "plantilla" || !APP.progSel || soloLectura()) return false;
   const a = document.activeElement;
   if (a && /INPUT|TEXTAREA|SELECT/.test(a.tagName)) return false;
   if (document.querySelector("dialog[open]") || document.querySelector(".menu-fil")) return false;

@@ -125,6 +125,7 @@ else {
     guardarReglas,
     refrescarDesde,
     abrirVentana,
+    irADiaArmar,
     origen: null,
     get hijas() {
       return VENTANA.hijas;
@@ -168,6 +169,8 @@ window.__APP = APP; // para pruebas
 window.__prog = {
   leerDia,
   leerProgOperacion,
+  datosArmarDia,
+  resumenProg,
   validarProg,
   calcularDescansos,
   cfgDescansos,

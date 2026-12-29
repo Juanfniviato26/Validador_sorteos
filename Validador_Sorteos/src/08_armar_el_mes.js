@@ -292,6 +292,7 @@ function copiarTurnosDe(src, dia, pares) {
   else delete dia.filasDia;
   for (const sf of src.filas) {
     if (sf.ant || sf.fijoClave) continue;
+    if (SC.esOjt(sf.horario)) continue; // la capacitación es de ese día: no se copia
     if (!sf.horario && !sf.vuelos.length && !Object.keys(sf.textos).length) continue;
     const f = Object.assign(filaVacia(), { horario: sf.horario, texto: { ...sf.textos } });
     if (sf.auto) {
@@ -320,7 +321,7 @@ function emparejarFijasYAnteriores(src, inf, dia, pares) {
     }
   const usadasAnt = new Set();
   for (const sf of src.filas)
-    if (sf.ant && (sf.vuelos.length || Object.keys(sf.textos).length)) {
+    if (sf.ant && !SC.esOjt(sf.horario) && (sf.vuelos.length || Object.keys(sf.textos).length)) {
       const f = dia.filas.find(x => SC.up(x.marca) === "ANTERIOR" && !usadasAnt.has(x) && normH(x.horario) === normH(sf.horario));
       if (f) {
         usadasAnt.add(f);

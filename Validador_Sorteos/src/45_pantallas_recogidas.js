@@ -94,33 +94,43 @@ function htmlDiaMarca(dia) {
 /* ---------------- encabezado de la programación ---------------- */
 // Encabezado de la Programación: botones, menús y pestañas.
 function htmlCabProg(V) {
-  const vista = ["cobertura", "restricciones"].includes(APP.progVista) ? APP.progVista : "plantilla",
+  const vista = vistaProg(),
+    nueva = vista === "dia" || vista === "mes",
     ro = soloLectura();
   const nPend = Object.values(V.pendientes).reduce((n, l) => n + l.length, 0);
   let rojos = 0;
   for (const x of Object.values(V.celdas)) if (x.al.some(a => a[0] === "rojo")) rojos++;
   const m = APP.rec.mes,
     prev = nombreMes(mesAnterior(m)).split(" ")[0];
+  const items =
+    `<button type="button" id="bAddTurno" ${ro ? "disabled" : ""} title="Un turno normal o de capacitación (OJT). Queda también en el sorteo de ese día">Agregar turno…</button>` +
+    `<button type="button" id="bAddPersona">Agregar persona…</button>` +
+    `<button type="button" id="bPersonal" title="Un solo Excel con el personal de todas las bases (columna BASE)">Personal de todas las bases…</button>` +
+    `<hr>
+      <button type="button" id="bDescAuto" title="Pone los D del mes con el ciclo de cada grupo (Restricciones → Descansos automáticos)">Poner descansos…</button>` +
+    `<button type="button" id="bDescQuitar" title="Quita los D que puso la herramienta; los escritos a mano quedan">Quitar descansos automáticos</button>` +
+    `<hr>
+      <button type="button" class="peligro" id="bBorrarProg" ${ro ? "disabled" : ""} title="Deja vacía la programación de este mes: sin turnos y sin personas. No toca el sorteo ni los otros meses.">Borrar programación del mes…</button>`;
   const acc =
     `<button class="btn prim" id="bImpProg" ${ro ? "disabled" : ""}>Importar programación</button>` +
     `<button class="btn claro" id="bExpProg">Exportar programación</button>
-    ${menuC(
-      "Personas y descansos",
-      `<button type="button" id="bAddPersona">Agregar persona…</button>` +
-        `<button type="button" id="bPersonal" title="Un solo Excel con el personal de todas las bases (columna BASE)">Personal de todas las bases…</button>` +
-        `<hr>
-      <button type="button" id="bDescAuto" title="Pone los D del mes con el ciclo de cada grupo (Restricciones → Descansos automáticos)">Poner descansos…</button>` +
-        `<button type="button" id="bDescQuitar" title="Quita los D que puso la herramienta; los escritos a mano quedan">Quitar descansos automáticos</button>` +
-        `<hr>
-      <button type="button" class="peligro" id="bBorrarProg" ${ro ? "disabled" : ""} title="Deja vacía la programación de este mes: sin turnos y sin personas. No toca el sorteo ni los otros meses.">Borrar programación del mes…</button>`
-    )}`;
+    ${menuC("Turnos, personas y descansos", items)}`;
+  const accMas = menuC(
+    "Más",
+    `<button type="button" id="bImpProg" ${ro ? "disabled" : ""}>Importar programación…</button>` +
+      `<button type="button" id="bExpProg">Exportar programación</button><hr>${items}`
+  );
   const t = (k, txt, n = "") => `<button data-pvista="${k}" class="${vista === k ? "act" : ""}">${txt}${n}</button>`;
+  const tabs =
+    `<div class="tabs-p">` +
+    `${t("dia", "Armar el día")}${t("mes", "El mes")}${t("plantilla", "Tabla")}${t("cobertura", "Cobertura", V.casos.length ? ` <i class="tab-n" title="Descansos y horas por revisar">${V.casos.length}</i>` : "")}${t("restricciones", "Restricciones", restriccionesTodas().length ? ` <i class="tab-n gris">${restriccionesTodas().length}</i>` : "")}` +
+    `</div>`;
+  // Armar el día y El mes llevan todo en un renglón, para dejarle el alto a la gente
+  if (nueva) return `${htmlBarraOper("prog", "", accMas, tabs)}`;
   return (
     `${htmlBarraOper("prog", `Programación de ${esc(nombreMes(m).split(" ")[0])}`, vista === "plantilla" ? acc : "")}
   <div class="prog-fila">` +
-    `<div class="tabs-p">` +
-    `${t("plantilla", "Programación")}${t("cobertura", "Cobertura", V.casos.length ? ` <i class="tab-n" title="Descansos y horas por revisar">${V.casos.length}</i>` : "")}${t("restricciones", "Restricciones", restriccionesTodas().length ? ` <i class="tab-n gris">${restriccionesTodas().length}</i>` : "")}` +
-    `</div>
+    `${tabs}
     ${
       vista !== "plantilla"
         ? `<span class="sub">${V.ps.length} personas</span>`

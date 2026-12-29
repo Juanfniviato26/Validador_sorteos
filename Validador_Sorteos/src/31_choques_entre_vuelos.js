@@ -21,7 +21,7 @@ function piezasDelDia(d) {
 }
 
 // ¿La fila cuenta para los choques? Solo filas de vuelos del día (no puestos fijos ni la cola del día anterior).
-const filaDeVuelos = f => !f.fijo && SC.up(f.marca) !== "ANTERIOR";
+const filaDeVuelos = f => !f.fijo && !SC.esOjt(f.horario) && SC.up(f.marca) !== "ANTERIOR";
 
 // Cuadritos que ocupa una posición asignada.
 const slotsDe = (pz, a) => {
@@ -56,7 +56,7 @@ function filaParaReubicar(d, dia, fl, k, pz, menos) {
     if (r === menos || SC.up(f.marca) === "ANTERIOR") return;
     if ((f.asig || []).some(a => a.fid === fl.id)) return;
     const h = SC.leerHorario(f.horario, false, cfg());
-    if (!h.valido || !SC.cabeTurno(h, slots)) return;
+    if (!h.valido || h.ojt || !SC.cabeTurno(h, slots)) return;
     if (f.fijo && !SC.puedeFijo(f.fijo, fl, { ini: slots[0] }, h, vuelosDia(d))) return;
     const c = f.fijo ? { n: 0 } : cruceMaximo(f, fl.id, k, pz, slots);
     if (c.n > CRUCE_MAX) return;

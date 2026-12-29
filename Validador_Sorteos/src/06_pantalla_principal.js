@@ -275,7 +275,9 @@ function buscarEnSorteo(q) {
           .includes(t)
       )
         continue;
-      const filas = dia.filas.map((f, r) => ((f.asig || []).some(a => a.fid === x.id) ? r : -1)).filter(r => r >= 0);
+      const filas = dia.filas
+        .map((f, r) => (!SC.esOjt(f.horario) && (f.asig || []).some(a => a.fid === x.id) ? r : -1))
+        .filter(r => r >= 0);
       const pend = v.pendientes.filter(p => p.fid === x.id).length;
       out.push({ d, fid: x.id, codigo: x.codigo, etd: x.etdTxt, proyecto: x.proyecto, filas, pend });
     }
@@ -374,7 +376,14 @@ function bindBuscaSorteo() {
 // Por cada fila con horario, en este día: franjas del turno, franjas ocupadas y la diferencia (grasa). En los turnos de
 // vuelos, ocupada es la que tiene vuelo. Percnota, carga, terna y otros puestos fijos están ocupados todo su turno: entran
 // en el total del día y no suman grasa (fijosH). Las filas ANTERIOR cuentan solo su parte de este día.
-const TIPOS_GRASA = { VUELO: "Turnos de vuelos", PERC: "Percnota", CARGA: "Carga", TERNA: "Terna", OTRO: "Otros puestos fijos" };
+const TIPOS_GRASA = {
+  VUELO: "Turnos de vuelos",
+  PERC: "Percnota",
+  CARGA: "Carga",
+  TERNA: "Terna",
+  OTRO: "Otros puestos fijos",
+  OJT: "OJT (capacitación)"
+};
 
 // Horas grasa del día d: por turno, las franjas pagadas sin vuelos asignados, y el % del día.
 function horasGrasa(d) {
@@ -385,7 +394,7 @@ function horasGrasa(d) {
     cub = 0,
     fij = 0;
   dia.filas.forEach((f, r) => {
-    const tipo = f.fijo ? (TIPOS_GRASA[f.fijo.tipo] ? f.fijo.tipo : "PERC") : "VUELO";
+    const tipo = f.fijo ? (TIPOS_GRASA[f.fijo.tipo] ? f.fijo.tipo : "PERC") : SC.esOjt(f.horario) ? "OJT" : "VUELO";
     const vf = v.filas[r];
     if (!vf) return;
     const turno = vf.celdas.filter(c => c.turno).length;
