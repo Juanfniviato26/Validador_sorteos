@@ -250,17 +250,39 @@ const lunesDe = iso => {
   return d.toISOString().slice(0, 10);
 };
 
-// Semanas (lunes a domingo) que tocan el mes: { ini, dias:[iso del mes], tope }
-function semanasMes() {
-  const out = {},
-    tope = progCfg().topeSemana;
-  for (const d of diasDelMes()) {
-    const iso = fechaISO(APP.rec.mes, d),
-      l = lunesDe(iso);
-    (out[l] ||= { ini: l, dias: [] }).dias.push(iso);
+// Períodos en que se revisa el tope de horas: cada semana (lunes a domingo) o, si la base solo revisa el promedio, el mes
+// entero ({ mes: true }). El tope de cada uno va según sus días. Devuelve [{ ini, dias: [iso], tope, mes }].
+function periodosTope(isos, pc) {
+  const out = {};
+  for (const iso of isos) {
+    const l = pc.porSemana ? lunesDe(iso) : isos[0];
+    (out[l] ||= { ini: l, dias: [], mes: !pc.porSemana }).dias.push(iso);
   }
-  return Object.values(out).map(s => Object.assign(s, { tope: Math.round(((tope * s.dias.length) / 7) * 10) / 10 }));
+  return Object.values(out).map(s => Object.assign(s, { tope: Math.round(((pc.topeSemana * s.dias.length) / 7) * 10) / 10 }));
 }
+
+// Los períodos del mes abierto.
+const semanasMes = () =>
+  periodosTope(
+    diasDelMes().map(d => fechaISO(APP.rec.mes, d)),
+    progCfg()
+  );
+
+// Horas por semana en promedio: las del período entre sus semanas (días ÷ 7).
+const promSemana = (horas, dias) => (dias ? (horas * 7) / dias : 0);
+
+// La regla del tope en palabras.
+const topeTxt = (pc = progCfg()) =>
+  pc.porSemana ? `${pc.topeSemana} h por semana` : `promedio de ${pc.topeSemana} h por semana en el mes`;
+
+// Cuánto se pasó una persona, para las lecturas: horas de más por semanas, o su promedio.
+const sobreTxt = (pc, sobreH, semanas, prom) =>
+  pc.porSemana
+    ? `+${redondear1(sobreH)} h sobre el tope (${semanas} semana${semanas > 1 ? "s" : ""})`
+    : `promedio de ${redondear1(prom)} h por semana (máximo ${pc.topeSemana})`;
+
+// Un período con sus horas, para las notas de Excel.
+const periodoTxt = (s, h) => `${s.mes ? "Todo el mes" : `Semana del ${fechaDM(s.ini)}`}: ${redondear1(h)} h (tope ${s.tope} h)`;
 
 // Horas de un texto de programación (proyección: infoCelda; operación: texto de la copia).
 const horasInf = inf => (inf && inf.t && ["turno", "manual", "curso"].includes(inf.tipo) ? inf.t.dur / 60 : 0);
@@ -295,7 +317,7 @@ function compararProg() {
     const semanas = sem.map(s => {
       const hp = s.dias.reduce((n, i) => n + dias[i].hp, 0),
         ho = s.dias.reduce((n, i) => n + dias[i].ho, 0);
-      return { ini: s.ini, hp, ho, tope: s.tope, sobre: ho > s.tope + 1e-6 };
+      return { ini: s.mes ? "Mes" : s.ini, hp, ho, tope: s.tope, sobre: ho > s.tope + 1e-6 };
     });
     filas.push({
       nombre: f.nombre,

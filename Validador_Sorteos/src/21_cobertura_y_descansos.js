@@ -51,8 +51,6 @@ function datosCobertura(V = validarProg()) {
       const inf = V.celdas[`${p.id}|${iso}`].inf,
         gp = grupoCob(p);
       if (inf.tipo === "turno") fila[GRUPOS_COB.includes(inf.req.tipo) ? inf.req.tipo : gp].turno++;
-      else if (inf.enlazado)
-        fila[GRUPOS_COB.includes(inf.req.tipo) ? inf.req.tipo : gp].turno++; // a mano, pero es un turno del sorteo
       else if (inf.tipo === "manual") {
         // horario escrito a mano: grupo de la persona (TODO hace vuelos)
         const gm = gp === "TODO" ? "AGENTE DE VUELO" : gp;
@@ -263,7 +261,7 @@ function renderCobertura(main) {
     `<th>Diferencia</th><th>Días del mes con faltantes</th></tr></thead>
       <tbody>${filasDia}</tbody></table>` +
     `</div>
-    <p class="nota">Requeridos: los turnos que tiene el plan de turnos (el sorteo) de ese día para el grupo. Disponibles: personas del grupo menos las que descansan, están en curso o tienen novedad; las de "Sin grupo (TODO)" son comodines. "Con turno" cuenta a la persona en el grupo del turno que hace; un horario escrito a mano que coincide con un turno del sorteo (hasta 30 min de diferencia) cuenta como ese turno. El total junta todos los grupos: si dice "Completo" pero un grupo dice "Faltan", sobra gente en otro grupo.</p>` +
+    <p class="nota">Requeridos: los turnos que tiene el plan de turnos (el sorteo) de ese día para el grupo. Disponibles: personas del grupo menos las que descansan, están en curso o tienen novedad; las de "Sin grupo (TODO)" son comodines. "Con turno" cuenta a la persona en el grupo del turno que hace; un horario escrito a mano cuenta en el grupo de la persona y no ocupa ningún turno del sorteo. El total junta todos los grupos: si dice "Completo" pero un grupo dice "Faltan", sobra gente en otro grupo.</p>` +
     `</div>
   <div class="panel cob-mes">` +
     `<h3>Todo el mes <span>rojo = faltan · verde = completo o sobran · clic para ir a ese día de la programación</span>` +
@@ -279,7 +277,7 @@ function renderCobertura(main) {
       <div class="desliza">` +
           `<table class="t-casos"><thead><tr><th>Persona</th><th>Días</th><th>Qué pasó</th><th>Tuvo</th><th>Regla</th>` +
           `<th>Turnos</th></tr></thead><tbody>${casos.map(filaCaso).join("")}</tbody></table></div>`
-        : `<p style="padding:10px 12px">Todas las personas descansaron lo que deben: ${progCfg().descansoMin} h entre turnos, ${progCfg().descansoD} h alrededor del descanso, máximo 7 días seguidos, ${progCfg().topeSemana} h por semana y máximo ${progCfg().largosMax} turnos seguidos de ${progCfg().largoHoras} h.</p>`
+        : `<p style="padding:10px 12px">Todas las personas descansaron lo que deben: ${progCfg().descansoMin} h entre turnos, ${progCfg().descansoD} h alrededor del descanso, máximo 7 días seguidos, ${topeTxt()} y máximo ${progCfg().largosMax} turnos seguidos de ${progCfg().largoHoras} h.</p>`
     }` +
     `</div>`;
   bindTabsProg();

@@ -22,6 +22,8 @@ def prep(nombre):
     {id:'c',nombre:'CASTRO PEÑA LUIS',cedula:'103',tipos:['TODO']},""" + si(4, "{id:'e',nombre:'ESCOBAR SOLIS LINDA',cedula:'105',tipos:['TODO']},") + """{id:'d',nombre:'DIAZ MORA EVA',cedula:'104',tipos:['TODO']}];
   await A.libroProg();
 """ + si(2, """  const cel=__APP.rec.prog.celdas; cel['a']={'2026-11-05':{t:'05:00 A 13:00'}}; cel['b']={'2026-11-05':{t:'14:00 A 22:00'}};
+""") + si(4, """  const fB=__APP.rec.dias['05'].filas.find(f=>{const t=__prog.tiempos(f.horario);return t&&Math.abs(t.ini-840)<=30&&Math.abs(t.fin-1320)<=30});
+  if(fB) cel['b']['2026-11-05']={fila:fB.id};                                       // BELTRAN tiene un turno del sorteo: su nombre sale en esa fila
 """) + """  // sorteo: copia de los días 05 y 06 tal como se exportan
   const wb=new ExcelJS.Workbook(); await wb.xlsx.load(await A.libroSorteo(['05','06'], false));
   const ws=wb.worksheets.find(w=>/^0?5$/.test(w.name));

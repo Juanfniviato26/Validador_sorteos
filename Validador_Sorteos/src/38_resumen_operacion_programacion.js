@@ -258,6 +258,7 @@ async function datosOperProg() {
       mp = metricasProg(tP, isosMes, om);
     const semanas = sem.map(s => ({
       ini: s.ini,
+      mes: s.mes,
       dias: s.dias.length,
       tope: s.tope,
       hp: s.dias.reduce((n, i) => n + (mp.porIso[i] || 0), 0),
@@ -328,7 +329,13 @@ async function hojasOperProg(wb, hoja) {
     suma(x => x.mp, "t12"),
     suma(x => x.mo, "t12")
   );
-  fila("Personas que pasan el tope alguna semana", F.filter(x => x.sobreP).length, F.filter(x => x.sobreO).length);
+  fila(
+    progCfg().porSemana
+      ? "Personas que pasan el tope alguna semana"
+      : `Personas con promedio de más de ${progCfg().topeSemana} h por semana`,
+    F.filter(x => x.sobreP).length,
+    F.filter(x => x.sobreO).length
+  );
   fila(
     "Personas con descanso corrido (7 o más días seguidos)",
     F.filter(x => x.mp.corridos.length).length,
@@ -370,7 +377,16 @@ const personasTxt = n => `${n} ${n === 1 ? "persona" : "personas"}`;
 // Columnas de resultados al final de cada fila, por tema.
 function columnasResultado(pc) {
   const GRUPOS = [
-    ["HORAS", ["Horas proy.", "Horas oper.", "Diferencia (h)", `Semanas sobre ${pc.topeSemana} h`, "Horas sobre el tope"]],
+    [
+      "HORAS",
+      [
+        "Horas proy.",
+        "Horas oper.",
+        "Diferencia (h)",
+        pc.porSemana ? `Semanas sobre ${pc.topeSemana} h` : `Promedio por semana (máx. ${pc.topeSemana} h)`,
+        "Horas sobre el tope"
+      ]
+    ],
     [
       "TURNOS",
       [
@@ -505,7 +521,7 @@ function notasConFechas(r1, c0, row, x, mo) {
     };
   notaEn(
     3,
-    x.semanas.filter(s => s.ho > s.tope + 1e-6).map(s => `Semana del ${fm(s.ini)}: ${r1(s.ho)} h (tope ${s.tope} h)`)
+    x.semanas.filter(s => s.ho > s.tope + 1e-6).map(s => periodoTxt(s, s.ho))
   );
   notaEn(
     9,
@@ -521,11 +537,18 @@ function notasConFechas(r1, c0, row, x, mo) {
   );
 }
 
+// Horas por semana, en promedio, que hizo una persona en la operación.
+const promedioDe = x =>
+  promSemana(
+    x.semanas.reduce((n, s) => n + s.ho, 0),
+    x.semanas.reduce((n, s) => n + s.dias, 0)
+  );
+
 // Última columna: los problemas de la persona en una frase.
 function lecturaPersona({ pc, r1, ultima, row, x, mo, sobreH, minDesc, maxCorr, equi }) {
   // lectura
   const partes = [];
-  if (x.sobreO) partes.push(`+${r1(sobreH)} h sobre el tope (${x.sobreO} semana${x.sobreO > 1 ? "s" : ""})`);
+  if (x.sobreO) partes.push(sobreTxt(pc, sobreH, x.sobreO, promedioDe(x)));
   if (mo.cortos.length)
     partes.push(
       `${mo.cortos.length} de ${mo.entre} descansos entre turnos de menos de ${pc.descansoMin} h (mín. ${r1(minDesc)} h)`
@@ -562,7 +585,7 @@ function resultadosPersona({ pc, r1, c0, ultima, T, row, x, cuenta, vuelos }) {
     r1(mp.horas),
     r1(mo.horas),
     r1(mo.horas - mp.horas),
-    `${x.sobreO} de ${x.semanas.length}`,
+    pc.porSemana ? `${x.sobreO} de ${x.semanas.length}` : r1(promedioDe(x)),
     r1(sobreH),
     mp.turnos,
     mo.turnos,

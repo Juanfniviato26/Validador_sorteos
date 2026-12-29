@@ -11,7 +11,7 @@
      los requeridos de Cobertura. Se guarda en la programación del mes (APP.rec.prog.quitados["iso|filaId"]),
      así que Deshacer lo revierte; la marca se borra sola cuando el turno vuelve a tener persona.
    Usa:  val(), turnoSinPersona(), turnoQuitado() (capítulo 7), celda(), ponerCelda(), cambioProg(),
-         enlacesManuales() (capítulo 14), irAVuelo()/irAPieza() (capítulo 6).
+         irAVuelo()/irAPieza() (capítulo 6).
    Deja: esQuitado(), selLigadas(), borrarSoloProg(), htmlBotonResumen(), htmlResumenDia(), bindResumenDia().
    ══════════════════════════════════════════════════════════════════════════ */
 
@@ -22,16 +22,13 @@ function esQuitado(d, filaId) {
   return !!(q && filaId && q[`${fechaISO(APP.rec.mes, d)}|${filaId}`]);
 }
 
-// Celdas seleccionadas que tienen un turno del sorteo: ligado ({fila}) o un horario escrito a mano que coincide con uno.
+// Celdas seleccionadas que tienen un turno del sorteo: ligado ({fila}).
 function selLigadas() {
   if (!APP.progSel) return [];
-  const sel = selCeldas(),
-    enl = enlacesManuales([...new Set(sel.map(x => x[1]))]);
-  return sel
+  return selCeldas()
     .map(([pid, iso]) => {
       const c = celda(pid, iso) || {};
-      const fila = c.fila || (enl.get(`${pid}|${iso}`) || {}).id;
-      return fila && enMes(iso) ? { pid, iso, fila, nota: c.nota } : null;
+      return c.fila && enMes(iso) ? { pid, iso, fila: c.fila, nota: c.nota } : null;
     })
     .filter(Boolean);
 }

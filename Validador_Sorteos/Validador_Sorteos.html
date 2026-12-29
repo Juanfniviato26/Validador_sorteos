@@ -323,6 +323,7 @@ table.prog thead .pn,table.prog thead .pnom,table.prog thead .ptipo,table.prog t
 .sin-cursos{font-size:10px;color:#8a6200;font-style:italic;margin-right:3px}
 .cfg-p{font-size:12px;color:var(--suave);margin:-4px 0 8px}
 .cfg-p input{width:54px;padding:2px 4px}
+.cfg-p input[type="checkbox"]{width:auto;margin:0 2px 0 6px}
 .tag-p{
   display:inline-block; font-size:10px; font-weight:600; background:#e6ecf5; color:#1B365D; border-radius:3px;
   padding:0 4px; margin:1px 2px 1px 0; cursor:pointer;
@@ -10028,6 +10029,7 @@ const PROG_DEF = {
   largosMax: 4,
   largoHoras: 12,
   topeSemana: 42,
+  porSemana: true, // false: el tope se revisa solo como promedio del mes, no semana por semana
   supDias: 6,
   ausencias: [
     "N/A",
@@ -10449,47 +10451,6 @@ function infoCelda(pid, iso) {
   return { tipo: "novedad", texto: t, c, trabaja: true };
 }
 
-// Si varios turnos coinciden con lo escrito, gana el primero de este orden.
-const ORDEN_ENLACE = { PERCNOTA: 0, TERNA: 1, CARGA: 2, "AGENTE DE VUELO": 3 };
-
-// Horarios escritos a mano que coinciden con un turno del sorteo de ese día (hasta 30 min de diferencia en la
-// entrada y en la salida) y que nadie ha tomado: se toman como ese turno. Así, "02:00 A 10:00" escrito a mano
-// cuenta como el turno de carga de esa hora, sale de los turnos por asignar y se valida igual que si se
-// hubiera arrastrado. Si hay varios, primero el exacto, luego el del grupo de la persona, luego percnota, terna,
-// carga y vuelo. Devuelve Map `${pid}|${iso}` -> fila del sorteo.
-function enlacesManuales(cols = columnasProg(), ps = activas()) {
-  const out = new Map();
-  for (const iso of cols) {
-    if (!enMes(iso)) continue;
-    const d = iso.slice(8),
-      filas = filasSorteo(d);
-    if (!filas.length) continue;
-    const tomadas = new Set(ps.map(p => (celda(p.id, iso) || {}).fila).filter(Boolean));
-    const cands = filas.filter(f => !tomadas.has(f.id)).map(f => ({ f, t: tiempos(f.horario), req: requisitos(d, f) }));
-    for (const p of ps) {
-      const c = celda(p.id, iso);
-      if (!c || c.fila || !SC.norm(c.t || "")) continue;
-      const inf = infoCelda(p.id, iso);
-      const T = inf.curso ? inf.tTurno : inf.t; // con curso al lado, el turno del sorteo es solo la parte de turno
-      if (inf.tipo !== "manual" || !T) continue;
-      const tp = tiposDe(p);
-      const ok = cands
-        .filter(x => !tomadas.has(x.f.id) && Math.abs(x.t.ini - T.ini) <= 30 && Math.abs(x.t.fin - T.fin) <= 30)
-        .sort(
-          (a, b) =>
-            (a.t.ini !== T.ini || a.t.fin !== T.fin) - (b.t.ini !== T.ini || b.t.fin !== T.fin) ||
-            !tp.includes(a.req.tipo) - !tp.includes(b.req.tipo) ||
-            (ORDEN_ENLACE[a.req.tipo] ?? 9) - (ORDEN_ENLACE[b.req.tipo] ?? 9)
-        );
-      if (ok.length) {
-        out.set(`${p.id}|${iso}`, ok[0].f);
-        tomadas.add(ok[0].f.id);
-      }
-    }
-  }
-  return out;
-}
-
 // Rojo si entre la salida del turno anterior y la entrada de este no hay las horas de descanso de la base (12).
 function revisarEntreTurnos({ e, p, iso, ci, inf, al, casos, cols }) {
   // 12 horas entre la salida del turno anterior y la entrada de este
@@ -10575,7 +10536,8 @@ function anotarDia(e, ci, inf) {
   e.racha = inf.trabaja ? e.racha + 1 : 0;
 }
 
-// Horas de la semana, de lunes a domingo: rojo desde el día en que pasa el tope. Las percnotas no: su ciclo 4x2 lo pasa.
+// Horas de la semana, de lunes a domingo (o del mes, si solo se revisa el promedio): rojo desde el día en que pasa el
+// tope. Las percnotas no: su ciclo 4x2 lo pasa.
 function revisarSemana({ e, p, iso, inf, perc, al, casos, semDe }) {
   // horas de la semana (lunes a domingo): se avisa el día en que se pasa del tope. Las percnotas no: su ciclo 4x2 lo pasa
   if (enMes(iso)) {
@@ -10590,7 +10552,9 @@ function revisarSemana({ e, p, iso, inf, perc, al, casos, semDe }) {
       if (e.hSem > s.tope + 1e-6) {
         al.push([
           "rojo",
-          `Lleva ${hTxt(e.hSem)} en la semana: el tope es ${hTxt(s.tope)}${s.dias.length < 7 ? ` (semana de ${s.dias.length} día${s.dias.length === 1 ? "" : "s"} en este mes)` : ""}.`
+          s.mes
+            ? `Lleva ${hTxt(e.hSem)} en el mes: con más de ${hTxt(s.tope)} el promedio pasa de ${hTxt(progCfg().topeSemana)} por semana.`
+            : `Lleva ${hTxt(e.hSem)} en la semana: el tope es ${hTxt(s.tope)}${s.dias.length < 7 ? ` (semana de ${s.dias.length} día${s.dias.length === 1 ? "" : "s"} en este mes)` : ""}.`
         ]);
         if (!e.casoSem) {
           e.casoSem = {
@@ -10598,7 +10562,7 @@ function revisarSemana({ e, p, iso, inf, perc, al, casos, semDe }) {
             iso,
             desde: s.dias[0],
             tipo: "semana",
-            texto: "Más horas que el tope de la semana",
+            texto: s.mes ? "Promedio de horas por semana más alto que el tope" : "Más horas que el tope de la semana",
             horas: e.hSem,
             debe: s.tope
           };
@@ -10712,8 +10676,7 @@ function validarProg() {
   for (const iso of cols) porDia[iso] = { total: ps.length, turno: 0, disp: 0, desc: 0, nov: 0, sinPersona: 0 };
   // casos de descanso insuficiente, para el resumen de Cobertura y la hoja DESCANSOS del Excel
   const casos = [];
-  const enlaces = enlacesManuales(cols, ps),
-    cfgD = cfgDescansos(),
+  const cfgD = cfgDescansos(),
     pcV = progCfg();
   const semDe = {};
   for (const s of semanasMes()) for (const i of s.dias) semDe[i] = s; // semanas del mes con su tope
@@ -10736,13 +10699,11 @@ function validarProg() {
     const perc = esPercP(p),
       lim = perc ? 4 : limiteSeguidos(grupoCob(p));
     cols.forEach((iso, ci) => {
-      let inf = infoCelda(p.id, iso);
+      const inf = infoCelda(p.id, iso);
       const al = [];
       if (inf.mal) al.push(["rojo", inf.mal]);
       const avD = inf.tipo === "D" && (progRec().avisosDesc || {})[`${p.id}|${iso}`];
       if (avD) al.push(["amarillo", "Descanso automático: " + avD]);
-      const enl = enlaces.get(`${p.id}|${iso}`);
-      if (enl) inf = Object.assign({}, inf, { fila: enl, req: requisitos(iso.slice(8), enl), enlazado: true });
       const k = porDia[iso];
       if (inf.tipo === "turno" || inf.tipo === "manual" || inf.tipo === "curso") k.turno++;
       else if (inf.tipo === "vacio") k.disp++;
@@ -10750,9 +10711,6 @@ function validarProg() {
       else k.nov++;
       if (inf.tipo === "roto") al.push(["rojo", "El turno que tenía ya no está en el sorteo de ese día."]);
       if (inf.tipo === "turno") {
-        (usadas[`${iso}|${inf.fila.id}`] ||= []).push(p);
-        al.push(...evaluar(p, inf.req));
-      } else if (inf.enlazado) {
         (usadas[`${iso}|${inf.fila.id}`] ||= []).push(p);
         al.push(...evaluar(p, inf.req));
       } else if (inf.tipo === "manual") al.push(...evaluar(p, { t: inf.t }));
@@ -10787,23 +10745,18 @@ function personaDeFila(d, filaId) {
     let m = PINTANDO.get(d);
     if (!m) {
       const iso = fechaISO(APP.rec.mes, d),
-        ps = personas(),
-        porId = new Map(ps.map(p => [p.id, p]));
+        ps = personas();
       m = new Map();
       for (const p of ps) {
         const f = !p.baja && (celda(p.id, iso) || {}).fila;
         if (f && !m.has(f)) m.set(f, p);
       }
-      for (const [k, f] of enlacesManuales([iso])) if (!m.has(f.id)) m.set(f.id, porId.get(k.split("|")[0]) || null);
       PINTANDO.set(d, m);
     }
     return m.get(filaId) || null;
   }
   const iso = fechaISO(APP.rec.mes, d);
-  const p = personas().find(p => !p.baja && (celda(p.id, iso) || {}).fila === filaId);
-  if (p) return p;
-  for (const [k, f] of enlacesManuales([iso])) if (f.id === filaId) return personas().find(x => x.id === k.split("|")[0]) || null;
-  return null;
+  return personas().find(p => !p.baja && (celda(p.id, iso) || {}).fila === filaId) || null;
 }
 
 // Personas que pasan el tope de alguna semana del mes en la programación (sin las percnotas).
@@ -10850,7 +10803,6 @@ function ubicarPersonas() {
     if (!enMes(iso)) return;
     const d = iso.slice(8);
     const ya = new Set(ps.map(p => (celda(p.id, iso) || {}).fila).filter(Boolean));
-    for (const f of enlacesManuales([iso], ps).values()) ya.add(f.id); // horarios escritos a mano que ya son ese turno
     const filas = filasSorteo(d)
       .filter(f => !ya.has(f.id))
       .map(f => ({ f, req: requisitos(d, f) }));
@@ -11124,7 +11076,7 @@ function celdasDePersona({ cols, celdas, selP, cuenta, selIsos, restrDia, p }) {
       if (r) cuenta.rojos++;
       else if (am) cuenta.amarillos++;
       const tipoT =
-        inf.tipo === "turno" || inf.enlazado
+        inf.tipo === "turno"
           ? inf.req.tipo === "CARGA"
             ? "tc"
             : inf.req.tipo === "PERCNOTA" || inf.req.tipo === "TERNA"
@@ -11144,9 +11096,7 @@ function celdasDePersona({ cols, celdas, selP, cuenta, selIsos, restrDia, p }) {
         PORTAPAPELES.marcas.has(`${p.id}|${iso}`) ? "copiada" : ""
       ].join(" ");
       const tit = [
-        inf.enlazado
-          ? `Escrito a mano: se toma como el turno de ${inf.req.tipo.toLowerCase()} ${inf.fila.horario} del sorteo`
-          : "",
+        inf.tipo === "manual" ? "Escrito a mano: no ocupa ningún turno del sorteo" : "",
         inf.tipo === "turno"
           ? `${inf.req.tipo.toLowerCase()} · ${inf.texto}${inf.req.codigos.length ? "\nVuelos: " + inf.req.codigos.join(", ") : ""}${c.auto ? "\nLo puso el validador" : ""}`
           : inf.texto,
@@ -11158,7 +11108,7 @@ function celdasDePersona({ cols, celdas, selP, cuenta, selIsos, restrDia, p }) {
         .join("\n");
       const txt =
         (inf.tipo === "turno" || (inf.tipo === "manual" && !inf.curso) ? corto(inf.texto) : inf.texto) +
-        (inf.tipo === "manual" && !inf.curso && !inf.enlazado ? " ✎" : "");
+        (inf.tipo === "manual" && !inf.curso ? " ✎" : "");
       return (
         `<td class="${cls}" data-p="${p.id}" data-iso="${iso}" title="${esc(tit)}">` +
         `${esc(txt)}${c.nota ? `<i class="nota-i"></i>` : ""}${restrDia[`${p.id}|${iso}`] ? `<i class="restr-i"></i>` : ""}` +
@@ -11293,7 +11243,9 @@ function renderProg(main) {
     `<div class="cfg-p">Descanso mínimo entre turnos <input type="number" id="cfgDesc" min="0" max="24" step="0.5" value="${progCfg().descansoMin}"> h
     <span title="Más turnos largos seguidos que este número sale en rojo, y la asignación automática no los pone">· Máximo <input type="number" id="cfgLMax" min="1" max="14" step="1" value="${progCfg().largosMax}" style="width:46px"> turnos seguidos de <input type="number" id="cfgLH" min="6" max="16" step="0.5" value="${progCfg().largoHoras}" style="width:52px"> h o más</span>
     <span title="Horas máximas de un turno para las personas PART TIME">· Part time: máximo <input type="number" id="cfgPT" min="1" max="12" step="0.5" value="${progCfg().ptMax}"> h por turno</span>
-    <span title="Horas de turno por semana (lunes a domingo) que se pueden programar. 42 h es la jornada máxima legal en Colombia desde el 15 de julio de 2026. Las semanas partidas del mes se cuentan por días.">· Tope por semana <input type="number" id="cfgTope" min="1" max="84" step="0.5" value="${progCfg().topeSemana}" style="width:52px"> h</span>
+    <label class="foco-sw" title="Encendido: cada semana (lunes a domingo) se revisa contra el tope. Apagado: las semanas no se cuentan y solo se revisa que el promedio del mes no pase del tope. Vale para esta base.">` +
+      `<input type="checkbox" id="cfgPorSem" ${progCfg().porSemana ? "checked" : ""}> Revisar horas semana por semana</label>
+    <span title="Horas de turno por semana (lunes a domingo) que se pueden programar. 42 h es la jornada máxima legal en Colombia desde el 15 de julio de 2026. Las semanas partidas del mes se cuentan por días.">· ${progCfg().porSemana ? "Tope por semana" : "Promedio máximo por semana"} <input type="number" id="cfgTope" min="1" max="84" step="0.5" value="${progCfg().topeSemana}" style="width:52px"> h</span>
     <label class="foco-sw" title="Marca la fila y la columna de la celda donde estás, para no perderte">` +
       `<input type="checkbox" id="cfgFoco" ${APP.focoP === false ? "" : "checked"}> Celda de foco</label>
     <a href="#" id="bPasos">${APP.verPasos ? "Ocultar ayuda" : "¿Cómo funciona?"}</a></div>
@@ -11483,7 +11435,7 @@ async function ventanaRepartir() {
     render();
   }
   toast(
-    `${r.puestos} turnos ubicados${r.corridos ? `, ${r.corridos} con descanso corrido` : ""}${r.sinPersona ? `; ${r.sinPersona} siguen sin persona disponible` : ""}${r.sobreTope ? `; ${r.sobreTope} persona(s) pasan de ${progCfg().topeSemana} h en alguna semana (en rojo)` : ""}${r.metodo ? ` · ${r.metodo === "HiGHS" ? "repartido lo mejor posible" : "se usó la opción rápida, que dio mejor resultado"} (${r.segundos} s)` : ""}.`
+    `${r.puestos} turnos ubicados${r.corridos ? `, ${r.corridos} con descanso corrido` : ""}${r.sinPersona ? `; ${r.sinPersona} siguen sin persona disponible` : ""}${r.sobreTope ? `; ${r.sobreTope} persona(s) pasan de ${progCfg().topeSemana} h ${progCfg().porSemana ? "en alguna semana" : "por semana en promedio"} (en rojo)` : ""}${r.metodo ? ` · ${r.metodo === "HiGHS" ? "repartido lo mejor posible" : "se usó la opción rápida, que dio mejor resultado"} (${r.segundos} s)` : ""}.`
   );
 }
 
@@ -11662,6 +11614,11 @@ function bindProg() {
   cfgN("largosMax", $("#cfgLMax"));
   cfgN("largoHoras", $("#cfgLH"));
   cfgN("topeSemana", $("#cfgTope"));
+  $("#cfgPorSem").onchange = e => {
+    cfgAud(baseLimites()).limites.porSemana = e.target.checked; // es de la base, como en su ficha
+    guardarReglas();
+    render();
+  };
   const sf = $("#bSinFiltros");
   if (sf)
     sf.onclick = e => {
@@ -12043,6 +12000,15 @@ function habilitacionesACursos(h) {
   return [...new Set(out)];
 }
 
+// ¿La persona ya tenía asignado un turno del sorteo ese día y el archivo trae ese mismo horario? Entonces no se toca.
+function sigueIgual(pid, iso, t) {
+  const inf = infoCelda(pid, iso),
+    junto = x => SC.up(x).replace(/\s+/g, "");
+  if (inf.tipo !== "turno" || junto(inf.texto) !== junto(t || "")) return false;
+  ponerCelda(pid, iso, { fila: inf.fila.id, nota: inf.c.nota });
+  return true;
+}
+
 // Agrega o actualiza a cada persona del archivo y copia sus días.
 function traerFilasProg({
   ws,
@@ -12059,6 +12025,7 @@ function traerFilasProg({
   importadas,
   repetidas
 }) {
+  let conservadas = 0;
   for (const r of filas) {
     const row = ws.getRow(r),
       v = k => (K[k] ? txt(row.getCell(K[k]).value) : "");
@@ -12102,42 +12069,19 @@ function traerFilasProg({
     importadas.push(p);
     for (const iso of usar) {
       const t = txt(row.getCell(fechas[iso]).value);
-      ponerCelda(p.id, iso, t ? { t: SC.up(t) === "D" ? "D" : t } : null);
       if (t) celdasN++;
+      if (sigueIgual(p.id, iso, t)) {
+        conservadas++;
+        continue;
+      }
+      ponerCelda(p.id, iso, t ? { t: SC.up(t) === "D" ? "D" : t } : null);
     }
   }
-  return { nuevas, actualizadas, celdasN };
-}
-
-// Liga al sorteo los horarios que coinciden con un turno de ese día.
-function ligarAlSorteo(usar, ligadas, importadas) {
-  // ligar al sorteo los horarios que coinciden con un turno de ese día
-  for (const iso of usar)
-    if (enMes(iso)) {
-      const libres = filasSorteo(iso.slice(8)).map(f => ({ f, t: tiempos(f.horario) }));
-      const usados = new Set(
-        personas()
-          .map(p => (celda(p.id, iso) || {}).fila)
-          .filter(Boolean)
-      );
-      for (const p of importadas) {
-        const c = celda(p.id, iso);
-        if (!c || !c.t || leerDia(c.t).curso) continue; // con curso al lado se deja como está: se empareja solo
-        const t = leerDia(c.t).t;
-        if (!t) continue;
-        const m = libres.find(x => !usados.has(x.f.id) && x.t.ini === t.ini && x.t.fin === t.fin && x.t.partido === t.partido);
-        if (!m) continue;
-        usados.add(m.f.id);
-        ligadas++;
-        const extra = SC.up(c.t).replace(/\s+/g, "") !== SC.up(m.f.horario).replace(/\s+/g, "");
-        ponerCelda(p.id, iso, Object.assign({ fila: m.f.id }, extra ? { nota: `En el archivo: ${c.t}` } : {}));
-      }
-    }
-  return ligadas;
+  return { nuevas, actualizadas, celdasN, conservadas };
 }
 
 // Importa la programación actual desde Excel (filas 3 hasta el primer nombre vacío): personas, etiquetas y celdas;
-// liga los horarios a filas del sorteo cuando coinciden.
+// los horarios entran como escritos a mano: no se toman como turnos del sorteo.
 async function importarProgExcel(file) {
   let wb;
   try {
@@ -12210,12 +12154,12 @@ async function importarProgExcel(file) {
   let nuevas = 0,
     actualizadas = 0,
     celdasN = 0,
-    ligadas = 0;
+    conservadas = 0;
   APP.undo.push({ prog: clon(progRec()) });
   const lista = personas();
   const importadas = [],
     repetidas = [];
-  ({ nuevas, actualizadas, celdasN } = traerFilasProg({
+  ({ nuevas, actualizadas, celdasN, conservadas } = traerFilasProg({
     ws,
     K,
     fechas,
@@ -12230,13 +12174,12 @@ async function importarProgExcel(file) {
     importadas,
     repetidas
   }));
-  ligadas = ligarAlSorteo(usar, ligadas, importadas);
   progRec().orden = [...new Set(importadas.map(p => p.id))]; // el mes queda en el orden del archivo
   guardarReglas();
   guardar();
   render();
   toast(
-    `${nuevas} personas nuevas y ${actualizadas} actualizadas; ${celdasN} celdas cargadas, ${ligadas} ligadas a turnos del sorteo.`
+    `${nuevas} personas nuevas y ${actualizadas} actualizadas; ${celdasN} celdas cargadas${conservadas ? `; ${conservadas} con el turno del sorteo que ya tenían` : ""}.`
   );
   if (repetidas.length)
     dialogo(
@@ -13507,7 +13450,6 @@ function loQueYaEsta(k0, cols, ps) {
         ocupada: true
       };
     });
-  for (const [k, f] of enlacesManuales(cols, ps)) usadas.add(`${k.split("|")[1]}|${f.id}`); // horarios a mano que ya son un turno
   return { fijo, usadas };
 }
 
@@ -13667,18 +13609,19 @@ function modeloOptimo(k0 = 0, k1 = Infinity) {
           fijos = ks.reduce((a, j) => a + trabajaFijo(j), 0);
         if (vars.length && fijos <= 7 && fijos + vars.length > 7) fila(suma(vars), "<=", 7 - fijos);
       }
-      // tope de horas de la semana: las que pasen se castigan, pero un turno sin persona pesa más
+      // tope de horas de la semana (o del promedio del mes): las que pasen se castigan, pero un turno sin persona pesa más
       semanasMes().forEach((s, si) => {
         const ks = s.dias.map(i => cols.indexOf(i)).filter(k => k >= 0 && k < K),
           vars = ks.flatMap(W);
         if (!vars.length) return;
         const fijas = ks.reduce((n, k) => n + (fx(k) && fx(k).t ? fx(k).t.dur / 60 : 0), 0);
-        if (fijas + vars.reduce((n, x) => n + x.tu.t.dur / 60, 0) <= s.tope) return;
+        const tope = s.mes ? (s.tope * ks.length) / s.dias.length : s.tope; // promedio: lo que corresponde a los días que van
+        if (fijas + vars.reduce((n, x) => n + x.tu.t.dur / 60, 0) <= tope) return;
         obj.push(`+ 60 e${pi}_${si}`);
         fila(
           `${vars.map(x => `+ ${(x.tu.t.dur / 60).toFixed(2)} ${x.n}`).join(" ")} - e${pi}_${si}`,
           "<=",
-          (s.tope - fijas).toFixed(2)
+          (tope - fijas).toFixed(2)
         );
       });
     } else {
@@ -16676,8 +16619,6 @@ function datosCobertura(V = validarProg()) {
       const inf = V.celdas[`${p.id}|${iso}`].inf,
         gp = grupoCob(p);
       if (inf.tipo === "turno") fila[GRUPOS_COB.includes(inf.req.tipo) ? inf.req.tipo : gp].turno++;
-      else if (inf.enlazado)
-        fila[GRUPOS_COB.includes(inf.req.tipo) ? inf.req.tipo : gp].turno++; // a mano, pero es un turno del sorteo
       else if (inf.tipo === "manual") {
         // horario escrito a mano: grupo de la persona (TODO hace vuelos)
         const gm = gp === "TODO" ? "AGENTE DE VUELO" : gp;
@@ -16888,7 +16829,7 @@ function renderCobertura(main) {
     `<th>Diferencia</th><th>Días del mes con faltantes</th></tr></thead>
       <tbody>${filasDia}</tbody></table>` +
     `</div>
-    <p class="nota">Requeridos: los turnos que tiene el plan de turnos (el sorteo) de ese día para el grupo. Disponibles: personas del grupo menos las que descansan, están en curso o tienen novedad; las de "Sin grupo (TODO)" son comodines. "Con turno" cuenta a la persona en el grupo del turno que hace; un horario escrito a mano que coincide con un turno del sorteo (hasta 30 min de diferencia) cuenta como ese turno. El total junta todos los grupos: si dice "Completo" pero un grupo dice "Faltan", sobra gente en otro grupo.</p>` +
+    <p class="nota">Requeridos: los turnos que tiene el plan de turnos (el sorteo) de ese día para el grupo. Disponibles: personas del grupo menos las que descansan, están en curso o tienen novedad; las de "Sin grupo (TODO)" son comodines. "Con turno" cuenta a la persona en el grupo del turno que hace; un horario escrito a mano cuenta en el grupo de la persona y no ocupa ningún turno del sorteo. El total junta todos los grupos: si dice "Completo" pero un grupo dice "Faltan", sobra gente en otro grupo.</p>` +
     `</div>
   <div class="panel cob-mes">` +
     `<h3>Todo el mes <span>rojo = faltan · verde = completo o sobran · clic para ir a ese día de la programación</span>` +
@@ -16904,7 +16845,7 @@ function renderCobertura(main) {
       <div class="desliza">` +
           `<table class="t-casos"><thead><tr><th>Persona</th><th>Días</th><th>Qué pasó</th><th>Tuvo</th><th>Regla</th>` +
           `<th>Turnos</th></tr></thead><tbody>${casos.map(filaCaso).join("")}</tbody></table></div>`
-        : `<p style="padding:10px 12px">Todas las personas descansaron lo que deben: ${progCfg().descansoMin} h entre turnos, ${progCfg().descansoD} h alrededor del descanso, máximo 7 días seguidos, ${progCfg().topeSemana} h por semana y máximo ${progCfg().largosMax} turnos seguidos de ${progCfg().largoHoras} h.</p>`
+        : `<p style="padding:10px 12px">Todas las personas descansaron lo que deben: ${progCfg().descansoMin} h entre turnos, ${progCfg().descansoD} h alrededor del descanso, máximo 7 días seguidos, ${topeTxt()} y máximo ${progCfg().largosMax} turnos seguidos de ${progCfg().largoHoras} h.</p>`
     }` +
     `</div>`;
   bindTabsProg();
@@ -17635,7 +17576,8 @@ async function limpiarRotos(iso) {
 
 /* ---------------- copiar, cortar y pegar ---------------- */
 // texto: lo último copiado en la herramienta (sirve para el botón Pegar); marcas: celdas con el borde punteado
-const PORTAPAPELES = { texto: null, marcas: new Set() };
+// cortadas: turnos del sorteo que se cortaron, para que al pegarlos el mismo día sigan siendo ese turno y no un texto
+const PORTAPAPELES = { texto: null, marcas: new Set(), cortadas: [] };
 
 // Texto de una celda tal como se escribiría a mano (un turno del sorteo se copia como su horario)
 function textoCelda(pid, iso) {
@@ -17686,6 +17628,9 @@ function copiarSel(cortar, evento) {
     isos = seleccionadas();
   const texto = pids.map(pid => isos.map(iso => celdaTSV(textoCelda(pid, iso))).join("\t")).join("\r\n");
   PORTAPAPELES.texto = texto;
+  PORTAPAPELES.cortadas = cortar
+    ? pids.flatMap(pid => isos.map(iso => ({ iso, inf: infoCelda(pid, iso) }))).filter(x => x.inf.tipo === "turno")
+    : [];
   PORTAPAPELES.marcas = new Set(cortar ? [] : pids.flatMap(pid => isos.map(iso => `${pid}|${iso}`)));
   if (evento && evento.clipboardData) {
     evento.clipboardData.setData("text/plain", texto);
@@ -17740,10 +17685,21 @@ function pegarTexto(texto) {
     if (fuera) setTimeout(() => toast(`${fuera} celda(s) no cupieron: se pasaban de la última persona o del último día.`), 3300);
   }
   if (!destino.length) return;
+  const igual = x =>
+      String(x || "")
+        .replace(/\r\n?/g, "\n")
+        .trim(),
+    cortadas = igual(texto) === igual(PORTAPAPELES.texto) ? PORTAPAPELES.cortadas : [];
   cambioProg(() =>
     destino.forEach(([pid, iso, v]) => {
       const t = SC.norm(String(v || "")),
         nota = (celda(pid, iso) || {}).nota;
+      // un turno del sorteo que se cortó y se pega el mismo día: se pasa de una persona a otra
+      const i = cortadas.findIndex(x => x.iso === iso && SC.norm(x.inf.texto) === t);
+      if (i >= 0) {
+        ponerCelda(pid, iso, { fila: cortadas.splice(i, 1)[0].inf.fila.id, nota });
+        return;
+      }
       ponerCelda(pid, iso, t ? { t: SC.up(t) === "D" ? "D" : t, nota } : { nota });
     })
   );
@@ -18383,7 +18339,7 @@ function bindConfigDescansos() {
      los requeridos de Cobertura. Se guarda en la programación del mes (APP.rec.prog.quitados["iso|filaId"]),
      así que Deshacer lo revierte; la marca se borra sola cuando el turno vuelve a tener persona.
    Usa:  val(), turnoSinPersona(), turnoQuitado() (capítulo 7), celda(), ponerCelda(), cambioProg(),
-         enlacesManuales() (capítulo 14), irAVuelo()/irAPieza() (capítulo 6).
+         irAVuelo()/irAPieza() (capítulo 6).
    Deja: esQuitado(), selLigadas(), borrarSoloProg(), htmlBotonResumen(), htmlResumenDia(), bindResumenDia().
    ══════════════════════════════════════════════════════════════════════════ */
 
@@ -18394,16 +18350,13 @@ function esQuitado(d, filaId) {
   return !!(q && filaId && q[`${fechaISO(APP.rec.mes, d)}|${filaId}`]);
 }
 
-// Celdas seleccionadas que tienen un turno del sorteo: ligado ({fila}) o un horario escrito a mano que coincide con uno.
+// Celdas seleccionadas que tienen un turno del sorteo: ligado ({fila}).
 function selLigadas() {
   if (!APP.progSel) return [];
-  const sel = selCeldas(),
-    enl = enlacesManuales([...new Set(sel.map(x => x[1]))]);
-  return sel
+  return selCeldas()
     .map(([pid, iso]) => {
       const c = celda(pid, iso) || {};
-      const fila = c.fila || (enl.get(`${pid}|${iso}`) || {}).id;
-      return fila && enMes(iso) ? { pid, iso, fila, nota: c.nota } : null;
+      return c.fila && enMes(iso) ? { pid, iso, fila: c.fila, nota: c.nota } : null;
     })
     .filter(Boolean);
 }
@@ -22223,17 +22176,39 @@ const lunesDe = iso => {
   return d.toISOString().slice(0, 10);
 };
 
-// Semanas (lunes a domingo) que tocan el mes: { ini, dias:[iso del mes], tope }
-function semanasMes() {
-  const out = {},
-    tope = progCfg().topeSemana;
-  for (const d of diasDelMes()) {
-    const iso = fechaISO(APP.rec.mes, d),
-      l = lunesDe(iso);
-    (out[l] ||= { ini: l, dias: [] }).dias.push(iso);
+// Períodos en que se revisa el tope de horas: cada semana (lunes a domingo) o, si la base solo revisa el promedio, el mes
+// entero ({ mes: true }). El tope de cada uno va según sus días. Devuelve [{ ini, dias: [iso], tope, mes }].
+function periodosTope(isos, pc) {
+  const out = {};
+  for (const iso of isos) {
+    const l = pc.porSemana ? lunesDe(iso) : isos[0];
+    (out[l] ||= { ini: l, dias: [], mes: !pc.porSemana }).dias.push(iso);
   }
-  return Object.values(out).map(s => Object.assign(s, { tope: Math.round(((tope * s.dias.length) / 7) * 10) / 10 }));
+  return Object.values(out).map(s => Object.assign(s, { tope: Math.round(((pc.topeSemana * s.dias.length) / 7) * 10) / 10 }));
 }
+
+// Los períodos del mes abierto.
+const semanasMes = () =>
+  periodosTope(
+    diasDelMes().map(d => fechaISO(APP.rec.mes, d)),
+    progCfg()
+  );
+
+// Horas por semana en promedio: las del período entre sus semanas (días ÷ 7).
+const promSemana = (horas, dias) => (dias ? (horas * 7) / dias : 0);
+
+// La regla del tope en palabras.
+const topeTxt = (pc = progCfg()) =>
+  pc.porSemana ? `${pc.topeSemana} h por semana` : `promedio de ${pc.topeSemana} h por semana en el mes`;
+
+// Cuánto se pasó una persona, para las lecturas: horas de más por semanas, o su promedio.
+const sobreTxt = (pc, sobreH, semanas, prom) =>
+  pc.porSemana
+    ? `+${redondear1(sobreH)} h sobre el tope (${semanas} semana${semanas > 1 ? "s" : ""})`
+    : `promedio de ${redondear1(prom)} h por semana (máximo ${pc.topeSemana})`;
+
+// Un período con sus horas, para las notas de Excel.
+const periodoTxt = (s, h) => `${s.mes ? "Todo el mes" : `Semana del ${fechaDM(s.ini)}`}: ${redondear1(h)} h (tope ${s.tope} h)`;
 
 // Horas de un texto de programación (proyección: infoCelda; operación: texto de la copia).
 const horasInf = inf => (inf && inf.t && ["turno", "manual", "curso"].includes(inf.tipo) ? inf.t.dur / 60 : 0);
@@ -22268,7 +22243,7 @@ function compararProg() {
     const semanas = sem.map(s => {
       const hp = s.dias.reduce((n, i) => n + dias[i].hp, 0),
         ho = s.dias.reduce((n, i) => n + dias[i].ho, 0);
-      return { ini: s.ini, hp, ho, tope: s.tope, sobre: ho > s.tope + 1e-6 };
+      return { ini: s.mes ? "Mes" : s.ini, hp, ho, tope: s.tope, sobre: ho > s.tope + 1e-6 };
     });
     filas.push({
       nombre: f.nombre,
@@ -22608,7 +22583,12 @@ function datosPersonalMes() {
           r12 = 0;
         }
       }
-      const semanas = sem.map(s => ({ ini: s.ini, h: s.dias.reduce((n, i) => n + (porIso[i] || 0), 0), tope: s.tope }));
+      const semanas = sem.map(s => ({
+        ini: s.ini,
+        mes: s.mes,
+        h: s.dias.reduce((n, i) => n + (porIso[i] || 0), 0),
+        tope: s.tope
+      }));
       const sobre = semanas.filter(s => s.h > s.tope + 1e-6).length;
       // descansos y rachas con la misma fuente que las horas (operación si está en la copia; si no, proyección)
       const fo = X && X.get(p.id),
@@ -22633,9 +22613,10 @@ function datosPersonalMes() {
       const rotaTxt = noRota ? `No rotó: ${Math.round((fMax / turnos) * 100)} % ${FRANJAS[fIdx][0].toLowerCase()}` : "";
       const r1 = redondear1,
         mn = l => Math.min(...l.map(c => c.horas));
+      const prom = promSemana(ho, isos.length); // horas por semana, en promedio
       const partes = [],
         grave = sobre || M.corridosRojo.length || M.mal.length || max12 > pc.largosMax;
-      if (sobre) partes.push(`+${r1(sobreH)} h sobre el tope (${sobre} semana${sobre > 1 ? "s" : ""})`);
+      if (sobre) partes.push(sobreTxt(pc, sobreH, sobre, prom));
       if (M.cortos.length)
         partes.push(`${M.cortos.length} de ${M.entre} descansos entre turnos cortos (mín. ${r1(mn(M.cortos))} h)`);
       if (M.dCortos.length)
@@ -22660,6 +22641,7 @@ function datosPersonalMes() {
         fr,
         sobre,
         sobreH,
+        promS: prom,
         semMax,
         semanas,
         desc,
@@ -22859,7 +22841,8 @@ function htmlResumenVista(vista) {
     : "Todavía no hay copia de la programación de la base: las horas son las de la proyección.";
   if (vista === "personal") {
     const kp = (t, v, s, cl) => `<div class="cmp-kp"><span>${t}</span><b class="${cl}">${v}</b><small>${s}</small></div>`;
-    const sob = P.filas.filter(x => x.sobre).length,
+    const porSem = progCfg().porSemana,
+      sob = P.filas.filter(x => x.sobre).length,
       t12 = P.filas.reduce((n, x) => n + x.t12, 0),
       c12 = P.filas.filter(x => x.t12).length,
       desc = P.filas.reduce((n, x) => n + x.desc, 0),
@@ -22870,7 +22853,8 @@ function htmlResumenVista(vista) {
           `<tr><th scope="row">${esc(x.p.nombre)}<br><small class="sub">${esc(NOMBRE_GRUPO[x.grupo] || x.grupo)}</small>` +
           `</th><td class="num">${x.hp.toFixed(1)}</td><td class="num"><b>${x.ho.toFixed(1)}</b>` +
           `${x.deOper ? "" : ` <small class="sub">proy.</small>`}</td><td class="num ${x.sobre ? "malo" : ""}">` +
-          `${x.sobreH > 0 ? `+${x.sobreH.toFixed(1)} h <small class="sub">(${x.sobre} sem.)</small>` : "0"}</td>` +
+          (`${!porSem ? `${x.promS.toFixed(1)} h` : x.sobreH > 0 ? `+${x.sobreH.toFixed(1)} h <small class="sub">(${x.sobre} sem.)</small>` : "0"}` +
+            `</td>`) +
           `<td class="num">${x.t12}${x.t12 ? ` <small class="sub">(máx. ${x.max12} seguidos)</small>` : ""}</td>` +
           `<td class="num">${x.maxSeg}</td><td class="num ${x.desc ? "malo" : ""}">` +
           `${x.entreCortos.length} de ${x.entre} <small class="sub">entre turnos</small><br>` +
@@ -22880,11 +22864,12 @@ function htmlResumenVista(vista) {
       .join("");
     return (
       `<div class="cmp-kg" style="padding:0;margin-bottom:12px">` +
-      `${kp(`Pasaron el tope de ${progCfg().topeSemana} h`, `${sob}`, `persona${sob === 1 ? "" : "s"}, al menos una semana`, "malo")}${kp(`Turnos de ${progCfg().largoHoras} h o más`, t12, `entre ${c12} persona${c12 === 1 ? "" : "s"}`, "camb")}${(eT => kp("Descansos cortos", `${desc} de ${eT}`, `entre turnos (< ${progCfg().descansoMin} h) y semanales (< 24 h)`, "malo"))(P.filas.reduce((n, x) => n + x.entre + x.dTot, 0))}${kp("No rotaron", nr, `más del ${ROTA_MAX * 100} % en una franja`, "func")}` +
+      `${kp(`${porSem ? "Pasaron el tope de" : "Promedio de más de"} ${progCfg().topeSemana} h`, `${sob}`, `persona${sob === 1 ? "" : "s"}, ${porSem ? "al menos una semana" : "por semana en el mes"}`, "malo")}${kp(`Turnos de ${progCfg().largoHoras} h o más`, t12, `entre ${c12} persona${c12 === 1 ? "" : "s"}`, "camb")}${(eT => kp("Descansos cortos", `${desc} de ${eT}`, `entre turnos (< ${progCfg().descansoMin} h) y semanales (< 24 h)`, "malo"))(P.filas.reduce((n, x) => n + x.entre + x.dTot, 0))}${kp("No rotaron", nr, `más del ${ROTA_MAX * 100} % en una franja`, "func")}` +
       `</div>
       <div class="panel"><h3>Por persona <span>${esc(fuente)}</span></h3>` +
       `<div class="desliza" style="max-height:none"><table class="t-cmp"><thead><tr><th>Persona</th>` +
-      (`<th>Horas proy.</th><th>Horas oper.</th><th>Sobre el tope</th>` + `<th>Turnos de ${progCfg().largoHoras} h o más</th>`) +
+      (`<th>Horas proy.</th><th>Horas oper.</th><th>${porSem ? "Sobre el tope" : "Promedio por semana"}</th>` +
+        `<th>Turnos de ${progCfg().largoHoras} h o más</th>`) +
       `<th>Días seguidos máx.</th><th>Descansos cortos</th><th>Turnos por franja</th><th>Lectura</th></tr></thead>` +
       `<tbody>${filas}</tbody></table></div>${legFr()}</div>`
     );
@@ -23007,7 +22992,7 @@ async function excelResumenMes() {
   const Aud = modoBase() !== 1 ? (auditoriaMesAbierto() || {}).A : null;
   if (Aud) hojaAuditoria(wb, Aud);
   else hojaPersonalOper(hoja, P);
-  if (!Aud) {
+  if (!Aud && progCfg().porSemana) {
     const ws = hoja(
       "SEMANAS",
       ["PERSONA", ...P.sem.map(s => `${+s.dias[0].slice(8)}–${+s.dias[s.dias.length - 1].slice(8)} (tope ${s.tope})`)],
@@ -23077,7 +23062,7 @@ function hojaPersonalOper(hoja, P) {
       "GRUPO",
       "HORAS",
       "SOBRE EL TOPE (H)",
-      "SEMANA MÁS ALTA",
+      pc.porSemana ? "SEMANA MÁS ALTA" : "PROMEDIO POR SEMANA",
       "DESCANSOS ENTRE TURNOS CORTOS (< " + pc.descansoMin + " H)",
       "DESCANSOS SEMANALES CORTOS (< 24 H)",
       "DÍAS SEGUIDOS MÁX.",
@@ -23118,7 +23103,7 @@ function hojaPersonalOper(hoja, P) {
       NOMBRE_GRUPO[x.grupo] || x.grupo,
       r1(x.ho),
       x.sobreH > 0 ? `+${r1(x.sobreH)}` : 0,
-      x.semMax ? `${r1(x.semMax.h)} h (sem. del ${fmt(x.semMax.ini)})` : "",
+      !pc.porSemana ? `${r1(x.promS)} h` : x.semMax ? `${r1(x.semMax.h)} h (sem. del ${fmt(x.semMax.ini)})` : "",
       x.entre ? `${x.entreCortos.length} de ${x.entre}${x.entreCortos.length ? ` · mín. ${mn(x.entreCortos)} h` : ""}` : "—",
       x.dTot ? `${x.dCortos.length} de ${x.dTot}${x.dCortos.length ? ` · mín. ${mn(x.dCortos)} h` : ""}` : "—",
       x.maxSeg,
@@ -23168,7 +23153,7 @@ function hojaPersonalOper(hoja, P) {
     eC = L.reduce((a, x) => a + x.entreCortos.length, 0),
     dT = L.reduce((a, x) => a + x.dTot, 0),
     dC = L.reduce((a, x) => a + x.dCortos.length, 0);
-  const txt = `${op.length ? "Operación" : "Proyección"} · ${n(tope)} de ${n(L)} personas pasan el tope de ${pc.topeSemana} h · exceso total ${r1(exc)} h · promedio ${n(tope) ? r1(exc / n(tope)) : 0} h por persona · ${eC} de ${eT} descansos entre turnos cortos · ${dC} de ${dT} descansos semanales cortos · ${personasTxt(n(L.filter(x => x.max12 > pc.largosMax)))} con más de ${pc.largosMax} turnos de ${pc.largoHoras} h seguidos · ${personasTxt(n(L.filter(x => x.corridos.length)))} con 7 o más días seguidos`;
+  const txt = `${op.length ? "Operación" : "Proyección"} · ${n(tope)} de ${n(L)} personas pasan ${pc.porSemana ? "el tope" : "el promedio"} de ${pc.topeSemana} h${pc.porSemana ? "" : " por semana"} · exceso total ${r1(exc)} h · promedio ${n(tope) ? r1(exc / n(tope)) : 0} h por persona · ${eC} de ${eT} descansos entre turnos cortos · ${dC} de ${dT} descansos semanales cortos · ${personasTxt(n(L.filter(x => x.max12 > pc.largosMax)))} con más de ${pc.largosMax} turnos de ${pc.largoHoras} h seguidos · ${personasTxt(n(L.filter(x => x.corridos.length)))} con 7 o más días seguidos`;
   ws.getRow(1).getCell(1).value = txt;
   ws.mergeCells(1, 1, 1, 15);
   const c1 = ws.getRow(1).getCell(1);
@@ -24291,6 +24276,7 @@ async function datosOperProg() {
       mp = metricasProg(tP, isosMes, om);
     const semanas = sem.map(s => ({
       ini: s.ini,
+      mes: s.mes,
       dias: s.dias.length,
       tope: s.tope,
       hp: s.dias.reduce((n, i) => n + (mp.porIso[i] || 0), 0),
@@ -24361,7 +24347,13 @@ async function hojasOperProg(wb, hoja) {
     suma(x => x.mp, "t12"),
     suma(x => x.mo, "t12")
   );
-  fila("Personas que pasan el tope alguna semana", F.filter(x => x.sobreP).length, F.filter(x => x.sobreO).length);
+  fila(
+    progCfg().porSemana
+      ? "Personas que pasan el tope alguna semana"
+      : `Personas con promedio de más de ${progCfg().topeSemana} h por semana`,
+    F.filter(x => x.sobreP).length,
+    F.filter(x => x.sobreO).length
+  );
   fila(
     "Personas con descanso corrido (7 o más días seguidos)",
     F.filter(x => x.mp.corridos.length).length,
@@ -24403,7 +24395,16 @@ const personasTxt = n => `${n} ${n === 1 ? "persona" : "personas"}`;
 // Columnas de resultados al final de cada fila, por tema.
 function columnasResultado(pc) {
   const GRUPOS = [
-    ["HORAS", ["Horas proy.", "Horas oper.", "Diferencia (h)", `Semanas sobre ${pc.topeSemana} h`, "Horas sobre el tope"]],
+    [
+      "HORAS",
+      [
+        "Horas proy.",
+        "Horas oper.",
+        "Diferencia (h)",
+        pc.porSemana ? `Semanas sobre ${pc.topeSemana} h` : `Promedio por semana (máx. ${pc.topeSemana} h)`,
+        "Horas sobre el tope"
+      ]
+    ],
     [
       "TURNOS",
       [
@@ -24538,7 +24539,7 @@ function notasConFechas(r1, c0, row, x, mo) {
     };
   notaEn(
     3,
-    x.semanas.filter(s => s.ho > s.tope + 1e-6).map(s => `Semana del ${fm(s.ini)}: ${r1(s.ho)} h (tope ${s.tope} h)`)
+    x.semanas.filter(s => s.ho > s.tope + 1e-6).map(s => periodoTxt(s, s.ho))
   );
   notaEn(
     9,
@@ -24554,11 +24555,18 @@ function notasConFechas(r1, c0, row, x, mo) {
   );
 }
 
+// Horas por semana, en promedio, que hizo una persona en la operación.
+const promedioDe = x =>
+  promSemana(
+    x.semanas.reduce((n, s) => n + s.ho, 0),
+    x.semanas.reduce((n, s) => n + s.dias, 0)
+  );
+
 // Última columna: los problemas de la persona en una frase.
 function lecturaPersona({ pc, r1, ultima, row, x, mo, sobreH, minDesc, maxCorr, equi }) {
   // lectura
   const partes = [];
-  if (x.sobreO) partes.push(`+${r1(sobreH)} h sobre el tope (${x.sobreO} semana${x.sobreO > 1 ? "s" : ""})`);
+  if (x.sobreO) partes.push(sobreTxt(pc, sobreH, x.sobreO, promedioDe(x)));
   if (mo.cortos.length)
     partes.push(
       `${mo.cortos.length} de ${mo.entre} descansos entre turnos de menos de ${pc.descansoMin} h (mín. ${r1(minDesc)} h)`
@@ -24595,7 +24603,7 @@ function resultadosPersona({ pc, r1, c0, ultima, T, row, x, cuenta, vuelos }) {
     r1(mp.horas),
     r1(mo.horas),
     r1(mo.horas - mp.horas),
-    `${x.sobreO} de ${x.semanas.length}`,
+    pc.porSemana ? `${x.sobreO} de ${x.semanas.length}` : r1(promedioDe(x)),
     r1(sobreH),
     mp.turnos,
     mo.turnos,
@@ -25684,16 +25692,6 @@ function fuenteOperAud() {
 }
 
 /* ---------------- reglas por persona ---------------- */
-// Semanas (lunes a domingo) de los días auditados, con el tope proporcional a los días del mes que trae cada una.
-function semanasDeIsos(isos, tope) {
-  const out = {};
-  isos.forEach(iso => {
-    const l = lunesDe(iso);
-    (out[l] ||= { ini: l, dias: [] }).dias.push(iso);
-  });
-  return Object.values(out).map(s => Object.assign(s, { tope: Math.round(((tope * s.dias.length) / 7) * 10) / 10 }));
-}
-
 // Días de una persona que rompen una regla, con la etiqueta que se muestra en la celda.
 function marcasAud(f, pc, isos) {
   const mk = {},
@@ -25745,7 +25743,7 @@ function datosAuditoria(B, D = AUD.datos[B]) {
     const pc = progCfg(),
       r1 = redondear1;
     const isos = (D.cols || []).filter(i => i.slice(0, 7) === D.mes),
-      sem = semanasDeIsos(isos, pc.topeSemana);
+      sem = periodosTope(isos, pc);
     const filas = D.filas.map((f, idx) => {
       const llave = llaveAud(f),
         delArchivo = grupoDeTexto(f.grupo),
@@ -25769,9 +25767,18 @@ function datosAuditoria(B, D = AUD.datos[B]) {
       };
       x.limSeg = limiteSeguidos(grupo);
       x.m = metricasProg(x.celdas, isos, optsMetricas(grupo));
-      x.semanas = sem.map(s => ({ ini: s.ini, tope: s.tope, h: s.dias.reduce((n, i) => n + (x.m.porIso[i] || 0), 0) }));
+      x.semanas = sem.map(s => ({
+        ini: s.ini,
+        mes: s.mes,
+        tope: s.tope,
+        h: s.dias.reduce((n, i) => n + (x.m.porIso[i] || 0), 0)
+      }));
       x.sobre = x.semanas.filter(s => s.h > s.tope + 1e-6);
       x.sobreH = x.sobre.reduce((n, s) => n + s.h - s.tope, 0);
+      x.promS = promSemana(
+        x.semanas.reduce((n, s) => n + s.h, 0),
+        isos.length
+      ); // horas por semana, en promedio
       x.aplica12 = grupo !== "percnota";
       x.pasa12 = x.aplica12 && x.m.max12 > pc.largosMax;
       x.maxCorr = x.m.corridos.length ? Math.max(...x.m.corridos.map(c => c.dias)) : x.m.maxSeg;
@@ -25792,7 +25799,9 @@ function datosAuditoria(B, D = AUD.datos[B]) {
         amar = [];
       if (f.sobre.length)
         rojo.push(
-          `+${r1(f.sobreH)} h sobre el tope de ${pc.topeSemana} h (${f.sobre.length} ${f.sobre.length === 1 ? "semana" : "semanas"})`
+          !pc.porSemana
+            ? sobreTxt(pc, f.sobreH, 1, f.promS)
+            : `+${r1(f.sobreH)} h sobre el tope de ${pc.topeSemana} h (${f.sobre.length} ${f.sobre.length === 1 ? "semana" : "semanas"})`
         );
       if (f.m.cortos.length)
         rojo.push(
@@ -25996,10 +26005,10 @@ function encabezadoAuditoria(isos, ws, RES, c0, ultima) {
 }
 
 // Resultados de una persona, en rojo los que rompen una regla, y su lectura al final.
-function resultadosAuditoria({ r1, c0, ultima, ROJO, AMAR, f, row }) {
+function resultadosAuditoria({ pc, r1, c0, ultima, ROJO, AMAR, f, row }) {
   const v = [
     r1(f.m.horas),
-    `${f.sobre.length} de ${f.semanas.length}`,
+    pc.porSemana ? `${f.sobre.length} de ${f.semanas.length}` : r1(f.promS),
     r1(f.sobreH),
     f.m.turnos,
     f.m.t12,
@@ -26059,7 +26068,7 @@ function notasAuditoria(r1, c0, f, row) {
   };
   nota(
     1,
-    f.sobre.map(s => `Semana del ${fechaDM(s.ini)}: ${r1(s.h)} h (tope ${s.tope} h)`)
+    f.sobre.map(s => periodoTxt(s, s.h))
   );
   nota(
     6,
@@ -26120,7 +26129,7 @@ function hojaAuditoria(wb, A) {
   const ws = wb.addWorksheet("AUDITORÍA PROGRAMACIÓN");
   const RES = [
     "Horas del mes",
-    `Semanas sobre ${pc.topeSemana} h`,
+    pc.porSemana ? `Semanas sobre ${pc.topeSemana} h` : `Promedio por semana (máx. ${pc.topeSemana} h)`,
     "Horas sobre el tope",
     "Turnos",
     `Turnos de ${pc.largoHoras} h`,
@@ -26140,7 +26149,7 @@ function hojaAuditoria(wb, A) {
     `AUDITORÍA DE LA PROGRAMACIÓN · ${A.B} · ${nombreMes(D.mes).toUpperCase()} · ${MODOS_AUD[A.cfg.modo] || ""}`;
   ws.getRow(1).getCell(1).font = { bold: true, size: 13, color: { argb: C.marino } };
   ws.getRow(2).getCell(1).value =
-    `Auditado con: tope ${pc.topeSemana} h semanales · ${pc.descansoMin} h entre turnos · D de ${pc.descansoD} h · máx. ${pc.largosMax} turnos de ${pc.largoHoras} h seguidos (todos menos percnotas) · vuelo y carga 6x1 · supervisores ${pc.supDias}x1 · percnotas 4x2. Archivo: ${D.archivo}, leído ${new Date(D.leido).toLocaleString("es-CO")}.`;
+    `Auditado con: ${pc.porSemana ? `tope ${pc.topeSemana} h semanales` : topeTxt(pc)} · ${pc.descansoMin} h entre turnos · D de ${pc.descansoD} h · máx. ${pc.largosMax} turnos de ${pc.largoHoras} h seguidos (todos menos percnotas) · vuelo y carga 6x1 · supervisores ${pc.supDias}x1 · percnotas 4x2. Archivo: ${D.archivo}, leído ${new Date(D.leido).toLocaleString("es-CO")}.`;
   ws.getRow(2).getCell(1).font = { italic: true, color: { argb: "FF444444" } };
   encabezadoAuditoria(isos, ws, RES, c0, ultima);
   const ROJO = { fill: "FFF8D7DA", font: "FF9C0006" },
@@ -26176,7 +26185,7 @@ function hojaAuditoria(wb, A) {
         c.font = { bold: true, color: { argb: "FF375623" } };
       } else if (cl === "ausencia") c.fill = relleno("FFFCE4E4");
     });
-    resultadosAuditoria({ r1, c0, ultima, ROJO, AMAR, f, row });
+    resultadosAuditoria({ pc, r1, c0, ultima, ROJO, AMAR, f, row });
     notasAuditoria(r1, c0, f, row);
     row.height = 32;
     [1, 2, 3, 4].forEach(c => {
@@ -26229,7 +26238,13 @@ function htmlCuerpoAud(A, F, opt = {}) {
           .includes(q))
   );
   const chips = [
-    [R.sobre, `personas sobre el tope de ${pc.topeSemana} h`, "rojo"],
+    [
+      R.sobre,
+      pc.porSemana
+        ? `personas sobre el tope de ${pc.topeSemana} h`
+        : `personas con promedio de más de ${pc.topeSemana} h por semana`,
+      "rojo"
+    ],
     [R.cortos, `descansos de menos de ${pc.descansoMin} h entre turnos`, "rojo"],
     [R.dCortos, `D de menos de ${pc.descansoD} h`, "rojo"],
     [R.corridos, "personas con días seguidos de más", "rojo"],
@@ -26281,7 +26296,7 @@ function htmlCuerpoAud(A, F, opt = {}) {
         `${f.sinGrupo ? `<option value="" selected>Sin grupo</option>` : ""}${opts(f)}</select>${origen(f)}` +
         `</td>
     ${dias ? A.isos.map(i => cel(f, i)).join("") : ""}
-    ${rc(redondear1(f.m.horas), "", true)}${rc(`${f.sobre.length} de ${f.semanas.length}`, f.sobre.length ? "rojo" : "")}${rc(f.aplica12 ? f.m.max12 : "No aplica", f.pasa12 ? "rojo" : "")}
+    ${rc(redondear1(f.m.horas), "", true)}${rc(A.pc.porSemana ? `${f.sobre.length} de ${f.semanas.length}` : redondear1(f.promS), f.sobre.length ? "rojo" : "")}${rc(f.aplica12 ? f.m.max12 : "No aplica", f.pasa12 ? "rojo" : "")}
     ${rc(`${f.m.cortos.length} de ${f.m.entre}`, f.m.cortos.length ? "rojo" : "")}${rc(`${f.m.dCortos.length} de ${f.m.dTot}`, f.m.dCortos.length ? "rojo" : "")}
     ${rc(`${f.maxCorr} / ${f.limSeg}`, f.m.corridosRojo.length ? "rojo" : f.m.corridos.length ? "amar" : "")}${rc(f.grupo === "percnota" ? (f.m.libresCortos.length ? `${f.m.libresCortos.length} corto(s)` : "Bien") : "—", f.m.libresCortos.length ? "rojo" : "")}
     ${rc(f.m.turnos ? pctSigno(f.difH) : "—", f.equidad === "De más" || f.equidad === "De menos" ? "amar" : "")}
@@ -26333,8 +26348,9 @@ function htmlCuerpoAud(A, F, opt = {}) {
     `</div>
     <div class="aud-scroll" id="audTabla"><table class="aud-p"><thead><tr><th>#</th><th>Persona</th>` +
     `<th>Grupo</th>` +
-    `${dias ? A.isos.map(i => `<th>${DSEM_L[dowISO(i)].slice(0, 3)}<br>${fechaDM(i)}</th>`).join("") : ""}
-      <th class="aud-sep">Horas del mes</th><th>Semanas sobre ${pc.topeSemana} h</th><th>` +
+    (`${dias ? A.isos.map(i => `<th>${DSEM_L[dowISO(i)].slice(0, 3)}<br>${fechaDM(i)}</th>`).join("") : ""}
+      <th class="aud-sep">Horas del mes</th><th>` +
+      (`${pc.porSemana ? `Semanas sobre ${pc.topeSemana} h` : `Promedio por semana (máx. ${pc.topeSemana} h)`}</th>` + `<th>`)) +
     `${pc.largoHoras} h seguidos (máx. ${pc.largosMax})</th><th>Entre turnos &lt;${pc.descansoMin} h</th>` +
     `<th>D de &lt;${pc.descansoD} h</th><th>Días seguidos / límite</th><th>Ciclo 4x2</th><th>Horas vs su grupo</th>` +
     `<th class="aud-sep">Qué encontró</th></tr></thead>
@@ -26585,12 +26601,14 @@ function pintarBaseAud(B) {
     <div class="aud-bloque">` +
     `<h3>Límites de la base</h3>` +
     `<div class="aud-nums">
-      ${numAud("audTope", pc.topeSemana, "Tope semanal", "Horas trabajadas en la semana. Todos los grupos.", "h")}
+      ${numAud("audTope", pc.topeSemana, pc.porSemana ? "Tope semanal" : "Promedio semanal máximo", pc.porSemana ? "Horas trabajadas en la semana. Todos los grupos." : "Horas del mes entre sus semanas. Todos los grupos.", "h")}
       ${numAud("audDesc", pc.descansoMin, "Descanso entre turnos", "De la salida de un turno a la entrada del siguiente. Todos.", "h")}
       ${numAud("audD", pc.descansoD, "Descanso semanal (D)", "De la salida antes de la D a la entrada siguiente. Todos.", "h")}
       ${numAud("audL12", pc.largosMax, `Turnos de ${pc.largoHoras} h seguidos`, "Máximo. Todos menos percnotas.", "")}
       ${numAud("audSup", pc.supDias, "Supervisores", "Días de trabajo antes del descanso (6 = 6x1).", "x1")}
     </div>` +
+    (`<label class="fila-f">` +
+      `<input type="checkbox" id="audPorSem" ${pc.porSemana ? "checked" : ""}> Revisar horas semana por semana (apagado: solo el promedio del mes)</label>`) +
     `<p class="nota">Agentes de vuelo y carga: 6x1 · Percnotas: ciclo de 4 días de trabajo y 2 de descanso, sin tope de turnos de 12 h. El grupo sale de la columna GRUPO del Excel de la base; si está vacío o no corresponde, lo corriges en la tabla (tu valor manda). Sin grupo, se audita como agente de vuelo.</p>` +
     `</div>
   </details>`;
@@ -26636,6 +26654,11 @@ function pintarBaseAud(B) {
       };
   };
   lim("audTope", "topeSemana");
+  $("#audPorSem").onchange = e => {
+    cfg.limites.porSemana = e.target.checked;
+    guardarReglas();
+    render();
+  };
   lim("audDesc", "descansoMin");
   lim("audD", "descansoD");
   lim("audL12", "largosMax");
@@ -27512,7 +27535,7 @@ function htmlReglasProg(campos) {
   return (
     `<details class="paso reglas-p" ${APP.verReglas ? "open" : ""} id="detReglas"><summary><b>Reglas</b>` +
     `<span class="paso-r">` +
-    `${c.descansoMin} h de descanso · máximo ${c.largosMax} turnos seguidos de ${c.largoHoras} h · ${c.topeSemana} h por semana</span>` +
+    `${c.descansoMin} h de descanso · máximo ${c.largosMax} turnos seguidos de ${c.largoHoras} h · ${topeTxt(c)}</span>` +
     `<span class="paso-ab" aria-hidden="true"></span></summary><div class="paso-c">${campos}</div></details>`
   );
 }

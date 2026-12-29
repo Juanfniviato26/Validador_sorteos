@@ -188,7 +188,7 @@ function htmlReglasProg(campos) {
   return (
     `<details class="paso reglas-p" ${APP.verReglas ? "open" : ""} id="detReglas"><summary><b>Reglas</b>` +
     `<span class="paso-r">` +
-    `${c.descansoMin} h de descanso · máximo ${c.largosMax} turnos seguidos de ${c.largoHoras} h · ${c.topeSemana} h por semana</span>` +
+    `${c.descansoMin} h de descanso · máximo ${c.largosMax} turnos seguidos de ${c.largoHoras} h · ${topeTxt(c)}</span>` +
     `<span class="paso-ab" aria-hidden="true"></span></summary><div class="paso-c">${campos}</div></details>`
   );
 }

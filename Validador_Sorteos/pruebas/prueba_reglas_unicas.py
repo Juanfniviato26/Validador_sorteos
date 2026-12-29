@@ -32,9 +32,9 @@ with sync_playwright() as p:
     pg.evaluate("()=>{__APP.reglas.aud={CLO:{modo:1,limites:{descansoD:36,supDias:5}}}}")
     pon('c',{10:'14:00 A 22:00',11:'D',12:'05:00 A 13:00'}); r=pg.evaluate(A,'c'); assert any('36 h' in x[2] for x in r); pon('d',{d:'08:00 A 12:00' for d in range(9,16)}); r=pg.evaluate(A,'d'); assert [(x[0],x[1]) for x in r]==[(14,'amarillo'),(15,'rojo')]
     pg.evaluate("()=>{__APP.reglas.aud={}}")
-    # turno más curso queda emparejado con el turno del sorteo
+    # turno más curso escrito a mano: cuenta para la persona, no ocupa el turno del sorteo
     pg.evaluate("()=>{const f=__APP.rec.dias['18'].filas.find(f=>!f.horario&&!f.fijo);__acciones.cambio('18',()=>{f.horario='05:00 A 13:00'})}")
-    pon('c',{18:'05:00 A 13:00 || CURSO DE JA DE 13 A 17'}); assert pg.evaluate("()=>__prog.validarProg().pendientes['2026-11-18'].length")==0; assert pg.evaluate(A,'c')==[]
+    pon('c',{18:'05:00 A 13:00 || CURSO DE JA DE 13 A 17'}); assert pg.evaluate("()=>__prog.validarProg().pendientes['2026-11-18'].length")==1; assert pg.evaluate(A,'c')==[]
     # equidad sin contar vacaciones, y filas sin nombre
     r=pg.evaluate("""()=>{const mk=(n,v)=>{const c={};for(let i=1;i<=30;i++){const k='2026-11-'+String(i).padStart(2,'0');c[k]=v&&i<=14?'VACACIONES':i%7===0?'D':'08:00 A 15:00'}return {r:3,nombre:n,cedula:n,grupo:'AGENTE DE VUELO',celdas:c}};
       return __acciones.datosAuditoria('CLO',{mes:'2026-11',cols:Object.keys(__APP.rec.vuelos).sort().map(d=>'2026-11-'+d),filas:[mk('1'),mk('2'),mk('3',1)]}).filas.map(f=>f.equidad)}"""); assert r==['Parejo']*3
