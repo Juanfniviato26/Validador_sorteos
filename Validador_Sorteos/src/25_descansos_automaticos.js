@@ -53,6 +53,7 @@ const esVac = t => /^VAC/.test(SC.up(t || ""));
 function claseDesc(pid, iso) {
   const inf = infoCelda(pid, iso);
   if (inf.tipo === "D") return "D";
+  if (inf.tipo === "novedad") return "NEUTRO";
   if (inf.tipo === "ausencia") return esVac(inf.texto) ? "VAC" : "NEUTRO";
   if (inf.tipo === "vacio" || inf.tipo === "roto") return "VACIO";
   return "TRABAJO";

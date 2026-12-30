@@ -63,7 +63,7 @@ const claseAlerta = t =>
     ? "curso"
     : /^Solo .* h (entre|libres)/.test(t)
       ? "descanso"
-      : /en la semana|en el mes: con más/.test(t)
+      : /^Lleva .* en (la semana|el mes: con más)/.test(t)
         ? "horas"
         : /seguid|Percnota:/.test(t)
           ? "seguidos"
@@ -174,7 +174,7 @@ function datosArmarDia(d, V = validarProg()) {
     const av = probarTurno(p, iso, fila.id, V, X),
       malo = av.find(a => a[0] === "rojo");
     // ya va por encima del promedio del mes: ese aviso está en otro día, pero aquí también hay que saberlo
-    if (!malo && sem && sem.mes && !esPercP(p) && g.horas > sem.tope)
+    if (!malo && sem && sem.mes && !sem.apagado && !esPercP(p) && g.horas > sem.tope)
       av.unshift([
         "ama",
         "Ya pasa el promedio del mes",
@@ -302,7 +302,7 @@ function resumenProg(ds, V = validarProg()) {
     ok = [
       [!nF, una ? "Todos los turnos del sorteo tienen persona" : "Todos los turnos del mes tienen persona"],
       [!hay.has("descanso"), `Todos descansan ${pc.descansoMin} h o más entre turnos`],
-      [!hay.has("horas"), `Nadie pasa el ${pc.porSemana ? "tope" : ""} ${topeTxt(pc)}`.replace("  ", " ")],
+      [pc.tope !== "apagado" && !hay.has("horas"), `Nadie pasa el ${pc.porSemana ? "tope de " : ""}${topeTxt(pc)}`],
       [!hay.has("seguidos"), "Nadie trabaja más días seguidos de los permitidos"],
       [!hay.has("curso"), "Todos tienen los cursos que pide su turno"],
       [!hay.has("repetido"), "Ningún turno está en dos personas"]

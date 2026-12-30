@@ -100,7 +100,7 @@ if (VENTANA.n > 1) {
 // copia del HTML tal como se abrió, para escribirlo en las ventanas nuevas (solo la ventana original)
 const MOLDE_HTML = VENTANA.P ? null : "<!DOCTYPE html>\n" + document.documentElement.outerHTML;
 // lo que comparten las ventanas: la proyección abierta, las reglas, el deshacer y la lista de bases
-const COMPARTIDO = ["rec", "ver", "comparar", "undo", "reglas", "estReglas", "claves"];
+const COMPARTIDO = ["rec", "ver", "comparar", "undo", "reglas", "estReglas", "claves", "progAntes"];
 
 /* ---------------- estado ---------------- */
 const APP = {

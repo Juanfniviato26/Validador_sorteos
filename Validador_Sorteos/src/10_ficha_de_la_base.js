@@ -357,7 +357,7 @@ const SECCIONES_FICHA = [
   ["f-pos", "Posiciones"],
   ["f-auto", "Ubicación automática"],
   ["f-cfg", "Configuración general"],
-  ["f-pal", "Palabras"],
+  ["f-pal", "Glosario"],
   ["f-col", "Colores"]
 ];
 
@@ -423,9 +423,9 @@ function htmlResumenFicha(base) {
       `Partidos: ${tc.partido.activo ? `hasta ${tc.partido.cantidad} por día` : "no"} · Part time: ${tc.partime.activo ? `hasta ${tc.partime.cantidad}` : "no"}`,
       `Llega ${tc.equilibrio.margen} min antes · acepta ${tc.equilibrio.grasaPersona} h sin vuelos por persona ahorrada`
     ])}
-    ${tarjeta("f-cfg", "Configuración general", [`Tolerancia: ${c.tolActiva ? `${c.tolMin} min en vuelos de ${c.tolDesdeH} h o más` : "apagada"}`, `Alerta de horas extras desde ${c.horasAlerta} h`, `${c.filasPorDia} filas por día`])}
+    ${tarjeta("f-cfg", "Configuración general", [`Tolerancia: ${c.tolActiva ? `${c.tolMin} min en vuelos de ${c.tolDesdeH} h o más` : "apagada"}`, `Alerta de horas extras desde ${c.horasAlerta} h`, `${c.filasPorDia} filas por día`, `Horas: ${topeTxt()}`])}
     ${tarjeta("f-pos", "Nombres de las posiciones", [`2 personas: ${esc((posConf()[2] || []).join(", "))}`, `4 personas: ${esc((posConf()[4] || []).join(", "))}`])}
-    ${tarjeta("f-pal", "Palabras de la programación", [`Novedad: ${palabrasProg(unidad()).novedad.length} palabras`, `Curso: ${esc(palabrasProg(unidad()).curso.join(", "))}`])}
+    ${tarjeta("f-pal", "Glosario", [`Novedad: ${palabrasProg(unidad()).novedad.length} palabras`, `Curso: ${esc(palabrasProg(unidad()).curso.join(", "))}`])}
     ${tarjeta("f-col", "Colores del Excel", [`<span class="ficha-sw">${sw(col.turnos.slice(0, 8))}</span>`, `<span class="ficha-sw">${sw([col.perc, col.carga, col.terna, col.otro])}</span> fijos`])}
   </div>
   <nav class="ficha-nav">` +
@@ -433,23 +433,26 @@ function htmlResumenFicha(base) {
   );
 }
 
-// Sección "Palabras de la programación": qué se escribe en una celda para decir que la persona tiene novedad (no
+// Sección "Glosario": qué se escribe en una celda para decir que la persona tiene novedad (no
 // está disponible) o curso. Son de esta base o grupo; se pueden agregar las que se vayan necesitando.
 function htmlPalabras() {
   const P = palabrasProg(unidad());
   const chips = (k, l) =>
     l.map(w => `<span class="tag-p">${esc(w)}<b data-quitapal="${k}" data-w="${esc(w)}" title="Quitar">×</b></span>`).join(" ");
   return (
-    `<div class="panel" style="margin-bottom:14px"><h3>Palabras de la programación <span>` +
-    `${esc(nombreUnidad(APP.rec.clave))}</span></h3>
+    `<div class="panel" style="margin-bottom:14px"><h3>Glosario <span>` +
+    `lo que se puede escribir en la programación · ${esc(nombreUnidad(APP.rec.clave))}</span></h3>
     <div class="cfg-gen">
       <div><b>Novedad</b> <span class="sub">(la persona no está disponible ese día)</span><p>` +
     `${chips("novedad", P.novedad)}` +
     `</p>
-        <input type="text" id="palNov" placeholder="Nueva palabra, ej. LUTO" style="width:200px"> <button class="btn claro" id="bPalNov">Agregar</button>
-        <p class="nota">Una celda que empieza con una de estas palabras cuenta como novedad en la cobertura (ej. "VAC", "INC 3 DÍAS").</p>` +
-    `</div>
-      <div><b>Curso</b> <span class="sub">(capacitación con horario)</span><p>${chips("curso", P.curso)}` +
+        <input type="text" id="palNov" placeholder="Nueva palabra, ej. TRASLADO" style="width:200px"> <button class="btn claro" id="bPalNov">Agregar</button>
+        <p class="nota">Una celda que empieza con una de estas palabras cuenta como novedad (ej. "VAC", "INC 3 DÍAS"); da igual con o sin tilde. Lo que no esté en el glosario ni sea un horario sale en amarillo y no cuenta como día trabajado.</p>` +
+    (`</div>
+      <div><b>Descanso</b> <span class="sub">(siempre se reconocen)</span><p>` +
+      `${["D", "DL", "DESCANSO", "DÍA LIBRE", "LIBRE", "COMPENSATORIO"].map(w => `<span class="tag-p">${w}</span>`).join(" ")}` +
+      `</p></div>
+      <div><b>Curso</b> <span class="sub">(capacitación con horario)</span><p>${chips("curso", P.curso)}`) +
     `</p>
         <input type="text" id="palCur" placeholder="Nueva palabra, ej. ENTRENAMIENTO" style="width:200px"> <button class="btn claro" id="bPalCur">Agregar</button>
         <p class="nota">Ejemplo: <b>CURSO JA 8 A 13</b>. Si además tuvo turno, sepáralo con un guion: <b>CURSO JA 8 A 13 - 13:00 A 17:00</b> (también sirve // o ||). El curso suma a la jornada: turno más curso, máximo 12 h y sin cruzarse. Para los descansos cuenta de la primera entrada a la última salida.</p>` +
@@ -465,7 +468,7 @@ function htmlPalabras() {
   );
 }
 
-// Ficha → Palabras de la programación: agregar, quitar y volver a las de fábrica.
+// Ficha → Glosario: agregar, quitar y volver a las de fábrica.
 function bindPalabras() {
   const U = unidad();
   const guardarP = (k, lista) => {
@@ -519,9 +522,12 @@ function htmlConfigGeneral() {
   return (
     `<div class="panel" id="panelConfig" style="margin-bottom:14px">` +
     `<h3>Configuración general de ${esc(nombreUnidad(APP.rec.clave))} <span>cómo se valida y se exporta el sorteo</span>` +
-    `</h3>
+    (`</h3>
+    <div class="tope-ficha">${htmlTope("fTope", progCfg())}` +
+      `<p class="nota">Vale para toda ${esc(APP.rec.base)}: Programación, Resumen y Auditoría. Apagado: las horas se muestran, pero no marcan a nadie ni limitan la asignación automática.</p>` +
+      `</div>
     <div class="cfg-gen">
-      <div><label>` +
+      <div><label>`) +
     `<input type="checkbox" id="cfTol" ${c.tolActiva ? "checked" : ""}> Usar tolerancia al revisar los vuelos</label>
         <div class="fila-f" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">De <input type="number" id="cfTolMin" min="15" max="120" step="15" value="${c.tolMin}" style="width:64px"> min,
           solo en vuelos de <input type="number" id="cfTolH" min="0" max="24" step="0.5" value="${c.tolDesdeH}" style="width:64px"> horas o más</div>
@@ -550,6 +556,7 @@ function htmlConfigGeneral() {
 
 // Guarda la configuración general: vuelve a codificar los vuelos y a ordenar los días con los valores nuevos.
 function bindConfigGeneral() {
+  bindTope("fTope", baseLimites());
   $("#bGuardarCfg").onclick = () => {
     const c = cfg();
     c.tolActiva = $("#cfTol").checked;

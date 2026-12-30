@@ -163,11 +163,33 @@ const jsonRespaldo = rec =>
     Object.assign({}, rec, { equipo: { personas: personas(unidad(rec)), restricciones: restriccionesTodas(unidad(rec)) } })
   );
 
+// Los últimos 7 días de la programación del mes anterior, para revisar el descanso y los días seguidos al empezar este mes.
+// Quedan en memoria (APP.progAntes) y no cambian ninguno de los dos meses. Devuelve true si trajo algo.
+function traerFinDeMes(rec, prev) {
+  const celdas = {};
+  let n = 0;
+  const dias = Object.keys(prev.vuelos || {})
+    .sort()
+    .slice(-7);
+  for (const [pid, suyas] of Object.entries((prev.prog || {}).celdas || {}))
+    for (const d of dias) {
+      const iso = fechaISO(prev.mes, d),
+        c = suyas[iso];
+      if (!c) continue;
+      const f = c.fila && ((prev.dias[d] || {}).filas || []).find(x => x.id === c.fila),
+        t = f ? f.horario : c.t;
+      if (!t) continue;
+      (celdas[pid] ||= {})[iso] = { t };
+      n++;
+    }
+  APP.progAntes = { clave: rec.clave, celdas };
+  return n > 0;
+}
+
 /* ---------------- la noche entre dos meses ---------------- */
 // Turnos de vuelos del último día del mes anterior que pasan medianoche. Las percnotas y la carga no: esas salen de la
 // ficha (capítulo 3). Una proyección congelada no se toca.
 async function traerNochePrevia(rec) {
-  if (rec.congelada) return;
   let prev;
   try {
     prev = await DB.get(`${unidad(rec)}|${mesAnterior(rec.mes)}`);
@@ -175,6 +197,8 @@ async function traerNochePrevia(rec) {
     return;
   }
   if (!prev || !prev.dias || APP.rec !== rec) return;
+  if (traerFinDeMes(rec, prev) && !APP.ver) render();
+  if (rec.congelada) return;
   const ult = Object.keys(prev.vuelos || {})
       .sort()
       .pop(),

@@ -21,7 +21,7 @@ const PROG_DEF = {
   largosMax: 4,
   largoHoras: 12,
   topeSemana: 42,
-  porSemana: false, // false: el tope se revisa solo como promedio del mes; true: también avisa semana por semana
+  porSemana: false, // lo calcula progCfg: true si la base revisa el tope semana por semana
   supDias: 6,
   ausencias: [
     "N/A",
@@ -35,7 +35,17 @@ const PROG_DEF = {
     "CALAMIDAD",
     "PERMISO",
     "SUSPENSION",
-    "SUSPENSIÓN"
+    "SUSPENSIÓN",
+    "LUTO",
+    "CITA",
+    "CUMPLE",
+    "MATERNIDAD",
+    "PATERNIDAD",
+    "DIA DE LA FAMILIA",
+    "DIA FAMILIA",
+    "RENUNCIA",
+    "RETIRO",
+    "NO DISPONIBLE"
   ]
 };
 
@@ -45,7 +55,53 @@ const baseLimites = () => AUD_CALC || (APP.rec ? SC.up(APP.rec.base) : "");
 // Límites propios de una base (Auditoría → ficha de la base): tope semanal, descansos, turnos de 12 h seguidos, días de
 // supervisores.
 const limitesBase = (B = baseLimites()) => ((APP.reglas.aud || {})[B] || {}).limites || {};
-const progCfg = () => Object.assign({}, PROG_DEF, APP.reglas.progCfg || {}, limitesBase());
+
+// Cómo se revisa el tope de horas en una base (se elige en su ficha): "semana" (de lunes a domingo), "promedio" (el del mes)
+// o "apagado". Si no se ha elegido: apagado en las bases que proyectas tú y promedio en las que solo auditas.
+const MODOS_TOPE = [
+  ["semana", "Semana por semana"],
+  ["promedio", "Promedio del mes"],
+  ["apagado", "Apagado"]
+];
+
+// Las reglas de la programación: las de fábrica, las generales y las propias de la base.
+function progCfg() {
+  const B = baseLimites(),
+    c = Object.assign({}, PROG_DEF, APP.reglas.progCfg || {}, limitesBase(B));
+  c.tope = c.topeModo || (c.porSemana ? "semana" : B && modoBase(B) !== 1 ? "promedio" : "apagado");
+  c.porSemana = c.tope === "semana";
+  return c;
+}
+
+// El selector del tope de horas de una base y sus horas. Sale en la ficha de la base, en su auditoría y en Reglas.
+const htmlTope = (id, c) =>
+  `<label class="tope-h">Tope de horas <select id="${id}">` +
+  (`${MODOS_TOPE.map(([k, t]) => `<option value="${k}" ${c.tope === k ? "selected" : ""}>${t}</option>`).join("")}` +
+    `</select></label>`) +
+  (c.tope === "apagado"
+    ? ""
+    : ` <label class="tope-h">máximo <input type="number" id="${id}H" min="1" max="84" step="0.5" value="${c.topeSemana}"> h por semana</label>`);
+
+// Guarda lo que se elija en el selector del tope para la base B.
+function bindTope(id, B) {
+  const s = $(`#${id}`);
+  if (!s) return;
+  const L = () => cfgAud(B).limites, // se crea solo si se cambia algo
+    listo = () => {
+      guardarReglas();
+      render();
+    };
+  s.onchange = () => {
+    Object.assign(L(), { topeModo: s.value, porSemana: s.value === "semana" });
+    listo();
+  };
+  const h = $(`#${id}H`);
+  if (h)
+    h.onchange = () => {
+      if (+h.value > 0) L().topeSemana = +h.value;
+      listo();
+    };
+}
 
 // Colores para marcar a las personas en la programación (fondo del nombre). El color es de la persona: se ve en
 // todos los meses, en Cobertura, en Restricciones y en el Excel.
@@ -106,7 +162,7 @@ function elegirColorP(pid, x, y) {
   );
 }
 
-// Palabras que se escriben en la programación, por base o grupo (Ficha de la base → Palabras de la programación):
+// Glosario de la programación, por base o grupo (Ficha de la base → Glosario):
 // novedad = la persona no está disponible ese día (vacaciones, incapacidad…); curso = capacitación con horario.
 const CURSO_DEF = ["CURSO", "CAP", "CAPACITACION", "CAPACITACIÓN"];
 const CURSO_DIA_DEF = ["CEA", "AVSEC", "MMP"]; // cursos de todo el día, sin horario escrito
@@ -126,7 +182,7 @@ const tienePalabra = (txt, lista) =>
 // Horas escritas con o sin dos puntos: "8 A 13", "08:00 A 13:00", "8:30a13". Devuelve [[ini, fin], …] en minutos.
 function paresHoras(txt) {
   const out = [];
-  for (const m of SC.up(txt).matchAll(/(?<![\d:])(\d{1,2})(?::(\d{2}))?\s*A\s*(\d{1,2})(?::(\d{2}))?(?![\d:])/g)) {
+  for (const m of SC.up(SC.a24(txt)).matchAll(/(?<![\d:])(\d{1,2})(?::(\d{2}))?\s*A\s*(\d{1,2})(?::(\d{2}))?(?![\d:])/g)) {
     const a = +m[1] * 60 + +(m[2] || 0),
       b = +m[3] * 60 + +(m[4] || 0);
     if (+m[1] <= 24 && +m[3] <= 24 && +(m[2] || 0) < 60 && +(m[4] || 0) < 60 && a !== b) out.push([a % 1440, b % 1440]);
@@ -142,7 +198,7 @@ function paresHoras(txt) {
 //   turno: texto de la parte que es turno, sin el curso ("05:00 A 13:00")
 //   cruce: el curso se monta sobre el turno o sobre otro curso (es un error de programación)
 // Los cursos con horario suman a la jornada. CEA, AVSEC y MMP son de todo el día: de 8 a 17, y cuentan 8 horas.
-const DESCANSO_DEF = /^(D|DESCANSO|DIA LIBRE|DÍA LIBRE|LIBRE|COMPENSATORIO)$/;
+const DESCANSO_DEF = /^(D\.?|DL|DESCANSO( [A-ZÁÉÍÓÚÑ]+)*|D[IÍ]A (LIBRE|COMPENSATORIO|DE DESCANSO)|LIBRE|COMPENSATORIO)$/;
 const DIA_CURSO = { a: 8 * 60, b: 17 * 60, dur: 8 * 60 };
 const JORNADA_MAX = 12 * 60; // turno más curso, en un día
 const memoDia = new Map();
@@ -162,11 +218,7 @@ function horasParte(txt) {
 
 // Entrada del lector: descarta lo vacío y recuerda lo ya leído, para no leer dos veces el mismo texto.
 function leerDia(txt) {
-  const u = SC.up(
-    String(txt ?? "")
-      .replace(/\s+/g, " ")
-      .trim()
-  );
+  const u = SC.up(SC.a24(txt).replace(/\s+/g, " ").trim());
   const nada = { clase: "vacio", t: null, turno: "", cruce: false, curso: false };
   if (!u || u === "SIN ASIGNAR") return nada;
   const P = palabrasProg(),
@@ -181,7 +233,7 @@ function leerDia(txt) {
 // Lee un texto que no está vacío: descanso, ausencia, curso, turno, o turno con curso al lado.
 function leerDiaTexto(u, P, nada) {
   if (DESCANSO_DEF.test(u)) return Object.assign({}, nada, { clase: "descanso" });
-  if (P.novedad.some(a => u.startsWith(SC.up(a)))) return Object.assign({}, nada, { clase: "ausencia" });
+  if (P.novedad.some(a => sinTilde(u).startsWith(sinTilde(a)))) return Object.assign({}, nada, { clase: "ausencia" });
   const deDia = x => tienePalabra(x, P.cursoDia),
     esCurso = x => tienePalabra(x, P.curso) || deDia(x);
   if (!esCurso(u)) {
@@ -298,7 +350,14 @@ const esPercP = p => {
 
 const esNoche = t => t && t.ini % 1440 >= 12 * 60; // turno que entra desde el mediodía: noche
 const progRec = () => (APP.rec.prog ||= { celdas: {} });
-const celda = (pid, iso) => (progRec().celdas[pid] || {})[iso] || null;
+const celda = (pid, iso) => (progRec().celdas[pid] || {})[iso] || deMesAnterior(pid, iso);
+
+// Lo que tenía la persona en los últimos 7 días del mes anterior, si ese mes está guardado (capítulo 43). Solo se lee: si
+// se escribe o se importa algo en esos días, manda lo escrito.
+const deMesAnterior = (pid, iso) => {
+  const x = APP.progAntes;
+  return (x && x.clave === APP.rec.clave && (x.celdas[pid] || {})[iso]) || null;
+};
 
 // Escribe (o borra si va vacía) la celda de una persona un día: { fila } turno del sorteo, { t } texto, nota, auto.
 function ponerCelda(pid, iso, v) {
@@ -442,7 +501,8 @@ function infoCelda(pid, iso) {
       curso: true
     };
   if (L.t) return { tipo: "manual", texto: t, t: L.t, c, trabaja: true };
-  return { tipo: "novedad", texto: t, c, trabaja: true };
+  // no está en el glosario ni es un horario: no se cuenta como día trabajado y sale un aviso
+  return { tipo: "novedad", texto: t, c, trabaja: false };
 }
 
 // Rojo si entre la salida del turno anterior y la entrada de este no hay las horas de descanso de la base (12).
@@ -530,11 +590,11 @@ function anotarDia(e, ci, inf) {
   e.racha = inf.trabaja ? e.racha + 1 : 0;
 }
 
-// Horas de la semana, de lunes a domingo (o del mes, si solo se revisa el promedio): rojo desde el día en que pasa el
-// tope. Las percnotas no: su ciclo 4x2 lo pasa.
+// Horas de la semana, de lunes a domingo: rojo desde el día en que pasa el tope. Según la ficha de la
+// base se revisa por semana o por el promedio del mes; apagado, no avisa. Las percnotas no: su ciclo 4x2 lo pasa.
 function revisarSemana({ e, p, iso, inf, perc, al, casos, semDe }) {
   // horas de la semana (lunes a domingo): se avisa el día en que se pasa del tope. Las percnotas no: su ciclo 4x2 lo pasa
-  if (enMes(iso)) {
+  if (enMes(iso) && !semDe[iso].apagado) {
     const s = semDe[iso];
     if (s !== e.semAct) {
       e.semAct = s;
@@ -685,6 +745,11 @@ function revisarPersona(p, X) {
     const inf = infoCelda(p.id, iso);
     const al = [];
     if (inf.mal) al.push(["rojo", inf.mal]);
+    if (inf.tipo === "novedad" && enMes(iso))
+      al.push([
+        "amarillo",
+        `"${inf.texto}" no se entiende: no cuenta como turno. Si es una novedad, agrégala en Ficha → Glosario.`
+      ]);
     const avD = inf.tipo === "D" && (progRec().avisosDesc || {})[`${p.id}|${iso}`];
     if (avD) al.push(["amarillo", "Descanso automático: " + avD]);
     const k = porDia ? porDia[iso] : {};
@@ -792,9 +857,6 @@ function ubicarPersonas() {
     const c = celda(p.id, iso);
     return !c || (!c.fila && !SC.norm(c.t || ""));
   };
-  let puestos = 0,
-    corridos = 0,
-    sinPersona = 0;
   const semDe = {};
   for (const s of semanasMes()) for (const i of s.dias) semDe[i] = s;
   const horasSem = (p, iso) => semDe[iso].dias.reduce((n, i) => n + horasInf(infoCelda(p.id, i)), 0);
@@ -869,30 +931,33 @@ function ubicarPersonas() {
           !violaRestr(p, iso, x.req.t, { aeros: aerosX }).length &&
           (!largo || seguidos12(p) <= pcL.largosMax)
       );
-      let corrido = false;
       if (!cand.length) {
         // corre un descanso: hasta 7 días seguidos
         cand = auto.filter(p => {
           const c = celda(p.id, iso);
-          return c && c.auto && c.t === "D" && rachas[p.id] < 7 && !noCumple(p, x.req) && doce(p, x.req.t);
+          return (
+            c &&
+            c.auto &&
+            c.t === "D" &&
+            rachas[p.id] < 7 &&
+            !noCumple(p, x.req) &&
+            doce(p, x.req.t) &&
+            !violaRestr(p, iso, x.req.t, { aeros: aerosX }).length &&
+            (!largo || seguidos12(p) <= pcL.largosMax)
+          );
         });
-        corrido = true;
       }
-      if (!cand.length) {
-        sinPersona++;
-        continue;
-      }
+      if (!cand.length) continue;
       cand.sort((a, b) => puntaje(b, x) - puntaje(a, x));
-      // primero quien no pasa el tope de la semana; si nadie queda por debajo, se pone igual y sale en rojo
+      // primero quien lleva menos horas de las que le tocan, para repartir parejo
       const dentro = cand.filter(p => esPercP(p) || horasSem(p, iso) + x.req.t.dur / 60 <= semDe[iso].tope + 1e-6);
       const p = (dentro.length ? dentro : cand)[0],
         nota = (celda(p.id, iso) || {}).nota;
       ponerCelda(p.id, iso, Object.assign({ fila: x.f.id, auto: true }, nota ? { nota } : {}));
-      puestos++;
-      if (corrido) corridos++;
     }
   });
-  return { puestos, corridos, sinPersona, sobreTope: pasanTope() };
+  respetarReglas();
+  return Object.assign(cuentaAuto(), { sobreTope: pasanTope() });
 }
 
 /* ---------- pantalla ---------- */
@@ -1264,11 +1329,9 @@ function renderProg(main) {
     `<div class="cfg-p">Descanso mínimo entre turnos <input type="number" id="cfgDesc" min="0" max="24" step="0.5" value="${progCfg().descansoMin}"> h
     <span title="Más turnos largos seguidos que este número sale en rojo, y la asignación automática no los pone">· Máximo <input type="number" id="cfgLMax" min="1" max="14" step="1" value="${progCfg().largosMax}" style="width:46px"> turnos seguidos de <input type="number" id="cfgLH" min="6" max="16" step="0.5" value="${progCfg().largoHoras}" style="width:52px"> h o más</span>
     <span title="Horas máximas de un turno para las personas PART TIME">· Part time: máximo <input type="number" id="cfgPT" min="1" max="12" step="0.5" value="${progCfg().ptMax}"> h por turno</span>
-    <label class="foco-sw" title="Encendido: cada semana (lunes a domingo) se revisa contra el tope. Apagado: las semanas no se cuentan y solo se revisa que el promedio del mes no pase del tope. Vale para esta base.">` +
-    `<input type="checkbox" id="cfgPorSem" ${progCfg().porSemana ? "checked" : ""}> Revisar horas semana por semana</label>
-    <span title="Horas de turno por semana (lunes a domingo) que se pueden programar. 42 h es la jornada máxima legal en Colombia desde el 15 de julio de 2026. Las semanas partidas del mes se cuentan por días.">· ${progCfg().porSemana ? "Tope por semana" : "Promedio máximo por semana"} <input type="number" id="cfgTope" min="1" max="84" step="0.5" value="${progCfg().topeSemana}" style="width:52px"> h</span>` +
-    `
-    <a href="#" id="bPasos">${APP.verPasos ? "Ocultar ayuda" : "¿Cómo funciona?"}</a></div>
+    ${htmlTope("cfgTope", progCfg())}
+    <a href="#" id="bPasos">` +
+    `${APP.verPasos ? "Ocultar ayuda" : "¿Cómo funciona?"}</a></div>
   <ol class="pasos-p" ${APP.verPasos ? "" : "hidden"}>
     <li><b>Arma los turnos</b> en el sorteo de cada día.</li>
     <li>Aparecen abajo, sin persona, debajo de su día.</li>
@@ -1688,12 +1751,8 @@ function bindProg() {
   cfgN("ptMax", $("#cfgPT"));
   cfgN("largosMax", $("#cfgLMax"));
   cfgN("largoHoras", $("#cfgLH"));
-  cfgN("topeSemana", $("#cfgTope"));
-  $("#cfgPorSem").onchange = e => {
-    cfgAud(baseLimites()).limites.porSemana = e.target.checked; // es de la base, como en su ficha
-    guardarReglas();
-    render();
-  };
+  bindTope("cfgTope", baseLimites());
+
   const sf = $("#bSinFiltros");
   if (sf)
     sf.onclick = e => {

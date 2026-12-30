@@ -43,7 +43,7 @@ const SC = (() => {
     if (v instanceof Date) return v.getUTCHours() * 60 + v.getUTCMinutes() + Math.round(v.getUTCSeconds() / 60);
     if (typeof v === "number") return Math.round((v - Math.floor(v)) * 1440) % 1440;
     if (typeof v === "object" && v.result !== undefined) return aMinutos(v.result);
-    const m = String(v).match(/(\d{1,2}):(\d{2})/);
+    const m = a24(v).match(/(\d{1,2}):(\d{2})/);
     if (m) return (parseInt(m[1], 10) * 60 + parseInt(m[2], 10)) % 1440;
     return null;
   }
@@ -805,6 +805,13 @@ const SC = (() => {
   // Turno de capacitación (OJT): "OJT 05:00 A 15:00". Acompaña: solo recibe posiciones OJT, que no cuentan como cubiertas.
   const esOjt = texto => /\bOJT\b/.test(up(texto));
 
+  // Horas escritas con AM o PM, pasadas a 24 horas: "8:00 a 5:00 pm" → "8:00 a 17:00". Lo demás queda igual.
+  const a24 = texto =>
+    String(texto ?? "").replace(/(\d{1,2})(?::(\d{2}))?\s*([AP])\.?\s?M\b\.?/gi, (todo, h, m, x) => {
+      if (+h > 12) return `${h}:${m || "00"}`;
+      return `${String((+h % 12) + (/p/i.test(x) ? 12 : 0)).padStart(2, "0")}:${m || "00"}`;
+    });
+
   // Lee todas las horas HH:MM del texto (sirve para "05:30 A 07:00  15:00a22:00", "14:00 EK 17:00 // 17:00 UX 02:00")
   function leerHorario(texto, esAnterior, cfg) {
     const t = up(texto);
@@ -814,7 +821,7 @@ const SC = (() => {
       r.estado = true;
       return r;
     }
-    const horas = [...t.matchAll(/(\d{1,2}):(\d{2})/g)].map(m => {
+    const horas = [...a24(t).matchAll(/(\d{1,2}):(\d{2})/g)].map(m => {
       const h = parseInt(m[1], 10),
         mi = parseInt(m[2], 10);
       return h > 24 || mi > 59 ? null : (h * 60 + mi) % 1440;
@@ -1408,6 +1415,7 @@ const SC = (() => {
     convertirTextoEnPiezas,
     piezas,
     needDePiezas,
+    a24,
     leerHorario,
     esOjt,
     conOjt,

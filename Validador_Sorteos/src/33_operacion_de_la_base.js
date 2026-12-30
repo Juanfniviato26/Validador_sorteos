@@ -1243,9 +1243,8 @@ function irAFilaOper(r) {
 function renderDiaOperacion(main, d, titulo) {
   const I = interpretarDia(d);
   const cab =
-    `${avisoHist()}<div class="cab-dia"><h2>${esc(titulo)}</h2>` +
-    `<span class="sub">Operación: espejo de la copia que edita la base (solo lectura)</span></div>` +
-    `${htmlBarraOper("dia")}`;
+    `${avisoHist()}${htmlBarraOper("dia", esc(titulo[0].toUpperCase() + titulo.slice(1)))}` +
+    `<p class="sub cab-sub">Operación: espejo de la copia que edita la base (solo lectura)</p>`;
   if (!I) {
     main.innerHTML =
       `${cab}<div class="panel" style="padding:16px"><p>` +
@@ -1405,8 +1404,8 @@ function renderProgOperacion(main) {
       ? "Operación: la copia que edita la base, revisada con las reglas de la ficha. Solo se puede escribir la columna GRUPO."
       : `Modo ${modo} · ${MODOS_AUD[modo]}: la base hace su programación y aquí se audita con las reglas de la ficha de ${B}.`;
   const cab =
-    `${avisoHist()}<div class="cab-dia"><h2>Programación de ${esc(nombreMes(APP.rec.mes))}</h2><span class="sub">` +
-    `${esc(sub)}</span></div>${htmlBarraOper("prog")}${htmlBorrarProy()}`;
+    `${avisoHist()}${htmlBarraOper("prog", `Programación de ${esc(nombreMes(APP.rec.mes))}`)}` +
+    `<p class="sub cab-sub">${esc(sub)}</p>${htmlBorrarProy()}`;
   if (!A) {
     main.innerHTML =
       `${cab}<div class="panel" style="padding:16px">` +

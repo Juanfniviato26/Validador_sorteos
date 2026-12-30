@@ -303,10 +303,11 @@ function datosAuditoria(B, D = AUD.datos[B]) {
       x.semanas = sem.map(s => ({
         ini: s.ini,
         mes: s.mes,
+        apagado: s.apagado,
         tope: s.tope,
         h: s.dias.reduce((n, i) => n + (x.m.porIso[i] || 0), 0)
       }));
-      x.sobre = x.semanas.filter(s => s.h > s.tope + 1e-6);
+      x.sobre = x.semanas.filter(s => horasDeMas(s, s.h) > 0);
       x.sobreH = x.sobre.reduce((n, s) => n + s.h - s.tope, 0);
       x.promS = promSemana(
         x.semanas.reduce((n, s) => n + s.h, 0),
@@ -662,7 +663,7 @@ function hojaAuditoria(wb, A) {
   const ws = wb.addWorksheet("AUDITORÍA PROGRAMACIÓN");
   const RES = [
     "Horas del mes",
-    pc.porSemana ? `Semanas sobre ${pc.topeSemana} h` : `Promedio por semana (máx. ${pc.topeSemana} h)`,
+    tituloTope(pc),
     "Horas sobre el tope",
     "Turnos",
     `Turnos de ${pc.largoHoras} h`,
@@ -883,7 +884,7 @@ function htmlCuerpoAud(A, F, opt = {}) {
     `<th>Grupo</th>` +
     (`${dias ? A.isos.map(i => `<th>${DSEM_L[dowISO(i)].slice(0, 3)}<br>${fechaDM(i)}</th>`).join("") : ""}
       <th class="aud-sep">Horas del mes</th><th>` +
-      (`${pc.porSemana ? `Semanas sobre ${pc.topeSemana} h` : `Promedio por semana (máx. ${pc.topeSemana} h)`}</th>` + `<th>`)) +
+      (`${tituloTope(pc)}</th>` + `<th>`)) +
     `${pc.largoHoras} h seguidos (máx. ${pc.largosMax})</th><th>Entre turnos &lt;${pc.descansoMin} h</th>` +
     `<th>D de &lt;${pc.descansoD} h</th><th>Días seguidos / límite</th><th>Ciclo 4x2</th><th>Horas vs su grupo</th>` +
     `<th class="aud-sep">Qué encontró</th></tr></thead>
@@ -1134,14 +1135,14 @@ function pintarBaseAud(B) {
     <div class="aud-bloque">` +
     `<h3>Límites de la base</h3>` +
     `<div class="aud-nums">
-      ${numAud("audTope", pc.topeSemana, pc.porSemana ? "Tope semanal" : "Promedio semanal máximo", pc.porSemana ? "Horas trabajadas en la semana. Todos los grupos." : "Horas del mes entre sus semanas. Todos los grupos.", "h")}
       ${numAud("audDesc", pc.descansoMin, "Descanso entre turnos", "De la salida de un turno a la entrada del siguiente. Todos.", "h")}
       ${numAud("audD", pc.descansoD, "Descanso semanal (D)", "De la salida antes de la D a la entrada siguiente. Todos.", "h")}
       ${numAud("audL12", pc.largosMax, `Turnos de ${pc.largoHoras} h seguidos`, "Máximo. Todos menos percnotas.", "")}
       ${numAud("audSup", pc.supDias, "Supervisores", "Días de trabajo antes del descanso (6 = 6x1).", "x1")}
     </div>` +
-    (`<label class="fila-f">` +
-      `<input type="checkbox" id="audPorSem" ${pc.porSemana ? "checked" : ""}> Revisar horas semana por semana (apagado: solo el promedio del mes)</label>`) +
+    (`<div class="fila-f">` +
+      `${htmlTope("audTope", pc)} <small class="sub">Apagado: las horas se muestran, pero no marcan a nadie.</small>` +
+      `</div>`) +
     `<p class="nota">Agentes de vuelo y carga: 6x1 · Percnotas: ciclo de 4 días de trabajo y 2 de descanso, sin tope de turnos de 12 h. El grupo sale de la columna GRUPO del Excel de la base; si está vacío o no corresponde, lo corriges en la tabla (tu valor manda). Sin grupo, se audita como agente de vuelo.</p>` +
     `</div>
   </details>`;
@@ -1186,12 +1187,7 @@ function pintarBaseAud(B) {
         }
       };
   };
-  lim("audTope", "topeSemana");
-  $("#audPorSem").onchange = e => {
-    cfg.limites.porSemana = e.target.checked;
-    guardarReglas();
-    render();
-  };
+  bindTope("audTope", B);
   lim("audDesc", "descansoMin");
   lim("audD", "descansoD");
   lim("audL12", "largosMax");

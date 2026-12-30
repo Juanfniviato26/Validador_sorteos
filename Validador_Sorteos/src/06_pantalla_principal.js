@@ -653,7 +653,7 @@ function renderItinerario(main) {
     `<h2>Itinerario de ${esc(nombreUnidad(APP.rec.clave))} · ${esc(nombreMes(APP.rec.mes))}</h2>` +
     `<span class="sub">Todos los vuelos del mes, con sus novedades. Clic en un vuelo para abrir su día.</span></div>
     <details class="panel gen-iti" id="genIti" ${APP.genIti === false ? "" : "open"}><summary>` +
-    `<b>Cargar el consolidado y generar el manning</b> <span class="sub">antes estaba en la pestaña Generar manning</span>` +
+    `<b>Cargar el consolidado y generar el manning</b>` +
     `</summary><div id="genZona"></div></details>
     ${htmlGraficaMes()}
     <div class="panel"><h3>` +
