@@ -448,8 +448,6 @@ td.pc .restr-i{
 .leyenda-p .pc{display:inline-block;padding:2px 8px;border:1px solid #e3e6ea;position:static}
 .leyenda-p .pc.err{box-shadow:inset 0 0 0 2px #c62828;background:#fdeaea}
 .leyenda-p .pc.warn{box-shadow:inset 0 0 0 2px #e0a800}
-.leyenda-p .pc.D{background:#e6f2ea;color:#1f5e3a}
-.leyenda-p .pc.novedad{background:#fff4d6;color:#7a5a00}
 .leyenda-p .pc.manual{background:#fff;color:#1b365d;outline:2px dashed #9aa3af;outline-offset:-3px}
 .leyenda-p .pc.previa{background:repeating-linear-gradient(135deg,#fafafa 0 6px,#f1f2f4 6px 12px)}
 tr.bandeja td{
@@ -485,7 +483,6 @@ tr.bandeja td.pn{left:0;z-index:5}
 tr.bandeja td.pnom small{display:block;color:var(--suave);margin:2px 0 6px}
 tr.bandeja td.bj{min-width:108px;max-width:108px}
 tr.bandeja .bj-l{max-height:132px;overflow-y:auto}
-.bj-n{display:block;text-align:center;color:var(--suave);font-size:10px}
 tr.bandeja td.bj.previa{background:#f1f2f4}
 tr.bandeja td.bj.sobre,th.pd.sobre{background:var(--pista)!important;color:#1d2229}
 tr.bandeja .chip-t{display:block;margin:0 0 3px;padding:3px 4px;font-size:11px;text-align:center;border-radius:3px}
@@ -522,7 +519,6 @@ tr.bandeja .chip-t{display:block;margin:0 0 3px;padding:3px 4px;font-size:11px;t
 .menu-p button:hover{background:#f2f4f7}
 .menu-p button b{display:inline-block;width:18px;text-align:center;background:#e9e9e9;border-radius:3px;margin-right:6px}
 .menu-t{font-size:11px;color:var(--suave);padding:4px 10px}
-.det-vacio{display:flex;align-items:center;padding:10px 14px;color:var(--suave);font-size:13px}
 .det-cuerpo{display:flex;gap:12px;align-items:flex-start;padding:8px 12px}
 .det-info{flex:0 1 420px;font-size:13px}
 .det-info p{margin:0 0 3px}
@@ -1426,9 +1422,6 @@ b.ct-n{justify-content:center}
 .s-lk:hover{text-decoration-color:currentColor}
 .s-lk.ok{color:#1e6b43}
 .s-lk.gris{color:var(--suave);font-weight:400}
-.prog-fila{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 8px}
-.prog-fila .tabs-p{margin:0 8px 0 0;border:0}
-.prog-fila .tabs-p button{margin:0;padding:6px 12px}
 .ch-rojo{color:var(--rojo);border-color:#e3a3a0}
 .reglas-p .cfg-p{margin:8px 12px;font-size:13px}
 .reglas-p .pasos-p{margin:0 12px 10px}
@@ -1446,80 +1439,127 @@ b.ct-n{justify-content:center}
   .destello,.col-destello{animation:none}
 }
 
-/* La sábana (capítulo 48) */
+/* La plantilla de la Programación (capítulos 14 y 48) */
+.barra-t{position:relative;display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-height:36px;margin:0 0 8px}
+.barra-t .busq-p{width:190px;margin:0;padding:6px 10px;font-size:13px}
+.barra-t .der{margin-left:auto;display:flex;align-items:center;gap:8px}
+.barra-t .seg button{padding:6px 12px}
+.barra-t .menu-pop label{display:block;padding:7px 12px;font-size:13px;white-space:nowrap;cursor:pointer}
+.res-p{font-weight:700}
+.res-p.rojo{background:var(--rojo);border-color:var(--rojo);color:#fff}
+.res-p.ama{background:#ffe08a;border-color:#e0b030;color:#4a3700}
+.res-p.ok{background:var(--ok);border-color:var(--ok);color:#fff}
+.res-p.azul{background:var(--marino);border-color:var(--marino);color:#fff}
+.reglas-p{position:static}
+.reglas-p>summary{list-style:none}
+.reglas-p>summary::-webkit-details-marker{display:none}
+.solo-lector{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.reglas-c{
+  position:absolute; z-index:30; top:calc(100% + 4px); left:0; right:0; padding:4px 0; background:#fff;
+  border:1px solid var(--linea); border-radius:8px; box-shadow:0 10px 28px rgba(20,30,50,.2);
+}
+.guia-t{
+  position:absolute; inset:0 0 auto; z-index:20; min-height:max(36px,100%); display:flex; align-items:center; gap:8px; padding:3px 6px 3px 12px;
+  border-radius:7px; background:#e3f4ea; box-shadow:inset 0 0 0 1.5px #1f8a4c,0 0 0 4px var(--papel);
+}
+.gt-t{flex:1 1 280px;min-width:0;display:flex;align-items:center;gap:12px}
+.gt-t>b{font-size:14.5px;white-space:nowrap}
+.gt-v{min-width:0;max-height:32px;overflow-y:auto;font-size:12.5px;line-height:16px}
+.gt-v>span{white-space:nowrap;margin-right:10px}
+.gt-n{font-size:13px;white-space:nowrap}
+.guia-t .btn{flex:none;padding:4px 10px;white-space:nowrap}
+.guia-t .btn span{display:inline-block;max-width:120px;overflow:hidden;text-overflow:ellipsis;vertical-align:bottom}
 
-.dz{display:flex;flex-direction:column;gap:8px;min-height:0}
-.z-mad{background:#23407a;color:#fff}
-.z-man{background:#a9cdf2;color:#14294a}
-.z-med{background:#f6d365;color:#3d2f00}
-.z-tar{background:#6b4c9a;color:#fff}
-tfoot [data-borrauto]{margin:5px 0 0 6px}
-#diaP{user-select:none}
-.dz-pie i{width:15px;height:15px;border-radius:4px;box-sizing:border-box}
-.dz-pie i.mano{border:2px dashed #5d6673}
-.dz-pie i.rojo{border:2px solid #d32020}
-.dz-pie i.ama{width:9px;height:9px;border-radius:50%;background:#f2a900}
-.sb-guia{flex:none;display:flex;align-items:center;gap:10px;height:62px;padding:4px 12px;border-radius:9px;background:#ffe9a3}
-.sb-guia.ok{background:#1f7a45;color:#fff}
-.sb-g1{flex:1 1 440px;min-width:0}
-.sb-vs{font-size:12.5px;line-height:1.3;max-height:2.6em;overflow:hidden}
-.sb-vs>span{white-space:nowrap;margin-right:12px}
-.sb-g1 b{font-size:15.5px}
-.sb-g1>span{display:block;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.sb-vs b{font-size:12.5px}
-.sb-g2{flex:0 1 auto;display:flex;align-items:center;gap:7px;min-width:0;font-size:13px}
-.sb-g2>span{text-align:right;line-height:1.2}
-.sb-g2 .btn{white-space:nowrap}
-.sb-g2 .btn span{display:inline-block;max-width:150px;overflow:hidden;text-overflow:ellipsis;vertical-align:bottom}
-.sb-guia .btn{flex:none}
-.sb{position:relative;flex:1;min-height:0;overflow:auto;background:#fff;border:1px solid var(--linea);border-radius:9px}
-.sb table{width:100%;min-width:1240px;border-collapse:separate;border-spacing:0;table-layout:fixed}
-.sb .c1{width:172px}.sb .c2{width:48px}.sb .cab{width:104px}
-.sb th,.sb td{box-sizing:border-box;padding:1px;height:29px;text-align:center;font-size:12px;border-right:1px solid var(--linea-2);border-bottom:1px solid var(--linea-2);overflow:hidden}
-.sb tbody th,.sb tfoot th{background:#fff;color:var(--texto)}
-.sb .q{position:sticky;left:0;z-index:2;text-align:left;padding:0 8px;font-weight:600;white-space:nowrap;text-overflow:ellipsis}
-.sb td.hs{color:#4a5463;font-variant-numeric:tabular-nums}
-.sb td.hs.pasa{color:#c22121;font-weight:700}
-.sb thead th{position:sticky;top:0;z-index:3;height:40px;background:var(--marino);color:#fff;font-size:14px;line-height:1.15;cursor:pointer}
-.sb thead th.q{z-index:5;cursor:default}
-.sb thead th.hs{font-size:11.5px;cursor:default}
-.sb thead th.fin{background:#2d4f7c}
-.sb thead th.ab{background:#f2c230;color:var(--texto)}
-.sb thead small{display:block;font-weight:400;font-size:11px}
-.sb thead i{position:absolute;top:4px;right:4px;width:8px;height:8px;border-radius:50%;background:#ff5a4f;box-shadow:0 0 0 1.5px #fff}
-.sb-c{position:relative;cursor:pointer}
-.sb td.ab{background:#fdf6df}
-.sb-t{display:block;position:relative;width:100%;box-sizing:border-box;height:26px;padding:1px 0 0;border:0;border-radius:5px;font-weight:700;font-size:10px;line-height:12px;font-family:inherit;letter-spacing:-.2px;text-align:center;cursor:grab;touch-action:none;overflow:hidden}
-.sb-t b{display:block;font-weight:700}
-.sb-t b.una{line-height:24px;font-size:11.5px;white-space:nowrap}
-.sb-t.mano{outline:2px dashed #5d6673;outline-offset:-2px;cursor:pointer}
-.sb-t.ojt{background:#fff;color:#14385f;outline:2px dashed #14385f;outline-offset:-2px}
-.sb-t.partido b:first-child:not(.una){border-bottom:1px dashed currentColor;margin:0 5px;line-height:12px}
-.sb-t.rojo,.sb-x.rojo{box-shadow:inset 0 0 0 2px #ff3b30,inset 0 0 0 3px #fff}
-.sb-t.ama::after,.sb-x.ama::after{content:"";position:absolute;top:2px;right:2px;width:7px;height:7px;border-radius:50%;background:#f2a900;box-shadow:0 0 0 1.5px #fff}
-.sb-t.esta,.sb-fs .act{box-shadow:inset 0 0 0 2px #fff,0 0 0 2px var(--marino)}
-.sb-x{display:block;position:relative;height:26px;line-height:26px;border-radius:5px;font-size:10.5px;font-weight:600;color:#4a5463;background:#eceff3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.sb-x.d{background:none;font-weight:400;font-size:12px;color:#7b8594}
-.sb td.si{background:#cdeeda;color:#125c35;font-weight:800;box-shadow:inset 0 0 0 1.5px #1f8a4c}
-.sb td.si.n1{background:#fff0c2;color:#6b4700;box-shadow:inset 0 0 0 1.5px #c98a00}
-.sb td.si:hover{background:#a9e0c0}
-.sb td.no{background:#f0f1f4;color:#5d6673;font-size:10.5px;line-height:1.15;white-space:normal}
-.sb td.no span{display:block;max-height:26px;overflow:hidden}
-.sb td.sobre{outline:3px solid #1f8a4c;outline-offset:-3px}
-.sb td.no.sobre{outline-color:#d32020}
-.sb tr.destello .q{background:#ffe9a3}
-.sb tfoot th,.sb tfoot td{position:sticky;bottom:0;z-index:3;height:112px;vertical-align:top;background:#fffbea;border-top:2px solid #f2c230}
-.sb tfoot th.q{z-index:5;padding:6px 8px}
-.sb tfoot th b{display:block;font-size:13.5px;margin-bottom:4px}
-.sb tfoot th .btn{display:block;width:100%;padding:5px 6px;font-size:12.5px;margin:0 0 5px}
-.sb tfoot small{display:block;font-size:12px;font-weight:700;line-height:18px;color:#7a5000}
-.sb tfoot small.l{color:#14653a}
-.sb-fs{height:86px;overflow-y:auto;scrollbar-width:none}
-.sb-fs .sb-t{margin-bottom:3px}
-@media (max-height:720px){.sb tfoot th,.sb tfoot td{height:92px}.sb-fs{height:68px}.sb tfoot th .btn{padding:3px 6px;margin-bottom:4px}.dz-pie{height:38px}}
-@media (max-width:1500px){.sb-g2 .btn span{max-width:138px}.sb-g1{flex-basis:380px}}
-.sb tfoot td.ab{background:#fff3c4}
-.sb tfoot td.sobre{background:#ffe08a}
+.tb{--n:204px;position:relative;border-radius:8px}
+.tb table.prog th,.tb table.prog td{height:32px;border-color:#e9ecf0}
+.tb table.prog thead th{background:#eef2f7;color:var(--marino);border-bottom:1px solid #c3ccd8}
+.tb table.prog thead .pn,.tb table.prog thead .pnom,.tb table.prog thead .ptipo,.tb table.prog thead .pcur{background:#eef2f7;color:var(--marino)}
+.tb table.prog thead th.finde{background:#dfe6ef}
+.tb table.prog thead th.previa{background:#e4e6ea;color:#5d6673}
+.tb table.prog thead th.pd{height:40px;min-width:var(--dw);max-width:var(--dw);padding:2px 0;font-size:14px;text-align:center}
+.tb table.prog thead th.pd .dd{opacity:1;font-weight:400;font-size:11px}
+.tb table.prog thead th.pd:hover{background:#d3deec}
+.tb table.prog thead th.foco-c{background:var(--pista);color:var(--texto)}
+.tb table.prog th .fil-b{border:0;background:none;color:var(--marino);opacity:0}
+.tb table.prog th:hover .fil-b,.tb table.prog th .fil-b:focus-visible,.tb table.prog th .fil-b.on{opacity:1}
+.tb table.prog th .fil-b.on{background:var(--pista);color:var(--texto)}
+.tb table.prog th .pend,.tb table.prog th .rotos{margin-left:2px;padding:0 4px;font-size:10px;line-height:14px;vertical-align:2px}
+.tb td.pc,.tb tr.bandeja td.bj{min-width:var(--dw);max-width:var(--dw)}
+.tb table.prog .pn,.tb table.prog .pnom,.tb table.prog .ptipo,.tb table.prog .pcur{background:#fff}
+.tb table.prog .pnom{min-width:var(--n);max-width:var(--n);border-right:1px solid #c3ccd8}
+.tb table.prog .pnom small{font-size:11px;line-height:13px;white-space:nowrap}
+.tb .pnom .sin-c{font-style:normal;color:#8a6200}
+.tb table.prog .ptipo{left:calc(28px + var(--n))}
+.tb table.prog .pcur{left:calc(158px + var(--n))}
+.tb table.prog tbody tr:hover>.pnom{background:#e9f0f9}
+.tb td.pc{padding:2px;font-size:11.5px;line-height:13px}
+.tb td.pc.tv,.tb td.pc.tc,.tb td.pc.tp{font-weight:600}
+.tb td.pc.auto{font-style:normal}
+.tb td.pc.manual,.tb td.pc.mano{outline:1.5px dashed #8d98a7;outline-offset:-3px}
+.tb td.pc.D,.leyenda-p .pc.D{color:var(--l-d);background:var(--f-d);font-weight:600}
+.tb td.pc.n-inc,.leyenda-p .pc.n-inc{color:var(--l-inc);background:var(--f-inc)}
+.tb td.pc.n-vac,.leyenda-p .pc.n-vac{color:var(--l-vac);background:var(--f-vac)}
+.tb td.pc.n-nov,.leyenda-p .pc.n-nov{color:var(--l-nov);background:var(--f-nov)}
+.tb td.pc.curso,.leyenda-p .pc.curso{color:var(--l-curso);background:var(--f-curso)}
+.tb td.pc.tv,.leyenda-p .pc.tv{color:var(--l-tv);background:var(--f-tv)}
+.tb td.pc.tc,.leyenda-p .pc.tc{color:var(--l-tc);background:var(--f-tc)}
+.tb td.pc.tp,.leyenda-p .pc.tp{color:var(--l-tp);background:var(--f-tp)}
+.tb td.pc.tv.err,.tb td.pc.tc.err,.tb td.pc.tp.err{background:#fdeaea}
+.col-panel{
+  position:absolute; z-index:30; top:calc(100% + 4px); right:0; width:400px; max-height:calc(100vh - 210px); overflow:auto; padding:8px 14px 12px;
+  background:#fff; border:1px solid var(--linea); border-radius:8px; box-shadow:0 10px 28px rgba(20,30,50,.2);
+}
+.col-f{display:grid;grid-template-columns:1fr 84px 52px 52px;align-items:center;gap:8px;min-height:36px;font-size:13px;border-bottom:1px solid var(--linea-2)}
+.col-f.col-t{min-height:28px;font-size:12px;color:var(--suave);text-align:center}
+.col-f.col-t b{font-size:14px;color:var(--texto);text-align:left}
+.col-ej{padding:4px 0;border-radius:4px;font-size:12px;font-weight:600;text-align:center}
+.col-panel input[type=color]{display:block;width:44px;height:26px;margin:0 auto;padding:2px;border:1px solid var(--linea);border-radius:5px;background:#fff;cursor:pointer}
+.col-pie{display:flex;justify-content:space-between;margin-top:12px}
+.tb td.pc.vacio:not(.previa):hover{background:#eef3fa}
+.tb td.pc.vacio.puede{cursor:pointer}
+.tb td.pc.warn{box-shadow:none}
+.tb td.pc.warn::after{content:"";position:absolute;top:3px;left:3px;width:7px;height:7px;border-radius:50%;background:#eda100}
+.tb td.pc.warn.sin-c::after{content:none}
+.tb td.pc.err{box-shadow:inset 0 0 0 2px #d32020}
+.tb td.pc.sel{background:#cfe0f5!important}
+.tb td.pc .lapiz{display:none}
+.tb.semana td.pc .lapiz{display:inline}
+.tb td.pc.partido{font-size:10.5px;letter-spacing:-.2px}
+.tb td.pc.novedad,.tb td.pc.ausencia{font-size:10px;white-space:nowrap;text-overflow:ellipsis}
+.tb.semana td.pc.novedad,.tb.semana td.pc.ausencia{font-size:11.5px}
+.tb table.prog tr.foco-f td,.tb table.prog td.foco-c{background-image:linear-gradient(rgba(255,196,0,.1),rgba(255,196,0,.1))!important}
+.tb td.pc small{display:block;font-weight:400;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tb.angosta td.pc,.tb.angosta tr.bandeja .chip-t{font-size:10.5px;line-height:11.5px;padding:1px 0;letter-spacing:-.2px}
+.tb.angosta table.prog th .pend{display:block;width:max-content;margin:0 auto}
+.tb td.pc.puede{background:#cdeeda!important;color:#0f5530!important;font-weight:700;box-shadow:inset 0 0 0 1.5px #1f8a4c;cursor:pointer}
+.tb td.pc.puede.n1{background:#fff0c2!important;color:#6b4700!important;box-shadow:inset 0 0 0 1.5px #c98a00}
+.tb td.pc.puede:hover{background:#a9e0c0!important}
+.tb table.prog td.pc.no-puede{white-space:normal}
+.tb td.pc.no-puede{background:#f0f1f4!important;color:#5d6673!important;font-size:10.5px;font-weight:400;line-height:12px}
+.tb td.pc.no-puede span{display:block;max-height:24px;overflow:hidden}
+.tb td.pc.puede::after,.tb td.pc.no-puede::after{content:none}
+.tb td.pc.sobre{outline:3px solid #1f8a4c;outline-offset:-3px}
+.tb td.pc.no-puede.sobre{outline-color:#d32020}
+.tb table.prog thead th.col-dia{background:#1f8a4c;color:#fff}
+.tb .pop{animation:tb-pop .35s cubic-bezier(.2,1.4,.4,1)}
+@keyframes tb-pop{from{transform:scale(1.25)}to{transform:scale(1)}}
+.tb tr.bandeja td{background:#fbfcfd;border-top:2px solid var(--marino);padding:4px 2px}
+.tb tr.bandeja td.pnom{padding:6px 8px}
+.tb tr.bandeja td.pnom b{display:block;font-size:13.5px}
+.tb tr.bandeja td.pnom small{margin:0 0 5px}
+.tb tr.bandeja td.pnom .btn{display:block;width:100%;margin:0 0 5px;padding:5px 6px;font-size:12.5px;font-weight:600}
+.tb.con-gc tr.bandeja td.pnom .btn{display:inline-block;width:auto;margin-right:6px}
+.tb tr.bandeja .bj-l{max-height:96px;scrollbar-width:thin}
+.tb tr.bandeja .chip-t{padding:3px 2px;line-height:13px;border-radius:5px}
+.tb .chip-t.tv{background:#2d5486}
+.tb .chip-t.ojt{background:#fff;color:#14385f;box-shadow:inset 0 0 0 1.5px #14385f}
+.tb .chip-t.act{box-shadow:inset 0 0 0 2px #fff,0 0 0 2px #1f8a4c}
+@media (max-width:1199px){.tb{--n:168px}.guia-t{flex-wrap:wrap}.gt-t{flex-basis:100%}.res-p{order:9}.barra-t .busq-p{width:150px}}
+@media (max-height:720px){.tb tr.bandeja .bj-l{max-height:72px}.tb tr.bandeja td.pnom small{display:none}}
+@media (max-width:1500px){.gt-n{white-space:normal;line-height:1.15;max-width:200px}}
+@media (prefers-reduced-motion:reduce){.tb .pop{animation:none}}
+
+/* Vuelos de un turno, resumen de la programación y ventana Agregar turno (capítulo 48) */
 .vt{display:block}
 .vt-v{display:grid;grid-template-columns:auto 1fr auto;column-gap:8px;padding:5px 0 4px;border-top:1px solid rgba(128,138,152,.45);font-size:12.5px;line-height:1.3}
 .vt-v:first-child{margin-top:5px}
@@ -1539,13 +1579,6 @@ input.ct-h[value^="OJT"]{font-size:11.5px;padding-left:4px;padding-right:2px}
 .at-h input{display:block;margin-top:4px;padding:7px 9px;width:200px}
 .at-h #atN{width:80px}
 .at-e{color:var(--rojo);min-height:1.3em;margin:8px 0 0}
-.dz-fant{font-size:15px;font-weight:800;padding:8px 14px;border-radius:9px;opacity:1;rotate:-3deg;box-shadow:0 12px 28px rgba(20,30,50,.35)}
-.dz .pop{animation:dzpop .4s cubic-bezier(.2,1.5,.4,1)}
-@keyframes dzpop{from{transform:scale(1.35)}to{transform:scale(1)}}
-@media (prefers-reduced-motion:reduce){.dz .pop{animation:none}}
-.dz-pie{flex:none;display:flex;align-items:center;gap:18px;height:42px;font-size:13px;color:#3c4553}
-.dz-pie>span{display:flex;align-items:center;gap:7px}
-.dz-pie .burbuja-res{margin-left:auto;box-shadow:0 3px 10px rgba(0,0,0,.22)}
 .burbuja-res.azul{background:var(--marino);color:#fff}
 .dz-res{bottom:64px}
 .dz-res .pr-q{flex:0 0 150px;width:150px}
@@ -11115,9 +11148,7 @@ function menuCelda() {
   document.querySelectorAll(".menu-p").forEach(x => x.remove());
   if (!APP.progMenu || !APP.progSel) return;
   APP.progMenu = false;
-  const td = document.querySelector(
-    `td.pc[data-p="${APP.progSel.pid}"][data-iso="${APP.progSel.hasta || APP.progSel.iso}"], .sb-c[data-p="${APP.progSel.pid}"][data-iso="${APP.progSel.iso}"]`
-  );
+  const td = document.querySelector(`td.pc[data-p="${APP.progSel.pid}"][data-iso="${APP.progSel.hasta || APP.progSel.iso}"]`);
   if (!td) return;
   const n = selCeldas().length,
     np = selPids().length;
@@ -11155,7 +11186,7 @@ function menuCelda() {
     <button data-m="nota"><span class="m-tit">Nota…</span>` +
     `</button>
     ${rotosDia ? `<button data-m="rotos" class="m-rojo">Limpiar los turnos borrados de este día (${rotosDia})</button>` : ""}
-    ${vistaProg() === "plantilla" ? `<div class="menu-t">Mayús + clic en otra celda para elegir varios días o varias personas</div>` : ""}`;
+    <div class="menu-t">Mayús + clic en otra celda para elegir varios días o varias personas</div>`;
   document.body.appendChild(m);
   const r = td.getBoundingClientRect();
   m.style.left = Math.min(r.right + 4, innerWidth - m.offsetWidth - 8) + "px";
@@ -11176,7 +11207,7 @@ function menuCelda() {
       if (t) {
         t.focus();
         t.scrollIntoView({ block: "center" });
-      } else escribirNota(APP.progSel.pid, APP.progSel.iso);
+      }
     }
   };
   setTimeout(
@@ -11244,15 +11275,25 @@ function htmlTags(p, campo) {
   );
 }
 
+// Grupo y cursos de una persona en un renglón, debajo del nombre.
+function htmlGrupoCursos(p) {
+  const g = tiposDe(p)
+      .map(t => t[0] + t.slice(1).toLowerCase())
+      .join(", "),
+    c = cursosDe(p);
+  return `${esc(g || "Sin grupo")} · ${c.length ? esc(c.join(" ")) : `<i class="sin-c">sin cursos</i>`}`;
+}
+
 // Encabezado de los días, con su filtro.
 function cabeceraDias(cols, pendientes, fmt, rotos, fil) {
   const cab = cols
     .map(
       iso =>
-        `<th class="pd ${enMes(iso) ? "" : "previa"} ${fil[iso] ? "filtrado" : ""}" data-iso="${iso}" title="${enMes(iso) ? "" : "Últimos 7 días del mes anterior: se llenan al importar la programación o a mano"}">
+        `<th class="pd ${enMes(iso) ? "" : "previa"} ${[0, 6].includes(dowISO(iso)) ? "finde" : ""} ${fil[iso] ? "filtrado" : ""}" data-iso="${iso}" title="${enMes(iso) ? "" : "Últimos 7 días del mes anterior: se llenan al importar la programación o a mano"}">
       <button class="fil-b ${fil[iso] ? "on" : ""}" data-fil="${iso}" title="${fil[iso] ? "Este día está filtrado: clic para cambiar el filtro" : "Filtrar por lo que hay este día"}">` +
-        `${fil[iso] ? "⧩" : "▾"}</button>
-      <span class="dd">${DSEM_L[dowISO(iso)].slice(0, 3)}</span><b>${fmt(iso)}</b>` +
+        (`${fil[iso] ? "⧩" : "▾"}</button>
+      <span class="dd">${DSEM_L[dowISO(iso)].slice(0, 3)}</span><b title="${fmt(iso)}">` +
+          `${enMes(iso) ? +iso.slice(8) : fmt(iso)}</b>`) +
         `${enMes(iso) && pendientes[iso].length ? `<i class="pend" title="${pendientes[iso].length} turno(s) sin persona">${pendientes[iso].length}</i>` : ""}${
           rotos[iso]
             ? `<i class="rotos" data-rotos="${iso}" title="${rotos[iso]} persona(s) con un turno que ya no está en el sorteo. Clic para limpiar esas celdas.">⌫${rotos[iso]}` +
@@ -11265,8 +11306,15 @@ function cabeceraDias(cols, pendientes, fmt, rotos, fil) {
   return cab;
 }
 
+// Texto de una celda: el horario parte la línea en el guion y los partidos van en dos renglones. Con todo el mes a la vista,
+// los partidos se escriben sin los ":00" para que quepan (el horario completo sale al pasar el mouse).
+function htmlTextoCelda(txt, partido, angosta) {
+  if (!partido) return esc(txt).replace(/([–/])/g, "$1<wbr>");
+  return esc(angosta ? txt.replace(/:00/g, "") : txt).replace(/\s*\/\s*/, " /<br>");
+}
+
 // Las celdas de una persona en la plantilla. Suma en cuenta las que tienen error o aviso.
-function celdasDePersona({ cols, celdas, selP, cuenta, selIsos, restrDia, p }) {
+function celdasDePersona({ cols, celdas, selP, cuenta, selIsos, restrDia, p, semana, angosta }) {
   const tds = cols
     .map(iso => {
       const x = celdas[`${p.id}|${iso}`],
@@ -11284,13 +11332,17 @@ function celdasDePersona({ cols, celdas, selP, cuenta, selIsos, restrDia, p }) {
               ? "tp"
               : "tv"
           : "";
+      const partido = /\d–\d.*\/.*\d–\d/.test(inf.texto) || (/\d A \d.*\d A \d/.test(inf.texto) && !inf.curso);
       const cls = [
         "pc",
         inf.tipo,
         inf.curso ? "curso" : "",
+        inf.tipo === "ausencia" || inf.tipo === "novedad" ? claseNovedad(inf.texto) : "",
         tipoT,
         c.auto ? "auto" : "",
-        r ? "err" : am ? "warn" : "",
+        r ? "err" : am ? (x.al.every(a => /^No tiene cursos registrados/.test(a[1])) ? "warn sin-c" : "warn") : "",
+        APP.dzUlt === `${p.id}|${iso}` ? "pop" : "",
+        partido ? "partido" : "",
         enMes(iso) ? "" : "previa",
         APP.progSel && selP.includes(p.id) && selIsos.includes(iso) ? "sel" : "",
         c.dAuto ? "d-auto" : "",
@@ -11307,12 +11359,11 @@ function celdasDePersona({ cols, celdas, selP, cuenta, selIsos, restrDia, p }) {
       ]
         .filter(Boolean)
         .join("\n");
-      const txt =
-        (inf.tipo === "turno" || (inf.tipo === "manual" && !inf.curso) ? corto(inf.texto) : inf.texto) +
-        (inf.tipo === "manual" && !inf.curso ? " ✎" : "");
+      const vuelos = semana && inf.req ? inf.req.codigos.join(", ") : "";
+      const txt = (inf.tipo === "turno" || (inf.tipo === "manual" && !inf.curso) ? corto(inf.texto) : inf.texto) + "";
       return (
         `<td class="${cls}" data-p="${p.id}" data-iso="${iso}" title="${esc(tit)}">` +
-        `${esc(txt)}${c.nota ? `<i class="nota-i"></i>` : ""}${restrDia[`${p.id}|${iso}`] ? `<i class="restr-i"></i>` : ""}` +
+        `${htmlTextoCelda(txt, partido, angosta)}${inf.tipo === "manual" && !inf.curso ? `<span class="lapiz"> ✎</span>` : ""}${vuelos ? `<small>${esc(vuelos)}</small>` : ""}${c.nota ? `<i class="nota-i"></i>` : ""}${restrDia[`${p.id}|${iso}`] ? `<i class="restr-i"></i>` : ""}` +
         `</td>`
       );
     })
@@ -11333,15 +11384,15 @@ function htmlBandejaProg(cols, pendientes) {
         .map(({ f, rq }) => {
           const k = rq.tipo === "CARGA" ? "tc" : rq.tipo === "PERCNOTA" || rq.tipo === "TERNA" ? "tp" : "tv";
           return (
-            `<span class="chip-t ${k}" data-fila="${f.id}" data-iso="${iso}" title="${esc(`${rq.tipo.toLowerCase()} · ${f.horario}${rq.codigos.length ? "\nVuelos: " + rq.codigos.join(", ") : ""}\nArrástralo a una persona de esta columna`)}">` +
-            `${esc(corto(f.horario))}</span>`
+            `<span class="chip-t ${k} ${rq.tipo === "OJT" ? "ojt" : ""} ${APP.dzFila === f.id ? "act" : ""}" data-fila="${f.id}" data-iso="${iso}" title="${esc(`${rq.tipo.toLowerCase()} · ${f.horario}${rq.codigos.length ? "\nVuelos: " + rq.codigos.join(", ") : ""}\nTócalo para ver quién puede, o arrástralo a una persona de esta columna`)}">` +
+            `${esc(corto(f.horario)).replace(/([–/])/g, "$1<wbr>")}</span>`
           );
         })
         .join("");
       return (
         `<td class="bj" data-iso="${iso}"><div class="bj-l">` +
         `${chips || `<span class="bj-ok" title="Todos los turnos de este día tienen persona">✓</span>`}</div>` +
-        `${pendientes[iso].length > 5 ? `<small class="bj-n">${pendientes[iso].length} turnos</small>` : ""}</td>`
+        `</td>`
       );
     })
     .join("");
@@ -11382,9 +11433,15 @@ function renderProg(main) {
       ? renderProgComparar(main)
       : renderProgOperacion(main);
   if (!APP.rec.prog) APP.rec.prog = { celdas: {} };
-  if (vistaProg() === "sabana") return renderSabana(main); // capítulo 48
   const V = validarProg();
   const { cols, ps, celdas, porDia, pendientes } = V;
+  pintarColoresCasilla();
+  const D = turnoSenalado(V), // capítulo 48
+    gc = vistaTabla().gc,
+    semana = vistaTabla().dias === "7",
+    ro = soloLectura(),
+    dw = anchoDia(cols.filter(iso => APP.verPrevia || enMes(iso)).length),
+    resumen = resumenProg(diasDelMes(), V);
   const fmt = fechaDM;
   const totPend = Object.values(pendientes).reduce((s, l) => s + l.length, 0);
   const rotos = {};
@@ -11407,19 +11464,22 @@ function renderProg(main) {
   const filas = psV
     .map(p => {
       const i = posP.get(p);
-      const tds = celdasDePersona({ cols, celdas, selP, cuenta, selIsos, restrDia, p });
+      const tds = celdasDePersona({ cols, celdas, selP, cuenta, selIsos, restrDia, p, semana, angosta: dw < 60 });
       return (
         `<tr><td class="pn num">${i + 1}</td>` +
         `<td class="pnom" data-editp="${p.id}" title="Clic para editar los datos de la persona"${estiloColorP(p)}>` +
         `<b class="p-color" data-colorp="${p.id}" title="Color de la persona"></b>${esc(p.nombre || "(sin nombre)")}` +
-        `<small>${esc([p.posicion, p.grupo].filter(Boolean).join(" · "))}</small></td>
-      <td class="ptipo" data-tagsp="${p.id}">${htmlTags(p, "tipos")}</td><td class="pcur" data-tagsp="${p.id}">` +
-        `${htmlTags(p, "cursos")}</td>${tds}</tr>`
+        `<small>${gc ? esc([p.posicion, p.grupo].filter(Boolean).join(" · ")) : htmlGrupoCursos(p)}</small></td>` +
+        (gc
+          ? `<td class="ptipo" data-tagsp="${p.id}">${htmlTags(p, "tipos")}</td><td class="pcur" data-tagsp="${p.id}">` +
+            `${htmlTags(p, "cursos")}</td>`
+          : "") +
+        `${tds}</tr>`
       );
     })
     .join("");
   const fila = (t, k, malo) =>
-    `<tr class="cont-p"><td class="pn"></td><td class="pnom" colspan="3">${t}</td>` +
+    `<tr class="cont-p"><td class="pn"></td><td class="pnom" colspan="${gc ? 3 : 1}">${t}</td>` +
     `${cols
       .map(
         iso =>
@@ -11431,6 +11491,23 @@ function renderProg(main) {
   const bandeja = htmlBandejaProg(cols, pendientes);
   const sel = APP.progSel && celdas[`${APP.progSel.pid}|${APP.progSel.iso}`];
   const pSel = sel && ps.find(p => p.id === APP.progSel.pid);
+  const reglas =
+    `<div class="cfg-p">Descanso mínimo entre turnos <input type="number" id="cfgDesc" min="0" max="24" step="0.5" value="${progCfg().descansoMin}"> h
+    <span title="Más turnos largos seguidos que este número sale en rojo, y la asignación automática no los pone">· Máximo <input type="number" id="cfgLMax" min="1" max="14" step="1" value="${progCfg().largosMax}" style="width:46px"> turnos seguidos de <input type="number" id="cfgLH" min="6" max="16" step="0.5" value="${progCfg().largoHoras}" style="width:52px"> h o más</span>
+    <span title="Horas máximas de un turno para las personas PART TIME">· Part time: máximo <input type="number" id="cfgPT" min="1" max="12" step="0.5" value="${progCfg().ptMax}"> h por turno</span>
+    <label class="foco-sw" title="Encendido: cada semana (lunes a domingo) se revisa contra el tope. Apagado: las semanas no se cuentan y solo se revisa que el promedio del mes no pase del tope. Vale para esta base.">` +
+    `<input type="checkbox" id="cfgPorSem" ${progCfg().porSemana ? "checked" : ""}> Revisar horas semana por semana</label>
+    <span title="Horas de turno por semana (lunes a domingo) que se pueden programar. 42 h es la jornada máxima legal en Colombia desde el 15 de julio de 2026. Las semanas partidas del mes se cuentan por días.">· ${progCfg().porSemana ? "Tope por semana" : "Promedio máximo por semana"} <input type="number" id="cfgTope" min="1" max="84" step="0.5" value="${progCfg().topeSemana}" style="width:52px"> h</span>` +
+    `
+    <a href="#" id="bPasos">${APP.verPasos ? "Ocultar ayuda" : "¿Cómo funciona?"}</a></div>
+  <ol class="pasos-p" ${APP.verPasos ? "" : "hidden"}>
+    <li><b>Arma los turnos</b> en el sorteo de cada día.</li>
+    <li>Aparecen abajo, sin persona, debajo de su día.</li>
+    <li>` +
+    `<b>Ubícalos automáticamente</b>, o toca uno: en verde queda quién puede. También puedes arrastrarlo a la persona.</li>
+    <li>Ajusta: arrastra una celda a otra persona, devuélvela a la bandeja, o haz doble clic para escribir (D, INC, VAC…). Un curso se escribe así: <b>CURSO JA 8 A 13</b>; si después tuvo turno: <b>CURSO JA 8 A 13 - 13:00 A 17:00</b>.</li>
+  </ol>
+`;
   main.innerHTML =
     `${avisoHist()}
   ${htmlCabProg(V)}
@@ -11441,45 +11518,30 @@ function renderProg(main) {
         `</p>`
       : ""
   }
-  ${htmlReglasProg(
-    `<div class="cfg-p">Descanso mínimo entre turnos <input type="number" id="cfgDesc" min="0" max="24" step="0.5" value="${progCfg().descansoMin}"> h
-    <span title="Más turnos largos seguidos que este número sale en rojo, y la asignación automática no los pone">· Máximo <input type="number" id="cfgLMax" min="1" max="14" step="1" value="${progCfg().largosMax}" style="width:46px"> turnos seguidos de <input type="number" id="cfgLH" min="6" max="16" step="0.5" value="${progCfg().largoHoras}" style="width:52px"> h o más</span>
-    <span title="Horas máximas de un turno para las personas PART TIME">· Part time: máximo <input type="number" id="cfgPT" min="1" max="12" step="0.5" value="${progCfg().ptMax}"> h por turno</span>
-    <label class="foco-sw" title="Encendido: cada semana (lunes a domingo) se revisa contra el tope. Apagado: las semanas no se cuentan y solo se revisa que el promedio del mes no pase del tope. Vale para esta base.">` +
-      `<input type="checkbox" id="cfgPorSem" ${progCfg().porSemana ? "checked" : ""}> Revisar horas semana por semana</label>
-    <span title="Horas de turno por semana (lunes a domingo) que se pueden programar. 42 h es la jornada máxima legal en Colombia desde el 15 de julio de 2026. Las semanas partidas del mes se cuentan por días.">· ${progCfg().porSemana ? "Tope por semana" : "Promedio máximo por semana"} <input type="number" id="cfgTope" min="1" max="84" step="0.5" value="${progCfg().topeSemana}" style="width:52px"> h</span>
-    <label class="foco-sw" title="Marca la fila y la columna de la celda donde estás, para no perderte">` +
-      `<input type="checkbox" id="cfgFoco" ${APP.focoP === false ? "" : "checked"}> Celda de foco</label>
-    <a href="#" id="bPasos">${APP.verPasos ? "Ocultar ayuda" : "¿Cómo funciona?"}</a></div>
-  <ol class="pasos-p" ${APP.verPasos ? "" : "hidden"}>
-    <li><b>Arma los turnos</b> en el sorteo de cada día.</li>
-    <li>Aparecen abajo, en <b>Turnos por asignar</b>, debajo de su día.</li>
-    <li>` +
-      `<b>Ubícalos automáticamente</b> o arrástralos a la persona, en la misma columna.</li>
-    <li>Ajusta: arrastra una celda a otra persona, devuélvela a la bandeja, o haz doble clic para escribir (D, INC, VAC…). Un curso se escribe así: <b>CURSO JA 8 A 13</b>; si después tuvo turno: <b>CURSO JA 8 A 13 - 13:00 A 17:00</b>.</li>
-  </ol>
-`
-  )}
+  ${htmlBarraTabla({ V, D, ro, resumen, reglas: htmlReglasProg(reglas) })}
   <div class="leyenda-p" ${APP.verLeyenda ? "" : "hidden"}>` +
     `<span class="pc tv">Vuelo</span><span class="pc tc">Carga</span><span class="pc tp">Percnota</span>` +
     `<span class="pc tv auto">Puesto por el validador</span><span class="pc manual">Escrito a mano ✎</span>` +
-    `<span class="pc D">D Descanso</span><span class="pc curso">Curso</span><span class="pc novedad">Novedad</span>` +
+    (`<span class="pc D">D Descanso</span><span class="pc curso">Curso</span>` +
+      `<span class="pc n-inc">Incapacidad</span><span class="pc n-vac">Vacaciones</span>` +
+      `<span class="pc n-nov">Otra novedad</span>`) +
     `<span class="pc warn">Aviso</span><span class="pc err">Error</span>` +
     `<span class="pc previa">7 días del mes anterior</span>` +
     `</div>
   ${ps.length ? "" : `<div class="panel" style="padding:16px;margin-bottom:12px">Primero agrega las personas de ${esc(nombreUnidad(APP.rec.clave))} con <b>Agregar persona</b>. Quedan guardadas para todos los meses.</div>`}
-  <div class="grid-p ${APP.verPrevia ? "" : "sin-previa"}" id="gridP">` +
+  <div class="grid-p tb ${APP.verPrevia ? "" : "sin-previa"} ${dw < 60 ? "angosta" : semana ? "semana" : ""} ${gc ? "con-gc" : ""}" id="gridP" style="--dw:${dw}px">` +
     `<table class="prog"><thead><tr><th class="pn">#</th>` +
-    `<th class="pnom">Persona <input type="search" id="busqP" class="busq-p" placeholder="Buscar por nombre" value="${esc(APP.progBuscar || "")}" autocomplete="off" aria-label="Buscar persona por nombre">` +
-    `</th><th class="ptipo">Grupo de personal</th><th class="pcur">Cursos</th>${cab}</tr></thead>
+    (`<th class="pnom">Persona</th>` +
+      `${gc ? `<th class="ptipo">Grupo de personal</th><th class="pcur">Cursos</th>` : ""}${cab}</tr></thead>
     <tbody>${filas}</tbody>
-    <tbody class="conts">` +
+    <tbody class="conts">`) +
     `${fila("Personas con turno", "turno")}${fila("Disponibles (sin asignar)", "disp")}${fila("Descansando (D)", "desc")}${fila("Con novedad", "nov")}${fila("Total de personas", "total")}` +
     `</tbody>
-    <tfoot><tr class="bandeja" id="bandeja"><td class="pn"></td><td class="pnom" colspan="3">` +
-    `<b>Turnos por asignar</b><small>` +
-    `${totPend} sin persona · arrástralos hacia arriba</small>
-      <button class="btn prim" id="bUbicar" ${ps.length && totPend ? "" : "disabled"}>Ubicar turnos automáticamente</button>` +
+    <tfoot><tr class="bandeja" id="bandeja"><td class="pn"></td><td class="pnom" colspan="${gc ? 3 : 1}">` +
+    `<b>${totPend ? `Sin persona: ${totPend}` : ps.length ? "Todos con persona" : "Sin personas"}</b>` +
+    (`<small>${totPend ? "Toca uno para ver quién puede" : ""}` +
+      `</small>
+      <button class="btn prim" id="bUbicar" ${!ro && ps.length && totPend ? "" : "disabled"} title="Reparte los turnos sin persona de todo el mes">Ubicar automáticamente</button>`) +
     `<button class="btn claro" data-borrauto ${soloLectura() ? "disabled" : ""} title="Quita solo los turnos y descansos que puso la app. Lo que hiciste a mano se queda">Borrar lo automático</button>` +
     `</td>${bandeja}</tr></tfoot></table>` +
     `</div>
@@ -11515,12 +11577,15 @@ ${
       `<button class="btn claro" id="bPPegar" title="Ctrl+V">Pegar</button>` +
       `<button class="btn claro" id="bPCerrar" aria-label="Cerrar el detalle">×</button></div>
      </div></div>`
-    : `<div class="det-p panel det-vacio" id="detP">Haz clic en una celda para ver su detalle, escribir una nota o ponerle descanso.</div>`
+    : ""
 }
 `;
   bindProg();
   bindTabsProg();
   bindCabProg();
+  bindResumenProg();
+  bindColoresCasilla();
+  bindGuiaTurno(D);
   $("#detReglas").ontoggle = e => {
     APP.verReglas = e.target.open;
     APP.arribaGrid = 0;
@@ -11536,6 +11601,8 @@ ${
     g.scrollTop = APP.progScroll.y;
   }
   marcarFoco();
+  pintarQuienPuede(D);
+  APP.dzUlt = null;
   menuCelda();
 }
 
@@ -11562,10 +11629,13 @@ function ajustarAltoGrid() {
   });
 }
 
+let tAncho = null;
+
 window.addEventListener("resize", () => {
   if (APP.dia === "PROG") {
     ajustarAltoGrid();
-    ajustarAltoDia();
+    clearTimeout(tAncho);
+    tAncho = setTimeout(() => $("#gridP.tb") && !$("dialog[open]") && render(), 150); // los días se reparten el ancho nuevo
   }
 });
 
@@ -11725,7 +11795,8 @@ function arrastrarTurno(g, guardaScroll, e) {
   const origen = chip ? { fila: chip.dataset.fila, iso: chip.dataset.iso } : { pid: td.dataset.p, iso: td.dataset.iso };
   const x0 = e.clientX,
     y0 = e.clientY;
-  let fant = null;
+  let fant = null,
+    senalado = null;
   const limpiar = () => document.querySelectorAll(".pc.sobre,.bj.sobre,.pd.sobre").forEach(x => x.classList.remove("sobre"));
   const mover = ev => {
     if (!fant && Math.hypot(ev.clientX - x0, ev.clientY - y0) < 6) return;
@@ -11740,6 +11811,14 @@ function arrastrarTurno(g, guardaScroll, e) {
       document.body.appendChild(fant);
       const th = g.querySelector(`th.pd[data-iso="${origen.iso}"]`);
       if (th) th.classList.add("sobre");
+      // mientras se arrastra se ve quién puede con ese turno
+      const fila = chip ? origen.fila : (celda(origen.pid, origen.iso) || {}).fila;
+      if (fila) {
+        senalado = APP.dzFila;
+        APP.dzFila = fila;
+        pintarQuienPuede(datosArmarDia(origen.iso.slice(8)));
+        APP.dzFila = senalado;
+      }
     }
     fant.style.left = ev.clientX + 12 + "px";
     fant.style.top = ev.clientY - 10 + "px";
@@ -11762,7 +11841,13 @@ function arrastrarTurno(g, guardaScroll, e) {
     const movio = !!fant;
     quitar();
     if (!movio) {
-      if (td) {
+      if (chip) {
+        guardaScroll();
+        senalarTurno(origen.fila, origen.iso);
+      } else if (td.classList.contains("puede") && !ev.shiftKey && !soloLectura()) {
+        guardaScroll();
+        asignarSenalado(turnoSenalado(validarProg()), td.dataset.p);
+      } else if (td) {
         if (ev.shiftKey && APP.progSel)
           APP.progSel = { pid: APP.progSel.pid, iso: APP.progSel.iso, hasta: td.dataset.iso, pidHasta: td.dataset.p };
         else APP.progSel = { pid: td.dataset.p, iso: td.dataset.iso };
@@ -11779,12 +11864,10 @@ function arrastrarTurno(g, guardaScroll, e) {
       cambioProg(() => ponerCelda(origen.pid, origen.iso, { nota: (celda(origen.pid, origen.iso) || {}).nota }));
       return;
     }
-    if (!dst) return;
-    if (dst.dataset.iso !== origen.iso) {
-      toast("Ese turno es de otro día: suéltalo en la columna de su mismo día.");
-      return;
-    }
-    ponerTurnoEn(origen, dst.dataset.p);
+    guardaScroll();
+    if (dst && dst.dataset.iso !== origen.iso) toast("Ese turno es de otro día: suéltalo en la columna de su mismo día.");
+    else if (dst && ponerTurnoEn(origen, dst.dataset.p)) return;
+    render(); // quita las marcas de quién puede
   };
   addEventListener("pointermove", mover);
   addEventListener("pointerup", soltar);
@@ -11811,6 +11894,9 @@ function bindProg() {
     APP.focoP = e.target.checked;
     marcarFoco();
   };
+  document.querySelectorAll("[data-dias]").forEach(b => (b.onclick = () => ponerVistaTabla({ dias: b.dataset.dias })));
+  $("#cfgGC").onchange = e => ponerVistaTabla({ gc: e.target.checked });
+  $("#bTurnoDia").onclick = () => agregarTurno();
   $("#bPasos").onclick = ev => {
     ev.preventDefault();
     APP.verPasos = !APP.verPasos;
@@ -17098,7 +17184,8 @@ function bindTabsProg() {
   document.querySelectorAll("[data-pvista]").forEach(
     b =>
       (b.onclick = () => {
-        ponerVistaProg(b.dataset.pvista);
+        APP.progVista = b.dataset.pvista;
+        APP.verResProg = false;
         render();
         window.scrollTo(0, 0);
       })
@@ -18007,11 +18094,10 @@ async function pegarDesdeBoton() {
    Deja: abrirVentana(), avisarVentanas(), refrescarDesde(), iniciarVentanaHija(), cerrarVentanasHijas().
    ══════════════════════════════════════════════════════════════════════════ */
 
-// Abre otra ventana. Con vista ("sabana"), abre esa vista de la Programación. Si no, muestra la Programación si aquí estás en
-// el sorteo, y el día abierto si estás en la Programación.
-function abrirVentana(ev, vista) {
+// Abre otra ventana: muestra la Programación si aquí estás en el sorteo, y el día abierto si estás en la Programación.
+function abrirVentana(ev) {
   if (VENTANA.P) {
-    VENTANA.P.abrirVentana(window, vista);
+    VENTANA.P.abrirVentana(window);
     return;
   } // desde otra ventana: la abre la original
   if (!APP.rec) {
@@ -18023,7 +18109,7 @@ function abrirVentana(ev, vista) {
   let n = 2;
   while (usadas.has(n)) n++;
   const diaActual = (desde && desde.__VSH ? desde.__VSH.dia() : APP.dia) || "RES";
-  const dia = vista ? "PROG" : diaActual === "PROG" ? APP.diaSorteo || diasDelMes()[0] : "PROG";
+  const dia = diaActual === "PROG" ? APP.diaSorteo || diasDelMes()[0] : "PROG";
   const w = window.open(
     "",
     `validador_ventana_${n}_${Date.now()}`,
@@ -18033,7 +18119,7 @@ function abrirVentana(ev, vista) {
     toast("El navegador bloqueó la ventana nueva. Permite las ventanas emergentes para este archivo y vuelve a intentarlo.");
     return;
   }
-  const marca = `<script>window.__VENTANA_HIJA = ${n}; window.__VENTANA_DIA = ${JSON.stringify(dia)}; window.__VENTANA_VISTA = ${JSON.stringify(vista || "")};<\/script>`;
+  const marca = `<script>window.__VENTANA_HIJA = ${n}; window.__VENTANA_DIA = ${JSON.stringify(dia)};<\/script>`;
   w.document.open();
   w.document.write(MOLDE_HTML.replace(/<head([^>]*)>/i, m => m + marca));
   w.document.close();
@@ -18140,7 +18226,6 @@ function iniciarVentanaHija() {
   if (bc) bc.remove();
   $("#guardado").textContent = "Guarda la ventana original";
   APP.dia = window.__VENTANA_DIA || "PROG";
-  if (window.__VENTANA_VISTA) APP.progVista = window.__VENTANA_VISTA;
   pintarVentana();
   render();
   cargarTransitos(); // para ver el tránsito en la ficha del vuelo
@@ -27124,9 +27209,7 @@ function htmlRuta() {
           ? "Cobertura"
           : APP.progVista === "restricciones"
             ? "Restricciones"
-            : (APP.capaProg || "proy") === "proy" && NOMBRE_VISTA[vistaProg()]
-              ? NOMBRE_VISTA[vistaProg()]
-              : NOMBRE_CAPA[APP.capaProg || "proy"];
+            : NOMBRE_CAPA[APP.capaProg || "proy"];
   else if (APP.dia === "RES") sub = (VISTAS_RES.find(([k]) => k === (APP.resVista || "oper")) || [])[1] || "";
   else if (APP.dia === "AUD" && AUD.base) sub = AUD.ficha ? `${AUD.base} · ficha` : AUD.base;
   const sep = `<span class="ruta-sep" aria-hidden="true">›</span>`,
@@ -27189,9 +27272,14 @@ window.addEventListener(
     if (document.querySelector("dialog[open], .tarjeta-v, .menu-p, .menu-fil, .menu-color, #fxPop, .editor, .menu-pop.abierto"))
       return;
     if (typeof PORTAPAPELES !== "undefined" && PORTAPAPELES.marcas && PORTAPAPELES.marcas.size) return;
-    if (APP.dia === "PROG" && APP.dzFila && $("#sabana")) {
+    if (APP.dia === "PROG" && $("#bColListo")) {
       e.preventDefault();
-      soltarSabana(); // primero suelta el turno señalado en la sábana
+      $("#bColListo").click(); // cierra el panel de colores
+      return;
+    }
+    if (APP.dia === "PROG" && APP.dzFila && $("#guiaT")) {
+      e.preventDefault();
+      soltarTurno(); // primero suelta el turno señalado
       return;
     }
     if (!puedeVolver()) return;
@@ -27728,16 +27816,10 @@ function htmlDiaMarca(dia) {
 }
 
 /* ---------------- encabezado de la programación ---------------- */
-// Encabezado de la Programación: botones, menús y pestañas.
+// Encabezado de la Programación en un renglón: capas, pestañas y el menú Más.
 function htmlCabProg(V) {
   const vista = vistaProg(),
-    nueva = vista === "sabana",
     ro = soloLectura();
-  const nPend = Object.values(V.pendientes).reduce((n, l) => n + l.length, 0);
-  let rojos = 0;
-  for (const x of Object.values(V.celdas)) if (x.al.some(a => a[0] === "rojo")) rojos++;
-  const m = APP.rec.mes,
-    prev = nombreMes(mesAnterior(m)).split(" ")[0];
   const items =
     `<button type="button" id="bAddTurno" ${ro ? "disabled" : ""} title="Un turno normal o de capacitación (OJT). Queda también en el sorteo de ese día">Agregar turno…</button>` +
     `<button type="button" id="bAddPersona">Agregar persona…</button>` +
@@ -27749,49 +27831,55 @@ function htmlCabProg(V) {
       <button type="button" data-borrauto ${ro ? "disabled" : ""} title="Quita solo los turnos y descansos que puso la app. Lo que hiciste a mano se queda">Borrar lo automático…</button>
       <button type="button" class="peligro" id="bBorrarProg" ${ro ? "disabled" : ""} title="Deja vacía la programación de este mes: sin turnos y sin personas. No toca el sorteo ni los otros meses.">Borrar programación del mes…</button>`;
   const acc =
-    `<button class="btn prim" id="bImpProg" ${ro ? "disabled" : ""}>Importar programación</button>` +
-    `<button class="btn claro" id="bExpProg">Exportar programación</button>
-    ${menuC("Turnos, personas y descansos", items)}`;
-  const accMas = menuC(
-    "Más",
-    `<button type="button" id="bImpProg" ${ro ? "disabled" : ""}>Importar programación…</button>` +
-      `<button type="button" id="bExpProg">Exportar programación</button><hr>${items}`
-  );
+    `<button class="btn claro" id="bImpProg" ${ro ? "disabled" : ""} title="Trae la programación desde un Excel">Importar</button>` +
+    (`<button class="btn claro" id="bExpProg" title="Descarga la programación en Excel">Exportar</button>` +
+      `${menuC("Más", items)}`);
   const t = (k, txt, n = "") => `<button data-pvista="${k}" class="${vista === k ? "act" : ""}">${txt}${n}</button>`;
   const tabs =
     `<div class="tabs-p">` +
-    `${t("sabana", "Sábana")}${t("plantilla", "Tabla")}${t("cobertura", "Cobertura", V.casos.length ? ` <i class="tab-n" title="Descansos y horas por revisar">${V.casos.length}</i>` : "")}${t("restricciones", "Restricciones", restriccionesTodas().length ? ` <i class="tab-n gris">${restriccionesTodas().length}</i>` : "")}` +
+    `${t("plantilla", "Programación")}${t("cobertura", "Cobertura", V.casos.length ? ` <i class="tab-n" title="Descansos y horas por revisar">${V.casos.length}</i>` : "")}${t("restricciones", "Restricciones", restriccionesTodas().length ? ` <i class="tab-n gris">${restriccionesTodas().length}</i>` : "")}` +
     `</div>`;
-  // La sábana lleva todo en un renglón, para dejarle el alto a la gente
-  if (nueva) return `${htmlBarraOper("prog", "", accMas, tabs)}`;
+  return htmlBarraOper("prog", "", vista === "plantilla" ? acc : "", tabs);
+}
+
+// La barra de la plantilla: buscar, qué falta, cuántos días se ven, reglas y opciones. Con un turno señalado, la tapa su franja.
+function htmlBarraTabla({ V, D, ro, resumen, reglas }) {
+  const nPend = Object.values(V.pendientes).reduce((n, l) => n + l.length, 0),
+    rojos = Object.values(V.celdas).filter(x => x.al.some(a => a[0] === "rojo")).length,
+    prev = nombreMes(mesAnterior(APP.rec.mes)).split(" ")[0],
+    v = vistaTabla(),
+    dias = (k, t, tit) =>
+      `<button type="button" data-dias="${k}" class="${v.dias === k ? "act" : ""}" aria-pressed="${v.dias === k}" title="${tit}">` +
+      `${t}</button>`;
   return (
-    `${htmlBarraOper("prog", `Programación de ${esc(nombreMes(m).split(" ")[0])}`, vista === "plantilla" ? acc : "")}
-  <div class="prog-fila">` +
-    `${tabs}
-    ${
-      vista !== "plantilla"
-        ? `<span class="sub">${V.ps.length} personas</span>`
-        : `${
-            rojos
-              ? `<button class="btn claro ch-rojo" id="bIrRojo" title="Lleva a la siguiente celda con una regla rota">` +
-                `${rojos} ${rojos === 1 ? "regla rota" : "reglas rotas"}</button>`
-              : ""
-          }
-      ${
-        nPend
-          ? `<button class="btn claro" id="bIrPend" title="Lleva al primer día con turnos sin persona">` +
-            `${nPend} ${nPend === 1 ? "turno sin persona" : "turnos sin persona"}</button>`
-          : V.ps.length
-            ? `<span class="paso-ok">✓ Todos los turnos tienen persona</span>`
-            : ""
-      }
-      <span style="flex:1">` +
-          `</span><span class="sub">${V.ps.length} personas</span>
-      <button class="btn claro" id="bPrevia" aria-pressed="${!!APP.verPrevia}">` +
-          `${APP.verPrevia ? "Ocultar" : "Ver"} 7 días de ${esc(prev)}</button>` +
-          `<button class="btn claro" id="bLeyenda" aria-pressed="${!!APP.verLeyenda}">Colores</button>`
-    }` +
-    `</div>`
+    `<div class="barra-t">` +
+    `<input type="search" id="busqP" class="busq-p" placeholder="Buscar persona" value="${esc(APP.progBuscar || "")}" autocomplete="off" aria-label="Buscar persona por nombre">` +
+    (`<span class="seg" role="group" aria-label="Días a la vista">` +
+      `${dias("7", "Semana", "Siete días a la vista, con los vuelos de cada turno")}`) +
+    `${dias("15", "Quincena", "Quince días a la vista")}${dias("mes", "Mes", "Todo el mes a la vista")}</span>` +
+    (nPend
+      ? `<button class="btn claro" id="bIrPend" title="Lleva al primer día con turnos sin persona">` +
+        `${nPend} ${nPend === 1 ? "turno sin persona" : "turnos sin persona"}</button>`
+      : "") +
+    (rojos
+      ? `<button class="btn claro ch-rojo" id="bIrRojo" title="Lleva a la siguiente celda con una regla rota">` +
+        `${rojos} ${rojos === 1 ? "regla rota" : "reglas rotas"}</button>`
+      : "") +
+    (`<span class="der">` +
+      `<button class="btn claro" id="bTurnoDia" ${ro ? "disabled" : ""} title="Agrega un turno normal o de capacitación (OJT)">+ Turno</button>`) +
+    reglas +
+    htmlColoresCasilla() +
+    menuC(
+      "Ver",
+      `<label><input type="checkbox" id="cfgGC" ${v.gc ? "checked" : ""}> Grupo y cursos en columnas</label>` +
+        (`<label><input type="checkbox" id="cfgFoco" ${APP.focoP === false ? "" : "checked"}> Resaltar la fila y el día de la celda</label>` +
+          `<hr>`) +
+        (`<button type="button" id="bPrevia" aria-pressed="${!!APP.verPrevia}">` +
+          `${APP.verPrevia ? "Ocultar" : "Ver"} 7 días de ${esc(prev)}</button>`) +
+        (`<button type="button" id="bLeyenda" aria-pressed="${!!APP.verLeyenda}">` +
+          `${APP.verLeyenda ? "Ocultar los colores" : "Qué significa cada color"}</button>`)
+    ) +
+    `${htmlResumenProg(resumen)}</span>${D ? htmlGuiaTurno(D, ro) : ""}</div>`
   );
 }
 
@@ -27829,14 +27917,14 @@ function bindCabProg() {
   );
 }
 
-// Reglas en un renglón; abiertas, los campos de siempre.
+// Botón Reglas: al abrirlo salen debajo los campos de siempre. El título dice las reglas que se están usando.
 function htmlReglasProg(campos) {
-  const c = progCfg();
+  const c = progCfg(),
+    r = `${c.descansoMin} h de descanso · máximo ${c.largosMax} turnos seguidos de ${c.largoHoras} h · ${topeTxt(c)}`;
   return (
-    `<details class="paso reglas-p" ${APP.verReglas ? "open" : ""} id="detReglas"><summary><b>Reglas</b>` +
-    `<span class="paso-r">` +
-    `${c.descansoMin} h de descanso · máximo ${c.largosMax} turnos seguidos de ${c.largoHoras} h · ${topeTxt(c)}</span>` +
-    `<span class="paso-ab" aria-hidden="true"></span></summary><div class="paso-c">${campos}</div></details>`
+    `<details class="reglas-p" ${APP.verReglas ? "open" : ""} id="detReglas">` +
+    `<summary class="btn claro" title="${esc(r)}">Reglas ▾` +
+    `<span class="solo-lector">${esc(r)}</span></summary><div class="reglas-c">${campos}</div></details>`
   );
 }
 
@@ -28866,61 +28954,63 @@ async function ubicarMes(que) {
   );
 }
 
-/* ───────── 48_la_sabana.js ───────── */
+/* ───────── 48_ayudas_para_asignar.js ───────── */
 /* ══════════════════════════════════════════════════════════════════════════
-   CAPÍTULO 48 · La sábana (Programación)
+   CAPÍTULO 48 · Ayudas para asignar turnos (Programación)
    ──────────────────────────────────────────────────────────────────────────
-   Otra forma de hacer la misma programación de la tabla (capítulo 14), sin perder de vista el mes:
-   - Todas las personas y todos los días. Debajo de cada día están los turnos del sorteo sin persona.
-   - Al tocar un turno se abre la columna de su día: en verde quien puede; los demás dicen por qué no. Arriba salen los vuelos
-     del turno y las tres personas que pueden con menos horas. Se asigna con un clic o arrastrando.
+   Lo que hace más fácil trabajar en la plantilla del capítulo 14:
+   - Al tocar o arrastrar un turno sin persona, su columna dice quién puede y por qué no los demás. Encima de la barra salen
+     sus vuelos y las tres personas que pueden con menos horas.
+   - Cuántos días se ven a la vez (semana, quincena o mes): el ancho de las columnas se ajusta a la pantalla.
+   - Colores: el de la letra y el del fondo de descansos, incapacidades, cursos, turnos… Quedan en las reglas de la app.
    - Resumen: por corregir, advertencias, por asignar y lo que está perfecto en el mes.
+   - Agregar turno, normal u OJT.
    No guarda nada propio ni tiene reglas propias: lee y escribe las mismas celdas (ponerCelda) y pregunta a las mismas reglas
    (revisarPersona). Para saber si alguien puede, pone el turno de mentira, revisa a esa persona y lo quita.
-   Lo que no cumple conserva su color y lleva un borde rojo; la advertencia, un punto amarillo.
-   En pantalla: APP.dzDia es el día abierto ("" ninguno), APP.dzFila el turno señalado, APP.dzFoco la persona que se busca.
-   Usa:  validarProg(), revisarPersona(), ponerTurnoEn(), menuCelda() (capítulo 14), semanasMes() (34), abrirVentana() (24),
-         borrarAutomatico() (25), ponerFilas() (29).
-   Deja: vistaProg(), ponerVistaProg(), renderSabana(), resumenProg(), irADiaArmar(), agregarTurno(), ajustarAltoDia().
+   En pantalla: APP.dzFila es el turno señalado y APP.dzDia su día.
+   Usa:  validarProg(), revisarPersona(), ponerTurnoEn() (capítulo 14), semanasMes() (34), ponerFilas() (29), irADiaProg() (21).
+   Deja: vistaProg(), vistaTabla(), anchoDia(), resumenProg(), irADiaArmar(), agregarTurno(), htmlVuelosTurno(),
+         senalarTurno(), pintarQuienPuede(), htmlGuiaTurno().
    ══════════════════════════════════════════════════════════════════════════ */
 
-const NOMBRE_VISTA = { sabana: "Sábana" };
-const VISTAS_PROG = ["sabana", "plantilla", "cobertura", "restricciones"];
+/* ---------------- cómo se ve la plantilla ---------------- */
+// La pestaña abierta de la Programación.
+const vistaProg = () => (["cobertura", "restricciones"].includes(APP.progVista) ? APP.progVista : "plantilla");
 
-/* ---------------- qué vista se ve ---------------- */
-// La vista abierta; si no hay ninguna, la última que se usó en este computador.
-function vistaProg() {
-  if (VISTAS_PROG.includes(APP.progVista)) return APP.progVista;
-  let v = null;
+// Cómo prefiere ver la plantilla esta persona en este computador: { dias: "7" | "15" | "mes", gc: grupo y cursos en columnas }.
+let VISTA_TABLA = { dias: "15", gc: false };
+try {
+  VISTA_TABLA = Object.assign(VISTA_TABLA, JSON.parse(localStorage.getItem("sl_tabla") || "{}"));
+} catch (e) {}
+
+const vistaTabla = () => VISTA_TABLA;
+
+// Cambia cómo se ve la plantilla y lo recuerda.
+function ponerVistaTabla(x) {
+  Object.assign(VISTA_TABLA, x);
   try {
-    v = localStorage.getItem("sl_vistaProg");
+    localStorage.setItem("sl_tabla", JSON.stringify(VISTA_TABLA));
   } catch (e) {}
-  return v === "plantilla" ? v : "sabana";
+  render();
 }
 
-// Cambia de vista y la recuerda para la próxima vez (Cobertura y Restricciones no se recuerdan).
-function ponerVistaProg(v) {
-  APP.progVista = v;
-  APP.verResProg = false;
-  if (["sabana", "plantilla"].includes(v))
-    try {
-      localStorage.setItem("sl_vistaProg", v);
-    } catch (e) {}
+// Ancho de las columnas fijas: número, nombre y, si se piden, grupo y cursos.
+const anchoFijo = () => 28 + (innerWidth < 1200 ? 168 : 204) + (VISTA_TABLA.gc ? 250 : 0);
+
+// Ancho de cada día para que en la pantalla quepan los días pedidos (nunca tan angosto que no se lea).
+function anchoDia(cols) {
+  const n = VISTA_TABLA.dias === "mes" ? cols : Math.min(cols, +VISTA_TABLA.dias || 15);
+  return Math.max(VISTA_TABLA.dias === "mes" ? 35 : 62, Math.floor((innerWidth - 50 - anchoFijo()) / n));
 }
 
-// El día con la columna abierta: el último que se abrió o, al llegar del sorteo, el que se estaba viendo. "" si ninguno.
-function diaAbierto() {
-  const ds = diasDelMes();
-  if (APP.dzDia === "" || ds.includes(APP.dzDia)) return APP.dzDia;
-  return ds.includes(APP.diaSorteo) ? APP.diaSorteo : "";
-}
-
-// Muestra un día de la sábana, con una persona o un turno señalado.
+// Muestra un día de la plantilla, con una persona o un turno señalado.
 function irADiaArmar(d, { pid = null, fila = null } = {}) {
   APP.dia = "PROG";
   APP.capaProg = "proy";
-  Object.assign(APP, { progVista: "sabana", dzDia: d, dzFila: fila, dzFoco: pid, dzVer: true, verResProg: false, progSel: null });
-  render();
+  const iso = fechaISO(APP.rec.mes, d);
+  Object.assign(APP, { verResProg: false, dzDia: d, dzFila: fila });
+  if (pid) irACeldaProg(pid, iso);
+  else irADiaProg(iso);
 }
 
 /* ---------------- quién puede con un turno ---------------- */
@@ -29229,7 +29319,7 @@ function htmlVuelosTurno(d, f) {
 }
 
 // Agrega turnos a un día desde la Programación: normal (recibe vuelos) u OJT (capacitación). Quedan en el sorteo de ese día.
-async function agregarTurno(d = diaAbierto() || diasDelMes()[0]) {
+async function agregarTurno(d = APP.dzDia && diasDelMes().includes(APP.dzDia) ? APP.dzDia : diasDelMes()[0]) {
   if (soloLectura()) {
     toast(APP.ver ? "Estás viendo el historial: es solo lectura." : AVISO_CONGELADA);
     return;
@@ -29272,7 +29362,7 @@ async function agregarTurno(d = diaAbierto() || diasDelMes()[0]) {
   cambio(d, dd => {
     ponerFilas(dd, h, n);
     const f = dd.filas.find(x => !antes.has(x.id) && SC.norm(x.horario || "") === h);
-    Object.assign(APP, { dzDia: d, dzFila: f ? f.id : null, dzVer: true });
+    Object.assign(APP, { dzDia: d, dzFila: f ? f.id : null });
   });
   APP.undo[APP.undo.length - 1].en = "PROG";
   toast(
@@ -29291,8 +29381,8 @@ function tituloResProg(R) {
         : ["ok", "Todo perfecto"];
 }
 
-// Franja de abajo: qué significan las marcas y el botón Resumen (y su panel, si está abierto).
-function htmlPieArmar(R) {
+// El botón Resumen y su panel, si está abierto.
+function htmlResumenProg(R) {
   const [c, t] = tituloResProg(R),
     abre = APP.verResProg;
   const ir = x =>
@@ -29330,17 +29420,13 @@ function htmlPieArmar(R) {
         : "") +
       `</div></div>`;
   return (
-    `<div class="dz-pie"><span><i class="z-mad"></i>Madrugada</span><span><i class="z-man"></i>Mañana</span><span>` +
-    (`<i class="z-med"></i>Mediodía</span><span><i class="z-tar"></i>Tarde y noche</span><span><i class="mano">` +
-      `</i>A mano</span>`) +
-    `<span><i class="rojo"></i>No cumple una regla</span><span><i class="ama"></i>Advertencia</span>` +
-    (`<button class="burbuja-res ${c}" id="bResProg" aria-expanded="${!!abre}">` +
-      `${R.una ? "Resumen" : "Resumen del mes"}: ${t[0].toLowerCase()}${t.slice(1)}</button></div>${panel}`)
+    `<button class="btn res-p ${c}" id="bResProg" aria-expanded="${!!abre}" title="Qué corregir, qué revisar y qué falta en el mes">` +
+    `${t}</button>${panel}`
   );
 }
 
 // Conecta el botón Resumen, su panel y los "Ir".
-function bindPieArmar() {
+function bindResumenProg() {
   $("#bResProg").onclick = () => {
     APP.verResProg = !APP.verResProg;
     render();
@@ -29356,437 +29442,194 @@ function bindPieArmar() {
   );
 }
 
-/* ---------------- la sábana ---------------- */
-// Franja del día en que entra un turno: da el color de la ficha (las mismas del Resumen del mes).
-const franjaTurno = t => ["z-mad", "z-man", "z-med", "z-tar"][franjaDe(t.ini)];
+/* ---------------- colores de las casillas ---------------- */
+// Lo que se puede pintar: clave, nombre, ejemplo, color de la letra y del fondo de fábrica.
+const COLORES_CASILLA = [
+  ["d", "Descanso", "D", "#6b7583", "#f4f6f8"],
+  ["inc", "Incapacidad", "INC", "#7a5a00", "#fff4d6"],
+  ["vac", "Vacaciones", "VAC", "#7a5a00", "#fff4d6"],
+  ["curso", "Curso", "CURSO", "#7a5a00", "#fff4d6"],
+  ["nov", "Licencia, permiso y otras", "LICENCIA", "#7a5a00", "#fff4d6"],
+  ["tv", "Turno de vuelo", "05–15", "#14325c", "#dbe7f7"],
+  ["tc", "Turno de carga", "06–14", "#1f5c37", "#d7efdf"],
+  ["tp", "Percnota y terna", "18–06", "#4f2f80", "#e9ddf6"]
+];
 
-// Horario en una columna angosta: la entrada arriba y la salida abajo. Con el día abierto, completo.
-const horaSabana = (t, texto, abierta) =>
-  abierta ? `<b class="una">${esc(corto(texto))}</b>` : `<b>${SC.hhmm(t.ini % 1440)}</b><b>${SC.hhmm(t.fin % 1440)}</b>`;
+// Colores que se están usando: los que eligió la persona, y los de fábrica en lo demás.
+function coloresCasilla() {
+  const g = APP.reglas.coloresCasilla || {};
+  return COLORES_CASILLA.map(([k, , , l, f]) => ({ k, letra: (g[k] || {}).letra || l, fondo: (g[k] || {}).fondo || f }));
+}
 
-// La franja amarilla: qué turno está señalado y quién puede, cómo va el día abierto o cuánto falta en el mes.
-function htmlGuiaSabana({ V, d, D, malos, ro }) {
-  const nMes = Object.values(V.pendientes).reduce((n, l) => n + l.length, 0),
-    hay = diasDelMes().some(x => filasSorteo(x).length),
-    b = (id, t, tit) => `<button class="btn claro" id="${id}" title="${tit}">${t}</button>`,
-    verSorteo = b("bZSorteo", "Ver el sorteo", "Abre el sorteo de este día");
-  if (D) {
-    const l = vuelosDeTurno(d, D.fila),
-      n = D.pueden.length,
-      mejores = D.pueden.filter(g => ubicableAuto(g.p)).slice(0, 3);
-    const vuelos = l.length
-      ? l
-          .map(({ v, p, cod }) => {
-            const nom = nombrePos(v, p.k),
-              h = `${SC.hhmm(p.ini * 15)}–${SC.hhmm(((p.fin + 1) * 15) % 1440)}`;
-            return (
-              `<span title="Sale ${esc(v.etdTxt)}${v.destino ? ` a ${esc(v.destino)}` : ""}"><b>${esc(cod)}</b>` +
-              `${nom ? ` ${esc(nom)}` : ""} ${h}</span>`
-            );
-          })
-          .join(" ")
-      : D.req.tipo === "AGENTE DE VUELO"
-        ? "Sin vuelos asignados"
-        : esc(pideTurno(D.req));
-    return (
-      `<div class="sb-guia"><div class="sb-g1"><b>${diaLargo(D.iso)}, ${esc(corto(D.fila.horario))}</b>` +
-      `<div class="sb-vs">${vuelos}</div></div>` +
-      (`<div class="sb-g2"><span>` +
-        `${n ? (n === 1 ? "Puede 1" : `Pueden ${n}`) : "Nadie puede sin romper una regla: en su columna está el motivo."}`) +
-      `${mejores.length ? ":" : ""}</span>` +
-      mejores
-        .map(
-          (g, i) =>
-            `<button class="btn ${i ? "claro" : "prim"}" data-zasig="${g.p.id}" ${ro ? "disabled" : ""} title="${esc(`Asignarle el turno. ${g.texto}`)}">` +
-            `<span>${esc(g.p.nombre)}</span> ${hTxt(g.horas)}</button>`
-        )
-        .join("") +
-      `</div>${verSorteo}${b("bZSoltar", "Soltar", "Deja de señalar este turno")}</div>`
-    );
-  }
-  const mas = `<button class="btn claro" id="bTurnoDia" ${ro ? "disabled" : ""} title="Un turno normal o de capacitación (OJT)">+ Turno</button>`;
-  if (d) {
-    const iso = fechaISO(APP.rec.mes, d),
-      n = V.pendientes[iso].length,
-      m = malos[d] || 0,
-      hayD = filasSorteo(d).length;
-    const t = !hayD
-      ? "sin turnos en el sorteo"
-      : n
-        ? n === 1
-          ? "falta 1 turno"
-          : `faltan ${n} turnos`
-        : "todos los turnos tienen persona";
-    return (
-      `<div class="sb-guia ${hayD && !n && !m ? "ok" : ""}"><div class="sb-g1"><b>${diaLargo(iso)}: ${t}</b><span>` +
-      `${m ? `${cuantos(m, "cosa", "cosas")} por corregir, con borde rojo.` : n ? "Toca un turno de abajo para ver quién puede." : ""}</span></div>` +
-      (`<div class="sb-g2"></div>` +
-        `${mas}${verSorteo}${b("bZSoltar", "Cerrar el día", "Deja la columna del mismo ancho que las demás")}</div>`)
-    );
-  }
-  const t = !hay
-      ? "Todavía no hay turnos en el sorteo de este mes"
-      : !V.ps.length
-        ? "Primero agrega las personas"
-        : nMes
-          ? nMes === 1
-            ? "Falta 1 turno en el mes"
-            : `Faltan ${nMes} turnos en el mes`
-          : "Mes completo: todos los turnos tienen persona",
-    s = !hay
-      ? "Escríbelos en el sorteo de cada día o agrégalos aquí."
-      : !V.ps.length
-        ? "Más, Agregar persona o Importar programación."
-        : nMes
-          ? "Toca o arrastra uno: en su día sale en verde quien puede."
-          : "";
+// Pone los colores en la página. Las casillas, el ejemplo del panel y la explicación de colores los toman de aquí.
+function pintarColoresCasilla() {
+  const r = document.documentElement.style;
+  coloresCasilla().forEach(({ k, letra, fondo }) => {
+    r.setProperty(`--l-${k}`, letra);
+    r.setProperty(`--f-${k}`, fondo);
+  });
+}
+
+// Qué clase de novedad es un texto (incapacidad, vacaciones u otra), para darle su color.
+const claseNovedad = t => (/^INC/.test(SC.up(t)) ? "n-inc" : esVac(t) ? "n-vac" : "n-nov");
+
+// Botón Colores y su panel: para cada cosa, el color de la letra y el del fondo.
+function htmlColoresCasilla() {
+  const abre = APP.verColores,
+    C = coloresCasilla();
+  const campo = (k, que, color, n) =>
+    `<label><input type="color" data-colk="${k}" data-colq="${que}" value="${color}" aria-label="${que === "letra" ? "Letra" : "Fondo"} de ${esc(n)}">` +
+    `</label>`;
+  const panel = !abre
+    ? ""
+    : `<div class="col-panel" role="region" aria-label="Colores de las casillas"><div class="col-f col-t">` +
+      `<b>Colores</b><span></span><span>Letra</span><span>Fondo</span></div>` +
+      COLORES_CASILLA.map(
+        ([k, n, ej], i) =>
+          `<div class="col-f"><span>${n}</span><span class="col-ej" style="color:var(--l-${k});background:var(--f-${k})">` +
+          `${ej}</span>` +
+          `${campo(k, "letra", C[i].letra, n)}${campo(k, "fondo", C[i].fondo, n)}</div>`
+      ).join("") +
+      (`<div class="col-pie">` +
+        `<button class="btn claro" id="bColFabrica" ${APP.reglas.coloresCasilla ? "" : "disabled"}>Volver a los de fábrica</button>`) +
+      `<button class="btn prim" id="bColListo">Listo</button></div></div>`;
   return (
-    `<div class="sb-guia ${hay && V.ps.length && !nMes ? "ok" : ""}"><div class="sb-g1"><b>${t}</b><span>${s}` +
-    `</span>` +
-    `</div>` +
-    (`<div class="sb-g2"></div>` +
-      `${mas}${b("bMesVent", "En otra ventana", "Para tener la sábana en la segunda pantalla: se actualiza sola con cada cambio")}` +
-      `</div>`)
+    `<button class="btn claro" id="bColores" aria-expanded="${!!abre}" title="Cambia el color de los descansos, incapacidades, cursos y turnos">Colores</button>` +
+    `${panel}`
   );
 }
 
-// Una casilla de la sábana. g: qué tal le queda el turno señalado a esa persona (solo en la columna del día abierto).
-function htmlCeldaSabana(p, d, { V, g, abierta }) {
-  const iso = fechaISO(APP.rec.mes, d),
-    { inf, al } = V.celdas[`${p.id}|${iso}`],
-    datos = `data-p="${p.id}" data-iso="${iso}"`,
-    avisos = al.map(a => `\n${a[1]}`).join(""),
-    nota = inf.c && inf.c.nota ? `\nNota: ${inf.c.nota}` : "";
-  if (g && g.nivel < 3 && !g.esta) {
-    const puede = g.nivel < 2;
-    return (
-      `<td class="sb-c ab ${puede ? `si n${g.nivel}` : "no"}" ${datos} title="${esc(`${p.nombre}: ${g.texto}${g.tit ? `\n${g.tit}` : ""}`)}">` +
-      `${puede ? "✓ puede" : `<span>${esc(g.texto)}</span>`}</td>`
-    );
-  }
-  // "sin cursos registrados" es de la persona, no de la casilla: va una sola vez en el Resumen
-  const rojo = al.some(a => a[0] === "rojo"),
-    ama = !rojo && al.some(a => !/^No tiene cursos registrados/.test(a[1])),
-    marca = rojo ? "rojo" : ama ? "ama" : "";
-  let x = "";
-  if (inf.t) {
-    const partido = (SC.leerHorario(inf.texto, false, cfg()).horas || []).length === 4;
-    x =
-      `<span class="sb-t ${franjaTurno(inf.t)} ${inf.tipo === "turno" ? "" : "mano"} ${SC.esOjt(inf.texto) ? "ojt" : ""} ${partido ? "partido" : ""} ${marca} ${g && g.esta ? "esta" : ""} ${APP.dzUlt === `${p.id}|${iso}` ? "pop" : ""}" data-zt="${inf.tipo === "turno" ? inf.fila.id : ""}">` +
-      `${horaSabana(inf.t, inf.texto, abierta)}</span>`;
-  } else if (inf.texto || marca)
-    x =
-      `<span class="sb-x ${inf.tipo === "D" ? "d" : ""} ${marca}">` +
-      `${esc(inf.tipo === "roto" ? "?" : abierta ? inf.texto : SC.up(inf.texto || "").slice(0, 4))}</span>`;
-  const dice = inf.texto ? (inf.req ? `${corto(inf.texto)}\n${pideTurno(inf.req)}` : inf.texto) : "sin turno";
-  return (
-    `<td class="sb-c ${abierta ? "ab" : ""}" ${datos} title="${esc(`${p.nombre}, ${diaLargo(iso).toLowerCase()}: ${dice}${avisos}${nota}`)}">` +
-    `${x}${nota ? `<i class="nota-i"></i>` : ""}</td>`
-  );
-}
-
-// Horas de cada persona en el mes, y si pasa el tope: { h, pasa }.
-function horasSabana(V, p, ds) {
-  const mes = semanasMes().find(s => s.mes);
-  let h = 0,
-    pasa = false;
-  for (const d of ds) {
-    const x = V.celdas[`${p.id}|${fechaISO(APP.rec.mes, d)}`];
-    h += horasInf(x.inf);
-    if (x.al.some(a => a[0] === "rojo" && claseAlerta(a[1]) === "horas")) pasa = true;
-  }
-  return { h, pasa: pasa || !!(mes && !esPercP(p) && h > mes.tope + 1e-6) };
-}
-
-// Los turnos sin persona de un día, debajo de su columna.
-function htmlSinPersona(V, d, abierta) {
-  const iso = fechaISO(APP.rec.mes, d),
-    l = V.pendientes[iso]
-      .map(f => ({ f, req: requisitos(d, f) }))
-      .sort((a, b) => a.req.t.ini - b.req.t.ini || a.req.t.fin - b.req.t.fin);
-  return (
-    `<td class="${abierta ? "ab" : ""}" data-zdia="${d}">` +
-    (l.length
-      ? `<small>${l.length}</small><div class="sb-fs">` +
-        `${l
-          .map(
-            ({ f, req }) =>
-              `<button class="sb-t ${franjaTurno(req.t)} ${req.tipo === "OJT" ? "ojt" : ""} ${APP.dzFila === f.id ? "act" : ""}" data-zf="${f.id}" data-iso="${iso}" aria-pressed="${APP.dzFila === f.id}" title="${esc(`${corto(f.horario)}\n${pideTurno(req)}`)}">` +
-              `${horaSabana(req.t, f.horario, abierta)}</button>`
-          )
-          .join("")}` +
-        `</div>`
-      : `<small class="l">${filasSorteo(d).length ? "✓" : "–"}</small>`) +
-    `</td>`
-  );
-}
-
-// Pantalla La sábana.
-function renderSabana(main) {
-  const antes = $("#sabana");
-  if (antes) Object.assign(APP, { dzArriba: antes.scrollTop, dzIzq: antes.scrollLeft });
-  const V = validarProg(),
-    ds = diasDelMes(),
-    malos = malosPorDia(V),
-    ro = soloLectura(),
-    d = diaAbierto();
-  let D = d && APP.dzFila ? datosArmarDia(d, V) : null;
-  if (!D || !D.fila) {
-    D = null;
-    APP.dzFila = null; // el turno señalado ya no está o es de otro día
-  }
-  const por = D ? Object.fromEntries(D.gente.map(g => [g.p.id, g])) : {},
-    n = Object.values(V.pendientes).reduce((x, l) => x + l.length, 0);
-  APP.progOrden = V.ps.map(p => p.id); // para copiar y pegar desde el menú
-  const cab = ds
-    .map(x => {
-      const iso = fechaISO(APP.rec.mes, x),
-        dw = dowISO(iso);
-      return (
-        `<th data-zdia="${x}" class="${x === d ? "ab" : ""} ${dw === 0 || dw === 6 ? "fin" : ""}" title="${diaLargo(iso)}${malos[x] ? `: ${malos[x]} por corregir` : ""}. Clic para abrirlo">` +
-        `<small>${DSEM_L[dw][0]}</small>${+x}${malos[x] ? `<i></i>` : ""}</th>`
-      );
-    })
-    .join("");
-  const filas = V.ps
-    .map(p => {
-      const { h, pasa } = horasSabana(V, p, ds);
-      return (
-        `<tr data-zp="${p.id}">` +
-        `<th class="q" title="${esc(`${p.nombre}\n${tiposDe(p).join(", ")}\n${cursosDe(p).join(", ") || "Sin cursos registrados"}`)}"${estiloColorP(p)}>` +
-        (`${esc(p.nombre || "(sin nombre)")}</th><td class="hs ${pasa ? "pasa" : ""}" title="${hTxt(h)} en el mes">` +
-          `${Math.round(h)}</td>`) +
-        `${ds.map(x => htmlCeldaSabana(p, x, { V, g: x === d ? por[p.id] : null, abierta: x === d })).join("")}</tr>`
-      );
-    })
-    .join("");
-  main.innerHTML =
-    `${avisoHist()}${htmlCabProg(V)}<div class="dz" id="diaP">${htmlGuiaSabana({ V, d, D, malos, ro })}` +
-    (`<div class="sb" id="sabana"><table><colgroup><col class="c1"><col class="c2">` +
-      `${ds.map(x => `<col${x === d ? ` class="cab"` : ""}>`).join("")}`) +
-    (`</colgroup><thead><tr><th class="q">Persona</th><th class="hs">Horas</th>${cab}</tr></thead><tbody>${filas}` + `</tbody>`) +
-    `<tfoot><tr><th class="q" colspan="2"><b>Sin persona: ${n}</b>` +
-    `<button class="btn prim" id="bUbicar" ${V.ps.length && n && !ro ? "" : "disabled"}>Ubicar automáticamente</button>` +
-    (`<button class="btn claro" data-borrauto ${ro ? "disabled" : ""} title="Quita solo los turnos y descansos que puso la app, en todo el mes. Lo que hiciste a mano se queda">Borrar lo automático</button>` +
-      `</th>`) +
-    `${ds.map(x => htmlSinPersona(V, x, x === d)).join("")}</tr></tfoot></table></div>` +
-    `${htmlPieArmar(resumenProg(ds, V))}</div>`;
-  bindTabsProg();
-  bindCabProg();
-  bindAccionesProg();
-  bindPieArmar();
-  bindSabana(D, d, ro);
-  ajustarAltoDia();
-  dejarALaVista(D);
-  APP.dzUlt = null;
-  menuCelda();
-}
-
-// Deja la sábana donde estaba. Si se acaba de señalar un turno o de buscar a alguien, lo pone a la vista.
-function dejarALaVista(D) {
-  const s = $("#sabana"),
-    alto = () => s.clientHeight - s.querySelector("thead").offsetHeight - s.querySelector("tfoot").offsetHeight;
-  s.scrollTop = APP.dzArriba || 0;
-  s.scrollLeft = APP.dzIzq || 0;
-  const ver = tr => {
-    const y = tr.offsetTop - s.querySelector("thead").offsetHeight;
-    if (y < s.scrollTop || y + tr.offsetHeight > s.scrollTop + alto()) s.scrollTop = Math.max(0, y - alto() / 2);
+// Conecta el panel de colores. El cambio se ve al instante y se guarda al cerrar el selector.
+function bindColoresCasilla() {
+  const abrir = v => {
+    APP.verColores = v;
+    if (v) Object.assign(APP, { verReglas: false, verResProg: false });
+    render();
   };
-  if (APP.dzFoco) {
-    const tr = s.querySelector(`[data-zp="${APP.dzFoco}"]`);
-    if (tr) {
-      ver(tr);
-      tr.classList.add("destello");
-    }
-  } else if (APP.dzVer && D) {
-    const mejor = D.pueden[0],
-      vis = D.pueden.some(g => {
-        const y = s.querySelector(`[data-zp="${g.p.id}"]`).offsetTop - s.querySelector("thead").offsetHeight;
-        return y >= s.scrollTop && y + 20 < s.scrollTop + alto();
-      });
-    if (mejor && !vis) ver(s.querySelector(`[data-zp="${mejor.p.id}"]`));
-  }
-  if (APP.dzVer && s.scrollWidth > s.clientWidth) {
-    const th = s.querySelector("thead th.ab");
-    if (th) s.scrollLeft = Math.max(0, th.offsetLeft - s.clientWidth / 2);
-  }
-  APP.dzFoco = null;
-  APP.dzVer = false;
-  const act = s.querySelector(".sb-fs .act");
-  if (act) act.parentElement.scrollTop = Math.max(0, act.offsetTop - act.parentElement.offsetTop - 30);
-  s.onscroll = () => {
-    APP.dzArriba = s.scrollTop;
-    APP.dzIzq = s.scrollLeft;
+  $("#bColores").onclick = () => abrir(!APP.verColores);
+  if (!APP.verColores) return;
+  $("#bColListo").onclick = () => abrir(false);
+  $("#bColFabrica").onclick = () => {
+    delete APP.reglas.coloresCasilla;
+    guardarReglas();
+    render();
   };
+  document.querySelectorAll("[data-colk]").forEach(x => {
+    x.oninput = () => {
+      const g = (APP.reglas.coloresCasilla ||= {});
+      (g[x.dataset.colk] ||= {})[x.dataset.colq] = x.value;
+      pintarColoresCasilla();
+      $("#bColFabrica").disabled = false;
+    };
+    x.onchange = guardarReglas;
+  });
 }
 
-// Cuántas personas tienen algo que no cumple en cada día.
-function malosPorDia(V) {
-  const n = {};
-  for (const [k, x] of Object.entries(V.celdas)) {
-    const iso = k.slice(-10);
-    if (enMes(iso) && x.al.some(a => a[0] === "rojo")) n[iso.slice(8)] = (n[iso.slice(8)] || 0) + 1;
-  }
-  return n;
+/* ---------------- señalar un turno ---------------- */
+// Lo que muestra el turno señalado, o null si no hay (o ya tiene persona, o es de otro día).
+function turnoSenalado(V) {
+  if (!APP.dzFila || !diasDelMes().includes(APP.dzDia)) return null;
+  const D = datosArmarDia(APP.dzDia, V);
+  if (D.fila && D.pend.some(x => x.f.id === D.fila.id)) return D;
+  APP.dzFila = null;
+  return null;
 }
 
-// Pone el turno señalado en una persona y señala el siguiente de ese día.
-function asignarEnDia(iso, pid, origen) {
-  APP.dzUlt = `${pid}|${iso}`;
-  const queda = filaId => {
-    const l = validarProg()
-      .pendientes[iso].map(f => ({ f, t: tiempos(f.horario) }))
-      .filter(x => x.f.id !== filaId)
-      .sort((a, b) => a.t.ini - b.t.ini || a.t.fin - b.t.fin);
-    return l.length ? l[0].f.id : null;
-  };
-  APP.dzFila = origen.fila ? queda(origen.fila) : null;
-  if (!ponerTurnoEn(origen, pid)) render();
+// Señala un turno de la bandeja (o lo suelta, si ya estaba).
+function senalarTurno(filaId, iso) {
+  const ya = APP.dzFila === filaId;
+  Object.assign(APP, { dzFila: ya ? null : filaId, dzDia: iso.slice(8), progSel: null });
+  render();
+  setTimeout(verQuienPuede, 40); // después de que la tabla recupere su lugar
 }
 
-// Suelta el turno señalado; si no hay, cierra el día abierto.
-function soltarSabana() {
-  if (APP.dzFila) APP.dzFila = null;
-  else APP.dzDia = "";
+// Suelta el turno señalado.
+function soltarTurno() {
+  APP.dzFila = null;
   render();
 }
 
-// Conecta los botones de la franja amarilla y el arrastre.
-function bindSabana(D, d, ro) {
-  const on = (id, fn) => {
-    const b = $(id);
-    if (b) b.onclick = fn;
-  };
-  on("#bZSorteo", () => {
-    APP.dia = d;
+// Pone el turno señalado en una persona y señala el siguiente sin persona de ese día.
+function asignarSenalado(D, pid) {
+  const sig = D.pend.find(x => x.f.id !== D.fila.id),
+    fila = D.fila.id;
+  APP.dzFila = sig ? sig.f.id : null;
+  APP.dzUlt = `${pid}|${D.iso}`;
+  if (!ponerTurnoEn({ iso: D.iso, fila }, pid)) render();
+}
+
+// Marca en la columna del día quién puede con el turno y por qué no los demás. Se usa al señalarlo y mientras se arrastra.
+function pintarQuienPuede(D) {
+  const g = $("#gridP");
+  if (!g || !D) return;
+  g.querySelectorAll(`[data-iso="${D.iso}"]`).forEach(x => x.classList.add("col-dia"));
+  for (const x of D.gente) {
+    const td = x.nivel < 3 && !x.esta && g.querySelector(`td.pc[data-p="${x.p.id}"][data-iso="${D.iso}"]`);
+    if (!td) continue;
+    const puede = x.nivel < 2;
+    td.classList.add(puede ? "puede" : "no-puede", `n${x.nivel}`);
+    td.title = `${x.p.nombre}: ${x.texto}${x.tit ? `\n${x.tit}` : ""}`;
+    td.innerHTML = puede ? "✓ Puede" : `<span>${esc(x.inf.tipo === "vacio" ? x.texto : x.inf.texto || x.texto)}</span>`;
+  }
+}
+
+// Si ninguna de las personas que pueden está a la vista, baja o sube la tabla hasta la primera.
+function verQuienPuede() {
+  const g = $("#gridP"),
+    l = g ? [...g.querySelectorAll("td.puede")] : [];
+  if (!l.length) return;
+  const abajo = g.clientHeight - $("#bandeja").offsetHeight;
+  const seVe = td => td.offsetTop >= g.scrollTop + 40 && td.offsetTop + td.offsetHeight <= g.scrollTop + abajo;
+  if (!l.some(seVe)) g.scrollTop = l[0].offsetTop - abajo / 2;
+}
+
+// La franja que tapa la barra mientras hay un turno señalado: sus vuelos y las mejores opciones.
+function htmlGuiaTurno(D, ro) {
+  const l = vuelosDeTurno(D.d, D.fila),
+    n = D.pueden.length,
+    mejores = D.pueden.filter(g => ubicableAuto(g.p)).slice(0, 3);
+  const vuelos = l.length
+    ? l
+        .map(({ v, p, cod }) => {
+          const nom = nombrePos(v, p.k);
+          return (
+            `<span title="Sale ${esc(v.etdTxt)}${v.destino ? ` a ${esc(v.destino)}` : ""}"><b>${esc(cod)}</b>` +
+            `${nom ? ` ${esc(nom)}` : ""} ${SC.hhmm(p.ini * 15)}–${SC.hhmm(((p.fin + 1) * 15) % 1440)}</span>`
+          );
+        })
+        .join(" ")
+    : D.req.tipo === "AGENTE DE VUELO"
+      ? "Sin vuelos asignados"
+      : esc(pideTurno(D.req));
+  return (
+    `<div class="guia-t" id="guiaT"><div class="gt-t"><b>${diaLargo(D.iso)}, ${esc(corto(D.fila.horario))}</b>` +
+    `<div class="gt-v">${vuelos}</div></div>` +
+    (`<span class="gt-n">` +
+      `${n ? (n === 1 ? "Puede 1:" : `Pueden ${n}:`) : "Nadie puede sin romper una regla. El motivo está en su columna."}` +
+      `</span>`) +
+    mejores
+      .map(
+        (g, i) =>
+          `<button class="btn ${i ? "claro" : "prim"}" data-zasig="${g.p.id}" ${ro ? "disabled" : ""} title="${esc(`Asignarle el turno. ${g.texto}`)}">` +
+          `<span>${esc(g.p.nombre)}</span> ${hTxt(g.horas)}</button>`
+      )
+      .join("") +
+    `<button class="btn claro" id="bZSorteo" title="Abre el sorteo de este día">Ver el sorteo</button>` +
+    `<button class="btn claro" id="bZSoltar" title="Deja de señalar este turno (Esc)">Soltar</button></div>`
+  );
+}
+
+// Conecta la franja del turno señalado y las casillas en verde.
+function bindGuiaTurno(D) {
+  if (!D) return;
+  document.querySelectorAll("[data-zasig]").forEach(b => (b.onclick = () => asignarSenalado(D, b.dataset.zasig)));
+  $("#bZSoltar").onclick = soltarTurno;
+  $("#bZSorteo").onclick = () => {
+    APP.dia = D.d;
     APP.capa = "proy";
     render();
     window.scrollTo(0, 0);
-  });
-  on("#bZSoltar", soltarSabana);
-  on("#bTurnoDia", () => agregarTurno());
-  on("#bMesVent", () => abrirVentana(null, "sabana"));
-  document
-    .querySelectorAll("[data-zasig]")
-    .forEach(b => (b.onclick = () => asignarEnDia(D.iso, b.dataset.zasig, origenSenalado(D))));
-  document.querySelectorAll("#sabana thead [data-zdia]").forEach(
-    b =>
-      (b.onclick = () => {
-        Object.assign(APP, { dzDia: b.dataset.zdia === d ? "" : b.dataset.zdia, dzFila: null });
-        render();
-      })
-  );
-  $("#sabana").onpointerdown = e => tomarTurnoSabana(D, ro, e);
-}
-
-// De dónde sale el turno señalado: de la lista de abajo o de la persona que lo tiene.
-const origenSenalado = D => {
-  const de = D.gente.find(g => g.esta);
-  return de ? { iso: D.iso, pid: de.p.id } : { iso: D.iso, fila: D.fila.id };
-};
-
-// Clic en un turno: lo señala. Clic en una casilla: asigna si está en verde; si no, abre su menú.
-function clicSabana(D, ro, { f, c }) {
-  if (f) {
-    const ya = APP.dzFila === f.dataset.zf;
-    Object.assign(APP, { dzDia: f.dataset.iso.slice(8), dzFila: ya ? null : f.dataset.zf, dzVer: !ya });
-  } else if (!ro && D && c.classList.contains("si")) {
-    asignarEnDia(D.iso, c.dataset.p, origenSenalado(D));
-    return;
-  } else if (!ro || c.querySelector("[data-zt]")) {
-    APP.progSel = { pid: c.dataset.p, iso: c.dataset.iso };
-    APP.progMenu = true;
-  }
-  render();
-}
-
-// Clic o arrastre de un turno. Se mueve solo dentro de su día: a otra persona, o de vuelta abajo para quitarlo.
-function tomarTurnoSabana(D, ro, e) {
-  const f = e.target.closest("[data-zf]"),
-    c = e.target.closest(".sb-c");
-  if ((!f && !c) || e.button) return;
-  e.preventDefault();
-  const t = f || c.querySelector("[data-zt]"),
-    iso = (f || c).dataset.iso,
-    dia = iso.slice(8),
-    fila = f ? f.dataset.zf : t ? t.dataset.zt : "",
-    pid = f ? null : c.dataset.p,
-    clase = t ? t.className.match(/z-\w+/) : null,
-    fl = fila && filasSorteo(dia).find(x => x.id === fila),
-    x0 = e.clientX,
-    y0 = e.clientY;
-  let fant = null;
-  const bajo = ev => {
-    const x = document.elementFromPoint(ev.clientX, ev.clientY),
-      cel = x && x.closest(".sb-c"),
-      pie = x && x.closest("tfoot td");
-    return { c: cel && cel.dataset.iso === iso ? cel : null, pie: pie && pie.dataset.zdia === dia ? pie : null };
   };
-  const limpiar = () => document.querySelectorAll(".sb .sobre").forEach(x => x.classList.remove("sobre"));
-  const mover = ev => {
-    if (!fant) {
-      if (!fila || ro || Math.hypot(ev.clientX - x0, ev.clientY - y0) < 6) return;
-      // al empezar a moverlo se abre su día y se ve quién puede
-      if (APP.dzFila !== fila) {
-        Object.assign(APP, { dzDia: dia, dzFila: fila });
-        render();
-      }
-      fant = document.createElement("div");
-      fant.className = `fant-p dz-fant ${clase ? clase[0] : ""}`;
-      fant.textContent = fl ? corto(fl.horario) : "";
-      document.body.appendChild(fant);
-    }
-    fant.style.left = ev.clientX - 30 + "px";
-    fant.style.top = ev.clientY - 18 + "px";
-    limpiar();
-    const b = bajo(ev),
-      s = $("#sabana"),
-      r = s.getBoundingClientRect(),
-      pie = s.querySelector("tfoot").getBoundingClientRect().top;
-    if (b.c) b.c.classList.add("sobre");
-    else if (b.pie && pid) b.pie.classList.add("sobre");
-    if (ev.clientY < r.top + 60) s.scrollTop -= 14;
-    else if (ev.clientY > pie - 30 && ev.clientY < pie) s.scrollTop += 14;
-  };
-  const quitar = () => {
-    removeEventListener("pointermove", mover);
-    removeEventListener("pointerup", soltar);
-    removeEventListener("pointercancel", quitar);
-    if (fant) fant.remove();
-    limpiar();
-  };
-  const soltar = ev => {
-    const movio = !!fant,
-      b = bajo(ev);
-    quitar();
-    if (!movio) clicSabana(D, ro, { f, c });
-    else if (b.pie && pid)
-      cambioProg(() => ponerCelda(pid, iso, { nota: (celda(pid, iso) || {}).nota })); // sigue señalado
-    else if (b.c && b.c.dataset.p !== pid) asignarEnDia(iso, b.c.dataset.p, pid ? { iso, pid } : { iso, fila });
-    else if (pid) {
-      APP.dzFila = null;
-      render();
-    }
-  };
-  addEventListener("pointermove", mover);
-  addEventListener("pointerup", soltar);
-  addEventListener("pointercancel", quitar);
-}
-
-// La vista ocupa el alto de la pantalla: solo se desplaza la sábana.
-function ajustarAltoDia() {
-  const g = $("#diaP");
-  if (!g) return;
-  g.style.height = Math.max(430, window.innerHeight - (g.getBoundingClientRect().top + window.scrollY) - 8) + "px";
-}
-
-// Nota del día de una persona, desde el menú (en la tabla se escribe en la franja de abajo).
-async function escribirNota(pid, iso) {
-  const c = celda(pid, iso) || {};
-  const html = `<input id="txtNota" style="width:100%;padding:6px" value="${esc(c.nota || "")}" placeholder="Nota del día">`;
-  if ((await dialogo("Nota del día", html, [{ t: "Cancelar" }, { t: "Guardar", prim: true }])) !== 1) return;
-  const n = SC.norm($("#txtNota").value);
-  cambioProg(() => ponerCelda(pid, iso, Object.assign({}, celda(pid, iso) || {}, { nota: n || undefined })));
 }
 })();
 </script>

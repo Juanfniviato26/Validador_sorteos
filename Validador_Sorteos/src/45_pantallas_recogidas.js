@@ -92,16 +92,10 @@ function htmlDiaMarca(dia) {
 }
 
 /* ---------------- encabezado de la programación ---------------- */
-// Encabezado de la Programación: botones, menús y pestañas.
+// Encabezado de la Programación en un renglón: capas, pestañas y el menú Más.
 function htmlCabProg(V) {
   const vista = vistaProg(),
-    nueva = vista === "sabana",
     ro = soloLectura();
-  const nPend = Object.values(V.pendientes).reduce((n, l) => n + l.length, 0);
-  let rojos = 0;
-  for (const x of Object.values(V.celdas)) if (x.al.some(a => a[0] === "rojo")) rojos++;
-  const m = APP.rec.mes,
-    prev = nombreMes(mesAnterior(m)).split(" ")[0];
   const items =
     `<button type="button" id="bAddTurno" ${ro ? "disabled" : ""} title="Un turno normal o de capacitación (OJT). Queda también en el sorteo de ese día">Agregar turno…</button>` +
     `<button type="button" id="bAddPersona">Agregar persona…</button>` +
@@ -113,49 +107,55 @@ function htmlCabProg(V) {
       <button type="button" data-borrauto ${ro ? "disabled" : ""} title="Quita solo los turnos y descansos que puso la app. Lo que hiciste a mano se queda">Borrar lo automático…</button>
       <button type="button" class="peligro" id="bBorrarProg" ${ro ? "disabled" : ""} title="Deja vacía la programación de este mes: sin turnos y sin personas. No toca el sorteo ni los otros meses.">Borrar programación del mes…</button>`;
   const acc =
-    `<button class="btn prim" id="bImpProg" ${ro ? "disabled" : ""}>Importar programación</button>` +
-    `<button class="btn claro" id="bExpProg">Exportar programación</button>
-    ${menuC("Turnos, personas y descansos", items)}`;
-  const accMas = menuC(
-    "Más",
-    `<button type="button" id="bImpProg" ${ro ? "disabled" : ""}>Importar programación…</button>` +
-      `<button type="button" id="bExpProg">Exportar programación</button><hr>${items}`
-  );
+    `<button class="btn claro" id="bImpProg" ${ro ? "disabled" : ""} title="Trae la programación desde un Excel">Importar</button>` +
+    (`<button class="btn claro" id="bExpProg" title="Descarga la programación en Excel">Exportar</button>` +
+      `${menuC("Más", items)}`);
   const t = (k, txt, n = "") => `<button data-pvista="${k}" class="${vista === k ? "act" : ""}">${txt}${n}</button>`;
   const tabs =
     `<div class="tabs-p">` +
-    `${t("sabana", "Sábana")}${t("plantilla", "Tabla")}${t("cobertura", "Cobertura", V.casos.length ? ` <i class="tab-n" title="Descansos y horas por revisar">${V.casos.length}</i>` : "")}${t("restricciones", "Restricciones", restriccionesTodas().length ? ` <i class="tab-n gris">${restriccionesTodas().length}</i>` : "")}` +
+    `${t("plantilla", "Programación")}${t("cobertura", "Cobertura", V.casos.length ? ` <i class="tab-n" title="Descansos y horas por revisar">${V.casos.length}</i>` : "")}${t("restricciones", "Restricciones", restriccionesTodas().length ? ` <i class="tab-n gris">${restriccionesTodas().length}</i>` : "")}` +
     `</div>`;
-  // La sábana lleva todo en un renglón, para dejarle el alto a la gente
-  if (nueva) return `${htmlBarraOper("prog", "", accMas, tabs)}`;
+  return htmlBarraOper("prog", "", vista === "plantilla" ? acc : "", tabs);
+}
+
+// La barra de la plantilla: buscar, qué falta, cuántos días se ven, reglas y opciones. Con un turno señalado, la tapa su franja.
+function htmlBarraTabla({ V, D, ro, resumen, reglas }) {
+  const nPend = Object.values(V.pendientes).reduce((n, l) => n + l.length, 0),
+    rojos = Object.values(V.celdas).filter(x => x.al.some(a => a[0] === "rojo")).length,
+    prev = nombreMes(mesAnterior(APP.rec.mes)).split(" ")[0],
+    v = vistaTabla(),
+    dias = (k, t, tit) =>
+      `<button type="button" data-dias="${k}" class="${v.dias === k ? "act" : ""}" aria-pressed="${v.dias === k}" title="${tit}">` +
+      `${t}</button>`;
   return (
-    `${htmlBarraOper("prog", `Programación de ${esc(nombreMes(m).split(" ")[0])}`, vista === "plantilla" ? acc : "")}
-  <div class="prog-fila">` +
-    `${tabs}
-    ${
-      vista !== "plantilla"
-        ? `<span class="sub">${V.ps.length} personas</span>`
-        : `${
-            rojos
-              ? `<button class="btn claro ch-rojo" id="bIrRojo" title="Lleva a la siguiente celda con una regla rota">` +
-                `${rojos} ${rojos === 1 ? "regla rota" : "reglas rotas"}</button>`
-              : ""
-          }
-      ${
-        nPend
-          ? `<button class="btn claro" id="bIrPend" title="Lleva al primer día con turnos sin persona">` +
-            `${nPend} ${nPend === 1 ? "turno sin persona" : "turnos sin persona"}</button>`
-          : V.ps.length
-            ? `<span class="paso-ok">✓ Todos los turnos tienen persona</span>`
-            : ""
-      }
-      <span style="flex:1">` +
-          `</span><span class="sub">${V.ps.length} personas</span>
-      <button class="btn claro" id="bPrevia" aria-pressed="${!!APP.verPrevia}">` +
-          `${APP.verPrevia ? "Ocultar" : "Ver"} 7 días de ${esc(prev)}</button>` +
-          `<button class="btn claro" id="bLeyenda" aria-pressed="${!!APP.verLeyenda}">Colores</button>`
-    }` +
-    `</div>`
+    `<div class="barra-t">` +
+    `<input type="search" id="busqP" class="busq-p" placeholder="Buscar persona" value="${esc(APP.progBuscar || "")}" autocomplete="off" aria-label="Buscar persona por nombre">` +
+    (`<span class="seg" role="group" aria-label="Días a la vista">` +
+      `${dias("7", "Semana", "Siete días a la vista, con los vuelos de cada turno")}`) +
+    `${dias("15", "Quincena", "Quince días a la vista")}${dias("mes", "Mes", "Todo el mes a la vista")}</span>` +
+    (nPend
+      ? `<button class="btn claro" id="bIrPend" title="Lleva al primer día con turnos sin persona">` +
+        `${nPend} ${nPend === 1 ? "turno sin persona" : "turnos sin persona"}</button>`
+      : "") +
+    (rojos
+      ? `<button class="btn claro ch-rojo" id="bIrRojo" title="Lleva a la siguiente celda con una regla rota">` +
+        `${rojos} ${rojos === 1 ? "regla rota" : "reglas rotas"}</button>`
+      : "") +
+    (`<span class="der">` +
+      `<button class="btn claro" id="bTurnoDia" ${ro ? "disabled" : ""} title="Agrega un turno normal o de capacitación (OJT)">+ Turno</button>`) +
+    reglas +
+    htmlColoresCasilla() +
+    menuC(
+      "Ver",
+      `<label><input type="checkbox" id="cfgGC" ${v.gc ? "checked" : ""}> Grupo y cursos en columnas</label>` +
+        (`<label><input type="checkbox" id="cfgFoco" ${APP.focoP === false ? "" : "checked"}> Resaltar la fila y el día de la celda</label>` +
+          `<hr>`) +
+        (`<button type="button" id="bPrevia" aria-pressed="${!!APP.verPrevia}">` +
+          `${APP.verPrevia ? "Ocultar" : "Ver"} 7 días de ${esc(prev)}</button>`) +
+        (`<button type="button" id="bLeyenda" aria-pressed="${!!APP.verLeyenda}">` +
+          `${APP.verLeyenda ? "Ocultar los colores" : "Qué significa cada color"}</button>`)
+    ) +
+    `${htmlResumenProg(resumen)}</span>${D ? htmlGuiaTurno(D, ro) : ""}</div>`
   );
 }
 
@@ -193,13 +193,13 @@ function bindCabProg() {
   );
 }
 
-// Reglas en un renglón; abiertas, los campos de siempre.
+// Botón Reglas: al abrirlo salen debajo los campos de siempre. El título dice las reglas que se están usando.
 function htmlReglasProg(campos) {
-  const c = progCfg();
+  const c = progCfg(),
+    r = `${c.descansoMin} h de descanso · máximo ${c.largosMax} turnos seguidos de ${c.largoHoras} h · ${topeTxt(c)}`;
   return (
-    `<details class="paso reglas-p" ${APP.verReglas ? "open" : ""} id="detReglas"><summary><b>Reglas</b>` +
-    `<span class="paso-r">` +
-    `${c.descansoMin} h de descanso · máximo ${c.largosMax} turnos seguidos de ${c.largoHoras} h · ${topeTxt(c)}</span>` +
-    `<span class="paso-ab" aria-hidden="true"></span></summary><div class="paso-c">${campos}</div></details>`
+    `<details class="reglas-p" ${APP.verReglas ? "open" : ""} id="detReglas">` +
+    `<summary class="btn claro" title="${esc(r)}">Reglas ▾` +
+    `<span class="solo-lector">${esc(r)}</span></summary><div class="reglas-c">${campos}</div></details>`
   );
 }

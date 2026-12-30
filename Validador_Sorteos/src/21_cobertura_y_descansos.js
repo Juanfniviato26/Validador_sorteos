@@ -307,7 +307,8 @@ function bindTabsProg() {
   document.querySelectorAll("[data-pvista]").forEach(
     b =>
       (b.onclick = () => {
-        ponerVistaProg(b.dataset.pvista);
+        APP.progVista = b.dataset.pvista;
+        APP.verResProg = false;
         render();
         window.scrollTo(0, 0);
       })

@@ -16,7 +16,7 @@ with sync_playwright() as p:
     # 1. escrito a mano, idéntico al del sorteo: el turno del sorteo sigue por asignar
     V("h=>__prog.ponerCelda('p1','2026-11-04',{t:h})", turno['h']); assert pend('04') == antes
     assert V("()=>__prog.infoCelda('p1','2026-11-04').tipo") == 'manual'
-    pg.click('[data-dia="PROG"]'); pg.wait_for_timeout(500); td = pg.locator('td[data-p="p1"][data-iso="2026-11-04"]'); assert '✎' in td.inner_text() and 'no ocupa ningún turno' in td.get_attribute('title')
+    pg.click('[data-dia="PROG"]'); pg.wait_for_timeout(500); td = pg.locator('td[data-p="p1"][data-iso="2026-11-04"]'); assert '✎' in td.text_content() and 'no ocupa ningún turno' in td.get_attribute('title')
     V("()=>{__APP.dia='04';__acciones.render()}"); assert pg.locator('#tablero').count(); V("()=>{__APP.dia='PROG';__acciones.render()}"); pg.wait_for_timeout(300)
     # 2. ubicar automáticamente (los dos métodos): lo escrito no se toca y ese turno le queda a otra persona
     for js in ("()=>{__prog.ubicarPersonas()}", "async()=>{await __prog.ubicarOptimo(20)}"):
