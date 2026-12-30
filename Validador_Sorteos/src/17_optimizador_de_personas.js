@@ -97,10 +97,12 @@ function combinacionesPosibles(ps, pc, minimo, K, fijo, turnos) {
       if (ant && ant.t && 1440 + tu.t.ini - ant.t.fin < minimo) continue; // 12 h con un turno fijo del día anterior
       if (sig && sig.t && 1440 + sig.t.ini - tu.t.fin < minimo) continue; // 12 h con un turno fijo del día siguiente
       if (!perc) {
-        // 24 h después de un descanso fijo
+        // 24 h después de un descanso fijo, y antes del turno que ya tiene dos días después
         const r = fijo[`${p.id}|${tu.k - 1}`],
           a2 = fijo[`${p.id}|${tu.k - 2}`];
         if (r && r.rest && a2 && a2.t && 2880 + tu.t.ini - a2.t.fin < pc.descansoD * 60) continue;
+        const s2 = fijo[`${p.id}|${tu.k + 2}`];
+        if (!(sig && sig.trabaja) && s2 && s2.t && 2880 + s2.t.ini - tu.t.fin < pc.descansoD * 60) continue;
       }
       let costo = al.length * 5; // avisos amarillos (sin cursos, no operativo)
       if (pref[pi] !== null) costo += Math.min(12, Math.abs((tu.t.ini % 1440) - pref[pi]) / 60) * 0.5;
@@ -189,7 +191,8 @@ function modeloOptimo(k0 = 0, k1 = Infinity) {
         }
       }
       // 6x1: en 7 días seguidos, máximo 6 de trabajo (el séptimo se puede correr, con castigo); nunca 8 seguidos
-      for (let k = 6; k < K; k++) {
+      // (las ventanas siguen hasta el final del mes: así cuentan los turnos escritos a mano de los días que vienen)
+      for (let k = 6; k < cols.length; k++) {
         const ks = [...Array(7).keys()].map(j => k - j),
           vars = ks.flatMap(W),
           fijos = ks.reduce((a, j) => a + trabajaFijo(j), 0);
@@ -199,7 +202,7 @@ function modeloOptimo(k0 = 0, k1 = Infinity) {
         obj.push(`+ 40 ${s}`);
         fila(`${suma(vars)} - ${s}`, "<=", Math.max(0, 6 - fijos));
       }
-      for (let k = 7; k < K; k++) {
+      for (let k = 7; k < cols.length; k++) {
         const ks = [...Array(8).keys()].map(j => k - j),
           vars = ks.flatMap(W),
           fijos = ks.reduce((a, j) => a + trabajaFijo(j), 0);
@@ -342,6 +345,9 @@ async function ubicarOptimo(segundos = 60, alAvanzar = () => {}) {
       }
   }
   marcarDescansos(ps, cols);
+  respetarReglas();
+  marcarDescansos(ps, cols);
+  respetarReglas(false);
   const optimo = { q: calidadProg() };
   // 3. se queda con el mejor
   let metodo = "HiGHS";
@@ -370,6 +376,108 @@ async function ubicarOptimo(segundos = 60, alAvanzar = () => {}) {
     rapido: rapido.q,
     optimo: optimo.q
   };
+}
+
+/* ---------------- lo automático no rompe reglas ---------------- */
+// Un aviso que lo automático no puede dejar: cualquier rojo, una restricción de la persona o el ciclo de la percnota.
+const prohibeAuto = a => a[0] === "rojo" || /^(Restricción|Percnota:)/.test(a[1]);
+
+// Los avisos prohibidos de una persona, con la programación como está: { "2026-11-05|aviso": posición del día }. Va el
+// aviso completo:
+// si uno que ya estaba empeora (de 8 a 9 días seguidos), también cuenta como nuevo.
+function faltasDe(p, X) {
+  const o = {};
+  X.celdas = {};
+  X.casos = [];
+  revisarPersona(p, X);
+  X.cols.forEach((iso, k) => {
+    for (const a of X.celdas[`${p.id}|${iso}`].al) if (prohibeAuto(a)) o[`${iso}|${a[1]}`] = k;
+  });
+  return o;
+}
+
+// Revisa todo lo puesto automáticamente con las mismas reglas de la pantalla y quita lo que rompa alguna, aunque el daño
+// salga en un turno escrito a mano de otro día. Luego intenta darle cada turno sin persona a alguien que sí pueda. Lo hecho a
+// mano no se toca, ni sus avisos. Con llenar = false solo quita.
+function respetarReglas(llenar = true) {
+  const cols = columnasProg(),
+    ps = activas().filter(ubicableAuto),
+    X = contextoReglas(cols),
+    todas = progRec().celdas,
+    esAuto = c => !!(c && c.auto),
+    antes = {};
+  // 1. lo que ya estaba mal solo con lo hecho a mano
+  for (const p of ps) {
+    const suyas = todas[p.id];
+    if (!suyas) {
+      antes[p.id] = {};
+      continue;
+    }
+    todas[p.id] = Object.fromEntries(Object.entries(suyas).filter(([, c]) => !esAuto(c)));
+    antes[p.id] = faltasDe(p, X);
+    todas[p.id] = suyas;
+  }
+  const nuevas = p => Object.entries(faltasDe(p, X)).filter(([k]) => !(k in antes[p.id]));
+  const quitar = (p, iso) => {
+    const { nota } = celda(p.id, iso);
+    ponerCelda(p.id, iso, nota ? { nota } : null);
+  };
+  // 2. se quita el turno automático que causa cada falta: el de ese día o el último de antes
+  for (const p of ps)
+    for (let v = 0; v < cols.length; v++) {
+      const l = nuevas(p);
+      if (!l.length) break;
+      let k = Math.min(...l.map(x => x[1]));
+      while (k >= 0 && !(esAuto(celda(p.id, cols[k])) && celda(p.id, cols[k]).fila)) k--;
+      if (k < 0) break;
+      quitar(p, cols[k]);
+    }
+  if (!llenar) return;
+  // 3. los que quedaron sin persona, para quien pueda sin romper nada (primero el de menos horas)
+  const horas = {};
+  for (const p of ps) horas[p.id] = cols.reduce((n, i) => n + (enMes(i) ? horasInf(infoCelda(p.id, i)) : 0), 0);
+  const usadas = new Set();
+  for (const p of activas()) for (const i of cols) if ((celda(p.id, i) || {}).fila) usadas.add(`${i}|${celda(p.id, i).fila}`);
+  for (const iso of cols.filter(enMes)) {
+    const d = iso.slice(8);
+    for (const f of filasSorteo(d)) {
+      if (usadas.has(`${iso}|${f.id}`) || SC.esOjt(f.horario)) continue;
+      const req = requisitos(d, f),
+        t = req.t,
+        aeros = aerolineasFila(d, f);
+      const cand = ps
+        .filter(p => {
+          const c = celda(p.id, iso);
+          return (
+            (!c || (!c.fila && (!SC.norm(c.t || "") || (c.auto && c.t === "D")))) &&
+            !noCumple(p, req) &&
+            !violaRestr(p, iso, t, { aeros }).length
+          );
+        })
+        .sort((a, b) => evaluar(a, req).length - evaluar(b, req).length || horas[a.id] - horas[b.id]);
+      for (const p of cand) {
+        const c = celda(p.id, iso);
+        ponerCelda(p.id, iso, Object.assign({ fila: f.id, auto: true }, c && c.nota ? { nota: c.nota } : {}));
+        if (!nuevas(p).length) {
+          horas[p.id] += t.dur / 60;
+          break;
+        }
+        ponerCelda(p.id, iso, c);
+      }
+    }
+  }
+}
+
+// Cuántos turnos puso la app, cuántos con el descanso corrido y cuántos siguen sin persona.
+function cuentaAuto() {
+  const q = calidadProg();
+  let puestos = 0;
+  for (const p of activas())
+    for (const i of columnasProg()) {
+      const c = celda(p.id, i);
+      if (c && c.auto && c.fila) puestos++;
+    }
+  return { puestos, corridos: q.corridos, sinPersona: q.sinPersona };
 }
 
 // Descansos: el día libre después de un bloque de trabajo queda como D (en percnota, los dos días libres)

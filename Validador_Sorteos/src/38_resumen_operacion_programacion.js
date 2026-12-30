@@ -272,8 +272,8 @@ async function datosOperProg() {
       mo,
       mp,
       semanas,
-      sobreO: semanas.filter(s => s.ho > s.tope + 1e-6).length,
-      sobreP: semanas.filter(s => s.hp > s.tope + 1e-6).length,
+      sobreO: semanas.filter(s => horasDeMas(s, s.ho) > 0).length,
+      sobreP: semanas.filter(s => horasDeMas(s, s.hp) > 0).length,
       cambios,
       enProy: !!p
     };
@@ -329,13 +329,8 @@ async function hojasOperProg(wb, hoja) {
     suma(x => x.mp, "t12"),
     suma(x => x.mo, "t12")
   );
-  fila(
-    progCfg().porSemana
-      ? "Personas que pasan el tope alguna semana"
-      : `Personas con promedio de más de ${progCfg().topeSemana} h por semana`,
-    F.filter(x => x.sobreP).length,
-    F.filter(x => x.sobreO).length
-  );
+  if (progCfg().porSemana)
+    fila("Personas que pasan el tope alguna semana", F.filter(x => x.sobreP).length, F.filter(x => x.sobreO).length);
   fila(
     "Personas con descanso corrido (7 o más días seguidos)",
     F.filter(x => x.mp.corridos.length).length,
@@ -383,7 +378,7 @@ function columnasResultado(pc) {
         "Horas proy.",
         "Horas oper.",
         "Diferencia (h)",
-        pc.porSemana ? `Semanas sobre ${pc.topeSemana} h` : `Promedio por semana (máx. ${pc.topeSemana} h)`,
+        pc.porSemana ? `Semanas sobre ${pc.topeSemana} h` : "Promedio por semana",
         "Horas sobre el tope"
       ]
     ],
@@ -521,7 +516,7 @@ function notasConFechas(r1, c0, row, x, mo) {
     };
   notaEn(
     3,
-    x.semanas.filter(s => s.ho > s.tope + 1e-6).map(s => periodoTxt(s, s.ho))
+    x.semanas.filter(s => horasDeMas(s, s.ho) > 0).map(s => periodoTxt(s, s.ho))
   );
   notaEn(
     9,
@@ -577,7 +572,7 @@ function resultadosPersona({ pc, r1, c0, ultima, T, row, x, cuenta, vuelos }) {
   // resultados del mes
   const mo = x.mo,
     mp = x.mp;
-  const sobreH = x.semanas.reduce((n, s) => n + Math.max(0, s.ho - s.tope), 0);
+  const sobreH = x.semanas.reduce((n, s) => n + horasDeMas(s, s.ho), 0);
   const minDesc = mo.cortos.length ? Math.min(...mo.cortos.map(c => c.horas)) : null;
   const maxCorr = mo.corridos.length ? Math.max(...mo.corridos.map(c => c.dias)) : mo.maxSeg;
   const nCambios = Object.values(cuenta).reduce((a, b) => a + b, 0);

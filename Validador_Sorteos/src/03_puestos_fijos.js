@@ -14,7 +14,7 @@ const DSEM = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];
 
 // "05:30" → 330 minutos, o null.
 const aMin = t => {
-  const m = /^(\d{1,2}):(\d{2})/.exec(SC.norm(t));
+  const m = /^(\d{1,2}):(\d{2})/.exec(SC.norm(SC.a24(t)));
   return m && +m[1] < 24 && +m[2] < 60 ? +m[1] * 60 + +m[2] : null;
 };
 

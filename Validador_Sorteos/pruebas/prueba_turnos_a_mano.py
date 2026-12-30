@@ -44,13 +44,13 @@ with sync_playwright() as p:
     V("""()=>{for(const p of __prog.personas())for(const i of __prog.columnasProg())__prog.ponerCelda(p.id,i,null);
         const P=(p,d)=>__prog.ponerCelda(p,'2026-11-'+String(d).padStart(2,'0'),{t:'06:00 A 14:00'});for(let d=9;d<=14;d++)P('p1',d);for(let d=1;d<=30;d++)if(new Date(Date.UTC(2026,10,d)).getUTCDay())P('p4',d);__APP.dia='PROG';__acciones.render()}""")
     sem = lambda: V("()=>__prog.validarProg().casos.filter(c=>c.tipo==='semana').map(c=>c.p.id)")
-    s1 = sem(); print('sin tocar nada:', s1); assert 'p1' not in s1 and s1.count('p4') == 1; V("()=>{__APP.reglas.aud={CLO:{modo:1,limites:{porSemana:true}}};__acciones.render()}") # de fábrica solo el promedio
+    s1 = sem(); print('sin tocar nada:', s1); assert s1 == []; V("()=>{__APP.reglas.aud={CLO:{modo:1,limites:{porSemana:true}}};__acciones.render()}") # de fábrica, el tope está apagado
     s0 = sem(); print('por semana:', s0); assert 'p1' in s0 and s0.count('p4') >= 4; assert '42 h por semana' in pg.inner_text('#detReglas summary')
     pg.click('#detReglas summary'); pg.wait_for_timeout(200); pg.uncheck('#cfgPorSem'); pg.wait_for_timeout(400)
-    s1 = sem(); print('promedio:', s1); assert s1 == ['p4']; assert 'promedio de 42 h por semana en el mes' in pg.inner_text('#detReglas summary')
-    t = V("()=>Object.values(__prog.validarProg().celdas).flatMap(x=>x.al).map(a=>a[1]).filter(x=>/promedio|en la semana/.test(x))"); print(t[:1]); assert t and not any('en la semana' in x for x in t)
+    s1 = sem(); print('promedio:', s1); assert s1 == []; assert 'sin tope de horas' in pg.inner_text('#detReglas summary')
+    t = V("()=>Object.values(__prog.validarProg().celdas).flatMap(x=>x.al).map(a=>a[1]).filter(x=>/promedio|en la semana/.test(x))"); print(t[:1]); assert not t
     pg.screenshot(path=os.path.join(SAL, 'prog_promedio.png'))
-    pg.click('[data-pvista="cobertura"]'); pg.wait_for_timeout(300); assert 'Promedio de horas por semana' in pg.inner_text('.t-casos')
+    pg.click('[data-pvista="cobertura"]'); pg.wait_for_timeout(300); assert pg.locator('.t-casos').count() == 0 or 'horas por semana' not in pg.inner_text('.t-casos')
     V("()=>{__APP.dia='RES';__APP.resVista='personal';__acciones.render()}"); pg.wait_for_timeout(300); m = pg.inner_text('main'); assert 'Promedio por semana' in m and 'Sobre el tope' not in m
     n4 = sum(1 for d in range(1, 31) if datetime.date(2026, 11, d).weekday() != 6) * 8; prom = round(n4 * 7 / 30, 1); print('p4', n4, prom)
     fila = pg.locator('table.t-cmp tbody tr', has_text='PERSONA 04').inner_text(); assert f'{prom:.1f} h' in fila, fila

@@ -357,7 +357,7 @@ const SECCIONES_FICHA = [
   ["f-pos", "Posiciones"],
   ["f-auto", "Ubicación automática"],
   ["f-cfg", "Configuración general"],
-  ["f-pal", "Palabras"],
+  ["f-pal", "Glosario"],
   ["f-col", "Colores"]
 ];
 
@@ -425,7 +425,7 @@ function htmlResumenFicha(base) {
     ])}
     ${tarjeta("f-cfg", "Configuración general", [`Tolerancia: ${c.tolActiva ? `${c.tolMin} min en vuelos de ${c.tolDesdeH} h o más` : "apagada"}`, `Alerta de horas extras desde ${c.horasAlerta} h`, `${c.filasPorDia} filas por día`])}
     ${tarjeta("f-pos", "Nombres de las posiciones", [`2 personas: ${esc((posConf()[2] || []).join(", "))}`, `4 personas: ${esc((posConf()[4] || []).join(", "))}`])}
-    ${tarjeta("f-pal", "Palabras de la programación", [`Novedad: ${palabrasProg(unidad()).novedad.length} palabras`, `Curso: ${esc(palabrasProg(unidad()).curso.join(", "))}`])}
+    ${tarjeta("f-pal", "Glosario", [`Novedad: ${palabrasProg(unidad()).novedad.length} palabras`, `Curso: ${esc(palabrasProg(unidad()).curso.join(", "))}`])}
     ${tarjeta("f-col", "Colores del Excel", [`<span class="ficha-sw">${sw(col.turnos.slice(0, 8))}</span>`, `<span class="ficha-sw">${sw([col.perc, col.carga, col.terna, col.otro])}</span> fijos`])}
   </div>
   <nav class="ficha-nav">` +
@@ -433,23 +433,26 @@ function htmlResumenFicha(base) {
   );
 }
 
-// Sección "Palabras de la programación": qué se escribe en una celda para decir que la persona tiene novedad (no
+// Sección "Glosario": qué se escribe en una celda para decir que la persona tiene novedad (no
 // está disponible) o curso. Son de esta base o grupo; se pueden agregar las que se vayan necesitando.
 function htmlPalabras() {
   const P = palabrasProg(unidad());
   const chips = (k, l) =>
     l.map(w => `<span class="tag-p">${esc(w)}<b data-quitapal="${k}" data-w="${esc(w)}" title="Quitar">×</b></span>`).join(" ");
   return (
-    `<div class="panel" style="margin-bottom:14px"><h3>Palabras de la programación <span>` +
-    `${esc(nombreUnidad(APP.rec.clave))}</span></h3>
+    `<div class="panel" style="margin-bottom:14px"><h3>Glosario <span>` +
+    `lo que se puede escribir en la programación · ${esc(nombreUnidad(APP.rec.clave))}</span></h3>
     <div class="cfg-gen">
       <div><b>Novedad</b> <span class="sub">(la persona no está disponible ese día)</span><p>` +
     `${chips("novedad", P.novedad)}` +
     `</p>
-        <input type="text" id="palNov" placeholder="Nueva palabra, ej. LUTO" style="width:200px"> <button class="btn claro" id="bPalNov">Agregar</button>
-        <p class="nota">Una celda que empieza con una de estas palabras cuenta como novedad en la cobertura (ej. "VAC", "INC 3 DÍAS").</p>` +
-    `</div>
-      <div><b>Curso</b> <span class="sub">(capacitación con horario)</span><p>${chips("curso", P.curso)}` +
+        <input type="text" id="palNov" placeholder="Nueva palabra, ej. TRASLADO" style="width:200px"> <button class="btn claro" id="bPalNov">Agregar</button>
+        <p class="nota">Una celda que empieza con una de estas palabras cuenta como novedad (ej. "VAC", "INC 3 DÍAS"); da igual con o sin tilde. Lo que no esté en el glosario ni sea un horario sale en amarillo y no cuenta como día trabajado.</p>` +
+    (`</div>
+      <div><b>Descanso</b> <span class="sub">(siempre se reconocen)</span><p>` +
+      `${["D", "DL", "DESCANSO", "DÍA LIBRE", "LIBRE", "COMPENSATORIO"].map(w => `<span class="tag-p">${w}</span>`).join(" ")}` +
+      `</p></div>
+      <div><b>Curso</b> <span class="sub">(capacitación con horario)</span><p>${chips("curso", P.curso)}`) +
     `</p>
         <input type="text" id="palCur" placeholder="Nueva palabra, ej. ENTRENAMIENTO" style="width:200px"> <button class="btn claro" id="bPalCur">Agregar</button>
         <p class="nota">Ejemplo: <b>CURSO JA 8 A 13</b>. Si además tuvo turno, sepáralo con un guion: <b>CURSO JA 8 A 13 - 13:00 A 17:00</b> (también sirve // o ||). El curso suma a la jornada: turno más curso, máximo 12 h y sin cruzarse. Para los descansos cuenta de la primera entrada a la última salida.</p>` +
@@ -465,7 +468,7 @@ function htmlPalabras() {
   );
 }
 
-// Ficha → Palabras de la programación: agregar, quitar y volver a las de fábrica.
+// Ficha → Glosario: agregar, quitar y volver a las de fábrica.
 function bindPalabras() {
   const U = unidad();
   const guardarP = (k, lista) => {

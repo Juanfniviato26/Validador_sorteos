@@ -268,6 +268,9 @@ const semanasMes = () =>
     progCfg()
   );
 
+// Horas por encima del tope en un período. Si la base no revisa semana por semana, el tope está apagado: siempre 0.
+const horasDeMas = (s, h) => (s.mes || h <= s.tope + 1e-6 ? 0 : h - s.tope);
+
 // Horas por semana en promedio: las del período entre sus semanas (días ÷ 7).
 const promSemana = (horas, dias) => (dias ? (horas * 7) / dias : 0);
 
@@ -317,7 +320,7 @@ function compararProg() {
     const semanas = sem.map(s => {
       const hp = s.dias.reduce((n, i) => n + dias[i].hp, 0),
         ho = s.dias.reduce((n, i) => n + dias[i].ho, 0);
-      return { ini: s.mes ? "Mes" : s.ini, hp, ho, tope: s.tope, sobre: ho > s.tope + 1e-6 };
+      return { ini: s.mes ? "Mes" : s.ini, hp, ho, tope: s.tope, sobre: horasDeMas(s, ho) > 0 };
     });
     filas.push({
       nombre: f.nombre,
@@ -358,8 +361,8 @@ const chipC = (k, t) => {
 function renderDiaComparar(main, d, titulo) {
   const R = compararDia(d);
   const cab =
-    `${avisoHist()}<div class="cab-dia"><h2>${esc(titulo)}</h2>` +
-    `<span class="sub">Comparar: la proyección contra lo que hizo la operación</span></div>${htmlBarraOper("dia")}`;
+    `${avisoHist()}${htmlBarraOper("dia", esc(titulo[0].toUpperCase() + titulo.slice(1)))}` +
+    `<p class="sub cab-sub">Comparar: la proyección contra lo que hizo la operación</p>`;
   if (!R) {
     main.innerHTML =
       `${cab}<div class="panel" style="padding:16px"><p>` +
@@ -463,9 +466,8 @@ function renderProgComparar(main) {
   // por persona (horas, tope, 12 h, descansos, vuelos de cada cambio) van en el Excel del resumen.
   const X = opProgPersonas();
   const cab =
-    `${avisoHist()}<div class="cab-dia"><h2>Programación de ${esc(nombreMes(APP.rec.mes))}</h2>` +
-    `<span class="sub">Comparar: la proyección contra la copia de la base · clic en una celda para ver el turno y los vuelos proyectados contra los de la operación</span>` +
-    `</div>${htmlBarraOper("prog")}`;
+    `${avisoHist()}${htmlBarraOper("prog", `Programación de ${esc(nombreMes(APP.rec.mes))}`)}` +
+    `<p class="sub cab-sub">Comparar: la proyección contra la copia de la base · clic en una celda para ver el turno y los vuelos proyectados contra los de la operación</p>`;
   if (!X) {
     main.innerHTML =
       `${cab}<div class="panel" style="padding:16px">` +
@@ -546,7 +548,7 @@ async function excelComparacion() {
           P.sem[i].dias.length,
           Math.round(s.hp * 100) / 100,
           Math.round(s.ho * 100) / 100,
-          s.tope,
+          progCfg().porSemana ? s.tope : "",
           s.sobre ? "Sí" : "",
           i === 0 ? f.cambios : ""
         ])

@@ -19,6 +19,7 @@ with sync_playwright() as p:
     assert pg.evaluate("()=>__APP.dia")=='ITI' and pg.locator('#genIti[open] #bGenArchivo').count()==1
     # tope por semana: 42 por defecto y se guarda
     pg.click('[data-dia="PROG"]'); pg.wait_for_timeout(600)
+    assert pg.locator('#cfgTope').count()==0; pg.click('#detReglas summary'); pg.check('#cfgPorSem'); pg.wait_for_timeout(400)  # con el tope apagado no se pide
     assert pg.input_value('#cfgTope')=='42'
     pg.fill('#cfgTope','44'); pg.dispatch_event('#cfgTope','change'); pg.wait_for_timeout(400)
     assert pg.evaluate("()=>__APP.reglas.progCfg.topeSemana")==44

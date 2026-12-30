@@ -108,3 +108,12 @@ Nombres que se repiten: `d` es un día ("05"), `iso` una fecha ("2026-11-05"), `
    Una idea por línea y una frase encima de cada función nueva. `npx prettier --write src` deja el mismo formato (`.prettierrc.json`).
 2. `python3 build.py`
 3. `python3 pruebas/correr.py` hasta que diga **Todo bien.**
+
+## Lo automático respeta todo
+
+"Ubicar automáticamente" termina siempre en `respetarReglas()` (capítulo 17): revisa cada persona con `revisarPersona`, el mismo motor de la pantalla, y quita los turnos automáticos que dejen un aviso rojo, una restricción incumplida o el ciclo de la percnota dañado, aunque el daño salga en un turno escrito a mano de otro día. Después intenta darle cada turno sin persona a quien sí pueda. Lo hecho a mano no se toca. A mano se permite todo y queda el aviso.
+
+- Los últimos 7 días del mes anterior se leen solos si ese mes está guardado (`traerFinDeMes`, capítulo 43). Quedan en memoria (`APP.progAntes`), no en el mes.
+- Con "Revisar horas semana por semana" apagado, el tope de horas no avisa ni limita (`horasDeMas`, capítulo 34); el promedio solo se muestra. La auditoría de bases (capítulo 41) sí sigue revisando el promedio.
+- Un texto que no está en el Glosario de la ficha ni es un horario sale en amarillo y no cuenta como día trabajado.
+- Prueba: `prueba_auto_respeta.py`.

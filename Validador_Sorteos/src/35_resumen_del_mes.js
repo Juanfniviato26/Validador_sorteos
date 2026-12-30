@@ -27,7 +27,15 @@ const EQUIDAD_TOL = 0.15; // ±15 % del promedio del grupo
 
 // Horas por encima del tope sumando las semanas del mes.
 const semanasMesH = (sem, porIso) =>
-  sem.reduce((n, s) => n + Math.max(0, s.dias.reduce((a, i) => a + (porIso[i] || 0), 0) - s.tope), 0);
+  sem.reduce(
+    (n, s) =>
+      n +
+      horasDeMas(
+        s,
+        s.dias.reduce((a, i) => a + (porIso[i] || 0), 0)
+      ),
+    0
+  );
 
 // Turno de una persona un día: de la copia de la operación si está leída y la persona está ahí; si no, de la proyección.
 function turnoPersona(p, iso, X) {
@@ -92,7 +100,7 @@ function datosPersonalMes() {
         h: s.dias.reduce((n, i) => n + (porIso[i] || 0), 0),
         tope: s.tope
       }));
-      const sobre = semanas.filter(s => s.h > s.tope + 1e-6).length;
+      const sobre = esPercP(p) ? 0 : semanas.filter(s => horasDeMas(s, s.h) > 0).length; // el ciclo 4x2 de la percnota lo pasa
       // descansos y rachas con la misma fuente que las horas (operación si está en la copia; si no, proyección)
       const fo = X && X.get(p.id),
         textos = {};
@@ -103,7 +111,7 @@ function datosPersonalMes() {
           textos[iso] = (inf && inf.texto) || (inf && inf.tipo === "D" ? "D" : "");
         }
       const M = metricasProg(textos, isos, optsMetricas(grupoCob(p)));
-      const sobreH = semanasMesH(sem, porIso),
+      const sobreH = esPercP(p) ? 0 : semanasMesH(sem, porIso),
         semMax = sem.length
           ? sem
               .map(s => ({ ini: s.ini, h: s.dias.reduce((n, i) => n + (porIso[i] || 0), 0), tope: s.tope }))
@@ -213,7 +221,7 @@ function datosDiasMes() {
   const out = diasDelMes().map(d => {
     const v = val(d),
       vs = vuelosDia(d).filter(x => !x.cancelado && !x.excluido),
-      g = horasGrasa(d);
+      g = grasaDia(d); // la misma cifra del sorteo y el contador
     const demanda = vs.reduce((n, x) => n + (x.need || []).reduce((a, b) => a + b, 0), 0) / 4;
     const I = typeof interpretarDia === "function" ? interpretarDia(d) : null;
     const persOper = I ? I.filas.filter(f => !f.ant && f.horario && SC.leerHorario(f.horario, false, cfg()).valido).length : null;
@@ -356,7 +364,7 @@ function htmlResumenVista(vista) {
           `<tr><th scope="row">${esc(x.p.nombre)}<br><small class="sub">${esc(NOMBRE_GRUPO[x.grupo] || x.grupo)}</small>` +
           `</th><td class="num">${x.hp.toFixed(1)}</td><td class="num"><b>${x.ho.toFixed(1)}</b>` +
           `${x.deOper ? "" : ` <small class="sub">proy.</small>`}</td><td class="num ${x.sobre ? "malo" : ""}">` +
-          (`${!porSem ? `${x.promS.toFixed(1)} h` : x.sobreH > 0 ? `+${x.sobreH.toFixed(1)} h <small class="sub">(${x.sobre} sem.)</small>` : "0"}` +
+          (`${!porSem ? `${redondear1(x.promS).toFixed(1)} h` : x.sobreH > 0 ? `+${x.sobreH.toFixed(1)} h <small class="sub">(${x.sobre} sem.)</small>` : "0"}` +
             `</td>`) +
           `<td class="num">${x.t12}${x.t12 ? ` <small class="sub">(máx. ${x.max12} seguidos)</small>` : ""}</td>` +
           `<td class="num">${x.maxSeg}</td><td class="num ${x.desc ? "malo" : ""}">` +
@@ -367,7 +375,7 @@ function htmlResumenVista(vista) {
       .join("");
     return (
       `<div class="cmp-kg" style="padding:0;margin-bottom:12px">` +
-      `${kp(`${porSem ? "Pasaron el tope de" : "Promedio de más de"} ${progCfg().topeSemana} h`, `${sob}`, `persona${sob === 1 ? "" : "s"}, ${porSem ? "al menos una semana" : "por semana en el mes"}`, "malo")}${kp(`Turnos de ${progCfg().largoHoras} h o más`, t12, `entre ${c12} persona${c12 === 1 ? "" : "s"}`, "camb")}${(eT => kp("Descansos cortos", `${desc} de ${eT}`, `entre turnos (< ${progCfg().descansoMin} h) y semanales (< 24 h)`, "malo"))(P.filas.reduce((n, x) => n + x.entre + x.dTot, 0))}${kp("No rotaron", nr, `más del ${ROTA_MAX * 100} % en una franja`, "func")}` +
+      `${porSem ? kp(`Pasaron el tope de ${progCfg().topeSemana} h`, `${sob}`, `persona${sob === 1 ? "" : "s"}, al menos una semana`, "malo") : kp("Promedio por semana", `${redondear1(P.filas.reduce((n, x) => n + x.promS, 0) / (P.filas.length || 1))} h`, "por persona en el mes", "")}${kp(`Turnos de ${progCfg().largoHoras} h o más`, t12, `entre ${c12} persona${c12 === 1 ? "" : "s"}`, "camb")}${(eT => kp("Descansos cortos", `${desc} de ${eT}`, `entre turnos (< ${progCfg().descansoMin} h) y semanales (< 24 h)`, "malo"))(P.filas.reduce((n, x) => n + x.entre + x.dTot, 0))}${kp("No rotaron", nr, `más del ${ROTA_MAX * 100} % en una franja`, "func")}` +
       `</div>
       <div class="panel"><h3>Por persona <span>${esc(fuente)}</span></h3>` +
       `<div class="desliza" style="max-height:none"><table class="t-cmp"><thead><tr><th>Persona</th>` +
@@ -504,7 +512,7 @@ async function excelResumenMes() {
     P.filas.forEach(x => {
       const r = ws.addRow([x.p.nombre, ...x.semanas.map(s => +s.h.toFixed(2))]);
       x.semanas.forEach((s, i) => {
-        if (s.h > s.tope + 1e-6) r.getCell(i + 2).font = { bold: true, color: { argb: C.rojo } };
+        if (horasDeMas(s, s.h) > 0 && !esPercP(x.p)) r.getCell(i + 2).font = { bold: true, color: { argb: C.rojo } };
       });
     });
   }
@@ -656,7 +664,7 @@ function hojaPersonalOper(hoja, P) {
     eC = L.reduce((a, x) => a + x.entreCortos.length, 0),
     dT = L.reduce((a, x) => a + x.dTot, 0),
     dC = L.reduce((a, x) => a + x.dCortos.length, 0);
-  const txt = `${op.length ? "Operación" : "Proyección"} · ${n(tope)} de ${n(L)} personas pasan ${pc.porSemana ? "el tope" : "el promedio"} de ${pc.topeSemana} h${pc.porSemana ? "" : " por semana"} · exceso total ${r1(exc)} h · promedio ${n(tope) ? r1(exc / n(tope)) : 0} h por persona · ${eC} de ${eT} descansos entre turnos cortos · ${dC} de ${dT} descansos semanales cortos · ${personasTxt(n(L.filter(x => x.max12 > pc.largosMax)))} con más de ${pc.largosMax} turnos de ${pc.largoHoras} h seguidos · ${personasTxt(n(L.filter(x => x.corridos.length)))} con 7 o más días seguidos`;
+  const txt = `${op.length ? "Operación" : "Proyección"} · ${pc.porSemana ? `${n(tope)} de ${n(L)} personas pasan el tope de ${pc.topeSemana} h · exceso total ${r1(exc)} h · promedio ${n(tope) ? r1(exc / n(tope)) : 0} h por persona · ` : ""}${eC} de ${eT} descansos entre turnos cortos · ${dC} de ${dT} descansos semanales cortos · ${personasTxt(n(L.filter(x => x.max12 > pc.largosMax)))} con más de ${pc.largosMax} turnos de ${pc.largoHoras} h seguidos · ${personasTxt(n(L.filter(x => x.corridos.length)))} con 7 o más días seguidos`;
   ws.getRow(1).getCell(1).value = txt;
   ws.mergeCells(1, 1, 1, 15);
   const c1 = ws.getRow(1).getCell(1);

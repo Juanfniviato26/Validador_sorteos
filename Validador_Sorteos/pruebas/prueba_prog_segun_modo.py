@@ -61,7 +61,7 @@ with sync_playwright() as p:
     pg.wait_for_timeout(800)
     assert 'Corregido' not in fila('ACOSTA').locator('td.aud-g').inner_text() and pg.locator('#audEscribir').count() == 0
     assert pg.evaluate("()=>__APP.reglas.aud.CLO.modo") == 1, 'abrir Operación no cambia el modo de la base'
-    assert 'Operación: la copia que edita la base' in pg.locator('.cab-dia .sub').inner_text()
+    assert 'Operación: la copia que edita la base' in pg.locator('.cab-sub').inner_text()
     pg.screenshot(path='/tmp/prog_oper_modo1.png')
 
     # ---- modo 2: solo Operación; borrar la proyección del mes abierto ----
