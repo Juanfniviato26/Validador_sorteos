@@ -423,7 +423,7 @@ function htmlResumenFicha(base) {
       `Partidos: ${tc.partido.activo ? `hasta ${tc.partido.cantidad} por día` : "no"} · Part time: ${tc.partime.activo ? `hasta ${tc.partime.cantidad}` : "no"}`,
       `Llega ${tc.equilibrio.margen} min antes · acepta ${tc.equilibrio.grasaPersona} h sin vuelos por persona ahorrada`
     ])}
-    ${tarjeta("f-cfg", "Configuración general", [`Tolerancia: ${c.tolActiva ? `${c.tolMin} min en vuelos de ${c.tolDesdeH} h o más` : "apagada"}`, `Alerta de horas extras desde ${c.horasAlerta} h`, `${c.filasPorDia} filas por día`])}
+    ${tarjeta("f-cfg", "Configuración general", [`Tolerancia: ${c.tolActiva ? `${c.tolMin} min en vuelos de ${c.tolDesdeH} h o más` : "apagada"}`, `Alerta de horas extras desde ${c.horasAlerta} h`, `${c.filasPorDia} filas por día`, `Horas: ${topeTxt()}`])}
     ${tarjeta("f-pos", "Nombres de las posiciones", [`2 personas: ${esc((posConf()[2] || []).join(", "))}`, `4 personas: ${esc((posConf()[4] || []).join(", "))}`])}
     ${tarjeta("f-pal", "Glosario", [`Novedad: ${palabrasProg(unidad()).novedad.length} palabras`, `Curso: ${esc(palabrasProg(unidad()).curso.join(", "))}`])}
     ${tarjeta("f-col", "Colores del Excel", [`<span class="ficha-sw">${sw(col.turnos.slice(0, 8))}</span>`, `<span class="ficha-sw">${sw([col.perc, col.carga, col.terna, col.otro])}</span> fijos`])}
@@ -522,9 +522,12 @@ function htmlConfigGeneral() {
   return (
     `<div class="panel" id="panelConfig" style="margin-bottom:14px">` +
     `<h3>Configuración general de ${esc(nombreUnidad(APP.rec.clave))} <span>cómo se valida y se exporta el sorteo</span>` +
-    `</h3>
+    (`</h3>
+    <div class="tope-ficha">${htmlTope("fTope", progCfg())}` +
+      `<p class="nota">Vale para toda ${esc(APP.rec.base)}: Programación, Resumen y Auditoría. Apagado: las horas se muestran, pero no marcan a nadie ni limitan la asignación automática.</p>` +
+      `</div>
     <div class="cfg-gen">
-      <div><label>` +
+      <div><label>`) +
     `<input type="checkbox" id="cfTol" ${c.tolActiva ? "checked" : ""}> Usar tolerancia al revisar los vuelos</label>
         <div class="fila-f" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">De <input type="number" id="cfTolMin" min="15" max="120" step="15" value="${c.tolMin}" style="width:64px"> min,
           solo en vuelos de <input type="number" id="cfTolH" min="0" max="24" step="0.5" value="${c.tolDesdeH}" style="width:64px"> horas o más</div>
@@ -553,6 +556,7 @@ function htmlConfigGeneral() {
 
 // Guarda la configuración general: vuelve a codificar los vuelos y a ordenar los días con los valores nuevos.
 function bindConfigGeneral() {
+  bindTope("fTope", baseLimites());
   $("#bGuardarCfg").onclick = () => {
     const c = cfg();
     c.tolActiva = $("#cfTol").checked;

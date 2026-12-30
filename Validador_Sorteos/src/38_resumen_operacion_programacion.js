@@ -259,6 +259,7 @@ async function datosOperProg() {
     const semanas = sem.map(s => ({
       ini: s.ini,
       mes: s.mes,
+      apagado: s.apagado,
       dias: s.dias.length,
       tope: s.tope,
       hp: s.dias.reduce((n, i) => n + (mp.porIso[i] || 0), 0),
@@ -329,8 +330,14 @@ async function hojasOperProg(wb, hoja) {
     suma(x => x.mp, "t12"),
     suma(x => x.mo, "t12")
   );
-  if (progCfg().porSemana)
-    fila("Personas que pasan el tope alguna semana", F.filter(x => x.sobreP).length, F.filter(x => x.sobreO).length);
+  if (progCfg().tope !== "apagado")
+    fila(
+      progCfg().porSemana
+        ? "Personas que pasan el tope alguna semana"
+        : `Personas con promedio de más de ${progCfg().topeSemana} h por semana`,
+      F.filter(x => x.sobreP).length,
+      F.filter(x => x.sobreO).length
+    );
   fila(
     "Personas con descanso corrido (7 o más días seguidos)",
     F.filter(x => x.mp.corridos.length).length,
@@ -372,16 +379,7 @@ const personasTxt = n => `${n} ${n === 1 ? "persona" : "personas"}`;
 // Columnas de resultados al final de cada fila, por tema.
 function columnasResultado(pc) {
   const GRUPOS = [
-    [
-      "HORAS",
-      [
-        "Horas proy.",
-        "Horas oper.",
-        "Diferencia (h)",
-        pc.porSemana ? `Semanas sobre ${pc.topeSemana} h` : "Promedio por semana",
-        "Horas sobre el tope"
-      ]
-    ],
+    ["HORAS", ["Horas proy.", "Horas oper.", "Diferencia (h)", tituloTope(pc), "Horas sobre el tope"]],
     [
       "TURNOS",
       [

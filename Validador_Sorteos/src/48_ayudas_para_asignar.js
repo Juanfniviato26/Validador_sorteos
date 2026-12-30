@@ -63,7 +63,7 @@ const claseAlerta = t =>
     ? "curso"
     : /^Solo .* h (entre|libres)/.test(t)
       ? "descanso"
-      : /^Lleva .* en la semana/.test(t)
+      : /^Lleva .* en (la semana|el mes: con más)/.test(t)
         ? "horas"
         : /seguid|Percnota:/.test(t)
           ? "seguidos"
@@ -81,6 +81,8 @@ function alertaCorta(t, cuando = "") {
     return v(`Descansó solo ${coma(m[1])} h`, `descansaría solo ${coma(m[1])} h`);
   if ((m = t.match(/^Lleva (.+?) en la semana: el tope es (.+?)(?: \(|\.$)/)))
     return v(`Lleva ${m[1]} en la semana (tope ${m[2]})`, `llegaría a ${m[1]} en la semana (tope ${m[2]})`);
+  if (/^Lleva .* en el mes: con más/.test(t))
+    return v(`Promedio del mes por encima de ${progCfg().topeSemana} h`, `pasaría el promedio de ${progCfg().topeSemana} h`);
   if ((m = t.match(/^Día (\d+) seguido/))) return v(`${m[1]}.º día seguido`, `sería su ${m[1]}.º día seguido`);
   if ((m = t.match(/^No tiene el curso (.+?)\.$/))) return `Le falta el curso ${m[1]}`;
   if (/^No tiene cursos registrados/.test(t)) return "Sin cursos registrados";
@@ -171,6 +173,13 @@ function datosArmarDia(d, V = validarProg()) {
     }
     const av = probarTurno(p, iso, fila.id, V, X),
       malo = av.find(a => a[0] === "rojo");
+    // ya va por encima del promedio del mes: ese aviso está en otro día, pero aquí también hay que saberlo
+    if (!malo && sem && sem.mes && !sem.apagado && !esPercP(p) && g.horas > sem.tope)
+      av.unshift([
+        "ama",
+        "Ya pasa el promedio del mes",
+        `Lleva ${hTxt(g.horas)} en el mes; el promedio da hasta ${hTxt(sem.tope)}.`
+      ]);
     g.nivel = malo ? 2 : av.length ? 1 : 0;
     const a = ayer && V.celdas[`${p.id}|${ayer}`].inf;
     g.suma = req.t.dur / 60;
@@ -293,7 +302,7 @@ function resumenProg(ds, V = validarProg()) {
     ok = [
       [!nF, una ? "Todos los turnos del sorteo tienen persona" : "Todos los turnos del mes tienen persona"],
       [!hay.has("descanso"), `Todos descansan ${pc.descansoMin} h o más entre turnos`],
-      [pc.porSemana && !hay.has("horas"), `Nadie pasa el tope de ${topeTxt(pc)}`],
+      [pc.tope !== "apagado" && !hay.has("horas"), `Nadie pasa el ${pc.porSemana ? "tope de " : ""}${topeTxt(pc)}`],
       [!hay.has("seguidos"), "Nadie trabaja más días seguidos de los permitidos"],
       [!hay.has("curso"), "Todos tienen los cursos que pide su turno"],
       [!hay.has("repetido"), "Ningún turno está en dos personas"]

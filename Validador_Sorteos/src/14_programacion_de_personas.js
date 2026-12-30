@@ -21,7 +21,7 @@ const PROG_DEF = {
   largosMax: 4,
   largoHoras: 12,
   topeSemana: 42,
-  porSemana: false, // false: el tope se revisa solo como promedio del mes; true: también avisa semana por semana
+  porSemana: false, // lo calcula progCfg: true si la base revisa el tope semana por semana
   supDias: 6,
   ausencias: [
     "N/A",
@@ -55,7 +55,53 @@ const baseLimites = () => AUD_CALC || (APP.rec ? SC.up(APP.rec.base) : "");
 // Límites propios de una base (Auditoría → ficha de la base): tope semanal, descansos, turnos de 12 h seguidos, días de
 // supervisores.
 const limitesBase = (B = baseLimites()) => ((APP.reglas.aud || {})[B] || {}).limites || {};
-const progCfg = () => Object.assign({}, PROG_DEF, APP.reglas.progCfg || {}, limitesBase());
+
+// Cómo se revisa el tope de horas en una base (se elige en su ficha): "semana" (de lunes a domingo), "promedio" (el del mes)
+// o "apagado". Si no se ha elegido: apagado en las bases que proyectas tú y promedio en las que solo auditas.
+const MODOS_TOPE = [
+  ["semana", "Semana por semana"],
+  ["promedio", "Promedio del mes"],
+  ["apagado", "Apagado"]
+];
+
+// Las reglas de la programación: las de fábrica, las generales y las propias de la base.
+function progCfg() {
+  const B = baseLimites(),
+    c = Object.assign({}, PROG_DEF, APP.reglas.progCfg || {}, limitesBase(B));
+  c.tope = c.topeModo || (c.porSemana ? "semana" : B && modoBase(B) !== 1 ? "promedio" : "apagado");
+  c.porSemana = c.tope === "semana";
+  return c;
+}
+
+// El selector del tope de horas de una base y sus horas. Sale en la ficha de la base, en su auditoría y en Reglas.
+const htmlTope = (id, c) =>
+  `<label class="tope-h">Tope de horas <select id="${id}">` +
+  (`${MODOS_TOPE.map(([k, t]) => `<option value="${k}" ${c.tope === k ? "selected" : ""}>${t}</option>`).join("")}` +
+    `</select></label>`) +
+  (c.tope === "apagado"
+    ? ""
+    : ` <label class="tope-h">máximo <input type="number" id="${id}H" min="1" max="84" step="0.5" value="${c.topeSemana}"> h por semana</label>`);
+
+// Guarda lo que se elija en el selector del tope para la base B.
+function bindTope(id, B) {
+  const s = $(`#${id}`);
+  if (!s) return;
+  const L = () => cfgAud(B).limites, // se crea solo si se cambia algo
+    listo = () => {
+      guardarReglas();
+      render();
+    };
+  s.onchange = () => {
+    Object.assign(L(), { topeModo: s.value, porSemana: s.value === "semana" });
+    listo();
+  };
+  const h = $(`#${id}H`);
+  if (h)
+    h.onchange = () => {
+      if (+h.value > 0) L().topeSemana = +h.value;
+      listo();
+    };
+}
 
 // Colores para marcar a las personas en la programación (fondo del nombre). El color es de la persona: se ve en
 // todos los meses, en Cobertura, en Restricciones y en el Excel.
@@ -544,11 +590,11 @@ function anotarDia(e, ci, inf) {
   e.racha = inf.trabaja ? e.racha + 1 : 0;
 }
 
-// Horas de la semana, de lunes a domingo: rojo desde el día en que pasa el tope. Si la base no revisa semana por semana,
-// el tope está apagado y no avisa. Las percnotas no: su ciclo 4x2 lo pasa.
+// Horas de la semana, de lunes a domingo: rojo desde el día en que pasa el tope. Según la ficha de la
+// base se revisa por semana o por el promedio del mes; apagado, no avisa. Las percnotas no: su ciclo 4x2 lo pasa.
 function revisarSemana({ e, p, iso, inf, perc, al, casos, semDe }) {
   // horas de la semana (lunes a domingo): se avisa el día en que se pasa del tope. Las percnotas no: su ciclo 4x2 lo pasa
-  if (enMes(iso) && !semDe[iso].mes) {
+  if (enMes(iso) && !semDe[iso].apagado) {
     const s = semDe[iso];
     if (s !== e.semAct) {
       e.semAct = s;
@@ -560,7 +606,9 @@ function revisarSemana({ e, p, iso, inf, perc, al, casos, semDe }) {
       if (e.hSem > s.tope + 1e-6) {
         al.push([
           "rojo",
-          `Lleva ${hTxt(e.hSem)} en la semana: el tope es ${hTxt(s.tope)}${s.dias.length < 7 ? ` (semana de ${s.dias.length} día${s.dias.length === 1 ? "" : "s"} en este mes)` : ""}.`
+          s.mes
+            ? `Lleva ${hTxt(e.hSem)} en el mes: con más de ${hTxt(s.tope)} el promedio pasa de ${hTxt(progCfg().topeSemana)} por semana.`
+            : `Lleva ${hTxt(e.hSem)} en la semana: el tope es ${hTxt(s.tope)}${s.dias.length < 7 ? ` (semana de ${s.dias.length} día${s.dias.length === 1 ? "" : "s"} en este mes)` : ""}.`
         ]);
         if (!e.casoSem) {
           e.casoSem = {
@@ -568,7 +616,7 @@ function revisarSemana({ e, p, iso, inf, perc, al, casos, semDe }) {
             iso,
             desde: s.dias[0],
             tipo: "semana",
-            texto: "Más horas que el tope de la semana",
+            texto: s.mes ? "Promedio de horas por semana más alto que el tope" : "Más horas que el tope de la semana",
             horas: e.hSem,
             debe: s.tope
           };
@@ -1281,15 +1329,9 @@ function renderProg(main) {
     `<div class="cfg-p">Descanso mínimo entre turnos <input type="number" id="cfgDesc" min="0" max="24" step="0.5" value="${progCfg().descansoMin}"> h
     <span title="Más turnos largos seguidos que este número sale en rojo, y la asignación automática no los pone">· Máximo <input type="number" id="cfgLMax" min="1" max="14" step="1" value="${progCfg().largosMax}" style="width:46px"> turnos seguidos de <input type="number" id="cfgLH" min="6" max="16" step="0.5" value="${progCfg().largoHoras}" style="width:52px"> h o más</span>
     <span title="Horas máximas de un turno para las personas PART TIME">· Part time: máximo <input type="number" id="cfgPT" min="1" max="12" step="0.5" value="${progCfg().ptMax}"> h por turno</span>
-    <label class="foco-sw" title="Encendido: cada semana (lunes a domingo) se revisa contra el tope. Apagado: el tope de horas no avisa ni afecta la asignación. Vale para esta base.">` +
-    `<input type="checkbox" id="cfgPorSem" ${progCfg().porSemana ? "checked" : ""}> Revisar horas semana por semana</label>
-    ${
-      progCfg().porSemana
-        ? `<span title="Horas de turno por semana (lunes a domingo) que se pueden programar. 42 h es la jornada máxima legal en Colombia desde el 15 de julio de 2026. Las semanas partidas del mes se cuentan por días.">· Tope por semana <input type="number" id="cfgTope" min="1" max="84" step="0.5" value="${progCfg().topeSemana}" style="width:52px"> h</span>`
-        : ""
-    }` +
-    `
-    <a href="#" id="bPasos">${APP.verPasos ? "Ocultar ayuda" : "¿Cómo funciona?"}</a></div>
+    ${htmlTope("cfgTope", progCfg())}
+    <a href="#" id="bPasos">` +
+    `${APP.verPasos ? "Ocultar ayuda" : "¿Cómo funciona?"}</a></div>
   <ol class="pasos-p" ${APP.verPasos ? "" : "hidden"}>
     <li><b>Arma los turnos</b> en el sorteo de cada día.</li>
     <li>Aparecen abajo, sin persona, debajo de su día.</li>
@@ -1502,7 +1544,7 @@ async function ventanaRepartir() {
     render();
   }
   toast(
-    `${r.puestos} turnos ubicados${r.corridos ? `, ${r.corridos} con descanso corrido` : ""}${r.sinPersona ? `; ${r.sinPersona} siguen sin persona disponible` : ""}${r.sobreTope ? `; ${r.sobreTope} persona(s) pasan de ${progCfg().topeSemana} h en alguna semana (en rojo)` : ""}${r.metodo ? ` · ${r.metodo === "HiGHS" ? "repartido lo mejor posible" : "se usó la opción rápida, que dio mejor resultado"} (${r.segundos} s)` : ""}.`
+    `${r.puestos} turnos ubicados${r.corridos ? `, ${r.corridos} con descanso corrido` : ""}${r.sinPersona ? `; ${r.sinPersona} siguen sin persona disponible` : ""}${r.sobreTope ? `; ${r.sobreTope} persona(s) pasan de ${progCfg().topeSemana} h ${progCfg().porSemana ? "en alguna semana" : "por semana en promedio"} (en rojo)` : ""}${r.metodo ? ` · ${r.metodo === "HiGHS" ? "repartido lo mejor posible" : "se usó la opción rápida, que dio mejor resultado"} (${r.segundos} s)` : ""}.`
   );
 }
 
@@ -1709,12 +1751,8 @@ function bindProg() {
   cfgN("ptMax", $("#cfgPT"));
   cfgN("largosMax", $("#cfgLMax"));
   cfgN("largoHoras", $("#cfgLH"));
-  if ($("#cfgTope")) cfgN("topeSemana", $("#cfgTope"));
-  $("#cfgPorSem").onchange = e => {
-    cfgAud(baseLimites()).limites.porSemana = e.target.checked; // es de la base, como en su ficha
-    guardarReglas();
-    render();
-  };
+  bindTope("cfgTope", baseLimites());
+
   const sf = $("#bSinFiltros");
   if (sf)
     sf.onclick = e => {

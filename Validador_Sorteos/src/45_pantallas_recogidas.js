@@ -196,7 +196,7 @@ function bindCabProg() {
 // Botón Reglas: al abrirlo salen debajo los campos de siempre. El título dice las reglas que se están usando.
 function htmlReglasProg(campos) {
   const c = progCfg(),
-    r = `${c.descansoMin} h de descanso · máximo ${c.largosMax} turnos seguidos de ${c.largoHoras} h · ${c.porSemana ? topeTxt(c) : "sin tope de horas"}`;
+    r = `${c.descansoMin} h de descanso · máximo ${c.largosMax} turnos seguidos de ${c.largoHoras} h · ${topeTxt(c)}`;
   return (
     `<details class="reglas-p" ${APP.verReglas ? "open" : ""} id="detReglas">` +
     `<summary class="btn claro" title="${esc(r)}">Reglas ▾` +

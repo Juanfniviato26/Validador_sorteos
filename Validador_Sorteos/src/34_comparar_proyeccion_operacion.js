@@ -256,7 +256,7 @@ function periodosTope(isos, pc) {
   const out = {};
   for (const iso of isos) {
     const l = pc.porSemana ? lunesDe(iso) : isos[0];
-    (out[l] ||= { ini: l, dias: [], mes: !pc.porSemana }).dias.push(iso);
+    (out[l] ||= { ini: l, dias: [], mes: !pc.porSemana, apagado: pc.tope === "apagado" }).dias.push(iso);
   }
   return Object.values(out).map(s => Object.assign(s, { tope: Math.round(((pc.topeSemana * s.dias.length) / 7) * 10) / 10 }));
 }
@@ -268,15 +268,27 @@ const semanasMes = () =>
     progCfg()
   );
 
-// Horas por encima del tope en un período. Si la base no revisa semana por semana, el tope está apagado: siempre 0.
-const horasDeMas = (s, h) => (s.mes || h <= s.tope + 1e-6 ? 0 : h - s.tope);
+// Horas por encima del tope en un período. Con el tope de la base apagado, siempre 0.
+const horasDeMas = (s, h) => (s.apagado || h <= s.tope + 1e-6 ? 0 : h - s.tope);
 
 // Horas por semana en promedio: las del período entre sus semanas (días ÷ 7).
 const promSemana = (horas, dias) => (dias ? (horas * 7) / dias : 0);
 
+// Título de la columna de horas en las tablas y los Excel, según cómo se revise el tope.
+const tituloTope = pc =>
+  pc.porSemana
+    ? `Semanas sobre ${pc.topeSemana} h`
+    : pc.tope === "promedio"
+      ? `Promedio por semana (máx. ${pc.topeSemana} h)`
+      : "Promedio por semana";
+
 // La regla del tope en palabras.
 const topeTxt = (pc = progCfg()) =>
-  pc.porSemana ? `${pc.topeSemana} h por semana` : `promedio de ${pc.topeSemana} h por semana en el mes`;
+  pc.tope === "apagado"
+    ? "sin tope de horas"
+    : pc.porSemana
+      ? `${pc.topeSemana} h por semana`
+      : `promedio de ${pc.topeSemana} h por semana en el mes`;
 
 // Cuánto se pasó una persona, para las lecturas: horas de más por semanas, o su promedio.
 const sobreTxt = (pc, sobreH, semanas, prom) =>
@@ -320,7 +332,7 @@ function compararProg() {
     const semanas = sem.map(s => {
       const hp = s.dias.reduce((n, i) => n + dias[i].hp, 0),
         ho = s.dias.reduce((n, i) => n + dias[i].ho, 0);
-      return { ini: s.mes ? "Mes" : s.ini, hp, ho, tope: s.tope, sobre: horasDeMas(s, ho) > 0 };
+      return { ini: s.mes ? "Mes" : s.ini, hp, ho, apagado: s.apagado, tope: s.tope, sobre: horasDeMas(s, ho) > 0 };
     });
     filas.push({
       nombre: f.nombre,
@@ -548,7 +560,7 @@ async function excelComparacion() {
           P.sem[i].dias.length,
           Math.round(s.hp * 100) / 100,
           Math.round(s.ho * 100) / 100,
-          progCfg().porSemana ? s.tope : "",
+          s.apagado ? "" : s.tope,
           s.sobre ? "Sí" : "",
           i === 0 ? f.cambios : ""
         ])

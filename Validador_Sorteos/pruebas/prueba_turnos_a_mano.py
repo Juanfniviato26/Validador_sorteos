@@ -46,7 +46,7 @@ with sync_playwright() as p:
     sem = lambda: V("()=>__prog.validarProg().casos.filter(c=>c.tipo==='semana').map(c=>c.p.id)")
     s1 = sem(); print('sin tocar nada:', s1); assert s1 == []; V("()=>{__APP.reglas.aud={CLO:{modo:1,limites:{porSemana:true}}};__acciones.render()}") # de fábrica, el tope está apagado
     s0 = sem(); print('por semana:', s0); assert 'p1' in s0 and s0.count('p4') >= 4; assert '42 h por semana' in pg.inner_text('#detReglas summary')
-    pg.click('#detReglas summary'); pg.wait_for_timeout(200); pg.uncheck('#cfgPorSem'); pg.wait_for_timeout(400)
+    pg.click('#detReglas summary'); pg.wait_for_timeout(200); pg.select_option('#cfgTope', 'apagado'); pg.wait_for_timeout(400)
     s1 = sem(); print('promedio:', s1); assert s1 == []; assert 'sin tope de horas' in pg.inner_text('#detReglas summary')
     t = V("()=>Object.values(__prog.validarProg().celdas).flatMap(x=>x.al).map(a=>a[1]).filter(x=>/promedio|en la semana/.test(x))"); print(t[:1]); assert not t
     pg.screenshot(path=os.path.join(SAL, 'prog_promedio.png'))
@@ -58,6 +58,6 @@ with sync_playwright() as p:
     with pg.expect_download() as dl: pg.click('#bExcelRes')
     wb = openpyxl.load_workbook(io.BytesIO(open(dl.value.path(), 'rb').read())); print(wb.sheetnames); assert 'SEMANAS' not in wb.sheetnames; enc = [c.value for c in wb['PERSONAL'][2]]; assert 'PROMEDIO POR SEMANA' in enc and 'SEMANA MÁS ALTA' not in enc
     # es de la base: la ficha de Auditoría dice lo mismo, y se vuelve a prender
-    assert V("()=>__APP.reglas.aud.CLO.limites.porSemana") is False; V("()=>{__APP.dia='PROG';__APP.progVista='plantilla';__acciones.render()}"); pg.wait_for_timeout(300); pg.check('#cfgPorSem'); pg.wait_for_timeout(300); assert sem() == s0
+    assert V("()=>__APP.reglas.aud.CLO.limites.porSemana") is False; V("()=>{__APP.dia='PROG';__APP.progVista='plantilla';__acciones.render()}"); pg.wait_for_timeout(300); pg.select_option('#cfgTope', 'semana'); pg.wait_for_timeout(300); assert sem() == s0
     print('errores', err); assert not err; b.close()
 print('ok')

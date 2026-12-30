@@ -1587,6 +1587,11 @@ input.ct-h[value^="OJT"]{font-size:11.5px;padding-left:4px;padding-right:2px}
 .pr-t.azul b,.pr-g.azul{color:var(--marino)}
 .pr-ic.azul{background:var(--marino)}
 .cab-c .tabs-p{margin:0;border:0}
+.tope-h{display:inline-block;margin-right:8px}
+.tope-h select{padding:3px 6px;font:inherit}
+.tope-h input{width:60px;padding:2px 4px}
+.tope-ficha{padding:10px 14px;border-bottom:1px solid var(--linea-2)}
+.tope-ficha .nota{padding:0;margin:4px 0 0;font-size:12px;color:var(--suave)}
 .cab-sub{margin:-4px 0 10px;font-size:13px}
 .gen-iti{padding:10px 14px;margin-bottom:12px}
 .panel>.nota,.panel .desliza+.nota{padding:8px 14px 12px;margin:0}
@@ -7905,7 +7910,7 @@ function htmlResumenFicha(base) {
       `Partidos: ${tc.partido.activo ? `hasta ${tc.partido.cantidad} por día` : "no"} · Part time: ${tc.partime.activo ? `hasta ${tc.partime.cantidad}` : "no"}`,
       `Llega ${tc.equilibrio.margen} min antes · acepta ${tc.equilibrio.grasaPersona} h sin vuelos por persona ahorrada`
     ])}
-    ${tarjeta("f-cfg", "Configuración general", [`Tolerancia: ${c.tolActiva ? `${c.tolMin} min en vuelos de ${c.tolDesdeH} h o más` : "apagada"}`, `Alerta de horas extras desde ${c.horasAlerta} h`, `${c.filasPorDia} filas por día`])}
+    ${tarjeta("f-cfg", "Configuración general", [`Tolerancia: ${c.tolActiva ? `${c.tolMin} min en vuelos de ${c.tolDesdeH} h o más` : "apagada"}`, `Alerta de horas extras desde ${c.horasAlerta} h`, `${c.filasPorDia} filas por día`, `Horas: ${topeTxt()}`])}
     ${tarjeta("f-pos", "Nombres de las posiciones", [`2 personas: ${esc((posConf()[2] || []).join(", "))}`, `4 personas: ${esc((posConf()[4] || []).join(", "))}`])}
     ${tarjeta("f-pal", "Glosario", [`Novedad: ${palabrasProg(unidad()).novedad.length} palabras`, `Curso: ${esc(palabrasProg(unidad()).curso.join(", "))}`])}
     ${tarjeta("f-col", "Colores del Excel", [`<span class="ficha-sw">${sw(col.turnos.slice(0, 8))}</span>`, `<span class="ficha-sw">${sw([col.perc, col.carga, col.terna, col.otro])}</span> fijos`])}
@@ -8004,9 +8009,12 @@ function htmlConfigGeneral() {
   return (
     `<div class="panel" id="panelConfig" style="margin-bottom:14px">` +
     `<h3>Configuración general de ${esc(nombreUnidad(APP.rec.clave))} <span>cómo se valida y se exporta el sorteo</span>` +
-    `</h3>
+    (`</h3>
+    <div class="tope-ficha">${htmlTope("fTope", progCfg())}` +
+      `<p class="nota">Vale para toda ${esc(APP.rec.base)}: Programación, Resumen y Auditoría. Apagado: las horas se muestran, pero no marcan a nadie ni limitan la asignación automática.</p>` +
+      `</div>
     <div class="cfg-gen">
-      <div><label>` +
+      <div><label>`) +
     `<input type="checkbox" id="cfTol" ${c.tolActiva ? "checked" : ""}> Usar tolerancia al revisar los vuelos</label>
         <div class="fila-f" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">De <input type="number" id="cfTolMin" min="15" max="120" step="15" value="${c.tolMin}" style="width:64px"> min,
           solo en vuelos de <input type="number" id="cfTolH" min="0" max="24" step="0.5" value="${c.tolDesdeH}" style="width:64px"> horas o más</div>
@@ -8035,6 +8043,7 @@ function htmlConfigGeneral() {
 
 // Guarda la configuración general: vuelve a codificar los vuelos y a ordenar los días con los valores nuevos.
 function bindConfigGeneral() {
+  bindTope("fTope", baseLimites());
   $("#bGuardarCfg").onclick = () => {
     const c = cfg();
     c.tolActiva = $("#cfTol").checked;
@@ -10266,7 +10275,7 @@ const PROG_DEF = {
   largosMax: 4,
   largoHoras: 12,
   topeSemana: 42,
-  porSemana: false, // false: el tope se revisa solo como promedio del mes; true: también avisa semana por semana
+  porSemana: false, // lo calcula progCfg: true si la base revisa el tope semana por semana
   supDias: 6,
   ausencias: [
     "N/A",
@@ -10300,7 +10309,53 @@ const baseLimites = () => AUD_CALC || (APP.rec ? SC.up(APP.rec.base) : "");
 // Límites propios de una base (Auditoría → ficha de la base): tope semanal, descansos, turnos de 12 h seguidos, días de
 // supervisores.
 const limitesBase = (B = baseLimites()) => ((APP.reglas.aud || {})[B] || {}).limites || {};
-const progCfg = () => Object.assign({}, PROG_DEF, APP.reglas.progCfg || {}, limitesBase());
+
+// Cómo se revisa el tope de horas en una base (se elige en su ficha): "semana" (de lunes a domingo), "promedio" (el del mes)
+// o "apagado". Si no se ha elegido: apagado en las bases que proyectas tú y promedio en las que solo auditas.
+const MODOS_TOPE = [
+  ["semana", "Semana por semana"],
+  ["promedio", "Promedio del mes"],
+  ["apagado", "Apagado"]
+];
+
+// Las reglas de la programación: las de fábrica, las generales y las propias de la base.
+function progCfg() {
+  const B = baseLimites(),
+    c = Object.assign({}, PROG_DEF, APP.reglas.progCfg || {}, limitesBase(B));
+  c.tope = c.topeModo || (c.porSemana ? "semana" : B && modoBase(B) !== 1 ? "promedio" : "apagado");
+  c.porSemana = c.tope === "semana";
+  return c;
+}
+
+// El selector del tope de horas de una base y sus horas. Sale en la ficha de la base, en su auditoría y en Reglas.
+const htmlTope = (id, c) =>
+  `<label class="tope-h">Tope de horas <select id="${id}">` +
+  (`${MODOS_TOPE.map(([k, t]) => `<option value="${k}" ${c.tope === k ? "selected" : ""}>${t}</option>`).join("")}` +
+    `</select></label>`) +
+  (c.tope === "apagado"
+    ? ""
+    : ` <label class="tope-h">máximo <input type="number" id="${id}H" min="1" max="84" step="0.5" value="${c.topeSemana}"> h por semana</label>`);
+
+// Guarda lo que se elija en el selector del tope para la base B.
+function bindTope(id, B) {
+  const s = $(`#${id}`);
+  if (!s) return;
+  const L = () => cfgAud(B).limites, // se crea solo si se cambia algo
+    listo = () => {
+      guardarReglas();
+      render();
+    };
+  s.onchange = () => {
+    Object.assign(L(), { topeModo: s.value, porSemana: s.value === "semana" });
+    listo();
+  };
+  const h = $(`#${id}H`);
+  if (h)
+    h.onchange = () => {
+      if (+h.value > 0) L().topeSemana = +h.value;
+      listo();
+    };
+}
 
 // Colores para marcar a las personas en la programación (fondo del nombre). El color es de la persona: se ve en
 // todos los meses, en Cobertura, en Restricciones y en el Excel.
@@ -10789,11 +10844,11 @@ function anotarDia(e, ci, inf) {
   e.racha = inf.trabaja ? e.racha + 1 : 0;
 }
 
-// Horas de la semana, de lunes a domingo: rojo desde el día en que pasa el tope. Si la base no revisa semana por semana,
-// el tope está apagado y no avisa. Las percnotas no: su ciclo 4x2 lo pasa.
+// Horas de la semana, de lunes a domingo: rojo desde el día en que pasa el tope. Según la ficha de la
+// base se revisa por semana o por el promedio del mes; apagado, no avisa. Las percnotas no: su ciclo 4x2 lo pasa.
 function revisarSemana({ e, p, iso, inf, perc, al, casos, semDe }) {
   // horas de la semana (lunes a domingo): se avisa el día en que se pasa del tope. Las percnotas no: su ciclo 4x2 lo pasa
-  if (enMes(iso) && !semDe[iso].mes) {
+  if (enMes(iso) && !semDe[iso].apagado) {
     const s = semDe[iso];
     if (s !== e.semAct) {
       e.semAct = s;
@@ -10805,7 +10860,9 @@ function revisarSemana({ e, p, iso, inf, perc, al, casos, semDe }) {
       if (e.hSem > s.tope + 1e-6) {
         al.push([
           "rojo",
-          `Lleva ${hTxt(e.hSem)} en la semana: el tope es ${hTxt(s.tope)}${s.dias.length < 7 ? ` (semana de ${s.dias.length} día${s.dias.length === 1 ? "" : "s"} en este mes)` : ""}.`
+          s.mes
+            ? `Lleva ${hTxt(e.hSem)} en el mes: con más de ${hTxt(s.tope)} el promedio pasa de ${hTxt(progCfg().topeSemana)} por semana.`
+            : `Lleva ${hTxt(e.hSem)} en la semana: el tope es ${hTxt(s.tope)}${s.dias.length < 7 ? ` (semana de ${s.dias.length} día${s.dias.length === 1 ? "" : "s"} en este mes)` : ""}.`
         ]);
         if (!e.casoSem) {
           e.casoSem = {
@@ -10813,7 +10870,7 @@ function revisarSemana({ e, p, iso, inf, perc, al, casos, semDe }) {
             iso,
             desde: s.dias[0],
             tipo: "semana",
-            texto: "Más horas que el tope de la semana",
+            texto: s.mes ? "Promedio de horas por semana más alto que el tope" : "Más horas que el tope de la semana",
             horas: e.hSem,
             debe: s.tope
           };
@@ -11526,15 +11583,9 @@ function renderProg(main) {
     `<div class="cfg-p">Descanso mínimo entre turnos <input type="number" id="cfgDesc" min="0" max="24" step="0.5" value="${progCfg().descansoMin}"> h
     <span title="Más turnos largos seguidos que este número sale en rojo, y la asignación automática no los pone">· Máximo <input type="number" id="cfgLMax" min="1" max="14" step="1" value="${progCfg().largosMax}" style="width:46px"> turnos seguidos de <input type="number" id="cfgLH" min="6" max="16" step="0.5" value="${progCfg().largoHoras}" style="width:52px"> h o más</span>
     <span title="Horas máximas de un turno para las personas PART TIME">· Part time: máximo <input type="number" id="cfgPT" min="1" max="12" step="0.5" value="${progCfg().ptMax}"> h por turno</span>
-    <label class="foco-sw" title="Encendido: cada semana (lunes a domingo) se revisa contra el tope. Apagado: el tope de horas no avisa ni afecta la asignación. Vale para esta base.">` +
-    `<input type="checkbox" id="cfgPorSem" ${progCfg().porSemana ? "checked" : ""}> Revisar horas semana por semana</label>
-    ${
-      progCfg().porSemana
-        ? `<span title="Horas de turno por semana (lunes a domingo) que se pueden programar. 42 h es la jornada máxima legal en Colombia desde el 15 de julio de 2026. Las semanas partidas del mes se cuentan por días.">· Tope por semana <input type="number" id="cfgTope" min="1" max="84" step="0.5" value="${progCfg().topeSemana}" style="width:52px"> h</span>`
-        : ""
-    }` +
-    `
-    <a href="#" id="bPasos">${APP.verPasos ? "Ocultar ayuda" : "¿Cómo funciona?"}</a></div>
+    ${htmlTope("cfgTope", progCfg())}
+    <a href="#" id="bPasos">` +
+    `${APP.verPasos ? "Ocultar ayuda" : "¿Cómo funciona?"}</a></div>
   <ol class="pasos-p" ${APP.verPasos ? "" : "hidden"}>
     <li><b>Arma los turnos</b> en el sorteo de cada día.</li>
     <li>Aparecen abajo, sin persona, debajo de su día.</li>
@@ -11747,7 +11798,7 @@ async function ventanaRepartir() {
     render();
   }
   toast(
-    `${r.puestos} turnos ubicados${r.corridos ? `, ${r.corridos} con descanso corrido` : ""}${r.sinPersona ? `; ${r.sinPersona} siguen sin persona disponible` : ""}${r.sobreTope ? `; ${r.sobreTope} persona(s) pasan de ${progCfg().topeSemana} h en alguna semana (en rojo)` : ""}${r.metodo ? ` · ${r.metodo === "HiGHS" ? "repartido lo mejor posible" : "se usó la opción rápida, que dio mejor resultado"} (${r.segundos} s)` : ""}.`
+    `${r.puestos} turnos ubicados${r.corridos ? `, ${r.corridos} con descanso corrido` : ""}${r.sinPersona ? `; ${r.sinPersona} siguen sin persona disponible` : ""}${r.sobreTope ? `; ${r.sobreTope} persona(s) pasan de ${progCfg().topeSemana} h ${progCfg().porSemana ? "en alguna semana" : "por semana en promedio"} (en rojo)` : ""}${r.metodo ? ` · ${r.metodo === "HiGHS" ? "repartido lo mejor posible" : "se usó la opción rápida, que dio mejor resultado"} (${r.segundos} s)` : ""}.`
   );
 }
 
@@ -11954,12 +12005,8 @@ function bindProg() {
   cfgN("ptMax", $("#cfgPT"));
   cfgN("largosMax", $("#cfgLMax"));
   cfgN("largoHoras", $("#cfgLH"));
-  if ($("#cfgTope")) cfgN("topeSemana", $("#cfgTope"));
-  $("#cfgPorSem").onchange = e => {
-    cfgAud(baseLimites()).limites.porSemana = e.target.checked; // es de la base, como en su ficha
-    guardarReglas();
-    render();
-  };
+  bindTope("cfgTope", baseLimites());
+
   const sf = $("#bSinFiltros");
   if (sf)
     sf.onclick = e => {
@@ -22691,7 +22738,7 @@ function periodosTope(isos, pc) {
   const out = {};
   for (const iso of isos) {
     const l = pc.porSemana ? lunesDe(iso) : isos[0];
-    (out[l] ||= { ini: l, dias: [], mes: !pc.porSemana }).dias.push(iso);
+    (out[l] ||= { ini: l, dias: [], mes: !pc.porSemana, apagado: pc.tope === "apagado" }).dias.push(iso);
   }
   return Object.values(out).map(s => Object.assign(s, { tope: Math.round(((pc.topeSemana * s.dias.length) / 7) * 10) / 10 }));
 }
@@ -22703,15 +22750,27 @@ const semanasMes = () =>
     progCfg()
   );
 
-// Horas por encima del tope en un período. Si la base no revisa semana por semana, el tope está apagado: siempre 0.
-const horasDeMas = (s, h) => (s.mes || h <= s.tope + 1e-6 ? 0 : h - s.tope);
+// Horas por encima del tope en un período. Con el tope de la base apagado, siempre 0.
+const horasDeMas = (s, h) => (s.apagado || h <= s.tope + 1e-6 ? 0 : h - s.tope);
 
 // Horas por semana en promedio: las del período entre sus semanas (días ÷ 7).
 const promSemana = (horas, dias) => (dias ? (horas * 7) / dias : 0);
 
+// Título de la columna de horas en las tablas y los Excel, según cómo se revise el tope.
+const tituloTope = pc =>
+  pc.porSemana
+    ? `Semanas sobre ${pc.topeSemana} h`
+    : pc.tope === "promedio"
+      ? `Promedio por semana (máx. ${pc.topeSemana} h)`
+      : "Promedio por semana";
+
 // La regla del tope en palabras.
 const topeTxt = (pc = progCfg()) =>
-  pc.porSemana ? `${pc.topeSemana} h por semana` : `promedio de ${pc.topeSemana} h por semana en el mes`;
+  pc.tope === "apagado"
+    ? "sin tope de horas"
+    : pc.porSemana
+      ? `${pc.topeSemana} h por semana`
+      : `promedio de ${pc.topeSemana} h por semana en el mes`;
 
 // Cuánto se pasó una persona, para las lecturas: horas de más por semanas, o su promedio.
 const sobreTxt = (pc, sobreH, semanas, prom) =>
@@ -22755,7 +22814,7 @@ function compararProg() {
     const semanas = sem.map(s => {
       const hp = s.dias.reduce((n, i) => n + dias[i].hp, 0),
         ho = s.dias.reduce((n, i) => n + dias[i].ho, 0);
-      return { ini: s.mes ? "Mes" : s.ini, hp, ho, tope: s.tope, sobre: horasDeMas(s, ho) > 0 };
+      return { ini: s.mes ? "Mes" : s.ini, hp, ho, apagado: s.apagado, tope: s.tope, sobre: horasDeMas(s, ho) > 0 };
     });
     filas.push({
       nombre: f.nombre,
@@ -22983,7 +23042,7 @@ async function excelComparacion() {
           P.sem[i].dias.length,
           Math.round(s.hp * 100) / 100,
           Math.round(s.ho * 100) / 100,
-          progCfg().porSemana ? s.tope : "",
+          s.apagado ? "" : s.tope,
           s.sobre ? "Sí" : "",
           i === 0 ? f.cambios : ""
         ])
@@ -23105,6 +23164,7 @@ function datosPersonalMes() {
       const semanas = sem.map(s => ({
         ini: s.ini,
         mes: s.mes,
+        apagado: s.apagado,
         h: s.dias.reduce((n, i) => n + (porIso[i] || 0), 0),
         tope: s.tope
       }));
@@ -23383,7 +23443,7 @@ function htmlResumenVista(vista) {
       .join("");
     return (
       `<div class="cmp-kg" style="padding:0;margin-bottom:12px">` +
-      `${porSem ? kp(`Pasaron el tope de ${progCfg().topeSemana} h`, `${sob}`, `persona${sob === 1 ? "" : "s"}, al menos una semana`, "malo") : kp("Promedio por semana", `${redondear1(P.filas.reduce((n, x) => n + x.promS, 0) / (P.filas.length || 1))} h`, "por persona en el mes", "")}${kp(`Turnos de ${progCfg().largoHoras} h o más`, t12, `entre ${c12} persona${c12 === 1 ? "" : "s"}`, "camb")}${(eT => kp("Descansos cortos", `${desc} de ${eT}`, `entre turnos (< ${progCfg().descansoMin} h) y semanales (< 24 h)`, "malo"))(P.filas.reduce((n, x) => n + x.entre + x.dTot, 0))}${kp("No rotaron", nr, `más del ${ROTA_MAX * 100} % en una franja`, "func")}` +
+      `${porSem ? kp(`Pasaron el tope de ${progCfg().topeSemana} h`, `${sob}`, `persona${sob === 1 ? "" : "s"}, al menos una semana`, "malo") : progCfg().tope === "promedio" ? kp(`Promedio de más de ${progCfg().topeSemana} h`, `${sob}`, `persona${sob === 1 ? "" : "s"}, por semana en el mes`, "malo") : kp("Promedio por semana", `${redondear1(P.filas.reduce((n, x) => n + x.promS, 0) / (P.filas.length || 1))} h`, "por persona en el mes", "")}${kp(`Turnos de ${progCfg().largoHoras} h o más`, t12, `entre ${c12} persona${c12 === 1 ? "" : "s"}`, "camb")}${(eT => kp("Descansos cortos", `${desc} de ${eT}`, `entre turnos (< ${progCfg().descansoMin} h) y semanales (< 24 h)`, "malo"))(P.filas.reduce((n, x) => n + x.entre + x.dTot, 0))}${kp("No rotaron", nr, `más del ${ROTA_MAX * 100} % en una franja`, "func")}` +
       `</div>
       <div class="panel"><h3>Por persona <span>${esc(fuente)}</span></h3>` +
       `<div class="desliza" style="max-height:none"><table class="t-cmp"><thead><tr><th>Persona</th>` +
@@ -23672,7 +23732,7 @@ function hojaPersonalOper(hoja, P) {
     eC = L.reduce((a, x) => a + x.entreCortos.length, 0),
     dT = L.reduce((a, x) => a + x.dTot, 0),
     dC = L.reduce((a, x) => a + x.dCortos.length, 0);
-  const txt = `${op.length ? "Operación" : "Proyección"} · ${pc.porSemana ? `${n(tope)} de ${n(L)} personas pasan el tope de ${pc.topeSemana} h · exceso total ${r1(exc)} h · promedio ${n(tope) ? r1(exc / n(tope)) : 0} h por persona · ` : ""}${eC} de ${eT} descansos entre turnos cortos · ${dC} de ${dT} descansos semanales cortos · ${personasTxt(n(L.filter(x => x.max12 > pc.largosMax)))} con más de ${pc.largosMax} turnos de ${pc.largoHoras} h seguidos · ${personasTxt(n(L.filter(x => x.corridos.length)))} con 7 o más días seguidos`;
+  const txt = `${op.length ? "Operación" : "Proyección"} · ${pc.porSemana ? `${n(tope)} de ${n(L)} personas pasan el tope de ${pc.topeSemana} h · exceso total ${r1(exc)} h · promedio ${n(tope) ? r1(exc / n(tope)) : 0} h por persona · ` : pc.tope === "promedio" ? `${n(tope)} de ${n(L)} personas pasan el promedio de ${pc.topeSemana} h por semana · ` : ""}${eC} de ${eT} descansos entre turnos cortos · ${dC} de ${dT} descansos semanales cortos · ${personasTxt(n(L.filter(x => x.max12 > pc.largosMax)))} con más de ${pc.largosMax} turnos de ${pc.largoHoras} h seguidos · ${personasTxt(n(L.filter(x => x.corridos.length)))} con 7 o más días seguidos`;
   ws.getRow(1).getCell(1).value = txt;
   ws.mergeCells(1, 1, 1, 15);
   const c1 = ws.getRow(1).getCell(1);
@@ -24796,6 +24856,7 @@ async function datosOperProg() {
     const semanas = sem.map(s => ({
       ini: s.ini,
       mes: s.mes,
+      apagado: s.apagado,
       dias: s.dias.length,
       tope: s.tope,
       hp: s.dias.reduce((n, i) => n + (mp.porIso[i] || 0), 0),
@@ -24866,8 +24927,14 @@ async function hojasOperProg(wb, hoja) {
     suma(x => x.mp, "t12"),
     suma(x => x.mo, "t12")
   );
-  if (progCfg().porSemana)
-    fila("Personas que pasan el tope alguna semana", F.filter(x => x.sobreP).length, F.filter(x => x.sobreO).length);
+  if (progCfg().tope !== "apagado")
+    fila(
+      progCfg().porSemana
+        ? "Personas que pasan el tope alguna semana"
+        : `Personas con promedio de más de ${progCfg().topeSemana} h por semana`,
+      F.filter(x => x.sobreP).length,
+      F.filter(x => x.sobreO).length
+    );
   fila(
     "Personas con descanso corrido (7 o más días seguidos)",
     F.filter(x => x.mp.corridos.length).length,
@@ -24909,16 +24976,7 @@ const personasTxt = n => `${n} ${n === 1 ? "persona" : "personas"}`;
 // Columnas de resultados al final de cada fila, por tema.
 function columnasResultado(pc) {
   const GRUPOS = [
-    [
-      "HORAS",
-      [
-        "Horas proy.",
-        "Horas oper.",
-        "Diferencia (h)",
-        pc.porSemana ? `Semanas sobre ${pc.topeSemana} h` : "Promedio por semana",
-        "Horas sobre el tope"
-      ]
-    ],
+    ["HORAS", ["Horas proy.", "Horas oper.", "Diferencia (h)", tituloTope(pc), "Horas sobre el tope"]],
     [
       "TURNOS",
       [
@@ -26284,10 +26342,11 @@ function datosAuditoria(B, D = AUD.datos[B]) {
       x.semanas = sem.map(s => ({
         ini: s.ini,
         mes: s.mes,
+        apagado: s.apagado,
         tope: s.tope,
         h: s.dias.reduce((n, i) => n + (x.m.porIso[i] || 0), 0)
       }));
-      x.sobre = x.semanas.filter(s => s.h > s.tope + 1e-6);
+      x.sobre = x.semanas.filter(s => horasDeMas(s, s.h) > 0);
       x.sobreH = x.sobre.reduce((n, s) => n + s.h - s.tope, 0);
       x.promS = promSemana(
         x.semanas.reduce((n, s) => n + s.h, 0),
@@ -26643,7 +26702,7 @@ function hojaAuditoria(wb, A) {
   const ws = wb.addWorksheet("AUDITORÍA PROGRAMACIÓN");
   const RES = [
     "Horas del mes",
-    pc.porSemana ? `Semanas sobre ${pc.topeSemana} h` : `Promedio por semana (máx. ${pc.topeSemana} h)`,
+    tituloTope(pc),
     "Horas sobre el tope",
     "Turnos",
     `Turnos de ${pc.largoHoras} h`,
@@ -26864,7 +26923,7 @@ function htmlCuerpoAud(A, F, opt = {}) {
     `<th>Grupo</th>` +
     (`${dias ? A.isos.map(i => `<th>${DSEM_L[dowISO(i)].slice(0, 3)}<br>${fechaDM(i)}</th>`).join("") : ""}
       <th class="aud-sep">Horas del mes</th><th>` +
-      (`${pc.porSemana ? `Semanas sobre ${pc.topeSemana} h` : `Promedio por semana (máx. ${pc.topeSemana} h)`}</th>` + `<th>`)) +
+      (`${tituloTope(pc)}</th>` + `<th>`)) +
     `${pc.largoHoras} h seguidos (máx. ${pc.largosMax})</th><th>Entre turnos &lt;${pc.descansoMin} h</th>` +
     `<th>D de &lt;${pc.descansoD} h</th><th>Días seguidos / límite</th><th>Ciclo 4x2</th><th>Horas vs su grupo</th>` +
     `<th class="aud-sep">Qué encontró</th></tr></thead>
@@ -27115,14 +27174,14 @@ function pintarBaseAud(B) {
     <div class="aud-bloque">` +
     `<h3>Límites de la base</h3>` +
     `<div class="aud-nums">
-      ${numAud("audTope", pc.topeSemana, pc.porSemana ? "Tope semanal" : "Promedio semanal máximo", pc.porSemana ? "Horas trabajadas en la semana. Todos los grupos." : "Horas del mes entre sus semanas. Todos los grupos.", "h")}
       ${numAud("audDesc", pc.descansoMin, "Descanso entre turnos", "De la salida de un turno a la entrada del siguiente. Todos.", "h")}
       ${numAud("audD", pc.descansoD, "Descanso semanal (D)", "De la salida antes de la D a la entrada siguiente. Todos.", "h")}
       ${numAud("audL12", pc.largosMax, `Turnos de ${pc.largoHoras} h seguidos`, "Máximo. Todos menos percnotas.", "")}
       ${numAud("audSup", pc.supDias, "Supervisores", "Días de trabajo antes del descanso (6 = 6x1).", "x1")}
     </div>` +
-    (`<label class="fila-f">` +
-      `<input type="checkbox" id="audPorSem" ${pc.porSemana ? "checked" : ""}> Revisar horas semana por semana (apagado: solo el promedio del mes)</label>`) +
+    (`<div class="fila-f">` +
+      `${htmlTope("audTope", pc)} <small class="sub">Apagado: las horas se muestran, pero no marcan a nadie.</small>` +
+      `</div>`) +
     `<p class="nota">Agentes de vuelo y carga: 6x1 · Percnotas: ciclo de 4 días de trabajo y 2 de descanso, sin tope de turnos de 12 h. El grupo sale de la columna GRUPO del Excel de la base; si está vacío o no corresponde, lo corriges en la tabla (tu valor manda). Sin grupo, se audita como agente de vuelo.</p>` +
     `</div>
   </details>`;
@@ -27167,12 +27226,7 @@ function pintarBaseAud(B) {
         }
       };
   };
-  lim("audTope", "topeSemana");
-  $("#audPorSem").onchange = e => {
-    cfg.limites.porSemana = e.target.checked;
-    guardarReglas();
-    render();
-  };
+  bindTope("audTope", B);
   lim("audDesc", "descansoMin");
   lim("audD", "descansoD");
   lim("audL12", "largosMax");
@@ -28092,7 +28146,7 @@ function bindCabProg() {
 // Botón Reglas: al abrirlo salen debajo los campos de siempre. El título dice las reglas que se están usando.
 function htmlReglasProg(campos) {
   const c = progCfg(),
-    r = `${c.descansoMin} h de descanso · máximo ${c.largosMax} turnos seguidos de ${c.largoHoras} h · ${c.porSemana ? topeTxt(c) : "sin tope de horas"}`;
+    r = `${c.descansoMin} h de descanso · máximo ${c.largosMax} turnos seguidos de ${c.largoHoras} h · ${topeTxt(c)}`;
   return (
     `<details class="reglas-p" ${APP.verReglas ? "open" : ""} id="detReglas">` +
     `<summary class="btn claro" title="${esc(r)}">Reglas ▾` +
@@ -29192,7 +29246,7 @@ const claseAlerta = t =>
     ? "curso"
     : /^Solo .* h (entre|libres)/.test(t)
       ? "descanso"
-      : /^Lleva .* en la semana/.test(t)
+      : /^Lleva .* en (la semana|el mes: con más)/.test(t)
         ? "horas"
         : /seguid|Percnota:/.test(t)
           ? "seguidos"
@@ -29210,6 +29264,8 @@ function alertaCorta(t, cuando = "") {
     return v(`Descansó solo ${coma(m[1])} h`, `descansaría solo ${coma(m[1])} h`);
   if ((m = t.match(/^Lleva (.+?) en la semana: el tope es (.+?)(?: \(|\.$)/)))
     return v(`Lleva ${m[1]} en la semana (tope ${m[2]})`, `llegaría a ${m[1]} en la semana (tope ${m[2]})`);
+  if (/^Lleva .* en el mes: con más/.test(t))
+    return v(`Promedio del mes por encima de ${progCfg().topeSemana} h`, `pasaría el promedio de ${progCfg().topeSemana} h`);
   if ((m = t.match(/^Día (\d+) seguido/))) return v(`${m[1]}.º día seguido`, `sería su ${m[1]}.º día seguido`);
   if ((m = t.match(/^No tiene el curso (.+?)\.$/))) return `Le falta el curso ${m[1]}`;
   if (/^No tiene cursos registrados/.test(t)) return "Sin cursos registrados";
@@ -29300,6 +29356,13 @@ function datosArmarDia(d, V = validarProg()) {
     }
     const av = probarTurno(p, iso, fila.id, V, X),
       malo = av.find(a => a[0] === "rojo");
+    // ya va por encima del promedio del mes: ese aviso está en otro día, pero aquí también hay que saberlo
+    if (!malo && sem && sem.mes && !sem.apagado && !esPercP(p) && g.horas > sem.tope)
+      av.unshift([
+        "ama",
+        "Ya pasa el promedio del mes",
+        `Lleva ${hTxt(g.horas)} en el mes; el promedio da hasta ${hTxt(sem.tope)}.`
+      ]);
     g.nivel = malo ? 2 : av.length ? 1 : 0;
     const a = ayer && V.celdas[`${p.id}|${ayer}`].inf;
     g.suma = req.t.dur / 60;
@@ -29422,7 +29485,7 @@ function resumenProg(ds, V = validarProg()) {
     ok = [
       [!nF, una ? "Todos los turnos del sorteo tienen persona" : "Todos los turnos del mes tienen persona"],
       [!hay.has("descanso"), `Todos descansan ${pc.descansoMin} h o más entre turnos`],
-      [pc.porSemana && !hay.has("horas"), `Nadie pasa el tope de ${topeTxt(pc)}`],
+      [pc.tope !== "apagado" && !hay.has("horas"), `Nadie pasa el ${pc.porSemana ? "tope de " : ""}${topeTxt(pc)}`],
       [!hay.has("seguidos"), "Nadie trabaja más días seguidos de los permitidos"],
       [!hay.has("curso"), "Todos tienen los cursos que pide su turno"],
       [!hay.has("repetido"), "Ningún turno está en dos personas"]
