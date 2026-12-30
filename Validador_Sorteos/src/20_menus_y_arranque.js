@@ -125,7 +125,6 @@ else {
     guardarReglas,
     refrescarDesde,
     abrirVentana,
-    irADiaArmar,
     origen: null,
     get hijas() {
       return VENTANA.hijas;

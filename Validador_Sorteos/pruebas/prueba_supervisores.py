@@ -8,7 +8,7 @@ CON = "()=>__prog.personas().filter(p=>Object.values(__APP.rec.prog.celdas[p.id]
 with sync_playwright() as p:
     b = p.chromium.launch(); pg = b.new_page(viewport={'width': 1366, 'height': 768}); err = []; pg.on('pageerror', lambda e: err.append(str(e))); V = pg.evaluate
     pg.goto('file://' + os.path.join(os.path.dirname(AQUI), 'Validador_Sorteos.html')); pg.wait_for_timeout(500); pg.set_input_files('#fManning', os.path.join(AQUI, 'datos', 'manning_clo_nov.xlsx')); pg.wait_for_timeout(3000)
-    V(LLENAR, ['02', '03', '04']); V("l=>{__APP.reglas.personas={CLO:l};__APP.progVista='dia';__APP.dzDia='03';__APP.dia='PROG';__acciones.render()}", gente); sup = {'p0', 'p1', 'p2', 'p3'}
+    V(LLENAR, ['02', '03', '04']); V("l=>{__APP.reglas.personas={CLO:l};__APP.progVista='plantilla';__APP.dzDia='03';__APP.dzFila=__prog.validarProg().pendientes['2026-11-03'][0].id;__APP.dia='PROG';__acciones.render()}", gente); sup = {'p0', 'p1', 'p2', 'p3'}
     pu = V("()=>__prog.datosArmarDia('03').gente.filter(g=>g.nivel<2).map(g=>[g.p.id,!!g.mejor])"); assert pu[0][1] and pu[0][0] not in sup and {x[0] for x in pu[-4:]} == sup, pu
     # rápido
     V("()=>{__prog.ubicarPersonas();__acciones.render()}"); r = set(V(CON)); print('rápido', len(r)); assert r and not r & sup

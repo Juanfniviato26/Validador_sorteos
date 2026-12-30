@@ -149,9 +149,7 @@ function htmlRuta() {
           ? "Cobertura"
           : APP.progVista === "restricciones"
             ? "Restricciones"
-            : (APP.capaProg || "proy") === "proy" && NOMBRE_VISTA[vistaProg()]
-              ? NOMBRE_VISTA[vistaProg()]
-              : NOMBRE_CAPA[APP.capaProg || "proy"];
+            : NOMBRE_CAPA[APP.capaProg || "proy"];
   else if (APP.dia === "RES") sub = (VISTAS_RES.find(([k]) => k === (APP.resVista || "oper")) || [])[1] || "";
   else if (APP.dia === "AUD" && AUD.base) sub = AUD.ficha ? `${AUD.base} · ficha` : AUD.base;
   const sep = `<span class="ruta-sep" aria-hidden="true">›</span>`,
@@ -214,6 +212,16 @@ window.addEventListener(
     if (document.querySelector("dialog[open], .tarjeta-v, .menu-p, .menu-fil, .menu-color, #fxPop, .editor, .menu-pop.abierto"))
       return;
     if (typeof PORTAPAPELES !== "undefined" && PORTAPAPELES.marcas && PORTAPAPELES.marcas.size) return;
+    if (APP.dia === "PROG" && $("#bColListo")) {
+      e.preventDefault();
+      $("#bColListo").click(); // cierra el panel de colores
+      return;
+    }
+    if (APP.dia === "PROG" && APP.dzFila && $("#guiaT")) {
+      e.preventDefault();
+      soltarTurno(); // primero suelta el turno señalado
+      return;
+    }
     if (!puedeVolver()) return;
     e.preventDefault();
     volver();

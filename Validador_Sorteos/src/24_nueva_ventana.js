@@ -17,11 +17,10 @@
    Deja: abrirVentana(), avisarVentanas(), refrescarDesde(), iniciarVentanaHija(), cerrarVentanasHijas().
    ══════════════════════════════════════════════════════════════════════════ */
 
-// Abre otra ventana. Con vista ("mes"), abre esa vista de la Programación. Si no, muestra la Programación si aquí estás en
-// el sorteo, y el día abierto si estás en la Programación.
-function abrirVentana(ev, vista) {
+// Abre otra ventana: muestra la Programación si aquí estás en el sorteo, y el día abierto si estás en la Programación.
+function abrirVentana(ev) {
   if (VENTANA.P) {
-    VENTANA.P.abrirVentana(window, vista);
+    VENTANA.P.abrirVentana(window);
     return;
   } // desde otra ventana: la abre la original
   if (!APP.rec) {
@@ -33,7 +32,7 @@ function abrirVentana(ev, vista) {
   let n = 2;
   while (usadas.has(n)) n++;
   const diaActual = (desde && desde.__VSH ? desde.__VSH.dia() : APP.dia) || "RES";
-  const dia = vista ? "PROG" : diaActual === "PROG" ? APP.diaSorteo || diasDelMes()[0] : "PROG";
+  const dia = diaActual === "PROG" ? APP.diaSorteo || diasDelMes()[0] : "PROG";
   const w = window.open(
     "",
     `validador_ventana_${n}_${Date.now()}`,
@@ -43,7 +42,7 @@ function abrirVentana(ev, vista) {
     toast("El navegador bloqueó la ventana nueva. Permite las ventanas emergentes para este archivo y vuelve a intentarlo.");
     return;
   }
-  const marca = `<script>window.__VENTANA_HIJA = ${n}; window.__VENTANA_DIA = ${JSON.stringify(dia)}; window.__VENTANA_VISTA = ${JSON.stringify(vista || "")};<\/script>`;
+  const marca = `<script>window.__VENTANA_HIJA = ${n}; window.__VENTANA_DIA = ${JSON.stringify(dia)};<\/script>`;
   w.document.open();
   w.document.write(MOLDE_HTML.replace(/<head([^>]*)>/i, m => m + marca));
   w.document.close();
@@ -150,7 +149,6 @@ function iniciarVentanaHija() {
   if (bc) bc.remove();
   $("#guardado").textContent = "Guarda la ventana original";
   APP.dia = window.__VENTANA_DIA || "PROG";
-  if (window.__VENTANA_VISTA) APP.progVista = window.__VENTANA_VISTA;
   pintarVentana();
   render();
   cargarTransitos(); // para ver el tránsito en la ficha del vuelo
