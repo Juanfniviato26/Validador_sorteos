@@ -33,7 +33,7 @@ with sync_playwright() as p:
     pg.click('[data-dia="PROG"]'); pg.wait_for_timeout(500)
     REQ = V("()=>{const c=__prog.datosCobertura().porDia,o={};for(const i of Object.keys(c))o[i]=(c[i].CARGA||{}).req;return o}")
     print('carga requerida por día (del sorteo):', sorted(set(REQ.values()), key=str))
-    pg.click('#bDescAuto'); pg.wait_for_timeout(300); pg.click('#dlgPie button.prim'); pg.wait_for_timeout(1500)
+    pg.click('#bDescAuto'); pg.wait_for_timeout(300); pg.click('#dlgPie button.prim'); pg.wait_for_selector('.t-cuadro-d', timeout=40000)
     print('resultado:', ' '.join(pg.locator('#dlgCuerpo').inner_text().split())[:600])
     pg.click('#dlgPie button.prim'); pg.wait_for_timeout(300)
     F = V(FILAS); cols = V("()=>__prog.columnasProg()")

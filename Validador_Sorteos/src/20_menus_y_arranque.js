@@ -172,6 +172,7 @@ window.__prog = {
   resumenProg,
   validarProg,
   calcularDescansos,
+  proponerDescansos,
   cfgDescansos,
   guardarCfgDescansos,
   tiposDe,
