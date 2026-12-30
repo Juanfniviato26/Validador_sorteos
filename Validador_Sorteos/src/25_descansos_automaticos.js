@@ -263,12 +263,12 @@ function calcularDescansos(pids) {
 
 // Los grupos en que cuenta una persona para repartir: el suyo, cada carga que hace y el total (sin supervisores).
 const gruposReparto = p => {
-  const g = grupoCob(p);
-  return [g, ...cargasDe(p).map(c => `CARGA|${c}`), ...(g === "SUPERVISOR" ? [] : ["TOTAL"])];
+  if (!seCuenta(p)) return ["SUPERVISOR"];
+  return [grupoCob(p), ...cargasDe(p).map(c => `CARGA|${c}`), "TOTAL"];
 };
 
-// ¿Puede trabajar ese día? (ni descansa, ni tiene novedad, ni está en curso)
-const puedeTrabajar = (p, iso) => ["VACIO", "TRABAJO"].includes(claseDesc(p.id, iso)) && infoCelda(p.id, iso).tipo !== "curso";
+// ¿Trabaja o puede trabajar ese día? (ni descansa, ni tiene un motivo para no poder: capítulo 49)
+const puedeTrabajar = (p, iso) => infoCelda(p.id, iso).tipo !== "D" && !porQueNoPuede(p, iso);
 
 // Turnos que pide el sorteo cada día: { "GRUPO|día": n }. El total va sin percnota, que tiene su propio ciclo.
 function pedidoPorDia(mes) {
@@ -379,20 +379,19 @@ function avisosDeReparto(lista) {
   for (const p of lista) {
     const trab = cicloDe(p, C).trab;
     let k = 0,
-      dicho = false;
+      largo = null; // primer día en que pasó del máximo sin que después apareciera un descanso
     for (const x of filaParaDescansos(p, columnasProg())) {
       if (x.c === "D") {
         if (k > trab && esDAuto(p.id, x.iso)) avisa(p, x.iso, `Descansa después de ${k} días seguidos: antes no se podía.`);
         k = 0;
-        dicho = false;
+        largo = null;
         continue;
       }
       k++;
-      if (k >= C.maxSeguidos && enMes(x.iso) && !dicho) {
-        dicho = true;
-        out.push({ pid: p.id, iso: x.iso, motivo: `Llega a ${k} días seguidos: no se encontró un día para su descanso.` });
-      }
+      if (k >= C.maxSeguidos && enMes(x.iso)) largo ||= x.iso;
     }
+    if (largo)
+      out.push({ pid: p.id, iso: largo, motivo: "Pasa del máximo de días seguidos: no se encontró un día para su descanso." });
   }
   return out;
 }
@@ -401,7 +400,7 @@ function avisosDeReparto(lista) {
 // Las personas sin grupo (TODO) cubren lo que falte en cualquier grupo.
 function cuadroDescansos(mes) {
   const pide = pedidoPorDia(mes),
-    ps = activas().filter(p => !tiposDe(p).includes("NO OPERATIVO") && !esPercP(p) && grupoCob(p) !== "SUPERVISOR");
+    ps = activas().filter(seCuenta);
   return mes.map(iso => {
     const de = g => ps.filter(p => grupoCob(p) === g && puedeTrabajar(p, iso)).length,
       falta = ["AGENTE DE VUELO", "CARGA", "TERNA"].reduce((n, g) => n + Math.max(0, (pide[`${g}#${iso}`] || 0) - de(g)), 0);

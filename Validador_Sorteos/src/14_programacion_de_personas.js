@@ -1273,6 +1273,7 @@ function renderProg(main) {
     return renderProgOperacion(main);
   } // modos 2 y 3: no hay proyección (capítulo 41)
   if (APP.progVista === "cobertura") return renderCobertura(main);
+  if (APP.progVista === "disponibles") return renderDisponibles(main);
   if (APP.progVista === "restricciones") return renderRestricciones(main);
   if (APP.capaProg === "oper" || APP.capaProg === "comp")
     // Operación y Comparar (capítulos 33 y 34)

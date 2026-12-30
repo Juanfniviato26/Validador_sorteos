@@ -147,9 +147,11 @@ function htmlRuta() {
         ? "Operación"
         : APP.progVista === "cobertura"
           ? "Cobertura"
-          : APP.progVista === "restricciones"
-            ? "Restricciones"
-            : NOMBRE_CAPA[APP.capaProg || "proy"];
+          : APP.progVista === "disponibles"
+            ? "Disponibles"
+            : APP.progVista === "restricciones"
+              ? "Restricciones"
+              : NOMBRE_CAPA[APP.capaProg || "proy"];
   else if (APP.dia === "RES") sub = (VISTAS_RES.find(([k]) => k === (APP.resVista || "oper")) || [])[1] || "";
   else if (APP.dia === "AUD" && AUD.base) sub = AUD.ficha ? `${AUD.base} · ficha` : AUD.base;
   const sep = `<span class="ruta-sep" aria-hidden="true">›</span>`,
