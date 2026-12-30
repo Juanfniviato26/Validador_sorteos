@@ -319,7 +319,18 @@ const tiposDe = p => {
     const t = (p.tipos || []).map(SC.up);
     return t.some(x => TIPOS_P.includes(x)) ? t.filter(x => x !== "TODO") : t;
   },
-  cursosDe = p => (p.cursos || []).map(SC.up);
+  cursosDe = p => (p.cursos || []).map(SC.up),
+  // aerolíneas de carga que puede hacer una persona del grupo CARGA; sin ninguna, puede hacer cualquier carga
+  cargasDe = p => (tiposDe(p).includes("CARGA") ? (p.cargas || []).map(SC.up) : []);
+
+// Los grupos de una persona como se leen: "CARGA COPA" en vez de "CARGA" si solo hace la de esa aerolínea.
+const gruposTxt = p => {
+  const c = cargasDe(p);
+  return tiposDe(p).flatMap(t => (t === "CARGA" && c.length ? c.map(x => `CARGA ${x}`) : [t]));
+};
+
+// El grupo que pide un turno, en palabras: "carga copa", "agente de vuelo".
+const nombreReq = r => `${r.tipo}${r.carga ? ` ${r.carga}` : ""}`.toLowerCase();
 
 // ¿el validador puede ponerle turnos solo? Los supervisores (aunque tengan otro grupo) y los no operativos se programan a mano.
 const ubicableAuto = p => !tiposDe(p).some(t => t === "SUPERVISOR" || t === "NO OPERATIVO");
@@ -432,6 +443,7 @@ function requisitos(d, f) {
   return {
     tipo: ojt ? "OJT" : tipo,
     cursos: ojt ? [] : [...cursos],
+    carga: !ojt && tipo === "CARGA" && f.fijo.cubre && f.fijo.cubre !== "-" && !esTodas(f.fijo.cubre) ? SC.up(f.fijo.cubre) : "",
     t,
     codigos: (f.asig || []).map(a => (vs.find(x => x.id === a.fid) || {}).codigo).filter(Boolean)
   };
@@ -458,6 +470,9 @@ function evaluar(p, req) {
     !reales.includes("SUPERVISOR")
   )
     out.push(["rojo", `No es del grupo ${req.tipo} (es ${reales.join(", ")}).`]);
+  const cargas = cargasDe(p);
+  if (req.carga && cargas.length && !t.includes("TODO") && !cargas.includes(req.carga))
+    out.push(["rojo", `Es de carga ${cargas.join(", ")}; el turno es de carga ${req.carga}.`]);
   if (req.cursos && req.cursos.length) {
     if (!cursos.length) out.push(["amarillo", "No tiene cursos registrados: revisar cursos con el equipo de entrenamientos."]);
     else {
@@ -899,6 +914,7 @@ function ubicarPersonas() {
       }
       const t = tiposDe(p);
       if (t.includes(x.req.tipo)) s += 15; // primero los de ese grupo
+      if (x.req.carga && cargasDe(p).length) s += 5; // y los que solo hacen esa carga
       if (t.includes("TODO")) s -= 2;
       if (evaluar(p, x.req).length) s -= 8; // con avisos (sin cursos registrados) solo si hace falta
       s -= rachas[p.id];
@@ -1093,13 +1109,17 @@ function cambioProg(fn) {
 
 // Etiquetas (grupo o cursos) de una persona, con clic para quitar y [+] para agregar.
 function htmlTags(p, campo) {
-  const l = campo === "tipos" ? p.tipos || [] : p.cursos || [];
+  const cg = cargasDe(p),
+    l =
+      campo === "tipos"
+        ? (p.tipos || []).flatMap(t => (SC.up(t) === "CARGA" && cg.length ? cg.map(c => `CARGA|${c}`) : [t]))
+        : p.cursos || [];
   return (
     l
       .map(
         t =>
           `<span class="tag-p ${campo === "cursos" ? "curso" : ESPECIALES.includes(SC.up(t)) ? "esp" : "tipo"}" title="Clic para quitar" data-quitartag="${esc(t)}" data-campo="${campo}">` +
-          `${esc(t)}</span>`
+          `${esc(t.replace("|", " "))}</span>`
       )
       .join("") +
     (campo === "cursos" && !l.length
@@ -1111,7 +1131,7 @@ function htmlTags(p, campo) {
 
 // Grupo y cursos de una persona en un renglón, debajo del nombre.
 function htmlGrupoCursos(p) {
-  const g = tiposDe(p)
+  const g = gruposTxt(p)
       .map(t => t[0] + t.slice(1).toLowerCase())
       .join(", "),
     c = cursosDe(p);
@@ -1185,7 +1205,7 @@ function celdasDePersona({ cols, celdas, selP, cuenta, selIsos, restrDia, p, sem
       const tit = [
         inf.tipo === "manual" ? "Escrito a mano: no ocupa ningún turno del sorteo" : "",
         inf.tipo === "turno"
-          ? `${inf.req.tipo.toLowerCase()} · ${inf.texto}${inf.req.codigos.length ? "\nVuelos: " + inf.req.codigos.join(", ") : ""}${c.auto ? "\nLo puso el validador" : ""}`
+          ? `${nombreReq(inf.req)} · ${inf.texto}${inf.req.codigos.length ? "\nVuelos: " + inf.req.codigos.join(", ") : ""}${c.auto ? "\nLo puso el validador" : ""}`
           : inf.texto,
         ...x.al.map(a => (a[0] === "rojo" ? "✖ " : "⚠ ") + a[1]),
         c.nota ? "Nota: " + c.nota : "",
@@ -1218,7 +1238,7 @@ function htmlBandejaProg(cols, pendientes) {
         .map(({ f, rq }) => {
           const k = rq.tipo === "CARGA" ? "tc" : rq.tipo === "PERCNOTA" || rq.tipo === "TERNA" ? "tp" : "tv";
           return (
-            `<span class="chip-t ${k} ${rq.tipo === "OJT" ? "ojt" : ""} ${APP.dzFila === f.id ? "act" : ""}" data-fila="${f.id}" data-iso="${iso}" title="${esc(`${rq.tipo.toLowerCase()} · ${f.horario}${rq.codigos.length ? "\nVuelos: " + rq.codigos.join(", ") : ""}\nTócalo para ver quién puede, o arrástralo a una persona de esta columna`)}">` +
+            `<span class="chip-t ${k} ${rq.tipo === "OJT" ? "ojt" : ""} ${APP.dzFila === f.id ? "act" : ""}" data-fila="${f.id}" data-iso="${iso}" title="${esc(`${nombreReq(rq)} · ${f.horario}${rq.codigos.length ? "\nVuelos: " + rq.codigos.join(", ") : ""}\nTócalo para ver quién puede, o arrástralo a una persona de esta columna`)}">` +
             `${esc(corto(f.horario)).replace(/([–/])/g, "$1<wbr>")}</span>`
           );
         })
@@ -1303,7 +1323,10 @@ function renderProg(main) {
         `<tr><td class="pn num">${i + 1}</td>` +
         `<td class="pnom" data-editp="${p.id}" title="Clic para editar los datos de la persona"${estiloColorP(p)}>` +
         `<b class="p-color" data-colorp="${p.id}" title="Color de la persona"></b>${esc(p.nombre || "(sin nombre)")}` +
-        `<small>${gc ? esc([p.posicion, p.grupo].filter(Boolean).join(" · ")) : htmlGrupoCursos(p)}</small></td>` +
+        (gc
+          ? `<small>${esc([p.posicion, p.grupo].filter(Boolean).join(" · "))}</small></td>`
+          : `<small class="gc-p" data-gcp="${p.id}" title="Clic para marcar el grupo y los cursos">${htmlGrupoCursos(p)}` +
+            `</small></td>`) +
         (gc
           ? `<td class="ptipo" data-tagsp="${p.id}">${htmlTags(p, "tipos")}</td><td class="pcur" data-tagsp="${p.id}">` +
             `${htmlTags(p, "cursos")}</td>`
@@ -1387,7 +1410,7 @@ ${
       `${
         sel.inf.tipo === "turno"
           ? `Turno del sorteo <b>${esc(sel.inf.texto)}` +
-            `</b> (${esc(sel.inf.req.tipo.toLowerCase())}${sel.inf.req.codigos.length ? ": " + esc(sel.inf.req.codigos.join(", ")) : ""})${sel.inf.c.auto ? " · lo puso el validador" : ""}`
+            `</b> (${esc(nombreReq(sel.inf.req))}${sel.inf.req.codigos.length ? ": " + esc(sel.inf.req.codigos.join(", ")) : ""})${sel.inf.c.auto ? " · lo puso el validador" : ""}`
           : sel.inf.texto
             ? `<b>${esc(sel.inf.texto)}</b>`
             : "Sin asignar"
@@ -1568,6 +1591,11 @@ function clicEnPlantilla(e) {
     elegirColorP(co.dataset.colorp, e.clientX, e.clientY);
     return;
   }
+  const gcp = e.target.closest("[data-gcp]");
+  if (gcp) {
+    agregarTag(gcp.dataset.gcp);
+    return;
+  }
   const ed = e.target.closest("[data-editp]");
   if (ed) {
     editarPersona(ed.dataset.editp);
@@ -1576,8 +1604,10 @@ function clicEnPlantilla(e) {
   const qt = e.target.closest("[data-quitartag]");
   if (qt) {
     const p = personas().find(x => x.id === qt.closest("[data-tagsp]").dataset.tagsp);
-    const k = qt.dataset.campo;
-    p[k] = (p[k] || []).filter(t => t !== qt.dataset.quitartag);
+    const k = qt.dataset.campo,
+      [t0, carga] = qt.dataset.quitartag.split("|");
+    if (carga) p.cargas = cargasDe(p).filter(c => c !== carga);
+    if (!carga || !p.cargas.length) p[k] = (p[k] || []).filter(t => t !== t0);
     if (k === "tipos" && !p.tipos.length) p.tipos = ["TODO"];
     guardarReglas();
     render();
@@ -1810,48 +1840,70 @@ async function escribirCelda(pid, iso, varios) {
   );
 }
 
-// Agrega una etiqueta de grupo o de curso a una persona (menú con las conocidas o texto libre).
-async function agregarTag(pid, campo) {
-  const p = personas().find(x => x.id === pid);
-  const actuales = campo === "tipos" ? tiposDe(p) : cursosDe(p);
-  const chk = t =>
+// Las casillas para marcar el grupo (con las aerolíneas de la carga) o los cursos de una persona. Salen en la ventana de
+// grupo y cursos y en la de editar la persona.
+function htmlMarcarGC(p, campo) {
+  const caja = (que, t, si) =>
     `<label class="fila-f" style="display:inline-flex;margin:2px 10px 2px 0">` +
-    `<input type="checkbox" value="${esc(t)}" ${actuales.includes(t) ? "checked" : ""}> ${esc(t)}</label>`;
-  let html;
-  if (campo === "tipos")
-    html =
-      `<p>${TIPOS_TODOS.map(chk).join("")}` +
-      `</p>
-    <p class="nota">TODO = puede hacer cualquier turno. Si marcas CARGA, PERCNOTA o TERNA, la asignación automática solo le pone turnos de ese grupo (a mano puedes ponerle otro y sale la observación). SUPERVISOR y NO OPERATIVO no reciben turnos automáticos: se les ponen a mano (al NO OPERATIVO, con aviso). PART TIME = turnos de máximo ${progCfg().ptMax} h.</p>`;
-  else {
-    const lista = [...new Set([...cursosConocidos(), ...personas().flatMap(cursosDe)])].sort();
-    html =
-      `<p>${lista.map(chk).join("")}</p><label>Otro curso</label>` +
-      `<input id="tagNueva" style="width:100%;padding:6px" placeholder="Ej. AEROMEXICO">
-      <p class="nota">Sin cursos, la persona puede hacer vuelos, pero sale el aviso "revisar cursos con el equipo de entrenamientos".</p>`;
+    `<input type="checkbox" data-gc="${que}" value="${esc(t)}" ${si ? "checked" : ""}> ${esc(t)}</label>`;
+  if (campo === "tipos") {
+    const T = tiposDe(p),
+      cg = cargasDe(p);
+    return (
+      `<p><b>Grupo de personal</b><br>${TIPOS_TODOS.map(t => caja("tipos", t, T.includes(t))).join("")}</p>` +
+      `<div id="gcCarga" ${T.includes("CARGA") ? "" : "hidden"}><p><b>¿De qué carga?</b><br>${aerolineasCarga()
+        .map(c => caja("cargas", c, cg.includes(c)))
+        .join("")}</p>` +
+      (`<label>Agregar otra aerolínea <input id="cargaNueva" style="width:200px;padding:5px" placeholder="Ej. AEROMEXICO">` +
+        `</label>`) +
+      (`<p class="nota">Solo recibe turnos de carga de las que marques. Sin ninguna, puede hacer cualquier carga.</p>` +
+        `</div>`) +
+      `<p class="nota">TODO = puede hacer cualquier turno. Con CARGA, PERCNOTA o TERNA, la asignación automática solo le pone turnos de ese grupo (a mano se puede otro, y sale la observación). SUPERVISOR y NO OPERATIVO no reciben turnos automáticos. PART TIME = turnos de máximo ${progCfg().ptMax} h.</p>`
+    );
   }
-  if (
-    (await dialogo(`${campo === "tipos" ? "Grupo de personal" : "Cursos"} de ${p.nombre || "la persona"}`, html, [
-      { t: "Cancelar" },
-      { t: "Guardar", prim: true }
-    ])) !== 1
-  )
-    return;
-  const marcadas = [...$("#dlgCuerpo").querySelectorAll("input[type=checkbox]:checked")].map(c => c.value);
-  const nueva = $("#tagNueva") ? SC.up(SC.norm($("#tagNueva").value)) : "";
-  p[campo] = [
-    ...new Set([
-      ...marcadas,
-      ...(nueva
-        ? nueva
-            .split(/[,;\-]+/)
-            .map(x => x.trim())
-            .filter(Boolean)
-        : [])
-    ])
-  ];
-  if (campo === "tipos")
-    p.tipos = p.tipos.some(x => TIPOS_P.includes(x)) ? p.tipos.filter(x => x !== "TODO") : p.tipos.length ? p.tipos : ["TODO"];
+  const C = cursosDe(p),
+    lista = [...new Set([...cursosConocidos(), ...personas().flatMap(cursosDe)])].sort();
+  return (
+    `<p><b>Cursos</b><br>${lista.map(t => caja("cursos", t, C.includes(t))).join("")}</p>` +
+    `<label>Otro curso <input id="tagNueva" style="width:200px;padding:5px" placeholder="Ej. AEROMEXICO"></label>` +
+    `<p class="nota">Sin cursos, la persona puede hacer vuelos, pero sale el aviso "revisar cursos con el equipo de entrenamientos".</p>`
+  );
+}
+
+// Las aerolíneas de la carga se ven solo si está marcado CARGA.
+function bindMarcarGC() {
+  const c = $('#dlgCuerpo [data-gc="tipos"][value="CARGA"]');
+  if (c) c.onchange = () => ($("#gcCarga").hidden = !c.checked);
+}
+
+// Pasa a la persona lo que se marcó en las casillas que estén en la ventana.
+function leerMarcarGC(p) {
+  const cu = $("#dlgCuerpo"),
+    marcadas = q => [...cu.querySelectorAll(`[data-gc="${q}"]:checked`)].map(c => c.value),
+    nuevas = id =>
+      (cu.querySelector(id) ? SC.up(SC.norm(cu.querySelector(id).value)).split(/[,;]+/) : []).map(x => x.trim()).filter(Boolean);
+  if (cu.querySelector('[data-gc="tipos"]')) {
+    const t = marcadas("tipos");
+    p.tipos = t.some(x => TIPOS_P.includes(x)) ? t.filter(x => x !== "TODO") : t.length ? t : ["TODO"];
+    p.cargas = p.tipos.includes("CARGA") ? [...new Set([...marcadas("cargas"), ...nuevas("#cargaNueva")])] : [];
+    if (!p.cargas.length) delete p.cargas;
+  }
+  if (cu.querySelector('[data-gc="cursos"]'))
+    p.cursos = [...new Set([...marcadas("cursos"), ...nuevas("#tagNueva").flatMap(x => x.split("-").filter(Boolean))])];
+}
+
+// Ventana para marcar el grupo, los cursos o las dos cosas de una persona.
+async function agregarTag(pid, campo) {
+  const p = personas().find(x => x.id === pid),
+    campos = campo ? [campo] : ["tipos", "cursos"];
+  const r = dialogo(
+    `${campo ? (campo === "tipos" ? "Grupo de personal" : "Cursos") : "Grupo y cursos"} de ${p.nombre || "la persona"}`,
+    campos.map(c => htmlMarcarGC(p, c)).join(""),
+    [{ t: "Cancelar" }, { t: "Guardar", prim: true }]
+  );
+  bindMarcarGC();
+  if ((await r) !== 1) return;
+  leerMarcarGC(p);
   guardarReglas();
   render();
 }
@@ -1884,7 +1936,9 @@ async function editarPersona(pid) {
           `<span style="background:${c || "#fff"}">${c ? "" : "∅"}</span></label>`
       ).join("")}` +
       `</div>`) +
-    `<p class="nota">El grupo de personal y los cursos se cambian en sus columnas (clic en uno para quitarlo, + para agregar).</p>`;
+    htmlMarcarGC(p, "tipos") +
+    htmlMarcarGC(p, "cursos");
+  setTimeout(bindMarcarGC, 0);
   const bot = pid
     ? [{ t: "Cancelar" }, { t: "Dar de baja" }, { t: "Guardar", prim: true }]
     : [{ t: "Cancelar" }, { t: "Agregar", prim: true }];
@@ -1918,6 +1972,7 @@ async function editarPersona(pid) {
     toast("Falta el nombre.");
     return;
   }
+  leerMarcarGC(p);
   if (!pid) personas().push(p);
   guardarReglas();
   render();
@@ -2062,7 +2117,7 @@ async function libroProg(rango = null) {
       p.ceco,
       p.obs,
       p.contrato,
-      p.grupo || (p.tipos || []).join("/"),
+      cargasDe(p).length ? gruposTxt(p).join("/") : p.grupo || (p.tipos || []).join("/"),
       p.posicion,
       (p.cursos || []).join("-")
     ].forEach((v, k) => {
@@ -2118,6 +2173,14 @@ function grupoATipos(g) {
   if (/\bTODO\b/.test(u) && !t.some(x => TIPOS_P.includes(x))) t.push("TODO");
   if (/PART ?TIME|MEDIO TIEMPO/.test(u)) t.push("PART TIME");
   return t.some(x => x !== "PART TIME") ? t : ["TODO", ...t];
+}
+
+// Aerolíneas de carga escritas en la columna GRUPO ("CARGA COPA/CARGA LATAM"). Si dice solo CARGA, quedan las que ya tenía.
+function ponerCargas(p, g) {
+  const u = ` ${SC.up(g || "")} `,
+    conocidas = aerolineasCarga();
+  const l = [...u.matchAll(/CARGA\s+([^\/,;]+)/g)].flatMap(m => conocidas.filter(c => ` ${m[1].trim()} `.includes(` ${c} `)));
+  if (l.length) p.cargas = [...new Set(l)];
 }
 
 // Convierte el texto de HABILITACIONES/CURSOS ("JA-CM, W2F") en la lista de prefijos de curso.
@@ -2198,6 +2261,7 @@ function traerFilasProg({
     if (progRec().fuera) progRec().fuera = progRec().fuera.filter(x => x !== p.id); // vuelve a este mes
     if (conEtq) {
       p.tipos = grupoATipos(datos.grupo);
+      ponerCargas(p, datos.grupo);
       p.cursos = habilitacionesACursos(v("hab"));
     }
     importadas.push(p);
@@ -2465,7 +2529,7 @@ async function exportarPersonal() {
         p.codigo || "",
         p.cedula || "",
         p.nombre || "",
-        (p.tipos || []).join(", "),
+        (cargasDe(p).length ? gruposTxt(p) : p.tipos || []).join(", "),
         (p.cursos || []).join(", "),
         p.contrato || "",
         p.ceco || "",
@@ -2669,7 +2733,10 @@ function aplicarPersonal(plan, conEtq) {
     for (const k of ["nombre", "codigo", "cedula", "contrato", "ceco", "obs"]) if (d[k]) p[k] = d[k];
     if (d.grupo) p.grupo = d.grupo;
     if (conEtq) {
-      if (d.grupo) p.tipos = grupoATipos(d.grupo);
+      if (d.grupo) {
+        p.tipos = grupoATipos(d.grupo);
+        ponerCargas(p, d.grupo);
+      }
       if (d.cursos) p.cursos = habilitacionesACursos(d.cursos);
     }
     delete p.baja;

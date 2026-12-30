@@ -22,6 +22,9 @@ const NOMBRE_GRUPO = {
   TOTAL: "Total de la base"
 };
 
+// Nombre de un grupo. La carga de una sola aerolínea va como "CARGA|COPA".
+const nombreGrupo = g => (/^CARGA\|/.test(g) ? `Carga ${g.slice(6)[0]}${g.slice(7).toLowerCase()}` : NOMBRE_GRUPO[g] || g);
+
 // Grupo de una persona para la cobertura: el primero de sus grupos concretos, o TODO.
 function grupoCob(p) {
   const t = tiposDe(p);
@@ -38,6 +41,15 @@ function requeridos(g, delSorteo) {
 function datosCobertura(V = validarProg()) {
   const dias = V.cols.filter(enMes),
     out = {};
+  // la carga también se cuenta por aerolínea, si hay turnos o personas de una en particular
+  const cargas = [
+    ...new Set([
+      ...dias.flatMap(iso => filasSorteo(iso.slice(8)).map(f => requisitos(iso.slice(8), f).carga)),
+      ...V.ps.flatMap(cargasDe)
+    ])
+  ]
+    .filter(Boolean)
+    .sort();
   for (const iso of dias) {
     const d = iso.slice(8),
       fila = {};
@@ -79,13 +91,37 @@ function datosCobertura(V = validarProg()) {
     T.req = conReq.length ? conReq.reduce((n, g) => n + fila[g].req, 0) : null;
     T.dif = T.req === null ? null : T.turno - T.req;
     fila.TOTAL = T;
+    for (const c of cargas) fila[`CARGA|${c}`] = coberturaCarga(c, iso, V);
     out[iso] = fila;
   }
   // grupos que tienen algo en el mes (personas, turnos o requeridos)
   const usados = GRUPOS_COB.filter(
     g => V.ps.some(p => grupoCob(p) === g) || dias.some(iso => out[iso][g].turno || out[iso][g].req)
   );
-  return { dias, porDia: out, grupos: usados };
+  return { dias, porDia: out, grupos: usados.flatMap(g => (g === "CARGA" ? [g, ...cargas.map(c => `CARGA|${c}`)] : [g])) };
+}
+
+// Lo mismo para la carga de una aerolínea: sus turnos y las personas que la hacen. Va dentro de Carga y no suma al total.
+function coberturaCarga(c, iso, V) {
+  const x = { turno: 0, curso: 0, desc: 0, nov: 0, vacio: 0, otro: 0, cursoYTurno: 0, disp: 0 },
+    d = iso.slice(8);
+  for (const p of V.ps) {
+    const inf = V.celdas[`${p.id}|${iso}`].inf,
+      suya = cargasDe(p).includes(c),
+      ojt = inf.req && inf.req.tipo === "OJT";
+    if (inf.tipo === "turno" && !ojt) x.turno += inf.req.carga === c ? 1 : 0;
+    if (!suya) continue;
+    if (inf.tipo === "manual" && cargasDe(p).length === 1) x.turno++;
+    else if (inf.tipo === "curso" || ojt) x.curso++;
+    else if (inf.tipo === "D") x.desc++;
+    else if (inf.tipo === "ausencia") x.nov++;
+    else if (inf.tipo === "vacio") x.vacio++;
+    else if (inf.tipo === "novedad") x.otro++;
+    if (!["D", "ausencia", "curso"].includes(inf.tipo) && !ojt && !tiposDe(p).includes("NO OPERATIVO")) x.disp++;
+  }
+  x.req = filasSorteo(d).filter(f => requisitos(d, f).carga === c).length;
+  x.dif = x.turno - x.req;
+  return x;
 }
 
 const txtDif = n => (n === null ? "—" : n < 0 ? `Faltan ${-n}` : n > 0 ? `Sobran ${n}` : "Completo");
@@ -103,7 +139,7 @@ function filasCoberturaDia(C, fd, faltas) {
         const diasFalta = C.dias.filter(iso => C.porDia[iso][g].dif !== null && C.porDia[iso][g].dif < 0);
         const peor = diasFalta.sort((a, b) => C.porDia[a][g].dif - C.porDia[b][g].dif)[0];
         return (
-          `<tr><td><b>${esc(NOMBRE_GRUPO[g])}</b>` +
+          `<tr class="${/\|/.test(g) ? "cob-sub" : ""}"><td><b>${esc(nombreGrupo(g))}</b>` +
           `</td>
       <td class="num" title="${x.req === null ? "Este día el sorteo no tiene turnos de este grupo" : "Turnos de este grupo en el plan de turnos (sorteo) del día"}">` +
           `${x.req === null ? "—" : x.req}` +
@@ -127,7 +163,9 @@ function filasCoberturaDia(C, fd, faltas) {
       const x = fd.TOTAL;
       return (
         `<tr class="cob-total"><td><b>Total de la base</b><small>todos los grupos juntos</small></td><td class="num">` +
-        (`${x.req === null ? "—" : x.req}</td><td class="num">${C.grupos.reduce((n, g) => n + (fd[g].disp || 0), 0)}` + `</td>`) +
+        (`${x.req === null ? "—" : x.req}</td><td class="num">` +
+          `${C.grupos.reduce((n, g) => n + (/\|/.test(g) ? 0 : fd[g].disp || 0), 0)}` +
+          `</td>`) +
         `<td class="num">${x.turno}</td><td class="num">${x.curso}</td>
       <td class="num">${x.desc}</td><td class="num">${x.nov}</td><td class="num">${x.vacio}</td>` +
         `<td class="cob-dif ${x.dif === null ? "" : x.dif < 0 ? "falta" : "ok"}">${txtDif(x.dif)}</td>
@@ -152,13 +190,14 @@ function tablaCoberturaMes(C, dia) {
   const filasMes = [...C.grupos, "TOTAL"]
     .map(
       g =>
-        `<tr class="${g === "TOTAL" ? "cob-total" : ""}"><td class="cob-g">${esc(NOMBRE_GRUPO[g])}</td>` +
+        `<tr class="${g === "TOTAL" ? "cob-total" : /\|/.test(g) ? "cob-sub" : ""}"><td class="cob-g">` +
+        `${esc(nombreGrupo(g))}</td>` +
         `${C.dias
           .map(iso => {
             const x = C.porDia[iso][g];
             const cls = x.dif === null ? "nd" : x.dif < 0 ? (x.dif <= -3 ? "f3" : x.dif === -2 ? "f2" : "f1") : "ok";
             return (
-              `<td class="cobm ${cls} ${iso === dia ? "act" : ""}" data-cobir="${iso}" data-g="${g}" title="${esc(`${NOMBRE_GRUPO[g]} · ${fmtDiaCob(iso)}\nRequeridos: ${x.req ?? "—"} · con turno: ${x.turno} · descansan: ${x.desc} · novedad: ${x.nov} · en curso: ${x.curso} · sin asignar: ${x.vacio}\n${txtDif(x.dif)}\nClic: ir a la programación de ese día`)}">` +
+              `<td class="cobm ${cls} ${iso === dia ? "act" : ""}" data-cobir="${iso}" data-g="${g}" title="${esc(`${nombreGrupo(g)} · ${fmtDiaCob(iso)}\nRequeridos: ${x.req ?? "—"} · con turno: ${x.turno} · descansan: ${x.desc} · novedad: ${x.nov} · en curso: ${x.curso} · sin asignar: ${x.vacio}\n${txtDif(x.dif)}\nClic: ir a la programación de ese día`)}">` +
               `${x.dif === null ? "" : x.dif === 0 ? "✓" : x.dif > 0 ? "+" + x.dif : x.dif}</td>`
             );
           })
@@ -225,7 +264,8 @@ function renderCobertura(main) {
   // resumen del día
   const faltas = C.grupos
     .filter(g => fd[g].dif !== null && fd[g].dif < 0)
-    .map(g => `${-fd[g].dif} en ${NOMBRE_GRUPO[g].toLowerCase()}`);
+    .filter((g, i, l) => g !== "CARGA" || !l.some(x => /^CARGA\|/.test(x))) // si falta en una carga, se dice cuál
+    .map(g => `${-fd[g].dif} en ${nombreGrupo(g).toLowerCase()}`);
   const filasDia = filasCoberturaDia(C, fd, faltas);
   const { cabMes, filasMes } = tablaCoberturaMes(C, dia);
   // descansos insuficientes
@@ -331,7 +371,7 @@ function irADiaProg(iso, g) {
     if (g) {
       const x = datosCobertura().porDia[iso][g];
       toast(
-        `${NOMBRE_GRUPO[g]} · ${fmtDiaCob(iso)}: ${x.turno} con turno${x.req !== null ? ` de ${x.req} requeridos — ${txtDif(x.dif).toLowerCase()}` : ""}, ${x.desc} descansan, ${x.nov} con novedad.`
+        `${nombreGrupo(g)} · ${fmtDiaCob(iso)}: ${x.turno} con turno${x.req !== null ? ` de ${x.req} requeridos — ${txtDif(x.dif).toLowerCase()}` : ""}, ${x.desc} descansan, ${x.nov} con novedad.`
       );
     }
   }, 30);
@@ -389,7 +429,7 @@ function hojasCoberturaExcel(wb, V) {
   for (const g of [...K.grupos, "TOTAL"]) {
     conceptos.forEach(([t, k], i) => {
       const row = ws.getRow(r++);
-      if (!i) row.getCell(1).value = NOMBRE_GRUPO[g].toUpperCase();
+      if (!i) row.getCell(1).value = nombreGrupo(g).toUpperCase();
       row.getCell(2).value = t;
       K.dias.forEach((iso, j) => {
         const x = K.porDia[iso][g],

@@ -1559,6 +1559,11 @@ b.ct-n{justify-content:center}
 @media (max-width:1500px){.gt-n{white-space:normal;line-height:1.15;max-width:200px}}
 @media (prefers-reduced-motion:reduce){.tb .pop{animation:none}}
 
+.tb .gc-p{cursor:pointer;border-radius:4px}
+.tb .gc-p:hover{background:#d3deec;text-decoration:underline}
+.cob-sub td:first-child{padding-left:26px}
+.cob-sub td:first-child b,.cob-sub td.cob-g{font-weight:400}
+
 /* Vuelos de un turno, resumen de la programación y ventana Agregar turno (capítulo 48) */
 .vt{display:block}
 .vt-v{display:grid;grid-template-columns:auto 1fr auto;column-gap:8px;padding:5px 0 4px;border-top:1px solid rgba(128,138,152,.45);font-size:12.5px;line-height:1.3}
@@ -3606,6 +3611,23 @@ const prefijoDe = proy => {
   const k = Object.keys(p).find(x => SC.up(proy).replace(/[\s-]/g, "").startsWith(x.replace(/[\s-]/g, "")));
   return k ? p[k] : SC.up(proy).slice(0, 2);
 };
+
+// Aerolíneas que se pueden escoger para la carga: las de la base y las que se agregaron a mano (en un puesto de carga o en una
+// persona). Una puede tener carga sin tener vuelos: Aeromexico en CLO.
+function aerolineasCarga() {
+  const s = new Set(proyectosBase());
+  if (APP.rec) {
+    for (const f of fijosBase(unidad())) if (f.tipo === "CARGA" && !esTodas(f.cubre) && f.cubre !== "-") s.add(SC.up(f.cubre));
+    for (const p of personas()) cargasDe(p).forEach(c => s.add(c));
+  }
+  return [...s].filter(Boolean).sort();
+}
+
+// Lo que se escribe en el sorteo para una carga: CARGA CM; si la aerolínea no tiene código, su nombre (CARGA AEROMEXICO).
+const textoCarga = c =>
+  esTodas(c)
+    ? "CARGA"
+    : `CARGA ${Object.keys(cfg().prefijos || {}).some(x => SC.up(c).replace(/[\s-]/g, "").startsWith(x.replace(/[\s-]/g, ""))) ? prefijoDe(c) : SC.up(c)}`;
 
 // Crea, actualiza o quita en cada día del mes las filas de percnotas y carga según la configuración,
 // los ajustes de un solo día (horarioDia, fijosQuitados) y las percnotas de los vuelos charter. Luego ordena el día.
@@ -8202,12 +8224,17 @@ function filasPuestosFijos(lf) {
             ? `<select data-k="cubre" title="Qué vuelos puede recibir este puesto: los de una aerolínea o los de todas">` +
               `<option value="*" ${esTodas(f.cubre) ? "selected" : ""}>Todas las aerolíneas</option>` +
               `${f.tipo !== "CARGA" ? `<option value="-" ${f.cubre === "-" ? "selected" : ""}>No recibe vuelos</option>` : ""}${[
-                ...new Set([...proyectosBase(), esTodas(f.cubre) || f.cubre === "-" ? "" : SC.up(f.cubre)].filter(Boolean))
+                ...new Set(
+                  [
+                    ...(f.tipo === "CARGA" ? aerolineasCarga() : proyectosBase()),
+                    esTodas(f.cubre) || f.cubre === "-" ? "" : SC.up(f.cubre)
+                  ].filter(Boolean)
+                )
               ]
                 .sort()
                 .map(x => `<option ${SC.up(f.cubre) === x ? "selected" : ""}>${esc(x)}</option>`)
                 .join("")}` +
-              `</select>`
+              `${f.tipo === "CARGA" ? `<option value="+">Agregar otra…</option>` : ""}</select>`
             : `<span style="color:var(--suave)">Todas</span>`
         }` +
         `</td>
@@ -8226,6 +8253,23 @@ function filasPuestosFijos(lf) {
   return { totPers, totHoras, filasF };
 }
 
+// Pide el nombre de una aerolínea que no está en la lista (por ejemplo, una que en esta base solo tiene carga) y se la pone al
+// puesto de carga. Desde ahí sale en las opciones de los demás puestos y de las personas.
+async function otraAerolineaCarga(f, listo) {
+  const r = await dialogo(
+    "Agregar aerolínea de carga",
+    `<p>Sirve para una aerolínea que en esta base tiene carga pero no vuelos.</p>` +
+      `<input id="aeroNueva" style="width:100%;padding:6px" placeholder="Ej. AEROMEXICO">`,
+    [{ t: "Cancelar" }, { t: "Agregar", prim: true }]
+  );
+  const v = SC.up(SC.norm($("#aeroNueva").value));
+  if (r === 1 && v) {
+    if (!f.etiqueta || SC.up(f.etiqueta) === textoCarga(f.cubre)) f.etiqueta = textoCarga(v);
+    f.cubre = v;
+  }
+  listo();
+}
+
 // Tabla de puestos fijos: editar, agregar, quitar y escoger entre los propios de la base y los generales.
 function bindPuestosFijos(base, U, nU, lf, reaplicarFijos) {
   const tf = $("#tFijos");
@@ -8234,12 +8278,16 @@ function bindPuestosFijos(base, U, nU, lf, reaplicarFijos) {
     if (!tr) return;
     const f = lf[+tr.dataset.f],
       k = e.target.dataset.k;
+    if (k === "cubre" && e.target.value === "+") {
+      otraAerolineaCarga(f, reaplicarFijos);
+      return;
+    }
     if (e.target.dataset.dsem !== undefined) f.dias[+e.target.dataset.dsem] = e.target.checked;
     else if (k === "cantidad") f.cantidad = Math.max(0, Math.min(30, Math.round(+e.target.value || 0)));
     else if (k === "cubre") {
       // al cambiar la aerolínea, el texto sugerido cambia con ella (PER CM, TERNA JA, PER TODAS…)
       const pre = f.tipo === "TERNA" ? "TERNA" : f.tipo === "CARGA" ? "CARGA" : "PER",
-        suf = c => (c === "-" ? "" : esTodas(c) ? (f.tipo === "CARGA" ? "" : "TODAS") : prefijoDe(c));
+        suf = c => (f.tipo === "CARGA" ? textoCarga(c).slice(6) : c === "-" ? "" : esTodas(c) ? "TODAS" : prefijoDe(c));
       const antes = `${pre} ${suf(f.cubre)}`;
       f.cubre = esTodas(e.target.value) ? "*" : e.target.value === "-" ? "-" : SC.up(e.target.value);
       if (f.tipo !== "OTRO" && (!f.etiqueta || SC.up(f.etiqueta) === SC.norm(antes)))
@@ -8248,7 +8296,7 @@ function bindPuestosFijos(base, U, nU, lf, reaplicarFijos) {
       f.tipo = e.target.value;
       if (f.tipo === "CARGA") {
         f.cubre = f.cubre || "*";
-        f.etiqueta = SC.norm(`CARGA ${esTodas(f.cubre) ? "" : prefijoDe(f.cubre)}`);
+        f.etiqueta = textoCarga(f.cubre);
       } else if (f.tipo === "OTRO") {
         if (/^(PER|TERNA|CARGA)\b/.test(SC.up(f.etiqueta))) f.etiqueta = "";
         if (!f.cubre) f.cubre = "*";
@@ -10573,7 +10621,18 @@ const tiposDe = p => {
     const t = (p.tipos || []).map(SC.up);
     return t.some(x => TIPOS_P.includes(x)) ? t.filter(x => x !== "TODO") : t;
   },
-  cursosDe = p => (p.cursos || []).map(SC.up);
+  cursosDe = p => (p.cursos || []).map(SC.up),
+  // aerolíneas de carga que puede hacer una persona del grupo CARGA; sin ninguna, puede hacer cualquier carga
+  cargasDe = p => (tiposDe(p).includes("CARGA") ? (p.cargas || []).map(SC.up) : []);
+
+// Los grupos de una persona como se leen: "CARGA COPA" en vez de "CARGA" si solo hace la de esa aerolínea.
+const gruposTxt = p => {
+  const c = cargasDe(p);
+  return tiposDe(p).flatMap(t => (t === "CARGA" && c.length ? c.map(x => `CARGA ${x}`) : [t]));
+};
+
+// El grupo que pide un turno, en palabras: "carga copa", "agente de vuelo".
+const nombreReq = r => `${r.tipo}${r.carga ? ` ${r.carga}` : ""}`.toLowerCase();
 
 // ¿el validador puede ponerle turnos solo? Los supervisores (aunque tengan otro grupo) y los no operativos se programan a mano.
 const ubicableAuto = p => !tiposDe(p).some(t => t === "SUPERVISOR" || t === "NO OPERATIVO");
@@ -10686,6 +10745,7 @@ function requisitos(d, f) {
   return {
     tipo: ojt ? "OJT" : tipo,
     cursos: ojt ? [] : [...cursos],
+    carga: !ojt && tipo === "CARGA" && f.fijo.cubre && f.fijo.cubre !== "-" && !esTodas(f.fijo.cubre) ? SC.up(f.fijo.cubre) : "",
     t,
     codigos: (f.asig || []).map(a => (vs.find(x => x.id === a.fid) || {}).codigo).filter(Boolean)
   };
@@ -10712,6 +10772,9 @@ function evaluar(p, req) {
     !reales.includes("SUPERVISOR")
   )
     out.push(["rojo", `No es del grupo ${req.tipo} (es ${reales.join(", ")}).`]);
+  const cargas = cargasDe(p);
+  if (req.carga && cargas.length && !t.includes("TODO") && !cargas.includes(req.carga))
+    out.push(["rojo", `Es de carga ${cargas.join(", ")}; el turno es de carga ${req.carga}.`]);
   if (req.cursos && req.cursos.length) {
     if (!cursos.length) out.push(["amarillo", "No tiene cursos registrados: revisar cursos con el equipo de entrenamientos."]);
     else {
@@ -11153,6 +11216,7 @@ function ubicarPersonas() {
       }
       const t = tiposDe(p);
       if (t.includes(x.req.tipo)) s += 15; // primero los de ese grupo
+      if (x.req.carga && cargasDe(p).length) s += 5; // y los que solo hacen esa carga
       if (t.includes("TODO")) s -= 2;
       if (evaluar(p, x.req).length) s -= 8; // con avisos (sin cursos registrados) solo si hace falta
       s -= rachas[p.id];
@@ -11347,13 +11411,17 @@ function cambioProg(fn) {
 
 // Etiquetas (grupo o cursos) de una persona, con clic para quitar y [+] para agregar.
 function htmlTags(p, campo) {
-  const l = campo === "tipos" ? p.tipos || [] : p.cursos || [];
+  const cg = cargasDe(p),
+    l =
+      campo === "tipos"
+        ? (p.tipos || []).flatMap(t => (SC.up(t) === "CARGA" && cg.length ? cg.map(c => `CARGA|${c}`) : [t]))
+        : p.cursos || [];
   return (
     l
       .map(
         t =>
           `<span class="tag-p ${campo === "cursos" ? "curso" : ESPECIALES.includes(SC.up(t)) ? "esp" : "tipo"}" title="Clic para quitar" data-quitartag="${esc(t)}" data-campo="${campo}">` +
-          `${esc(t)}</span>`
+          `${esc(t.replace("|", " "))}</span>`
       )
       .join("") +
     (campo === "cursos" && !l.length
@@ -11365,7 +11433,7 @@ function htmlTags(p, campo) {
 
 // Grupo y cursos de una persona en un renglón, debajo del nombre.
 function htmlGrupoCursos(p) {
-  const g = tiposDe(p)
+  const g = gruposTxt(p)
       .map(t => t[0] + t.slice(1).toLowerCase())
       .join(", "),
     c = cursosDe(p);
@@ -11439,7 +11507,7 @@ function celdasDePersona({ cols, celdas, selP, cuenta, selIsos, restrDia, p, sem
       const tit = [
         inf.tipo === "manual" ? "Escrito a mano: no ocupa ningún turno del sorteo" : "",
         inf.tipo === "turno"
-          ? `${inf.req.tipo.toLowerCase()} · ${inf.texto}${inf.req.codigos.length ? "\nVuelos: " + inf.req.codigos.join(", ") : ""}${c.auto ? "\nLo puso el validador" : ""}`
+          ? `${nombreReq(inf.req)} · ${inf.texto}${inf.req.codigos.length ? "\nVuelos: " + inf.req.codigos.join(", ") : ""}${c.auto ? "\nLo puso el validador" : ""}`
           : inf.texto,
         ...x.al.map(a => (a[0] === "rojo" ? "✖ " : "⚠ ") + a[1]),
         c.nota ? "Nota: " + c.nota : "",
@@ -11472,7 +11540,7 @@ function htmlBandejaProg(cols, pendientes) {
         .map(({ f, rq }) => {
           const k = rq.tipo === "CARGA" ? "tc" : rq.tipo === "PERCNOTA" || rq.tipo === "TERNA" ? "tp" : "tv";
           return (
-            `<span class="chip-t ${k} ${rq.tipo === "OJT" ? "ojt" : ""} ${APP.dzFila === f.id ? "act" : ""}" data-fila="${f.id}" data-iso="${iso}" title="${esc(`${rq.tipo.toLowerCase()} · ${f.horario}${rq.codigos.length ? "\nVuelos: " + rq.codigos.join(", ") : ""}\nTócalo para ver quién puede, o arrástralo a una persona de esta columna`)}">` +
+            `<span class="chip-t ${k} ${rq.tipo === "OJT" ? "ojt" : ""} ${APP.dzFila === f.id ? "act" : ""}" data-fila="${f.id}" data-iso="${iso}" title="${esc(`${nombreReq(rq)} · ${f.horario}${rq.codigos.length ? "\nVuelos: " + rq.codigos.join(", ") : ""}\nTócalo para ver quién puede, o arrástralo a una persona de esta columna`)}">` +
             `${esc(corto(f.horario)).replace(/([–/])/g, "$1<wbr>")}</span>`
           );
         })
@@ -11557,7 +11625,10 @@ function renderProg(main) {
         `<tr><td class="pn num">${i + 1}</td>` +
         `<td class="pnom" data-editp="${p.id}" title="Clic para editar los datos de la persona"${estiloColorP(p)}>` +
         `<b class="p-color" data-colorp="${p.id}" title="Color de la persona"></b>${esc(p.nombre || "(sin nombre)")}` +
-        `<small>${gc ? esc([p.posicion, p.grupo].filter(Boolean).join(" · ")) : htmlGrupoCursos(p)}</small></td>` +
+        (gc
+          ? `<small>${esc([p.posicion, p.grupo].filter(Boolean).join(" · "))}</small></td>`
+          : `<small class="gc-p" data-gcp="${p.id}" title="Clic para marcar el grupo y los cursos">${htmlGrupoCursos(p)}` +
+            `</small></td>`) +
         (gc
           ? `<td class="ptipo" data-tagsp="${p.id}">${htmlTags(p, "tipos")}</td><td class="pcur" data-tagsp="${p.id}">` +
             `${htmlTags(p, "cursos")}</td>`
@@ -11641,7 +11712,7 @@ ${
       `${
         sel.inf.tipo === "turno"
           ? `Turno del sorteo <b>${esc(sel.inf.texto)}` +
-            `</b> (${esc(sel.inf.req.tipo.toLowerCase())}${sel.inf.req.codigos.length ? ": " + esc(sel.inf.req.codigos.join(", ")) : ""})${sel.inf.c.auto ? " · lo puso el validador" : ""}`
+            `</b> (${esc(nombreReq(sel.inf.req))}${sel.inf.req.codigos.length ? ": " + esc(sel.inf.req.codigos.join(", ")) : ""})${sel.inf.c.auto ? " · lo puso el validador" : ""}`
           : sel.inf.texto
             ? `<b>${esc(sel.inf.texto)}</b>`
             : "Sin asignar"
@@ -11822,6 +11893,11 @@ function clicEnPlantilla(e) {
     elegirColorP(co.dataset.colorp, e.clientX, e.clientY);
     return;
   }
+  const gcp = e.target.closest("[data-gcp]");
+  if (gcp) {
+    agregarTag(gcp.dataset.gcp);
+    return;
+  }
   const ed = e.target.closest("[data-editp]");
   if (ed) {
     editarPersona(ed.dataset.editp);
@@ -11830,8 +11906,10 @@ function clicEnPlantilla(e) {
   const qt = e.target.closest("[data-quitartag]");
   if (qt) {
     const p = personas().find(x => x.id === qt.closest("[data-tagsp]").dataset.tagsp);
-    const k = qt.dataset.campo;
-    p[k] = (p[k] || []).filter(t => t !== qt.dataset.quitartag);
+    const k = qt.dataset.campo,
+      [t0, carga] = qt.dataset.quitartag.split("|");
+    if (carga) p.cargas = cargasDe(p).filter(c => c !== carga);
+    if (!carga || !p.cargas.length) p[k] = (p[k] || []).filter(t => t !== t0);
     if (k === "tipos" && !p.tipos.length) p.tipos = ["TODO"];
     guardarReglas();
     render();
@@ -12064,48 +12142,70 @@ async function escribirCelda(pid, iso, varios) {
   );
 }
 
-// Agrega una etiqueta de grupo o de curso a una persona (menú con las conocidas o texto libre).
-async function agregarTag(pid, campo) {
-  const p = personas().find(x => x.id === pid);
-  const actuales = campo === "tipos" ? tiposDe(p) : cursosDe(p);
-  const chk = t =>
+// Las casillas para marcar el grupo (con las aerolíneas de la carga) o los cursos de una persona. Salen en la ventana de
+// grupo y cursos y en la de editar la persona.
+function htmlMarcarGC(p, campo) {
+  const caja = (que, t, si) =>
     `<label class="fila-f" style="display:inline-flex;margin:2px 10px 2px 0">` +
-    `<input type="checkbox" value="${esc(t)}" ${actuales.includes(t) ? "checked" : ""}> ${esc(t)}</label>`;
-  let html;
-  if (campo === "tipos")
-    html =
-      `<p>${TIPOS_TODOS.map(chk).join("")}` +
-      `</p>
-    <p class="nota">TODO = puede hacer cualquier turno. Si marcas CARGA, PERCNOTA o TERNA, la asignación automática solo le pone turnos de ese grupo (a mano puedes ponerle otro y sale la observación). SUPERVISOR y NO OPERATIVO no reciben turnos automáticos: se les ponen a mano (al NO OPERATIVO, con aviso). PART TIME = turnos de máximo ${progCfg().ptMax} h.</p>`;
-  else {
-    const lista = [...new Set([...cursosConocidos(), ...personas().flatMap(cursosDe)])].sort();
-    html =
-      `<p>${lista.map(chk).join("")}</p><label>Otro curso</label>` +
-      `<input id="tagNueva" style="width:100%;padding:6px" placeholder="Ej. AEROMEXICO">
-      <p class="nota">Sin cursos, la persona puede hacer vuelos, pero sale el aviso "revisar cursos con el equipo de entrenamientos".</p>`;
+    `<input type="checkbox" data-gc="${que}" value="${esc(t)}" ${si ? "checked" : ""}> ${esc(t)}</label>`;
+  if (campo === "tipos") {
+    const T = tiposDe(p),
+      cg = cargasDe(p);
+    return (
+      `<p><b>Grupo de personal</b><br>${TIPOS_TODOS.map(t => caja("tipos", t, T.includes(t))).join("")}</p>` +
+      `<div id="gcCarga" ${T.includes("CARGA") ? "" : "hidden"}><p><b>¿De qué carga?</b><br>${aerolineasCarga()
+        .map(c => caja("cargas", c, cg.includes(c)))
+        .join("")}</p>` +
+      (`<label>Agregar otra aerolínea <input id="cargaNueva" style="width:200px;padding:5px" placeholder="Ej. AEROMEXICO">` +
+        `</label>`) +
+      (`<p class="nota">Solo recibe turnos de carga de las que marques. Sin ninguna, puede hacer cualquier carga.</p>` +
+        `</div>`) +
+      `<p class="nota">TODO = puede hacer cualquier turno. Con CARGA, PERCNOTA o TERNA, la asignación automática solo le pone turnos de ese grupo (a mano se puede otro, y sale la observación). SUPERVISOR y NO OPERATIVO no reciben turnos automáticos. PART TIME = turnos de máximo ${progCfg().ptMax} h.</p>`
+    );
   }
-  if (
-    (await dialogo(`${campo === "tipos" ? "Grupo de personal" : "Cursos"} de ${p.nombre || "la persona"}`, html, [
-      { t: "Cancelar" },
-      { t: "Guardar", prim: true }
-    ])) !== 1
-  )
-    return;
-  const marcadas = [...$("#dlgCuerpo").querySelectorAll("input[type=checkbox]:checked")].map(c => c.value);
-  const nueva = $("#tagNueva") ? SC.up(SC.norm($("#tagNueva").value)) : "";
-  p[campo] = [
-    ...new Set([
-      ...marcadas,
-      ...(nueva
-        ? nueva
-            .split(/[,;\-]+/)
-            .map(x => x.trim())
-            .filter(Boolean)
-        : [])
-    ])
-  ];
-  if (campo === "tipos")
-    p.tipos = p.tipos.some(x => TIPOS_P.includes(x)) ? p.tipos.filter(x => x !== "TODO") : p.tipos.length ? p.tipos : ["TODO"];
+  const C = cursosDe(p),
+    lista = [...new Set([...cursosConocidos(), ...personas().flatMap(cursosDe)])].sort();
+  return (
+    `<p><b>Cursos</b><br>${lista.map(t => caja("cursos", t, C.includes(t))).join("")}</p>` +
+    `<label>Otro curso <input id="tagNueva" style="width:200px;padding:5px" placeholder="Ej. AEROMEXICO"></label>` +
+    `<p class="nota">Sin cursos, la persona puede hacer vuelos, pero sale el aviso "revisar cursos con el equipo de entrenamientos".</p>`
+  );
+}
+
+// Las aerolíneas de la carga se ven solo si está marcado CARGA.
+function bindMarcarGC() {
+  const c = $('#dlgCuerpo [data-gc="tipos"][value="CARGA"]');
+  if (c) c.onchange = () => ($("#gcCarga").hidden = !c.checked);
+}
+
+// Pasa a la persona lo que se marcó en las casillas que estén en la ventana.
+function leerMarcarGC(p) {
+  const cu = $("#dlgCuerpo"),
+    marcadas = q => [...cu.querySelectorAll(`[data-gc="${q}"]:checked`)].map(c => c.value),
+    nuevas = id =>
+      (cu.querySelector(id) ? SC.up(SC.norm(cu.querySelector(id).value)).split(/[,;]+/) : []).map(x => x.trim()).filter(Boolean);
+  if (cu.querySelector('[data-gc="tipos"]')) {
+    const t = marcadas("tipos");
+    p.tipos = t.some(x => TIPOS_P.includes(x)) ? t.filter(x => x !== "TODO") : t.length ? t : ["TODO"];
+    p.cargas = p.tipos.includes("CARGA") ? [...new Set([...marcadas("cargas"), ...nuevas("#cargaNueva")])] : [];
+    if (!p.cargas.length) delete p.cargas;
+  }
+  if (cu.querySelector('[data-gc="cursos"]'))
+    p.cursos = [...new Set([...marcadas("cursos"), ...nuevas("#tagNueva").flatMap(x => x.split("-").filter(Boolean))])];
+}
+
+// Ventana para marcar el grupo, los cursos o las dos cosas de una persona.
+async function agregarTag(pid, campo) {
+  const p = personas().find(x => x.id === pid),
+    campos = campo ? [campo] : ["tipos", "cursos"];
+  const r = dialogo(
+    `${campo ? (campo === "tipos" ? "Grupo de personal" : "Cursos") : "Grupo y cursos"} de ${p.nombre || "la persona"}`,
+    campos.map(c => htmlMarcarGC(p, c)).join(""),
+    [{ t: "Cancelar" }, { t: "Guardar", prim: true }]
+  );
+  bindMarcarGC();
+  if ((await r) !== 1) return;
+  leerMarcarGC(p);
   guardarReglas();
   render();
 }
@@ -12138,7 +12238,9 @@ async function editarPersona(pid) {
           `<span style="background:${c || "#fff"}">${c ? "" : "∅"}</span></label>`
       ).join("")}` +
       `</div>`) +
-    `<p class="nota">El grupo de personal y los cursos se cambian en sus columnas (clic en uno para quitarlo, + para agregar).</p>`;
+    htmlMarcarGC(p, "tipos") +
+    htmlMarcarGC(p, "cursos");
+  setTimeout(bindMarcarGC, 0);
   const bot = pid
     ? [{ t: "Cancelar" }, { t: "Dar de baja" }, { t: "Guardar", prim: true }]
     : [{ t: "Cancelar" }, { t: "Agregar", prim: true }];
@@ -12172,6 +12274,7 @@ async function editarPersona(pid) {
     toast("Falta el nombre.");
     return;
   }
+  leerMarcarGC(p);
   if (!pid) personas().push(p);
   guardarReglas();
   render();
@@ -12316,7 +12419,7 @@ async function libroProg(rango = null) {
       p.ceco,
       p.obs,
       p.contrato,
-      p.grupo || (p.tipos || []).join("/"),
+      cargasDe(p).length ? gruposTxt(p).join("/") : p.grupo || (p.tipos || []).join("/"),
       p.posicion,
       (p.cursos || []).join("-")
     ].forEach((v, k) => {
@@ -12372,6 +12475,14 @@ function grupoATipos(g) {
   if (/\bTODO\b/.test(u) && !t.some(x => TIPOS_P.includes(x))) t.push("TODO");
   if (/PART ?TIME|MEDIO TIEMPO/.test(u)) t.push("PART TIME");
   return t.some(x => x !== "PART TIME") ? t : ["TODO", ...t];
+}
+
+// Aerolíneas de carga escritas en la columna GRUPO ("CARGA COPA/CARGA LATAM"). Si dice solo CARGA, quedan las que ya tenía.
+function ponerCargas(p, g) {
+  const u = ` ${SC.up(g || "")} `,
+    conocidas = aerolineasCarga();
+  const l = [...u.matchAll(/CARGA\s+([^\/,;]+)/g)].flatMap(m => conocidas.filter(c => ` ${m[1].trim()} `.includes(` ${c} `)));
+  if (l.length) p.cargas = [...new Set(l)];
 }
 
 // Convierte el texto de HABILITACIONES/CURSOS ("JA-CM, W2F") en la lista de prefijos de curso.
@@ -12452,6 +12563,7 @@ function traerFilasProg({
     if (progRec().fuera) progRec().fuera = progRec().fuera.filter(x => x !== p.id); // vuelve a este mes
     if (conEtq) {
       p.tipos = grupoATipos(datos.grupo);
+      ponerCargas(p, datos.grupo);
       p.cursos = habilitacionesACursos(v("hab"));
     }
     importadas.push(p);
@@ -12719,7 +12831,7 @@ async function exportarPersonal() {
         p.codigo || "",
         p.cedula || "",
         p.nombre || "",
-        (p.tipos || []).join(", "),
+        (cargasDe(p).length ? gruposTxt(p) : p.tipos || []).join(", "),
         (p.cursos || []).join(", "),
         p.contrato || "",
         p.ceco || "",
@@ -12923,7 +13035,10 @@ function aplicarPersonal(plan, conEtq) {
     for (const k of ["nombre", "codigo", "cedula", "contrato", "ceco", "obs"]) if (d[k]) p[k] = d[k];
     if (d.grupo) p.grupo = d.grupo;
     if (conEtq) {
-      if (d.grupo) p.tipos = grupoATipos(d.grupo);
+      if (d.grupo) {
+        p.tipos = grupoATipos(d.grupo);
+        ponerCargas(p, d.grupo);
+      }
       if (d.cursos) p.cursos = habilitacionesACursos(d.cursos);
     }
     delete p.baja;
@@ -17089,6 +17204,9 @@ const NOMBRE_GRUPO = {
   TOTAL: "Total de la base"
 };
 
+// Nombre de un grupo. La carga de una sola aerolínea va como "CARGA|COPA".
+const nombreGrupo = g => (/^CARGA\|/.test(g) ? `Carga ${g.slice(6)[0]}${g.slice(7).toLowerCase()}` : NOMBRE_GRUPO[g] || g);
+
 // Grupo de una persona para la cobertura: el primero de sus grupos concretos, o TODO.
 function grupoCob(p) {
   const t = tiposDe(p);
@@ -17105,6 +17223,15 @@ function requeridos(g, delSorteo) {
 function datosCobertura(V = validarProg()) {
   const dias = V.cols.filter(enMes),
     out = {};
+  // la carga también se cuenta por aerolínea, si hay turnos o personas de una en particular
+  const cargas = [
+    ...new Set([
+      ...dias.flatMap(iso => filasSorteo(iso.slice(8)).map(f => requisitos(iso.slice(8), f).carga)),
+      ...V.ps.flatMap(cargasDe)
+    ])
+  ]
+    .filter(Boolean)
+    .sort();
   for (const iso of dias) {
     const d = iso.slice(8),
       fila = {};
@@ -17146,13 +17273,37 @@ function datosCobertura(V = validarProg()) {
     T.req = conReq.length ? conReq.reduce((n, g) => n + fila[g].req, 0) : null;
     T.dif = T.req === null ? null : T.turno - T.req;
     fila.TOTAL = T;
+    for (const c of cargas) fila[`CARGA|${c}`] = coberturaCarga(c, iso, V);
     out[iso] = fila;
   }
   // grupos que tienen algo en el mes (personas, turnos o requeridos)
   const usados = GRUPOS_COB.filter(
     g => V.ps.some(p => grupoCob(p) === g) || dias.some(iso => out[iso][g].turno || out[iso][g].req)
   );
-  return { dias, porDia: out, grupos: usados };
+  return { dias, porDia: out, grupos: usados.flatMap(g => (g === "CARGA" ? [g, ...cargas.map(c => `CARGA|${c}`)] : [g])) };
+}
+
+// Lo mismo para la carga de una aerolínea: sus turnos y las personas que la hacen. Va dentro de Carga y no suma al total.
+function coberturaCarga(c, iso, V) {
+  const x = { turno: 0, curso: 0, desc: 0, nov: 0, vacio: 0, otro: 0, cursoYTurno: 0, disp: 0 },
+    d = iso.slice(8);
+  for (const p of V.ps) {
+    const inf = V.celdas[`${p.id}|${iso}`].inf,
+      suya = cargasDe(p).includes(c),
+      ojt = inf.req && inf.req.tipo === "OJT";
+    if (inf.tipo === "turno" && !ojt) x.turno += inf.req.carga === c ? 1 : 0;
+    if (!suya) continue;
+    if (inf.tipo === "manual" && cargasDe(p).length === 1) x.turno++;
+    else if (inf.tipo === "curso" || ojt) x.curso++;
+    else if (inf.tipo === "D") x.desc++;
+    else if (inf.tipo === "ausencia") x.nov++;
+    else if (inf.tipo === "vacio") x.vacio++;
+    else if (inf.tipo === "novedad") x.otro++;
+    if (!["D", "ausencia", "curso"].includes(inf.tipo) && !ojt && !tiposDe(p).includes("NO OPERATIVO")) x.disp++;
+  }
+  x.req = filasSorteo(d).filter(f => requisitos(d, f).carga === c).length;
+  x.dif = x.turno - x.req;
+  return x;
 }
 
 const txtDif = n => (n === null ? "—" : n < 0 ? `Faltan ${-n}` : n > 0 ? `Sobran ${n}` : "Completo");
@@ -17170,7 +17321,7 @@ function filasCoberturaDia(C, fd, faltas) {
         const diasFalta = C.dias.filter(iso => C.porDia[iso][g].dif !== null && C.porDia[iso][g].dif < 0);
         const peor = diasFalta.sort((a, b) => C.porDia[a][g].dif - C.porDia[b][g].dif)[0];
         return (
-          `<tr><td><b>${esc(NOMBRE_GRUPO[g])}</b>` +
+          `<tr class="${/\|/.test(g) ? "cob-sub" : ""}"><td><b>${esc(nombreGrupo(g))}</b>` +
           `</td>
       <td class="num" title="${x.req === null ? "Este día el sorteo no tiene turnos de este grupo" : "Turnos de este grupo en el plan de turnos (sorteo) del día"}">` +
           `${x.req === null ? "—" : x.req}` +
@@ -17194,7 +17345,9 @@ function filasCoberturaDia(C, fd, faltas) {
       const x = fd.TOTAL;
       return (
         `<tr class="cob-total"><td><b>Total de la base</b><small>todos los grupos juntos</small></td><td class="num">` +
-        (`${x.req === null ? "—" : x.req}</td><td class="num">${C.grupos.reduce((n, g) => n + (fd[g].disp || 0), 0)}` + `</td>`) +
+        (`${x.req === null ? "—" : x.req}</td><td class="num">` +
+          `${C.grupos.reduce((n, g) => n + (/\|/.test(g) ? 0 : fd[g].disp || 0), 0)}` +
+          `</td>`) +
         `<td class="num">${x.turno}</td><td class="num">${x.curso}</td>
       <td class="num">${x.desc}</td><td class="num">${x.nov}</td><td class="num">${x.vacio}</td>` +
         `<td class="cob-dif ${x.dif === null ? "" : x.dif < 0 ? "falta" : "ok"}">${txtDif(x.dif)}</td>
@@ -17219,13 +17372,14 @@ function tablaCoberturaMes(C, dia) {
   const filasMes = [...C.grupos, "TOTAL"]
     .map(
       g =>
-        `<tr class="${g === "TOTAL" ? "cob-total" : ""}"><td class="cob-g">${esc(NOMBRE_GRUPO[g])}</td>` +
+        `<tr class="${g === "TOTAL" ? "cob-total" : /\|/.test(g) ? "cob-sub" : ""}"><td class="cob-g">` +
+        `${esc(nombreGrupo(g))}</td>` +
         `${C.dias
           .map(iso => {
             const x = C.porDia[iso][g];
             const cls = x.dif === null ? "nd" : x.dif < 0 ? (x.dif <= -3 ? "f3" : x.dif === -2 ? "f2" : "f1") : "ok";
             return (
-              `<td class="cobm ${cls} ${iso === dia ? "act" : ""}" data-cobir="${iso}" data-g="${g}" title="${esc(`${NOMBRE_GRUPO[g]} · ${fmtDiaCob(iso)}\nRequeridos: ${x.req ?? "—"} · con turno: ${x.turno} · descansan: ${x.desc} · novedad: ${x.nov} · en curso: ${x.curso} · sin asignar: ${x.vacio}\n${txtDif(x.dif)}\nClic: ir a la programación de ese día`)}">` +
+              `<td class="cobm ${cls} ${iso === dia ? "act" : ""}" data-cobir="${iso}" data-g="${g}" title="${esc(`${nombreGrupo(g)} · ${fmtDiaCob(iso)}\nRequeridos: ${x.req ?? "—"} · con turno: ${x.turno} · descansan: ${x.desc} · novedad: ${x.nov} · en curso: ${x.curso} · sin asignar: ${x.vacio}\n${txtDif(x.dif)}\nClic: ir a la programación de ese día`)}">` +
               `${x.dif === null ? "" : x.dif === 0 ? "✓" : x.dif > 0 ? "+" + x.dif : x.dif}</td>`
             );
           })
@@ -17292,7 +17446,8 @@ function renderCobertura(main) {
   // resumen del día
   const faltas = C.grupos
     .filter(g => fd[g].dif !== null && fd[g].dif < 0)
-    .map(g => `${-fd[g].dif} en ${NOMBRE_GRUPO[g].toLowerCase()}`);
+    .filter((g, i, l) => g !== "CARGA" || !l.some(x => /^CARGA\|/.test(x))) // si falta en una carga, se dice cuál
+    .map(g => `${-fd[g].dif} en ${nombreGrupo(g).toLowerCase()}`);
   const filasDia = filasCoberturaDia(C, fd, faltas);
   const { cabMes, filasMes } = tablaCoberturaMes(C, dia);
   // descansos insuficientes
@@ -17398,7 +17553,7 @@ function irADiaProg(iso, g) {
     if (g) {
       const x = datosCobertura().porDia[iso][g];
       toast(
-        `${NOMBRE_GRUPO[g]} · ${fmtDiaCob(iso)}: ${x.turno} con turno${x.req !== null ? ` de ${x.req} requeridos — ${txtDif(x.dif).toLowerCase()}` : ""}, ${x.desc} descansan, ${x.nov} con novedad.`
+        `${nombreGrupo(g)} · ${fmtDiaCob(iso)}: ${x.turno} con turno${x.req !== null ? ` de ${x.req} requeridos — ${txtDif(x.dif).toLowerCase()}` : ""}, ${x.desc} descansan, ${x.nov} con novedad.`
       );
     }
   }, 30);
@@ -17456,7 +17611,7 @@ function hojasCoberturaExcel(wb, V) {
   for (const g of [...K.grupos, "TOTAL"]) {
     conceptos.forEach(([t, k], i) => {
       const row = ws.getRow(r++);
-      if (!i) row.getCell(1).value = NOMBRE_GRUPO[g].toUpperCase();
+      if (!i) row.getCell(1).value = nombreGrupo(g).toUpperCase();
       row.getCell(2).value = t;
       K.dias.forEach((iso, j) => {
         const x = K.porDia[iso][g],
@@ -29270,6 +29425,7 @@ function alertaCorta(t, cuando = "") {
   if ((m = t.match(/^No tiene el curso (.+?)\.$/))) return `Le falta el curso ${m[1]}`;
   if (/^No tiene cursos registrados/.test(t)) return "Sin cursos registrados";
   if ((m = t.match(/^No es del grupo (.+?) \(/))) return `No es del grupo ${m[1].toLowerCase()}`;
+  if ((m = t.match(/^Es de carga (.+?); el turno/))) return `Solo carga ${m[1]}`;
   if ((m = t.match(/^Es part time y el turno dura ([\d.]+) h \(máx\. (.+?) h\)/)))
     return `Es part time: el turno dura ${coma(m[1])} h (máximo ${m[2]})`;
   if (/^El turno que tenía ya no está/.test(t)) return "Su turno ya no está en el sorteo";
@@ -29499,7 +29655,7 @@ function resumenProg(ds, V = validarProg()) {
 function pideTurno(r) {
   return (
     [
-      r.tipo === "OJT" ? "Capacitación" : r.tipo !== "AGENTE DE VUELO" ? r.tipo[0] + r.tipo.slice(1).toLowerCase() : "",
+      r.tipo === "OJT" ? "Capacitación" : r.tipo !== "AGENTE DE VUELO" ? r.tipo[0] + nombreReq(r).slice(1) : "",
       r.codigos.length ? r.codigos.join(", ") : r.cursos.length ? "" : "Sin vuelos",
       r.cursos.length ? `Curso ${r.cursos.join(", ")}` : ""
     ]
