@@ -597,7 +597,8 @@ function anotarDia(e, ci, inf) {
     if (e.bloque.length) e.bloque = [];
     if (inf.tipo === "D" || inf.tipo === "vacio") e.libres++;
   }
-  if (inf.tipo === "D") e.huboD = true;
+  // el automático cuida las 24 h libres también alrededor de un día que deja vacío
+  if (inf.tipo === "D" || (e.vacioComoD && inf.tipo === "vacio")) e.huboD = true;
   if (inf.t) {
     e.ult = { ci, t: inf.t, texto: inf.texto };
     e.huboD = false;
@@ -745,6 +746,7 @@ function revisarPersona(p, X) {
     prev: null,
     ult: null,
     huboD: false,
+    vacioComoD: !!X.vacioComoD,
     libres: 0,
     bloque: [],
     casoRacha: null,
@@ -885,14 +887,6 @@ function ubicarPersonas() {
     const orden = x => (x.req.tipo === "PERCNOTA" ? 0 : x.req.tipo === "TERNA" ? 1 : x.req.tipo === "CARGA" ? 2 : 3);
     filas.sort((a, b) => orden(a) - orden(b) || a.req.t.ini - b.req.t.ini);
     const rachas = Object.fromEntries(ps.map(p => [p.id, racha(p.id)(idx)]));
-    // quien ya completó 6 días descansa (D puesta por el validador)
-    for (const p of auto)
-      if (libre(p, iso) && rachas[p.id] >= 6)
-        ponerCelda(
-          p.id,
-          iso,
-          Object.assign({ t: "D", auto: true }, celda(p.id, iso) && celda(p.id, iso).nota ? { nota: celda(p.id, iso).nota } : {})
-        );
     const ant = idx > 0 ? cols[idx - 1] : null,
       sig = cols[idx + 1];
     const doce = (p, t) => {
@@ -942,6 +936,7 @@ function ubicarPersonas() {
       let cand = auto.filter(
         p =>
           libre(p, iso) &&
+          rachas[p.id] < 6 &&
           !noCumple(p, x.req) &&
           doce(p, x.req.t) &&
           !violaRestr(p, iso, x.req.t, { aeros: aerosX }).length &&
@@ -950,11 +945,8 @@ function ubicarPersonas() {
       if (!cand.length) {
         // corre un descanso: hasta 7 días seguidos
         cand = auto.filter(p => {
-          const c = celda(p.id, iso);
           return (
-            c &&
-            c.auto &&
-            c.t === "D" &&
+            libre(p, iso) &&
             rachas[p.id] < 7 &&
             !noCumple(p, x.req) &&
             doce(p, x.req.t) &&
@@ -973,6 +965,7 @@ function ubicarPersonas() {
     }
   });
   respetarReglas();
+  emparejarDias();
   return Object.assign(cuentaAuto(), { sobreTope: pasanTope() });
 }
 

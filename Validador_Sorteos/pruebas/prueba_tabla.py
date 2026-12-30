@@ -65,7 +65,7 @@ with sync_playwright() as p:
         pg.mouse.up(); pg.wait_for_timeout(350); assert pg.locator('.fant-p').count() == 0
     n1 = npend(); arr(f'.chip-t[data-fila="{f1}"]', C(m), 'tabla_arrastre.png'); assert cel(m)['fila'] == f1 and npend() == n1 - 1
     lib = V("q=>{__APP.dzFila=null;const V=__prog.validarProg();return __prog.personas().find(p=>p.id!==q&&V.celdas[p.id+'|2026-11-05'].inf.tipo==='vacio').id}", m); arr(C(m), C(lib)); assert cel(lib)['fila'] == f1 and not cel(m).get('fila') and npend() == n1 - 1
-    ocu = V("q=>{const V=__prog.validarProg();return __prog.personas().find(p=>p.id!==q&&V.celdas[p.id+'|2026-11-05'].inf.tipo==='turno').id}", lib); fo = cel(ocu)['fila']; arr(C(lib), C(ocu)); assert cel(ocu)['fila'] == f1 and cel(lib)['fila'] == fo
+    ocu = V("q=>{const V=__prog.validarProg();return __prog.personas().find(p=>p.id!==q&&p.id!=='p9'&&V.celdas[p.id+'|2026-11-05'].inf.tipo==='turno').id}", lib); fo = cel(ocu)['fila']; arr(C(lib), C(ocu)); assert cel(ocu)['fila'] == f1 and cel(lib)['fila'] == fo
     arr(C(lib), 'td.bj[data-iso="2026-11-05"]'); assert not cel(lib).get('fila') and npend() == n1
     # a otro día no se mueve; donde no debería, queda con borde rojo y en el Resumen
     V("()=>{__APP.dzFila=null;__acciones.render()}"); arr(C(ocu), C(lib, '06')); assert cel(ocu)['fila'] == f1;

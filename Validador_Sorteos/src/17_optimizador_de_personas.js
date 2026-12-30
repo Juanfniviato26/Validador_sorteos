@@ -344,10 +344,8 @@ async function ubicarOptimo(segundos = 60, alAvanzar = () => {}) {
         ponerCelda(x.p.id, x.tu.iso, Object.assign({ fila: x.tu.fila.id, auto: true }, nota ? { nota } : {}));
       }
   }
-  marcarDescansos(ps, cols);
   respetarReglas();
-  marcarDescansos(ps, cols);
-  respetarReglas(false);
+  emparejarDias();
   const optimo = { q: calidadProg() };
   // 3. se queda con el mejor
   let metodo = "HiGHS";
@@ -402,7 +400,7 @@ function faltasDe(p, X) {
 function respetarReglas(llenar = true) {
   const cols = columnasProg(),
     ps = activas().filter(ubicableAuto),
-    X = contextoReglas(cols),
+    X = Object.assign(contextoReglas(cols), { vacioComoD: true }),
     todas = progRec().celdas,
     esAuto = c => !!(c && c.auto),
     antes = {};
@@ -448,11 +446,7 @@ function respetarReglas(llenar = true) {
       const cand = ps
         .filter(p => {
           const c = celda(p.id, iso);
-          return (
-            (!c || (!c.fila && (!SC.norm(c.t || "") || (c.auto && c.t === "D")))) &&
-            !noCumple(p, req) &&
-            !violaRestr(p, iso, t, { aeros }).length
-          );
+          return (!c || (!c.fila && !SC.norm(c.t || ""))) && !noCumple(p, req) && !violaRestr(p, iso, t, { aeros }).length;
         })
         .sort((a, b) => evaluar(a, req).length - evaluar(b, req).length || horas[a.id] - horas[b.id]);
       for (const p of cand) {
@@ -480,18 +474,79 @@ function cuentaAuto() {
   return { puestos, corridos: q.corridos, sinPersona: q.sinPersona };
 }
 
-// Descansos: el día libre después de un bloque de trabajo queda como D (en percnota, los dos días libres)
-function marcarDescansos(ps, cols) {
+// Pasa turnos automáticos de quien tiene menos días vacíos a quien tiene más, mientras no se rompa ninguna regla: así cada
+// persona trabaja los días que hay entre sus descansos. No agrega descansos ni toca lo hecho a mano.
+function emparejarDias() {
+  const cols = columnasProg(),
+    mes = cols.filter(enMes),
+    ps = activas().filter(ubicableAuto),
+    X = Object.assign(contextoReglas(cols), { vacioComoD: true }),
+    vacia = (p, i) => {
+      const c = celda(p.id, i);
+      return !c || (!c.fila && !SC.norm(c.t || ""));
+    },
+    vacios = {},
+    faltas = {},
+    turnos = [];
   for (const p of ps) {
-    if (!ubicableAuto(p)) continue;
-    const perc = esPercP(p);
-    cols.forEach((iso, k) => {
-      const c0 = celda(p.id, iso);
-      if (!enMes(iso) || k === 0 || (c0 && (c0.fila || SC.norm(c0.t || "")))) return;
-      const a = infoCelda(p.id, cols[k - 1]),
-        a2 = k > 1 ? infoCelda(p.id, cols[k - 2]) : null;
-      if (a.trabaja || (perc && a.tipo === "D" && a.c.auto && a2 && a2.trabaja))
-        ponerCelda(p.id, iso, Object.assign({ t: "D", auto: true }, c0 && c0.nota ? { nota: c0.nota } : {}));
-    });
+    vacios[p.id] = mes.filter(i => vacia(p, i)).length;
+    faltas[p.id] = faltasDe(p, X);
+    for (const iso of mes) {
+      const c = celda(p.id, iso);
+      if (!c || !c.auto || !c.fila) continue;
+      const d = iso.slice(8),
+        f = filasSorteo(d).find(x => x.id === c.fila);
+      if (f) turnos.push({ iso, fila: f.id, req: requisitos(d, f), aeros: aerolineasFila(d, f), p });
+    }
+  }
+  const avisos = o => Object.keys(o).length;
+  const conNota = (p, iso, v) => {
+    const { nota } = celda(p.id, iso) || {};
+    ponerCelda(p.id, iso, v || nota ? Object.assign({}, v, nota ? { nota } : {}) : null);
+  };
+  for (let vuelta = 0, cambio = true; cambio && vuelta < 8; vuelta++) {
+    cambio = false;
+    for (const x of turnos) {
+      const de = x.p,
+        cand = ps
+          .filter(
+            q =>
+              vacios[q.id] - vacios[de.id] >= 2 &&
+              vacia(q, x.iso) &&
+              evaluar(q, x.req).length <= evaluar(de, x.req).length &&
+              !noCumple(q, x.req) &&
+              !violaRestr(q, x.iso, x.req.t, { aeros: x.aeros }).length
+          )
+          .sort((a, b) => vacios[b.id] - vacios[a.id]);
+      if (!cand.length) continue;
+      const cDe = celda(de.id, x.iso);
+      conNota(de, x.iso, null);
+      const fDe = faltasDe(de, X);
+      let a = null;
+      if (!Object.keys(fDe).some(k => !(k in faltas[de.id])))
+        for (const q of cand) {
+          const cQ = celda(q.id, x.iso);
+          conNota(q, x.iso, { fila: x.fila, auto: true });
+          const fQ = faltasDe(q, X);
+          if (avisos(fQ) <= avisos(faltas[q.id]) && !Object.keys(fQ).some(k => !(k in faltas[q.id])) && !corridoEn(q, X)) {
+            a = q;
+            faltas[q.id] = fQ;
+            break;
+          }
+          ponerCelda(q.id, x.iso, cQ || null);
+        }
+      if (!a) {
+        ponerCelda(de.id, x.iso, cDe);
+        continue;
+      }
+      faltas[de.id] = fDe;
+      vacios[de.id]++;
+      vacios[a.id]--;
+      x.p = a;
+      cambio = true;
+    }
   }
 }
+
+// ¿Quedó con el descanso corrido en algún día? Mira la última revisión de la persona (faltasDe).
+const corridoEn = (p, X) => X.cols.some(i => enMes(i) && X.celdas[`${p.id}|${i}`].al.some(a => /descanso corrido/.test(a[1])));
