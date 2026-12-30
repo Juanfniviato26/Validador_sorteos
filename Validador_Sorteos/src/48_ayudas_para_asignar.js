@@ -87,6 +87,7 @@ function alertaCorta(t, cuando = "") {
   if ((m = t.match(/^No tiene el curso (.+?)\.$/))) return `Le falta el curso ${m[1]}`;
   if (/^No tiene cursos registrados/.test(t)) return "Sin cursos registrados";
   if ((m = t.match(/^No es del grupo (.+?) \(/))) return `No es del grupo ${m[1].toLowerCase()}`;
+  if ((m = t.match(/^Es de carga (.+?); el turno/))) return `Solo carga ${m[1]}`;
   if ((m = t.match(/^Es part time y el turno dura ([\d.]+) h \(máx\. (.+?) h\)/)))
     return `Es part time: el turno dura ${coma(m[1])} h (máximo ${m[2]})`;
   if (/^El turno que tenía ya no está/.test(t)) return "Su turno ya no está en el sorteo";
@@ -316,7 +317,7 @@ function resumenProg(ds, V = validarProg()) {
 function pideTurno(r) {
   return (
     [
-      r.tipo === "OJT" ? "Capacitación" : r.tipo !== "AGENTE DE VUELO" ? r.tipo[0] + r.tipo.slice(1).toLowerCase() : "",
+      r.tipo === "OJT" ? "Capacitación" : r.tipo !== "AGENTE DE VUELO" ? r.tipo[0] + nombreReq(r).slice(1) : "",
       r.codigos.length ? r.codigos.join(", ") : r.cursos.length ? "" : "Sin vuelos",
       r.cursos.length ? `Curso ${r.cursos.join(", ")}` : ""
     ]

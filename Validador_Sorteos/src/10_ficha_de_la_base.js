@@ -715,12 +715,17 @@ function filasPuestosFijos(lf) {
             ? `<select data-k="cubre" title="Qué vuelos puede recibir este puesto: los de una aerolínea o los de todas">` +
               `<option value="*" ${esTodas(f.cubre) ? "selected" : ""}>Todas las aerolíneas</option>` +
               `${f.tipo !== "CARGA" ? `<option value="-" ${f.cubre === "-" ? "selected" : ""}>No recibe vuelos</option>` : ""}${[
-                ...new Set([...proyectosBase(), esTodas(f.cubre) || f.cubre === "-" ? "" : SC.up(f.cubre)].filter(Boolean))
+                ...new Set(
+                  [
+                    ...(f.tipo === "CARGA" ? aerolineasCarga() : proyectosBase()),
+                    esTodas(f.cubre) || f.cubre === "-" ? "" : SC.up(f.cubre)
+                  ].filter(Boolean)
+                )
               ]
                 .sort()
                 .map(x => `<option ${SC.up(f.cubre) === x ? "selected" : ""}>${esc(x)}</option>`)
                 .join("")}` +
-              `</select>`
+              `${f.tipo === "CARGA" ? `<option value="+">Agregar otra…</option>` : ""}</select>`
             : `<span style="color:var(--suave)">Todas</span>`
         }` +
         `</td>
@@ -739,6 +744,23 @@ function filasPuestosFijos(lf) {
   return { totPers, totHoras, filasF };
 }
 
+// Pide el nombre de una aerolínea que no está en la lista (por ejemplo, una que en esta base solo tiene carga) y se la pone al
+// puesto de carga. Desde ahí sale en las opciones de los demás puestos y de las personas.
+async function otraAerolineaCarga(f, listo) {
+  const r = await dialogo(
+    "Agregar aerolínea de carga",
+    `<p>Sirve para una aerolínea que en esta base tiene carga pero no vuelos.</p>` +
+      `<input id="aeroNueva" style="width:100%;padding:6px" placeholder="Ej. AEROMEXICO">`,
+    [{ t: "Cancelar" }, { t: "Agregar", prim: true }]
+  );
+  const v = SC.up(SC.norm($("#aeroNueva").value));
+  if (r === 1 && v) {
+    if (!f.etiqueta || SC.up(f.etiqueta) === textoCarga(f.cubre)) f.etiqueta = textoCarga(v);
+    f.cubre = v;
+  }
+  listo();
+}
+
 // Tabla de puestos fijos: editar, agregar, quitar y escoger entre los propios de la base y los generales.
 function bindPuestosFijos(base, U, nU, lf, reaplicarFijos) {
   const tf = $("#tFijos");
@@ -747,12 +769,16 @@ function bindPuestosFijos(base, U, nU, lf, reaplicarFijos) {
     if (!tr) return;
     const f = lf[+tr.dataset.f],
       k = e.target.dataset.k;
+    if (k === "cubre" && e.target.value === "+") {
+      otraAerolineaCarga(f, reaplicarFijos);
+      return;
+    }
     if (e.target.dataset.dsem !== undefined) f.dias[+e.target.dataset.dsem] = e.target.checked;
     else if (k === "cantidad") f.cantidad = Math.max(0, Math.min(30, Math.round(+e.target.value || 0)));
     else if (k === "cubre") {
       // al cambiar la aerolínea, el texto sugerido cambia con ella (PER CM, TERNA JA, PER TODAS…)
       const pre = f.tipo === "TERNA" ? "TERNA" : f.tipo === "CARGA" ? "CARGA" : "PER",
-        suf = c => (c === "-" ? "" : esTodas(c) ? (f.tipo === "CARGA" ? "" : "TODAS") : prefijoDe(c));
+        suf = c => (f.tipo === "CARGA" ? textoCarga(c).slice(6) : c === "-" ? "" : esTodas(c) ? "TODAS" : prefijoDe(c));
       const antes = `${pre} ${suf(f.cubre)}`;
       f.cubre = esTodas(e.target.value) ? "*" : e.target.value === "-" ? "-" : SC.up(e.target.value);
       if (f.tipo !== "OTRO" && (!f.etiqueta || SC.up(f.etiqueta) === SC.norm(antes)))
@@ -761,7 +787,7 @@ function bindPuestosFijos(base, U, nU, lf, reaplicarFijos) {
       f.tipo = e.target.value;
       if (f.tipo === "CARGA") {
         f.cubre = f.cubre || "*";
-        f.etiqueta = SC.norm(`CARGA ${esTodas(f.cubre) ? "" : prefijoDe(f.cubre)}`);
+        f.etiqueta = textoCarga(f.cubre);
       } else if (f.tipo === "OTRO") {
         if (/^(PER|TERNA|CARGA)\b/.test(SC.up(f.etiqueta))) f.etiqueta = "";
         if (!f.cubre) f.cubre = "*";

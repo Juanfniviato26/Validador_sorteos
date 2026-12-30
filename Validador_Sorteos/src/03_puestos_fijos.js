@@ -82,6 +82,23 @@ const prefijoDe = proy => {
   return k ? p[k] : SC.up(proy).slice(0, 2);
 };
 
+// Aerolíneas que se pueden escoger para la carga: las de la base y las que se agregaron a mano (en un puesto de carga o en una
+// persona). Una puede tener carga sin tener vuelos: Aeromexico en CLO.
+function aerolineasCarga() {
+  const s = new Set(proyectosBase());
+  if (APP.rec) {
+    for (const f of fijosBase(unidad())) if (f.tipo === "CARGA" && !esTodas(f.cubre) && f.cubre !== "-") s.add(SC.up(f.cubre));
+    for (const p of personas()) cargasDe(p).forEach(c => s.add(c));
+  }
+  return [...s].filter(Boolean).sort();
+}
+
+// Lo que se escribe en el sorteo para una carga: CARGA CM; si la aerolínea no tiene código, su nombre (CARGA AEROMEXICO).
+const textoCarga = c =>
+  esTodas(c)
+    ? "CARGA"
+    : `CARGA ${Object.keys(cfg().prefijos || {}).some(x => SC.up(c).replace(/[\s-]/g, "").startsWith(x.replace(/[\s-]/g, ""))) ? prefijoDe(c) : SC.up(c)}`;
+
 // Crea, actualiza o quita en cada día del mes las filas de percnotas y carga según la configuración,
 // los ajustes de un solo día (horarioDia, fijosQuitados) y las percnotas de los vuelos charter. Luego ordena el día.
 function aplicarFijos(rec = APP.rec) {
