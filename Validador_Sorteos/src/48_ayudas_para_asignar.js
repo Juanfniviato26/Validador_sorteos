@@ -18,7 +18,7 @@
 
 /* ---------------- cómo se ve la plantilla ---------------- */
 // La pestaña abierta de la Programación.
-const vistaProg = () => (["cobertura", "restricciones"].includes(APP.progVista) ? APP.progVista : "plantilla");
+const vistaProg = () => (["cobertura", "disponibles", "restricciones"].includes(APP.progVista) ? APP.progVista : "plantilla");
 
 // Cómo prefiere ver la plantilla esta persona en este computador: { dias: "7" | "15" | "mes", gc: grupo y cursos en columnas }.
 let VISTA_TABLA = { dias: "15", gc: false };

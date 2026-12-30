@@ -897,7 +897,7 @@ function htmlBarraOper(tipo, titulo = "", acciones = "", medio = "") {
     tipo === "prog" && modoBase() !== 1 && k !== "oper"
       ? ""
       : `<button data-capa="${k}" data-capat="${tipo}" class="${capa === k ? "act" : ""}">${t}</button>`;
-  const estado = o && o.leido ? `Copia de la base leída a las <b>${horaOp(o.leido)}</b>` : "Enlazar la copia de la base";
+  const estado = o && o.leido ? `Copia leída a las <b>${horaOp(o.leido)}</b>` : "Enlazar copia";
   const rep =
     tipo !== "prog" && o && o.alertaReemplazo
       ? `<div class="aviso-tr">` +
