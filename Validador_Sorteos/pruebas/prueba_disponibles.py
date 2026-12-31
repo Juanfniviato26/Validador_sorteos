@@ -17,16 +17,16 @@ with sync_playwright() as p:
     pg.click('[data-pvista="disponibles"]'); pg.wait_for_timeout(300); n = pg.inner_text('.disp-n'); print(n)
     assert 'Cuentas con 12 personas' in n and '19 en la base, menos 3 percnotas, 2 supervisores y 2 no operativos' in n and '10 de vuelos y 2 de carga general' in n
     F = {r[0]: r[1:] for r in V("()=>[...document.querySelectorAll('.t-disp tbody tr')].map(r=>[...r.cells].map(c=>c.innerText.trim()))")}; dia = lambda d: [F[k][d - 1] for k in F]; print(list(F)); print(dia(1), dia(3), dia(4), dia(5), dia(6))
-    # turnos (sin percnota ni OJT) · personas · no pueden · disponibles · pueden descansar vuelos y carga · descansan · resultado
+    # turnos del sorteo (con percnota y OJT, que salen en su fila) · personas · no pueden · disponibles · pueden descansar vuelos y carga · descansan · resultado
     K = ['Turnos en el sorteo', 'Personas', 'No pueden', 'Disponibles', 'Pueden descansar, vuelos', 'Pueden descansar, carga general']; g = lambda d: [F[k][d - 1] for k in K]
-    assert g(3) == ['7', '12', '−2', '10', '1', '2'] and g(4) == ['12', '12', '−1', '11', 'Faltan 3', '0'] and g(5) == ['7', '12', '−3', '9', '0', '0'], (g(3), g(4), g(5))
-    assert g(6)[:4] == ['7', '12', '−1', '11'] and F['Descansan, vuelos'][5] == '−1' and F['Resultado'][3] == 'Faltan 3'      # sobra gente de carga, pero no hace vuelos
+    assert g(3) == ['9', '12', '−2', '10', '1', '2'] and g(4) == ['14', '12', '−1', '11', 'Faltan 3', '0'] and g(5) == ['9', '12', '−3', '9', '0', '0'], (g(3), g(4), g(5))
+    assert g(6)[:4] == ['9', '12', '−1', '11'] and F['Descansan, vuelos'][5] == '−1' and F['De ellos, percnota'][3] == '1' and F['De ellos, OJT'][3] == '1' and [F[k][4] for k in ('Con persona', 'Sin persona')] == ['1', '8']      # sobra gente de carga, pero no hace vuelos
     Q = V("()=>[...document.querySelectorAll('.t-quien tbody tr')].map(r=>[r.cells[0].firstChild.textContent,r.cells[1].innerText,r.cells[2].innerText])"); print(Q)
     assert ['PERSONA 00', 'Todos los martes', 'Restricción: no trabajar'] in Q and ['PERSONA 01', 'Del 3 al 7', 'Vacaciones'] in Q and any(x[0] == 'PERSONA 02' and x[2] == 'Curso' for x in Q) and any(x[0] == 'PERSONA 04' and x[1:] == ['El 5', 'Capacitación'] for x in Q) and not any(x[0] == 'PERSONA 12' for x in Q)
     pg.screenshot(path=os.path.join(SAL, 'disponibles.png'), full_page=True); assert 'Disponibilidad' in ' '.join(pg.locator('.ruta').all_inner_texts())
     # al tocar un día: por grupo, con percnotas; de ahí se puede ir a la programación
     pg.click('.t-disp td[data-dispdia="2026-11-05"] >> nth=0'); pg.wait_for_timeout(300); T = V("()=>[...document.querySelectorAll('.t-dia tbody tr')].map(r=>[...r.cells].map(c=>c.innerText))"); print(T); T = {r[0]: r[1:] for r in T}
-    assert T['Agente de vuelo'][:5] == ['7', '8', '3', '', '5'] and T['Percnota'][:3] == ['1', '3', '1'] and T['Total, sin percnotas'][:5] == ['7', '12', '3', '', '9'] and 'No pueden (4)' in pg.inner_text('#dlgCuerpo')
+    assert T['Agente de vuelo'][:7] == ['7', '0', '7', '8', '3', '', '5'] and T['Percnota'][:5] == ['1', '0', '1', '3', '1'] and T['Capacitación (OJT)'][:2] == ['1', '1'] and T['Total'][:5] == ['9', '1', '8', '15', '4'] and 'No pueden (4)' in pg.inner_text('#dlgCuerpo')
     pg.screenshot(path=os.path.join(SAL, 'disponibles_dia.png')); pg.click('#dlgPie button >> nth=0'); pg.wait_for_timeout(300); assert V("()=>[__APP.progVista,__APP.progDiaMarcado]") == ['plantilla', '2026-11-05']; V("()=>{__APP.progVista='disponibles';__acciones.render()}")
     # clic en un día y en una persona llevan a la programación; sin personas lo dice
     pg.click('.t-quien tbody tr >> nth=1'); pg.wait_for_timeout(300); assert V("()=>__APP.progVista") == 'plantilla' and V("()=>__APP.progSel.pid") == 'p1'

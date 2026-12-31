@@ -47,7 +47,7 @@ with sync_playwright() as p:
     pg.click('#bDeshacer'); pg.wait_for_timeout(300); pg.click('#bDeshacer'); pg.wait_for_timeout(300); assert 'd' not in ''.join(V(CEL).values())
     # 4. con menos gente el faltante de los días marcados no se arregla, y el análisis lo dice; el resto queda parejo
     armar(25, 8); r = V("async()=>{const x=await __prog.proponerDescansos();return x.D.dias.map(y=>y.g.VUELOS.falta)}"); print(r); assert all(r[d - 1] == 2 for d in range(1, 31) if DOW(d) in NOV) and max(r) <= 3
-    pg.click('#bCalcDesc'); pg.wait_for_selector('.an-dos', timeout=60000); tx = pg.inner_text('#dlgCuerpo'); assert 'Mover descansos no lo arregla' in tx and 'Faltan 2 de vuelos: nadie descansa' in tx, tx[:600]; pg.click('#dlgPie button >> nth=0')
+    pg.click('#bCalcDesc'); pg.wait_for_selector('.an-dos', timeout=60000); tx = pg.inner_text('#dlgCuerpo'); assert 'por falta de gente' in tx and 'Falta gente de vuelos y nadie descansa' in tx, tx[:600]; pg.click('#dlgPie button >> nth=0')
     # 5. si se marcan todos los días de carga, no se pone ninguno y se avisa
     V("()=>{const c=__prog.cfgDescansos();c.prohibidos.CARGA=[0,1,2,3,4,5,6];__APP.reglas.descansos.CLO=c}"); r = V("async()=>{const x=await __prog.proponerDescansos();return {s:x.reparto.sinDia,n:Object.entries(x.prog.celdas).filter(([k,v])=>k[0]==='c'&&Object.values(v).some(c=>c.t==='D')).length}}"); print(r); assert r == {'s': 8, 'n': 0}
     # 6. con la semana anterior: quien viene de 7 sin descanso va de primero

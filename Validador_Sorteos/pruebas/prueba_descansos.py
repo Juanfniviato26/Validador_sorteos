@@ -33,9 +33,10 @@ with sync_playwright() as p:
     pg.click('[data-dia="PROG"]'); pg.wait_for_timeout(500)
     REQ = V("()=>{const c=__prog.datosCobertura().porDia,o={};for(const i of Object.keys(c))o[i]=(c[i].CARGA||{}).req;return o}")
     print('carga requerida por día (del sorteo):', sorted(set(REQ.values()), key=str))
-    pg.click('#bDescAuto'); pg.wait_for_selector('.an-dos', timeout=40000)
+    assert not pg.locator('#bDescAuto').count()      # los descansos solo se calculan en Disponibilidad
+    pg.click('[data-pvista="disponibles"]'); pg.wait_for_timeout(300); pg.click('#bCalcDesc'); pg.wait_for_selector('.an-dos', timeout=120000)
     print('resultado:', ' '.join(pg.locator('#dlgCuerpo').inner_text().split())[:600])
-    pg.click('#dlgPie button.prim'); pg.wait_for_timeout(300)
+    pg.click('#dlgPie button.prim'); pg.wait_for_timeout(300); pg.click('[data-pvista="plantilla"]'); pg.wait_for_timeout(300)
     F = V(FILAS); cols = V("()=>__prog.columnasProg()")
     for k, v in F.items(): print(f'  {k:3s} {v[:7]}|{v[7:]}')
     mes = [i for i in cols if i >= '2026-11-01']; dow = lambda iso: V(f"()=>new Date('{iso}T00:00:00Z').getUTCDay()")
