@@ -1,12 +1,14 @@
 /* ══════════════════════════════════════════════════════════════════════════
-   CAPÍTULO 49 · Disponibles
+   CAPÍTULO 49 · Disponibilidad
    ──────────────────────────────────────────────────────────────────────────
-   Pestaña "Disponibles" de la Programación: con cuántas personas se cuenta cada día para vuelos y carga. Del total de la base se
-   restan percnotas, supervisores y no operativos; de las que quedan, las que no pueden ese día (restricción "No trabajar",
-   vacaciones, incapacidad, otra novedad, curso o capacitación). Contra los turnos del sorteo, sin percnota, sale cuántas
-   pueden descansar. Es la misma cuenta que usa "Poner descansos" (capítulo 25). No hay nada que escribir aquí.
-   Usa:  infoCelda(), activas(), ubicableAuto(), esPercP() (14), restriccionesDe() (22), pedidoPorDia() (25), irADiaProg() (21).
-   Deja: seCuenta(), porQueNoPuede(), datosDisponibles(), renderDisponibles().
+   Pestaña "Disponibilidad" de la Programación: con cuántas personas se cuenta cada día para vuelos y para carga. Del total de la
+   base se restan percnotas, supervisores y no operativos; de las que quedan, las que no pueden ese día (restricción "No
+   trabajar", vacaciones, incapacidad, otra novedad, curso o capacitación). Contra los turnos del sorteo sale cuántas pueden
+   descansar en cada grupo. Arriba se marcan los días en que nadie descansa y se calculan los descansos (capítulo 25), que
+   usan esta misma cuenta. Al tocar un día sale el detalle por grupo; debajo, quién no puede y lo que hay por revisar.
+   Usa:  infoCelda(), activas(), ubicableAuto(), esPercP() (14), datosCobertura(), htmlCasosDesc() (21), restriccionesDe() (22),
+         pedidoPorDia(), htmlConfigDescansos() (25).
+   Deja: seCuenta(), porQueNoPuede(), datosDisponibles(), htmlTablaDisp(), renderDisponibles().
    ══════════════════════════════════════════════════════════════════════════ */
 
 // ¿Se cuenta con esta persona para vuelos y carga? Percnotas, supervisores y no operativos no.
@@ -33,28 +35,47 @@ function datosDisponibles() {
   const resta = { noOper: [], super: [], perc: [] };
   for (const p of todas.filter(p => !seCuenta(p)))
     resta[tiposDe(p).includes("NO OPERATIVO") ? "noOper" : tiposDe(p).includes("SUPERVISOR") ? "super" : "perc"].push(p);
-  const motivos = new Map(cuentan.map(p => [p, mes.map(iso => porQueNoPuede(p, iso))]));
+  const motivos = new Map(cuentan.map(p => [p, mes.map(iso => porQueNoPuede(p, iso))])),
+    deCarga = p => grupoCob(p) === "CARGA";
   const dias = mes.map((iso, i) => {
     const no = cuentan.filter(p => motivos.get(p)[i]),
-      quedan = cuentan.length - no.length,
-      turnos = pide[`TOTAL#${iso}`] || 0,
-      nadie = cuentan.length > 0 && cuentan.every(p => prohibido(p, iso, C));
-    return {
-      iso,
-      no,
-      quedan,
-      turnos,
-      nadie,
-      pueden: nadie ? Math.min(0, quedan - turnos) : quedan - turnos,
-      puestos: cuentan.filter(p => !no.includes(p) && infoCelda(p.id, iso).tipo === "D").length
+      descansa = cuentan.filter(p => !motivos.get(p)[i] && infoCelda(p.id, iso).tipo === "D"),
+      total = pide[`TOTAL#${iso}`] || 0,
+      carga = pide[`CARGA#${iso}`] || 0;
+    // lo de un grupo: sus turnos, quiénes no pueden, cuántos podrían descansar y cuántos descansan
+    const grupo = (de, turnos, cerrado) => {
+      const quedan = cuentan.filter(de).length - no.filter(de).length,
+        puestos = descansa.filter(de).length;
+      return {
+        turnos,
+        no: no.filter(de).map(p => [p, motivos.get(p)[i]]),
+        libres: quedan - turnos,
+        cerrado,
+        puestos,
+        resta: quedan - puestos - turnos,
+        falta: 0
+      };
     };
+    const v = grupo(p => !deCarga(p), total - carga, C.prohibidos.VUELOS.includes(dowISO(iso))),
+      c = grupo(deCarga, carga, C.prohibidos.CARGA.includes(dowISO(iso)));
+    // quien no tiene grupo (TODO) o hace las dos cosas cubre la carga que falte, si sobra en vuelos
+    const comodines = cuentan.filter(
+      p => !deCarga(p) && !no.includes(p) && !descansa.includes(p) && tiposDe(p).some(t => ["TODO", "CARGA"].includes(t))
+    ).length;
+    for (const k of ["libres", "resta"]) {
+      const pasa = Math.max(0, Math.min(comodines, v[k], -c[k]));
+      v[k] -= pasa;
+      c[k] += pasa;
+    }
+    for (const g of [v, c]) g.falta = Math.max(0, -g.resta);
+    return { iso, no, v, c, turnos: total, quedan: cuentan.length - no.length };
   });
   // una línea por persona y motivo, con sus días
   const lista = [];
   for (const [p, l] of motivos)
     for (const m of new Set(l.filter(Boolean))) lista.push({ p, motivo: m, dias: mes.filter((_, i) => l[i] === m) });
   lista.sort((a, b) => a.p.nombre.localeCompare(b.p.nombre) || a.dias[0].localeCompare(b.dias[0]));
-  return { total: todas.length, cuentan: cuentan.length, resta, dias, lista, mes };
+  return { total: todas.length, cuentan: cuentan.length, deCarga: cuentan.filter(deCarga).length, resta, dias, lista, mes };
 }
 
 // Unos días en palabras: "Todos los martes", "Del 3 al 7", "5, 12 y del 20 al 22".
@@ -74,88 +95,131 @@ function diasEnPalabras(dias, mes) {
   return t[0].toUpperCase() + t.slice(1);
 }
 
-// La primera tabla: del total de la base a las personas con las que se cuenta.
-function htmlConQuienCuentas(D) {
-  const fila = (t, l) =>
-    `<tr title="${esc(l.map(p => p.nombre).join("\n"))}"><td>− ${t}</td><td class="num">${l.length}</td></tr>`;
-  return (
-    `<table class="t-disp-t"><tbody><tr><td>Total en la base</td><td class="num">${D.total}</td></tr>` +
-    `${fila("Percnotas", D.resta.perc)}${fila("Supervisores", D.resta.super)}${fila("No operativos", D.resta.noOper)}` +
-    `<tr class="suma"><td>Con las que cuentas</td><td class="num">${D.cuentan}</td></tr></tbody></table>`
-  );
-}
-
-// La tabla del mes: una columna por día.
-function htmlDisponiblesMes(D) {
+// La tabla del mes: una columna por día. Con los descansos propuestos (final) dice cómo queda cada día; si no, cuántos
+// pueden descansar.
+function htmlTablaDisp(D, final = false) {
+  const hayC = D.deCarga || D.dias.some(x => x.c.turnos),
+    puestos = D.dias.some(x => x.v.puestos + x.c.puestos),
+    menos = n => (n ? `−${n}` : ""),
+    falta = n => `Falta${n > 1 ? "n" : ""} ${n}`;
   const cab = D.dias
     .map(
       x =>
-        `<th data-dispdia="${x.iso}" title="${esc(`${diaLargo(x.iso)}. Clic: ir a ese día`)}">` +
-        `<span>${DSEM_L[dowISO(x.iso)].slice(0, 1)}</span>${+x.iso.slice(8)}</th>`
+        `<th ${final ? "" : `data-dispdia="${x.iso}"`} title="${esc(diaLargo(x.iso))}">` +
+        `<span>${DIAS_DESC.find(([, n]) => n === dowISO(x.iso))[0]}</span>${+x.iso.slice(8)}</th>`
     )
     .join("");
   const fila = (t, valor, clase = () => "", tit = () => "", cl = "") =>
-    `<tr class="${cl}"><td class="cob-g">${t}</td>${D.dias
-      .map(x => `<td class="${clase(x)}" title="${esc(tit(x))}">${valor(x)}</td>`)
-      .join("")}</tr>`;
+    `<tr class="${cl}"><td class="cob-g">${t}</td>` +
+    `${D.dias
+      .map(x => `<td ${final ? "" : `data-dispdia="${x.iso}"`} class="${clase(x)}" title="${esc(tit(x))}">${valor(x)}</td>`)
+      .join("")}` +
+    `</tr>`;
+  const pueden = (t, g) =>
+    fila(
+      t,
+      x => (x[g].libres < 0 ? falta(-x[g].libres) : x[g].cerrado ? 0 : x[g].libres),
+      x => (x[g].libres < 0 ? "falta" : x[g].cerrado ? "cerrado" : x[g].libres ? "ok" : ""),
+      x => (x[g].libres < 0 ? "Falta gente aunque nadie descanse" : x[g].cerrado ? "Este grupo no descansa este día" : ""),
+      "suma"
+    );
+  const descansan = (t, g) =>
+    fila(
+      t,
+      x => menos(x[g].puestos),
+      x => (x[g].falta && x[g].puestos ? "falta" : x[g].cerrado ? "cerrado" : ""),
+      x => (x[g].falta && x[g].puestos ? falta(x[g].falta) : "")
+    );
+  const noPueden = fila(
+    "No pueden",
+    x => menos(x.no.length),
+    () => "",
+    x => x.no.map(p => `${p.nombre}: ${porQueNoPuede(p, x.iso).toLowerCase()}`).join("\n")
+  );
+  const resultado = fila(
+    "Resultado",
+    x => (x.v.falta + x.c.falta ? falta(x.v.falta + x.c.falta) : x.v.resta + x.c.resta ? `+${x.v.resta + x.c.resta}` : "✓"),
+    x => (x.v.falta + x.c.falta ? "falta" : "ok"),
+    x =>
+      enLista(
+        [x.v.falta ? `${falta(x.v.falta)} de vuelos` : "", x.c.falta ? `${falta(x.c.falta)} de carga` : ""].filter(Boolean)
+      ),
+    "suma"
+  );
+  const ambos = f => f("vuelos", "v") + (hayC ? f("carga", "c") : "");
   return (
     `<table class="t-cobm t-disp"><thead><tr><th></th>${cab}</tr></thead><tbody>` +
-    fila("Con las que cuentas", () => D.cuentan) +
-    fila(
-      "− No pueden ese día",
-      x => x.no.length || "",
-      () => "",
-      x => x.no.map(p => `${p.nombre}: ${porQueNoPuede(p, x.iso).toLowerCase()}`).join("\n")
-    ) +
-    fila("Quedan", x => x.quedan, undefined, undefined, "suma") +
-    fila("Turnos del sorteo", x => x.turnos) +
-    fila(
-      "Pueden descansar",
-      x => (x.pueden < 0 ? `−${-x.pueden}` : x.pueden),
-      x => (x.pueden < 0 ? "falta" : x.pueden ? "ok" : ""),
-      x =>
-        x.pueden < 0
-          ? `${-x.pueden === 1 ? "Falta 1 persona" : `Faltan ${-x.pueden} personas`} aunque nadie descanse`
-          : x.nadie
-            ? "Día en que nadie descansa (Restricciones → Descansos automáticos)"
-            : "",
-      "suma"
-    ) +
-    fila(
-      "Descansos puestos",
-      x => x.puestos || "",
-      x => (x.puestos > Math.max(0, x.pueden) ? "falta" : ""),
-      x => (x.puestos > Math.max(0, x.pueden) ? `Descansan ${x.puestos} y solo podían ${Math.max(0, x.pueden)}` : "")
-    ) +
+    fila("Turnos en el sorteo", x => x.turnos) +
+    (final
+      ? noPueden +
+        ambos((t, g) => descansan(`Descansan, ${t}`, g)) +
+        fila("Quedan", x => x.quedan - x.v.puestos - x.c.puestos, undefined, undefined, "suma") +
+        resultado
+      : fila("Personas", () => D.cuentan) +
+        noPueden +
+        fila("Disponibles", x => x.quedan, undefined, undefined, "suma") +
+        ambos((t, g) => pueden(`Pueden descansar, ${t}`, g)) +
+        (puestos ? ambos((t, g) => descansan(`Descansan, ${t}`, g)) + resultado : "")) +
     `</tbody></table>`
   );
 }
 
-// Pestaña Disponibles (APP.progVista === "disponibles").
-function renderDisponibles(main) {
-  if (!APP.rec.prog) APP.rec.prog = { celdas: {} };
-  const V = validarProg(),
-    D = datosDisponibles(),
-    malos = D.dias.filter(x => x.pueden < 0),
-    peor = Math.max(0, ...malos.map(x => -x.pueden));
-  const dice = !D.total
-    ? "Todavía no hay personas en esta base. Impórtalas en Programación."
-    : malos.length
-      ? `Aunque nadie descanse, falta gente en ${cuantos(malos.length, "día", "días")}; en el peor ${peor === 1 ? "falta 1" : `faltan ${peor}`}.`
-      : "Si nadie descansa, alcanza la gente todos los días.";
-  main.innerHTML =
-    `${avisoHist()}${cabProg(V)}
-  <div class="panel disp-p"><h3>Con quién cuentas</h3>${htmlConQuienCuentas(D)}
-    <p class="cob-res ${malos.length || !D.total ? "malo" : ""}">${dice}</p></div>
-  <div class="panel cob-mes">` +
-    `<h3>Cada día <span>rojo = falta gente · clic en un día para ir a la programación</span></h3>
-    <div class="desliza">${htmlDisponiblesMes(D)}` +
-    `</div>
-    <p class="nota">Pueden descansar = las que quedan menos los turnos del sorteo, sin contar los de percnota. Junta vuelos y carga: si un grupo solo hace carga, mira también Cobertura.</p>` +
-    `</div>
-  <div class="panel"><h3>Quién no puede <span>` +
-    `${D.lista.length ? cuantos(new Set(D.lista.map(x => x.p)).size, "persona", "personas") : "nadie este mes"}` +
-    `</span></h3>` +
+// El detalle de un día: por grupo (con cada carga y las percnotas), quiénes no pueden y quiénes descansan.
+async function verDiaDisp(iso) {
+  const C = datosCobertura().porDia[iso],
+    x = datosDisponibles().dias.find(y => y.iso === iso),
+    todas = activas().filter(p => !tiposDe(p).includes("NO OPERATIVO") && !tiposDe(p).includes("SUPERVISOR"));
+  const fila = (nombre, de, g, cl = "") => {
+    const ps = todas.filter(de),
+      no = ps.filter(p => porQueNoPuede(p, iso)).length,
+      desc = ps.filter(p => !porQueNoPuede(p, iso) && infoCelda(p.id, iso).tipo === "D").length,
+      quedan = ps.length - no - desc,
+      req = g === "TOTAL" ? x.turnos : (C[g] || {}).req || 0,
+      turno = g === "TOTAL" ? null : (C[g] || {}).turno || 0;
+    if (!ps.length && !req) return "";
+    const dif = quedan - req;
+    return (
+      `<tr class="${cl}"><td>${esc(nombre)}</td>` +
+      `${[req || "", ps.length, no || "", desc || "", quedan, turno ?? ""].map(n => `<td>${n}</td>`).join("")}` +
+      (`<td class="${g === "TODO" ? "" : dif < 0 ? "falta" : "ok"}">` +
+        `${g === "TODO" ? "Comodines" : dif < 0 ? txtDif(dif) : dif ? txtDif(dif) : "Justo"}</td></tr>`)
+    );
+  };
+  const cargas = Object.keys(C).filter(g => /^CARGA\|/.test(g)),
+    descansan = todas.filter(p => !porQueNoPuede(p, iso) && infoCelda(p.id, iso).tipo === "D"),
+    no = todas.filter(p => porQueNoPuede(p, iso)),
+    malo = x.v.falta + x.c.falta;
+  const html =
+    `<p class="an-t ${malo ? "malo" : ""}">` +
+    `${esc(malo ? porQueFalta(x) : x.v.resta + x.c.resta ? "Alcanza la gente." : "Alcanza justo: si alguien falta, no hay reemplazo.")}` +
+    `</p>` +
+    (`<div class="desliza"><table class="t-dia"><thead><tr><th>Grupo</th><th>Turnos</th><th>Personas</th>` +
+      `<th>No pueden</th><th>Descansan</th><th>Quedan</th><th>Con turno</th><th>Resultado</th></tr></thead><tbody>`) +
+    ["AGENTE DE VUELO", "TERNA", "TODO", "CARGA"]
+      .map(g => fila(nombreGrupo(g), p => seCuenta(p) && grupoCob(p) === g, g))
+      .join("") +
+    cargas.map(g => fila(nombreGrupo(g), p => seCuenta(p) && cargasDe(p).includes(g.slice(6)), g, "cob-sub")).join("") +
+    fila("Total, sin percnotas", seCuenta, "TOTAL", "suma") +
+    fila("Percnota", esPercP, "PERCNOTA") +
+    `</tbody></table></div><div class="an-dos"><div><p><b>No pueden (${no.length})</b></p>` +
+    (no.map(p => `<p>${esc(p.nombre)}: ${esc(porQueNoPuede(p, iso).toLowerCase())}</p>`).join("") ||
+      `<p class="sub">Nadie.</p>`) +
+    `</div><div><p><b>Descansan (${descansan.length})</b></p>` +
+    (descansan.map(p => `<p>${esc(p.nombre)}</p>`).join("") || `<p class="sub">Nadie.</p>`) +
+    `</div></div>`;
+  const dlg = $("#dlg"),
+    pr = dialogo(diaLargo(iso), html, [{ t: "Ver en Programación" }, { t: "Cerrar", prim: true }]);
+  dlg.classList.add("medio");
+  const r = await pr;
+  dlg.classList.remove("medio");
+  if (r === 0) irADiaProg(iso);
+}
+
+// Quién no puede algún día del mes y por qué.
+function htmlQuienNoPuede(D) {
+  return (
+    `<div class="panel"><h3>Quién no puede <span>` +
+    `${D.lista.length ? cuantos(new Set(D.lista.map(x => x.p)).size, "persona", "personas") : "nadie este mes"}</span></h3>` +
     (D.lista.length
       ? `<div class="desliza"><table class="t-casos t-quien"><thead><tr><th>Persona</th><th>Días</th><th>Motivo</th>` +
         `</tr></thead><tbody>` +
@@ -170,8 +234,37 @@ function renderDisponibles(main) {
           .join("")}` +
         `</tbody></table></div>`
       : `<p style="padding:10px 12px">Aquí salen las vacaciones, incapacidades, cursos y restricciones de no trabajar.</p>`) +
-    `</div>`;
+    `</div>`
+  );
+}
+
+// Pestaña Disponibilidad (APP.progVista === "disponibles").
+function renderDisponibles(main) {
+  if (!APP.rec.prog) APP.rec.prog = { celdas: {} };
+  const V = validarProg(),
+    D = datosDisponibles(),
+    resta = [
+      [D.resta.perc, "percnota", "percnotas"],
+      [D.resta.super, "supervisor", "supervisores"],
+      [D.resta.noOper, "no operativo", "no operativos"]
+    ].filter(([l]) => l.length);
+  const nombres = l => l.map(p => p.nombre).join("\n");
+  main.innerHTML =
+    `${avisoHist()}${cabProg(V)}<div class="disp-c"><div class="panel disp-n">` +
+    (D.total
+      ? `<h2>Cuentas con ${cuantos(D.cuentan, "persona", "personas")}</h2><p>${D.total} en la base` +
+        `${resta.length ? `, menos ${enLista(resta.map(([l, u, v]) => `<span title="${esc(nombres(l))}">${cuantos(l.length, u, v)}</span>`))}` : ""}.</p>` +
+        `<p>${D.cuentan - D.deCarga} de vuelos y ${D.deCarga} de carga.</p>`
+      : `<h2>Todavía no hay personas</h2><p>Impórtalas en la pestaña Programación.</p>`) +
+    `</div><div class="panel">${htmlConfigDescansos()}</div></div>` +
+    `<div class="panel cob-mes"><h3>Todo el mes <span>toca un día para ver el detalle</span></h3>` +
+    `<div class="desliza">${htmlTablaDisp(D)}</div>` +
+    (`<p class="nota"><i class="m-cerrado"></i> Ese grupo no descansa &nbsp; <i class="m-falta">` +
+      `</i> Falta gente &nbsp; Sin percnotas ni sus turnos.</p></div>`) +
+    `<div class="disp-c dos">${htmlQuienNoPuede(D)}${htmlCasosDesc(V)}</div>`;
   bindTabsProg();
-  main.querySelectorAll("[data-dispdia]").forEach(th => (th.onclick = () => irADiaProg(th.dataset.dispdia)));
+  bindConfigDescansos();
+  bindCasosDesc(main);
+  main.querySelectorAll("[data-dispdia]").forEach(th => (th.onclick = () => verDiaDisp(th.dataset.dispdia)));
   main.querySelectorAll("[data-dispp]").forEach(tr => (tr.onclick = () => irACeldaProg(...tr.dataset.dispp.split("|"))));
 }

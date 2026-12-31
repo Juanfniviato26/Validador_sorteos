@@ -1,41 +1,44 @@
 /* ══════════════════════════════════════════════════════════════════════════
    CAPÍTULO 25 · Descansos automáticos
    ──────────────────────────────────────────────────────────────────────────
-   Pone los D del mes en la Programación, persona por persona, siguiendo el ciclo de su grupo:
-     PERCNOTA 4 días trabajados y 2 de descanso; el resto 6 trabajados y 1 de descanso (configurable por grupo).
-   Reglas (todas en Restricciones → Descansos automáticos, por base o grupo):
-   - Punto de partida: el último D (o vacaciones) de la semana anterior al día 1. Quien no tiene, descansa el día 1.
+   Pone los D del mes en la Programación.
+   Reglas (se cambian en la pestaña Disponibilidad, por base o grupo):
+   - Se descansa después de trabajar entre 4 y 7 días. Se busca que sean 6; 4, 5 o 7 cuando así falta menos gente.
+   - Vuelos y carga tienen cada uno sus días en que nadie descansa. Ahí la app no pone un descanso nunca. Terna y TODO siguen
+     los de vuelos; quien hace vuelos y carga sigue los dos.
+   - PERCNOTA va aparte: 4 días trabajados y 2 de descanso, sin días prohibidos, una persona a la vez.
    - Las vacaciones reinician el conteo. La incapacidad y las otras novedades no cuentan ni como descanso ni como
      trabajo, y la persona sale marcada para revisarla a mano.
-   - Días en que un grupo no descansa (por ejemplo agente de vuelo ni miércoles ni domingo).
-   - Personas con "No trabajar" ciertos días (pestaña Restricciones): esos días son su descanso fijo.
-   - Cuántos pueden descansar el mismo día: personas del grupo disponibles − lo que pide la Cobertura ese día.
-   - Si el día que le toca no se puede: primero adelantar (con al menos 5 días trabajados), si no, correr hasta el
-     día 7 u 8. Si nada se puede, se escoge lo menos malo y el D sale en amarillo con el motivo.
-   - El botón "Poner descansos" reparte los de ciclo de un día (6x1) de todas las personas a la vez, con HiGHS: escoge los
-     días en que menos falta gente contra el sorteo y nunca usa un día prohibido. La percnota va con su ciclo.
+   - Personas con "No trabajar" ciertos días (capítulo 22): esos días son su descanso fijo.
+   - El botón "Calcular descansos" reparte los de todas las personas a la vez, con HiGHS: escoge los días en que menos falta
+     gente contra el sorteo. Muestra el análisis y solo cambia la programación si se acepta.
    - Solo se escribe en casillas vacías. Los D que pone la herramienta llevan dAuto; los escritos a mano se respetan.
-   - Si escribes un D a mano a alguien que tiene D automáticos, toda su fila se recalcula desde tus D.
-   Usa:  Programación (14), Cobertura (21), Restricciones (22).
+   - Si escribes un D a mano a alguien que tiene D automáticos, toda su fila se recalcula con las mismas reglas.
+   Usa:  Programación (14), Cobertura (21), Restricciones (22), Disponibilidad (49).
    Deja: ponerDescansos(), cfgDescansos(), recalcularFilasPendientes(), htmlConfigDescansos().
    ══════════════════════════════════════════════════════════════════════════ */
 
 const DESC_DEF = {
-  ciclos: { PERCNOTA: { trab: 4, desc: 2 }, OTROS: { trab: 6, desc: 1 } },
-  prohibidos: { "AGENTE DE VUELO": [3, 0], CARGA: [3, 4] }, // dowISO: 0 domingo … 6 sábado
-  minAdelantar: 5,
-  maxSeguidos: 8
+  prohibidos: { VUELOS: [3, 0], CARGA: [3, 4] }, // dowISO: 0 domingo … 6 sábado
+  min: 4,
+  max: 7
 };
 
-// Configuración de descansos de la base o grupo abierto (con lo que falte de la predeterminada)
+const IDEAL_DESC = 6; // días trabajados que se buscan entre un descanso y otro
+const CICLO_PERC = { trab: 4, desc: 2 };
+
+// Configuración de descansos de la base o grupo abierto (con lo que falte de la predeterminada). Los días que se habían
+// marcado para agente de vuelo pasan a vuelos.
 function cfgDescansos(U = unidad()) {
-  APP.reglas.descansos ||= {};
-  const g = APP.reglas.descansos[U] || {};
+  const g = (APP.reglas.descansos ||= {})[U] || {},
+    pr = g.prohibidos || {};
   return {
-    ciclos: Object.assign(clon(DESC_DEF.ciclos), g.ciclos || {}),
-    prohibidos: g.prohibidos ? clon(g.prohibidos) : clon(DESC_DEF.prohibidos),
-    minAdelantar: g.minAdelantar ?? DESC_DEF.minAdelantar,
-    maxSeguidos: g.maxSeguidos ?? DESC_DEF.maxSeguidos
+    prohibidos: {
+      VUELOS: [...(pr.VUELOS || pr["AGENTE DE VUELO"] || DESC_DEF.prohibidos.VUELOS)],
+      CARGA: [...(pr.CARGA || DESC_DEF.prohibidos.CARGA)]
+    },
+    min: g.min ?? DESC_DEF.min,
+    max: g.max ?? DESC_DEF.max
   };
 }
 
@@ -46,8 +49,20 @@ function guardarCfgDescansos(c, U = unidad()) {
   guardarReglas();
 }
 
-const cicloDe = (p, C) => (esPercP(p) ? C.ciclos.PERCNOTA : C.ciclos[grupoCob(p)] || C.ciclos.OTROS);
-const prohibido = (p, iso, C) => (C.prohibidos[grupoCob(p)] || []).includes(dowISO(iso));
+// Días de la semana en que no descansa un grupo de la cobertura (la percnota puede cualquier día).
+const sinDescanso = (g, C) => (g === "PERCNOTA" ? [] : C.prohibidos[g === "CARGA" ? "CARGA" : "VUELOS"]);
+
+// ¿Esta persona no puede descansar ese día? Quien hace vuelos y carga sigue los días de los dos.
+const prohibido = (p, iso, C) => {
+  if (esPercP(p)) return false;
+  const t = tiposDe(p),
+    d = dowISO(iso);
+  return (
+    (t.includes("CARGA") && C.prohibidos.CARGA.includes(d)) ||
+    (t.some(x => !["CARGA", "PERCNOTA"].includes(x)) && C.prohibidos.VUELOS.includes(d))
+  );
+};
+
 const esVac = t => /^VAC/.test(SC.up(t || ""));
 
 // Qué es una casilla para contar el ciclo: D (descanso), VAC (reinicia), NEUTRO (incapacidad u otra novedad),
@@ -70,27 +85,24 @@ const esDAuto = (pid, iso) => {
 // ¿Tiene esta persona descansos puestos por la herramienta?
 const tieneDAuto = pid => Object.values((progRec().celdas || {})[pid] || {}).some(c => c && c.dAuto);
 
-// De los días posibles, el primero que cumple todo; si ninguno, el menos malo, con su motivo.
-function escogerDiaDescanso(mes, grupo, valido, cands) {
-  let c = cands.find(j => valido(j)),
-    motivo = null;
-  if (c === undefined) {
-    c = cands.find(j => valido(j, true));
-    motivo =
-      c !== undefined
-        ? `Descanso con más personas del grupo descansando de las que permite la cobertura del ${+mes[c].slice(8)}.`
-        : null;
-  }
-  if (c === undefined) {
-    c = cands.find(j => valido(j, true, true));
-    motivo = c !== undefined ? `Descanso en un día en que el grupo ${NOMBRE_GRUPO[grupo] || grupo} no debería descansar.` : null;
-  }
-  return { c, motivo };
+// De los días posibles, el primero que cumple todo; si ninguno, el primero libre, con su motivo.
+function escogerDiaDescanso(mes, valido, cands) {
+  const c = cands.find(j => valido(j));
+  if (c !== undefined) return { c, motivo: null };
+  const otro = cands.find(j => valido(j, true));
+  return {
+    c: otro,
+    motivo:
+      otro === undefined
+        ? null
+        : `Descanso con más personas del grupo descansando de las que permite la cobertura del ${+mes[otro].slice(8)}.`
+  };
 }
 
-// Recorre el mes de una persona y le pone sus descansos.
-function descansosDePersona({ C, cols, mes, cupo, fijo, avisos, revisar, poner, p }) {
-  const ci = cicloDe(p, C),
+// Recorre el mes de una percnota y le pone sus descansos, con su ciclo.
+function descansosDePercnota({ C, cols, mes, cupo, fijo, avisos, revisar, poner, p }) {
+  const ci = CICLO_PERC,
+    maxSeguidos = C.max + 1,
     grupo = grupoCob(p);
   if (mes.some(iso => claseDesc(p.id, iso) === "NEUTRO")) revisar.push(p.id);
   // días fijos de descanso (restricción "No trabajar")
@@ -102,13 +114,12 @@ function descansosDePersona({ C, cols, mes, cupo, fijo, avisos, revisar, poner, 
     if (cl === "D" || cl === "VAC") k = 0;
     else if (cl === "TRABAJO" && k !== null) k++;
   }
-  const valido = (i, ignorarCupo, ignorarDia) => {
+  const valido = (i, ignorarCupo) => {
     // ¿se puede empezar un bloque de descanso el día mes[i]?
     for (let j = 0; j < ci.desc; j++) {
       const iso = mes[i + j];
       if (!iso) return j > 0; // el bloque puede seguir el mes siguiente
       if (claseDesc(p.id, iso) !== "VACIO") return false;
-      if (!ignorarDia && prohibido(p, iso, C)) return false;
       if (!ignorarCupo && cupo(grupo, iso) <= 0) return false;
     }
     return true;
@@ -136,7 +147,7 @@ function descansosDePersona({ C, cols, mes, cupo, fijo, avisos, revisar, poner, 
     desde = i0 + ci.desc;
     k = 0;
   }
-  const minAd = Math.min(C.minAdelantar, ci.trab - 1); // percnota (4 trabajados) puede adelantar con 3
+  const minAd = ci.trab - 1; // puede adelantar con 3 trabajados
   // recorrido del mes: kAt[i] = días trabajados antes del día i desde el último descanso
   const kAt = [];
   let i = desde;
@@ -160,7 +171,7 @@ function descansosDePersona({ C, cols, mes, cupo, fijo, avisos, revisar, poner, 
     // le toca descansar en mes[i]. Si más adelante, dentro de lo permitido, ya hay un D escrito a mano (o
     // vacaciones), ese es su descanso: no se pone otro.
     let yaHay = false;
-    for (let j = i; j < mes.length && k + (j - i) <= C.maxSeguidos - 1; j++) {
+    for (let j = i; j < mes.length && k + (j - i) <= maxSeguidos - 1; j++) {
       const cj = claseDesc(p.id, mes[j]);
       if (cj === "D" || cj === "VAC") {
         yaHay = true;
@@ -175,8 +186,8 @@ function descansosDePersona({ C, cols, mes, cupo, fijo, avisos, revisar, poner, 
     // si no: el mismo día, o adelantar, o correr
     const cands = [i];
     for (let j = i - 1; j >= desde && kAt[j] !== undefined && kAt[j] >= minAd; j--) cands.push(j);
-    for (let j = i + 1; j < mes.length && k + (j - i) <= C.maxSeguidos - 1; j++) cands.push(j);
-    let { c, motivo } = escogerDiaDescanso(mes, grupo, valido, cands);
+    for (let j = i + 1; j < mes.length && k + (j - i) <= maxSeguidos - 1; j++) cands.push(j);
+    let { c, motivo } = escogerDiaDescanso(mes, valido, cands);
     if (c === undefined) {
       // nada sirve: se deja sin D y se avisa en el primer día posible
       avisos.push({ pid: p.id, iso: mes[i], motivo: "No se encontró un día para el descanso: revísalo a mano." });
@@ -189,6 +200,53 @@ function descansosDePersona({ C, cols, mes, cupo, fijo, avisos, revisar, poner, 
     i = c + ci.desc;
     k = 0;
   }
+}
+
+// Lo que cuesta que descanse una persona más un día: poco si sobra gente; 100, 200, 300… si queda faltando.
+const costoDescanso = (queda, hay) => (queda < 0 ? 20 - 100 * queda : 20 * Math.max(0, 1 - queda / (hay || 1)));
+
+// Lo que cuesta descansar después de k días trabajados: nada con 6; un poco con otro número entre el mínimo y el máximo;
+// mucho por
+// fuera de ahí.
+const costoTramo = (k, C) =>
+  k > C.max ? 50000 * (k - C.max) : k < C.min ? 2000 : k > IDEAL_DESC ? 30 * (k - IDEAL_DESC) : 4 * (IDEAL_DESC - k);
+
+// Pone los descansos de una sola persona, con los demás como están: de todas las formas de repartirlos en el mes, la que
+// menos cuesta. Es lo que se usa al recalcular su fila.
+function descansosDeUna({ C, cols, mes, fijo, avisos, revisar, poner, p }) {
+  if (mes.some(iso => claseDesc(p.id, iso) === "NEUTRO")) revisar.push(p.id);
+  for (const iso of mes) if (fijo(p, iso) && claseDesc(p.id, iso) === "VACIO") poner(p, iso, null);
+  const fila = filaParaDescansos(p, cols),
+    n = fila.length,
+    pide = pedidoPorDia(mes),
+    todos = activas().filter(q => !tiposDe(q).includes("NO OPERATIVO") && !esPercP(q));
+  const deUnDia = x =>
+    gruposReparto(p).reduce((t, g) => {
+      const hay = todos.filter(q => gruposReparto(q).includes(g) && puedeTrabajar(q, x.iso)).length;
+      return t + costoDescanso(hay - (pide[`${g}#${x.iso}`] || 0) - 1, hay);
+    }, 1);
+  // mejor[i] = lo menos que cuesta llegar a descansar en la casilla i, y desde qué descanso anterior
+  const mejor = fila.map(() => ({ costo: Infinity, de: -1 })),
+    fijoEn = i => fila[i].c === "D",
+    puede = i => fijoEn(i) || (fila[i].c === "V" && !prohibido(p, fila[i].iso, C));
+  let fin = { costo: Infinity, de: -1 };
+  for (let i = 0; i <= n; i++) {
+    if (i < n && !puede(i)) continue;
+    const base = i < n ? (fijoEn(i) ? 0 : deUnDia(fila[i])) : 0;
+    let m = { costo: Infinity, de: -1 };
+    for (let a = i - 1; a >= -1; a--) {
+      const k = i - a - 1,
+        antes = a < 0 ? 0 : mejor[a].costo,
+        sinDato = a < 0 && !fila.trasD, // sin semana anterior no se sabe cuánto lleva: solo cuenta el máximo
+        c = antes + base + (i === n || sinDato ? (k > C.max ? costoTramo(k, C) : 0) : costoTramo(k, C));
+      if (c < m.costo) m = { costo: c, de: a };
+      if (a >= 0 && fijoEn(a)) break; // un descanso ya escrito no se puede saltar
+    }
+    if (i < n) mejor[i] = m;
+    else fin = m;
+  }
+  for (let a = fin.de; a >= 0; a = mejor[a].de) if (!fijoEn(a)) poner(p, fila[a].iso, null);
+  avisos.push(...revisarReparto([p]).avisos);
 }
 
 // Quita los D que puso la herramienta a esas personas, con sus avisos.
@@ -249,15 +307,16 @@ function calcularDescansos(pids) {
     puestos++;
   };
   for (const p of orden) {
-    descansosDePersona({ C, cols, mes, cupo, fijo, avisos, revisar, poner, p });
+    if (esPercP(p)) descansosDePercnota({ C, cols, mes, cupo, fijo, avisos, revisar, poner, p });
+    else descansosDeUna({ C, cols, mes, fijo, avisos, revisar, poner, p });
   }
   return { puestos, avisos, revisar };
 }
 
 /* ---------------- repartir los descansos de todos a la vez ----------------
    Variables: r[p,i] = la persona p descansa el día i (solo casillas vacías y días permitidos de su grupo).
-   Cada persona: un descanso por cada ciclo (6 trabajados y 1 libre). Correrlo un día (7 trabajados) cuesta mucho, y pasar del
-     máximo, muchísimo más; no se ponen dos descansos con menos de 5 días trabajados en medio.
+   Cada persona: después de 6 días trabajados descansar no cuesta; esperar a 7 cuesta un poco; pasar del máximo, muchísimo.
+     Entre dos descansos quedan al menos 4 días trabajados.
    Cada día y grupo: el primer descanso cuesta poco y cada uno más cuesta más; los que dejan gente faltando contra el
      sorteo cuestan 100, 200, 300… Así lo que falte queda repartido y no en un solo día. */
 
@@ -288,15 +347,20 @@ function pedidoPorDia(mes) {
 }
 
 // Las casillas de una persona, en orden, desde su último descanso de la semana anterior: "D", "V" (vacía) o "T" (trabaja).
-// La incapacidad y las otras novedades no cuentan. Sin datos de la semana anterior, empieza el día 1.
+// La incapacidad y las otras novedades no cuentan. trasD = se sabe cuándo fue su último descanso; sin datos de la semana
+// anterior, empieza el día 1.
 function filaParaDescansos(p, cols) {
   let l = [];
+  l.trasD = false;
   for (const iso of cols) {
     const c = claseDesc(p.id, iso);
     if (c === "NEUTRO") continue;
     if (!enMes(iso)) {
       if (c === "TRABAJO") l.push({ iso, c: "T" });
-      else l = [];
+      else {
+        l = [];
+        l.trasD = c !== "VACIO";
+      }
     } else l.push({ iso, c: c === "D" || c === "VAC" ? "D" : c === "VACIO" ? "V" : "T" });
   }
   return l;
@@ -316,17 +380,17 @@ function modeloDescansos(lista, mes) {
   const suma = l => l.map(n => `+ ${n}`).join(" ");
   let ns = 0;
   lista.forEach((p, pi) => {
-    const fila = filaParaDescansos(p, cols),
-      trab = cicloDe(p, C).trab,
-      cerca = Math.min(C.minAdelantar, trab - 1) + 1;
-    for (const x of fila) {
-      if (x.c !== "V" || prohibido(p, x.iso, C)) continue;
+    const fila = filaParaDescansos(p, cols);
+    fila.forEach((x, i) => {
+      if (x.c !== "V" || prohibido(p, x.iso, C)) return;
       x.n = `r${pi}_${mes.indexOf(x.iso)}`;
       X.push({ n: x.n, p, iso: x.iso });
       bin.push(x.n);
-      obj.push(`+ 1 ${x.n}`);
+      // muy cerca de un descanso que ya está (escrito, vacaciones o de la semana anterior) cuesta mucho
+      const pegado = (fila.trasD && i < C.min) || fila.some((y, j) => y.c === "D" && Math.abs(i - j) <= C.min);
+      obj.push(`+ ${pegado ? 2000 : 8} ${x.n}`);
       for (const g of gruposReparto(p)) (porDia[`${g}#${x.iso}`] ||= []).push(x.n);
-    }
+    });
     // en cada tramo de "largo" días tiene que haber un descanso; si no se puede, se paga
     const exigir = (largo, costo) => {
       for (let i = 0; i + largo <= fila.length; i++) {
@@ -340,10 +404,10 @@ function modeloDescansos(lista, mes) {
         st.push(`${suma(l)} + ${s} >= 1`);
       }
     };
-    exigir(trab + 1, 5000);
-    exigir(Math.max(trab + 2, C.maxSeguidos), 50000);
+    if (C.max > IDEAL_DESC) exigir(IDEAL_DESC + 1, 30);
+    exigir(C.max + 1, 50000);
     for (let i = 0; i + 1 < fila.length; i++) {
-      const l = fila.slice(i, i + cerca).filter(x => x.n);
+      const l = fila.slice(i, i + C.min + 1).filter(x => x.n);
       if (l.length > 1) st.push(`${suma(l.map(x => x.n))} <= 1`);
     }
   });
@@ -357,7 +421,7 @@ function modeloDescansos(lista, mes) {
         const queda = hay - (pide[k] || 0) - (j + 1),
           n = `y${nd}_${j}`;
         cotas.push(` 0 <= ${n} <= 1`);
-        obj.push(`+ ${(queda < 0 ? 20 - 100 * queda : 20 * Math.max(0, 1 - queda / (hay || 1))).toFixed(2)} ${n}`);
+        obj.push(`+ ${costoDescanso(queda, hay).toFixed(2)} ${n}`);
         return n;
       });
     st.push(`${suma(l)} ${y.map(n => `- ${n}`).join(" ")} = 0`);
@@ -367,59 +431,56 @@ function modeloDescansos(lista, mes) {
   return { lp, X };
 }
 
-// Anota por qué un descanso quedó corrido y a quién no se le encontró día.
-function avisosDeReparto(lista) {
+// Revisa cómo quedaron los descansos que puso la app: cuántos después de 6 días, antes o después, los que quedaron con menos del
+// mínimo (salen en amarillo) y a quién no se le encontró día.
+function revisarReparto(lista) {
   const C = cfgDescansos(),
     av = (progRec().avisosDesc ||= {}),
-    out = [];
-  const avisa = (p, iso, motivo) => {
-    av[`${p.id}|${iso}`] = motivo;
-    out.push({ pid: p.id, iso, motivo });
-  };
+    out = { avisos: [], seis: 0, antes: 0, tarde: 0, primero: 0, sinDia: 0 };
   for (const p of lista) {
-    const trab = cicloDe(p, C).trab;
+    const fila = filaParaDescansos(p, columnasProg());
     let k = 0,
+      sabe = fila.trasD,
       largo = null; // primer día en que pasó del máximo sin que después apareciera un descanso
-    for (const x of filaParaDescansos(p, columnasProg())) {
+    for (const x of fila) {
       if (x.c === "D") {
-        if (k > trab && esDAuto(p.id, x.iso)) avisa(p, x.iso, `Descansa después de ${k} días seguidos: antes no se podía.`);
+        if (esDAuto(p.id, x.iso)) {
+          if (!sabe && k < C.min) out.primero++;
+          else if (k === IDEAL_DESC) out.seis++;
+          else out[k < IDEAL_DESC ? "antes" : "tarde"]++;
+          if ((sabe && k < C.min) || k > C.max) {
+            const motivo =
+              k > C.max
+                ? `Descansa después de ${k} días seguidos: antes no se podía.`
+                : `Descansa con solo ${cuantos(k, "día trabajado", "días trabajados")}.`;
+            av[`${p.id}|${x.iso}`] = motivo;
+            out.avisos.push({ pid: p.id, iso: x.iso, motivo });
+          }
+        }
         k = 0;
+        sabe = true;
         largo = null;
         continue;
       }
       k++;
-      if (k >= C.maxSeguidos && enMes(x.iso)) largo ||= x.iso;
+      if (k > C.max && enMes(x.iso)) largo ||= x.iso;
     }
-    if (largo)
-      out.push({ pid: p.id, iso: largo, motivo: "Pasa del máximo de días seguidos: no se encontró un día para su descanso." });
+    if (!largo) continue;
+    out.sinDia++;
+    out.avisos.push({
+      pid: p.id,
+      iso: largo,
+      motivo: `Pasa de ${C.max} días seguidos: no se encontró un día permitido para su descanso.`
+    });
   }
   return out;
 }
 
-// Cómo queda cada día del mes, sin percnota ni supervisores: turnos, cuántos descansan, cuántos quedan y cuántos faltan.
-// Las personas sin grupo (TODO) cubren lo que falte en cualquier grupo.
-function cuadroDescansos(mes) {
-  const pide = pedidoPorDia(mes),
-    ps = activas().filter(seCuenta);
-  return mes.map(iso => {
-    const de = g => ps.filter(p => grupoCob(p) === g && puedeTrabajar(p, iso)).length,
-      falta = ["AGENTE DE VUELO", "CARGA", "TERNA"].reduce((n, g) => n + Math.max(0, (pide[`${g}#${iso}`] || 0) - de(g)), 0);
-    return {
-      iso,
-      turnos: pide[`TOTAL#${iso}`] || 0,
-      descansan: ps.filter(p => claseDesc(p.id, iso) === "D").length,
-      quedan: ps.filter(p => puedeTrabajar(p, iso)).length,
-      faltan: Math.max(0, falta - de("TODO"))
-    };
-  });
-}
-
-// Calcula los descansos del mes sin cambiar nada todavía. Devuelve { prog, avisos, revisar, puestos, cuadro }.
+// Calcula los descansos del mes sin cambiar nada todavía. Devuelve { prog, avisos, revisar, puestos, reparto, D }.
 async function proponerDescansos(segundos = 20) {
   const R = APP.rec,
     real = progRec(),
     copia = clon(real),
-    C = cfgDescansos(),
     mes = columnasProg().filter(enMes);
   // hace algo sobre la copia y deja la programación de la pantalla como estaba
   const enCopia = fn => {
@@ -433,8 +494,8 @@ async function proponerDescansos(segundos = 20) {
     }
   };
   const quien = activas().filter(p => !tiposDe(p).includes("NO OPERATIVO")),
-    aparte = quien.filter(p => esPercP(p) || cicloDe(p, C).desc > 1), // percnota y ciclos de dos días o más: uno por uno
-    juntos = quien.filter(p => !aparte.includes(p));
+    aparte = quien.filter(esPercP),
+    juntos = quien.filter(p => !esPercP(p));
   const uno = enCopia(() => {
     limpiarDAuto(quien, mes);
     // el día fijo de una persona ("No trabajar") es su descanso
@@ -452,39 +513,90 @@ async function proponerDescansos(segundos = 20) {
   return enCopia(() => {
     for (const x of M.X)
       if (r.sol[x.n]) ponerCelda(x.p.id, x.iso, { t: "D", dAuto: true, nota: (celda(x.p.id, x.iso) || {}).nota });
-    const avisos = [...uno.r.avisos, ...avisosDeReparto(juntos)];
+    const reparto = revisarReparto(juntos),
+      avisos = [...uno.r.avisos, ...reparto.avisos];
     return {
       prog: copia,
       avisos,
       revisar: [...uno.r.revisar, ...juntos.filter(p => mes.some(i => claseDesc(p.id, i) === "NEUTRO")).map(p => p.id)],
       puestos: quien.reduce((n, p) => n + mes.filter(i => esDAuto(p.id, i)).length, 0),
-      cuadro: cuadroDescansos(mes)
+      reparto,
+      D: datosDisponibles()
     };
   });
 }
 
-// El cuadro de la propuesta: un renglón por día, con lo que falta en rojo.
-function htmlCuadroDescansos(l) {
-  const con = l.filter(x => x.faltan),
-    peor = Math.max(0, ...l.map(x => x.faltan));
-  const dice = con.length
-    ? `Faltan personas en <b>${cuantos(con.length, "día", "días")}` +
-      `</b>; en el peor ${peor === 1 ? "falta" : "faltan"} <b>${peor}</b>.`
-    : "Con estos descansos alcanza la gente todos los días.";
+// "lunes, miércoles y domingo"
+const nombresDias = l => enLista([1, 2, 3, 4, 5, 6, 0].filter(d => l.includes(d)).map(d => DSEM_L[d].toLowerCase()));
+
+// Por qué falta gente un día y si mover descansos lo arregla.
+function porQueFalta(x) {
+  const partes = [];
+  for (const [g, nombre] of [
+    ["v", "vuelos"],
+    ["c", "carga"]
+  ]) {
+    const y = x[g];
+    if (!y.falta) continue;
+    const causas = {};
+    for (const [, m] of y.no) causas[m.toLowerCase()] = (causas[m.toLowerCase()] || 0) + 1;
+    const no = y.no.length
+      ? `${cuantos(y.no.length, "no puede", "no pueden")} (${enLista(Object.entries(causas).map(([m, n]) => (n > 1 ? `${n} ${m}` : m)))})`
+      : "";
+    partes.push(
+      `${y.falta === 1 ? "Falta" : "Faltan"} ${y.falta} de ${nombre}: ${enLista([no, y.puestos ? `${cuantos(y.puestos, "descansa", "descansan")}` : "nadie descansa"].filter(Boolean))}.` +
+        (y.puestos ? "" : " Mover descansos no lo arregla: necesitas apoyo o cambiar una novedad de fecha.")
+    );
+  }
+  return partes.join(" ");
+}
+
+// El análisis de la propuesta: qué días falta gente y por qué, cuántos descansos se adelantan o atrasan, y el mes completo.
+function htmlAnalisisDescansos(res) {
+  const l = res.D.dias,
+    C = cfgDescansos(),
+    con = l.filter(x => x.v.falta + x.c.falta).sort((a, b) => b.v.falta + b.c.falta - a.v.falta - a.c.falta),
+    justos = l.filter(x => !(x.v.falta + x.c.falta) && x.v.resta + x.c.resta === 0),
+    R = res.reparto,
+    fila = (t, n) => `<tr><td>${t}</td><td class="num">${n}</td></tr>`,
+    movidos = l
+      .filter(x => x.no.length && x.v.puestos + x.c.puestos)
+      .sort((a, b) => b.no.length - a.no.length)
+      .slice(0, 3)
+      .sort((a, b) => a.iso.localeCompare(b.iso));
   return (
-    `<p>${dice}</p><div class="desliza" style="max-height:42vh"><table class="t-reglas t-cuadro-d"><thead><tr>` +
-    `<th>Día</th><th>Turnos</th>` +
-    (`<th>Descansan</th><th>Quedan para trabajar</th><th>Resultado</th></tr></thead><tbody>` +
-      `${l
-        .map(
-          x =>
-            `<tr><td>${esc(diaLargo(x.iso))}</td><td>${x.turnos}</td><td>${x.descansan}</td><td>${x.quedan}</td>` +
-            (`<td class="${x.faltan ? "falta" : ""}">` +
-              `${x.faltan ? (x.faltan === 1 ? "Falta 1" : `Faltan ${x.faltan}`) : "Alcanza"}</td></tr>`)
-        )
-        .join("")}` +
-      `</tbody></table></div>`) +
-    `<p class="nota">Sin percnotas ni supervisores. "Quedan para trabajar" no cuenta descansos, novedades ni cursos.</p>`
+    `<p>${cuantos(res.puestos, "descanso", "descansos")} en el mes, contando percnotas. Todavía no se ha cambiado nada.</p>` +
+    (`<div class="an-dos"><div><p class="an-t ${con.length ? "malo" : ""}">` +
+      `${con.length ? `Falta gente en ${cuantos(con.length, "día", "días")}` : "Alcanza la gente todos los días"}</p>`) +
+    con
+      .slice(0, 4)
+      .map(x => `<p><b>${esc(diaLargo(x.iso))}.</b> ${esc(porQueFalta(x))}</p>`)
+      .join("") +
+    (con.length > 4 ? `<p>Los demás salen en rojo en la tabla.</p>` : "") +
+    (justos.length
+      ? `<p>${justos.length === 1 ? "Queda justo un día" : `Quedan justos ${justos.length} días`}, sin nadie de reemplazo: ${enLista(justos.map(x => `${+x.iso.slice(8)}`))}.</p>`
+      : "") +
+    `</div><table class="an-r"><tbody>` +
+    fila(`Descansan tras ${IDEAL_DESC} días de trabajo`, R.seis) +
+    fila("Se adelantan", R.antes) +
+    fila("Se atrasan", R.tarde) +
+    (R.primero ? fila("Primer descanso, sin semana anterior", R.primero) : "") +
+    fila("Personas sin un día posible", R.sinDia) +
+    `</tbody></table></div>` +
+    `<div class="desliza">${htmlTablaDisp(res.D, true)}</div>` +
+    (movidos.length
+      ? `<p class="an-s">Días con cursos y novedades</p><table class="an-r an-m"><tbody>` +
+        `${movidos
+          .map(
+            x =>
+              `<tr><td><b>${esc(diaLargo(x.iso))}</b></td><td>` +
+              `${cuantos(x.no.length, "persona no puede", "personas no pueden")}. Descansan ${x.v.puestos} de vuelos y ${x.c.puestos} de carga.</td>` +
+              `</tr>`
+          )
+          .join("")}` +
+        `</tbody></table>`
+      : "") +
+    `<p class="nota">Nadie descansa: vuelos, ${esc(nombresDias(C.prohibidos.VUELOS) || "ningún día")}; carga, ${esc(nombresDias(C.prohibidos.CARGA) || "ningún día")}. La tabla no cuenta percnotas ni supervisores.</p>`
   );
 }
 
@@ -504,16 +616,11 @@ function htmlAvisosDescansos(res) {
   );
 }
 
-// Botón de la Programación: calcula los descansos de todo el mes, muestra cómo queda cada día y los pone si se acepta.
+// Calcula los descansos de todo el mes, muestra el análisis y los pone si se acepta. Los escritos a mano se respetan; los
+// que había
+// puesto la herramienta se vuelven a calcular.
 async function ponerDescansos() {
   if (soloLectura()) return;
-  const r0 = await dialogo(
-    "Poner descansos automáticamente",
-    `<p>Se reparten los D del mes en las casillas vacías, en los días en que menos falta gente. Los D que ya escribiste a mano se respetan; los que había puesto la herramienta se vuelven a calcular.</p>
-    <p class="nota">Los días en que nadie descansa se marcan en Restricciones → Descansos automáticos. Antes de poner nada verás cómo queda cada día.</p>`,
-    [{ t: "Cancelar" }, { t: "Calcular", prim: true }]
-  );
-  if (r0 !== 1) return;
   toast("Calculando los descansos…");
   let res;
   try {
@@ -524,12 +631,14 @@ async function ponerDescansos() {
     return;
   }
   const antes = progRec(),
-    r1 = await dialogo(
-      "Así quedarían los descansos",
-      `<p>${res.puestos} descanso(s) en el mes. Todavía no se ha cambiado nada.</p>` +
-        `${htmlCuadroDescansos(res.cuadro)}${htmlAvisosDescansos(res)}`,
-      [{ t: "Cancelar" }, { t: "Poner estos descansos", prim: true }]
-    );
+    dlg = $("#dlg"),
+    pr = dialogo("Así quedarían los descansos", `${htmlAnalisisDescansos(res)}${htmlAvisosDescansos(res)}`, [
+      { t: "Cancelar" },
+      { t: "Poner estos descansos", prim: true }
+    ]);
+  dlg.classList.add("ancho");
+  const r1 = await pr;
+  dlg.classList.remove("ancho");
   if (r1 !== 1 || progRec() !== antes) return;
   cambioProg(() => {
     const pr = progRec();
@@ -610,7 +719,7 @@ function recalcularFilasPendientes() {
   calcularDescansos(pids);
 }
 
-/* ---------------- configuración (pestaña Restricciones) ---------------- */
+/* ---------------- configuración (pestaña Disponibilidad) ---------------- */
 const DIAS_DESC = [
   ["L", 1],
   ["M", 2],
@@ -621,82 +730,51 @@ const DIAS_DESC = [
   ["D", 0]
 ];
 
-// Restricciones → Descansos automáticos: ciclo y días sin descanso de cada grupo.
+// Los días en que nadie descansa, de vuelos y de carga, y entre cuántos días trabajados se descansa.
 function htmlConfigDescansos() {
-  const C = cfgDescansos();
-  const grupos = GRUPOS_COB.filter(g => g !== "SUPERVISOR");
-  const deTodos = grupos.filter(g => g !== "PERCNOTA"),
-    casillas = marcado =>
-      DIAS_DESC.map(
-        ([l, n]) =>
-          `<label title="${DSEM_L[n]}"><input type="checkbox" data-dow="${n}" ${marcado(n) ? "checked" : ""}>${l}</label>`
-      ).join("");
-  const todos =
-    `<tr id="descTodos"><td><b>Todos menos percnota</b></td>` +
-    `<td colspan="2">Marca aquí los días en que nadie descansa</td>` +
-    `<td class="dias-desc">${casillas(n => deTodos.every(g => (C.prohibidos[g] || []).includes(n)))}</td></tr>`;
-  const filas = grupos
-    .map(g => {
-      const ci = g === "PERCNOTA" ? C.ciclos.PERCNOTA : C.ciclos[g] || C.ciclos.OTROS;
-      return (
-        `<tr data-gdesc="${g}"><td><b>${esc(NOMBRE_GRUPO[g] || g)}</b></td>
-      <td>` +
-        `<input type="number" min="1" max="12" data-k="trab" value="${ci.trab}" style="width:52px"> trabajados</td>
-      <td>` +
-        `<input type="number" min="1" max="4" data-k="desc" value="${ci.desc}" style="width:52px"> de descanso</td>
-      <td class="dias-desc">` +
-        `${casillas(n => (C.prohibidos[g] || []).includes(n))}` +
-        `</td></tr>`
-      );
-    })
-    .join("");
+  const C = cfgDescansos(),
+    ro = soloLectura() ? "disabled" : "",
+    fila = (g, t) =>
+      `<div class="cd-f" data-gdesc="${g}"><span>${t}</span>` +
+      `${DIAS_DESC.map(([l, n]) => {
+        const si = C.prohibidos[g].includes(n);
+        return (
+          `<button type="button" data-dow="${n}" class="${si ? "act" : ""}" aria-pressed="${si}" ${ro} title="${DSEM_L[n]}: ${si ? "nadie descansa" : "se puede descansar"}">` +
+          `${l}</button>`
+        );
+      }).join("")}` +
+      `</div>`;
   return (
-    `<div class="panel">` +
-    `<h3>Descansos automáticos <span>reglas para el botón "Poner descansos" de la Programación</span></h3>
-    <div class="desliza" style="max-height:none"><table class="t-reglas t-desc"><thead><tr><th>Grupo</th>` +
-    (`<th>Ciclo</th><th></th><th>Días en que NO descansa</th></tr></thead><tbody id="tDesc">${todos}${filas}</tbody>` +
-      `</table>`) +
-    `</div>
-    <div class="tr-filtros">` +
-    `<label>Adelantar solo con al menos <input type="number" id="dMin" min="1" max="10" value="${C.minAdelantar}" style="width:52px"> días trabajados</label>
-      <label>Correr hasta el día <input type="number" id="dMax" min="6" max="12" value="${C.maxSeguidos}" style="width:52px"> seguido como máximo</label>` +
-    `</div>
-    <p class="nota" style="padding:0 12px 10px">Los descansos se reparten entre los días permitidos según los turnos del sorteo, para que falte la menor cantidad de gente en cada día. Un día fijo de una persona (por ejemplo, descansa todos los martes) se pone abajo con "No trabajar" en sus restricciones. Las vacaciones reinician el conteo; la incapacidad se revisa a mano.</p>` +
-    `</div>`
+    `<div id="cfgDesc"><div><b>Días en que nadie descansa</b>${fila("VUELOS", "Vuelos")}${fila("CARGA", "Carga")}` +
+    `</div>` +
+    (`<div><b>Descansan después de trabajar</b><div class="cd-n">` +
+      `<label>de <input type="number" id="dMin" min="1" max="6" value="${C.min}" ${ro}></label>`) +
+    `<label>a <input type="number" id="dMax" min="6" max="12" value="${C.max}" ${ro}> días</label></div></div>` +
+    `<button type="button" class="btn prim" id="bCalcDesc" ${ro}>Calcular descansos</button></div>`
   );
 }
 
-// Guarda lo que se cambie en la configuración de descansos.
+// Guarda lo que se cambie en los días y el rango, y vuelve a pintar.
 function bindConfigDescansos() {
-  const t = $("#tDesc");
+  const t = $("#cfgDesc");
   if (!t) return;
-  const leer = () => {
+  const guardar = fn => {
     const C = cfgDescansos();
-    t.querySelectorAll("tr[data-gdesc]").forEach(tr => {
-      const g = tr.dataset.gdesc;
-      const ci = {
-        trab: Math.max(1, +tr.querySelector('[data-k="trab"]').value || 6),
-        desc: Math.max(1, +tr.querySelector('[data-k="desc"]').value || 1)
-      };
-      if (g === "PERCNOTA") C.ciclos.PERCNOTA = ci;
-      else C.ciclos[g] = ci;
-      if (g === "TODO") C.ciclos.OTROS = ci;
-      C.prohibidos[g] = [...tr.querySelectorAll("[data-dow]:checked")].map(x => +x.dataset.dow);
-    });
-    C.prohibidos.SUPERVISOR = [...t.querySelectorAll("#descTodos [data-dow]:checked")].map(x => +x.dataset.dow);
-    C.minAdelantar = Math.max(1, +$("#dMin").value || 5);
-    C.maxSeguidos = Math.max(6, +$("#dMax").value || 8);
+    fn(C);
     guardarCfgDescansos(C);
-    toast("Reglas de descansos guardadas.");
+    render();
   };
-  const todos = [...t.querySelectorAll("#descTodos [data-dow]")],
-    deGrupos = n => [...t.querySelectorAll(`tr[data-gdesc]:not([data-gdesc="PERCNOTA"]) [data-dow="${n}"]`)];
-  t.addEventListener("change", e => {
-    // la fila de todos marca o quita ese día en cada grupo; y se marca sola cuando todos lo tienen
-    if (e.target.closest("#descTodos")) deGrupos(e.target.dataset.dow).forEach(x => (x.checked = e.target.checked));
-    todos.forEach(x => (x.checked = deGrupos(x.dataset.dow).every(y => y.checked)));
-    leer();
-  });
-  $("#dMin").onchange = leer;
-  $("#dMax").onchange = leer;
+  t.querySelectorAll("[data-dow]").forEach(
+    b =>
+      (b.onclick = () =>
+        guardar(C => {
+          const l = C.prohibidos[b.parentElement.dataset.gdesc],
+            n = +b.dataset.dow;
+          if (l.includes(n)) l.splice(l.indexOf(n), 1);
+          else l.push(n);
+        }))
+  );
+  $("#dMin").onchange = e => guardar(C => (C.min = Math.min(6, Math.max(1, +e.target.value || DESC_DEF.min))));
+  $("#dMax").onchange = e => guardar(C => (C.max = Math.min(12, Math.max(6, +e.target.value || DESC_DEF.max))));
+  $("#bCalcDesc").onclick = ponerDescansos;
 }

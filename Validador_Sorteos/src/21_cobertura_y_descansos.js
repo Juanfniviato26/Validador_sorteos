@@ -1,12 +1,12 @@
 /* ══════════════════════════════════════════════════════════════════════════
    CAPÍTULO 21 · Cobertura y descansos
    ──────────────────────────────────────────────────────────────────────────
-   Pestaña "Cobertura" de la programación: por día y por grupo de personal, cuántas personas se necesitan,
+   Por día y por grupo de personal, cuántas personas se necesitan (se ve en Disponibilidad, al tocar un día),
    cuántas tienen turno, cuántas descansan o tienen novedad, y si faltan o sobran. Debajo, el resumen de las
    personas que no descansaron lo suficiente (12 h entre turnos, 24 h alrededor del descanso en 6x1, más de 8
    días seguidos). Las dos cosas salen también en el Excel de la programación (hojas COBERTURA y DESCANSOS).
    Usa:  validarProg(), infoCelda(), requisitos() y filasSorteo() (capítulo 14).
-   Deja: renderCobertura(), datosCobertura(), hojasCoberturaExcel().
+   Deja: datosCobertura(), htmlCasosDesc(), hojasCoberturaExcel().
    ══════════════════════════════════════════════════════════════════════════ */
 
 // Grupos en el orden en que se muestran. TODO = personas sin grupo concreto (pueden hacer cualquier turno).
@@ -130,108 +130,44 @@ const fmtDiaCob = iso => `${DSEM_L[dowISO(iso)].slice(0, 3).toLowerCase()} ${+is
 const horasCortas = h =>
   `${Math.floor(h)} h${Math.round((h % 1) * 60) ? ` ${String(Math.round((h % 1) * 60)).padStart(2, "0")}` : ""}`;
 
-// Resumen del día: una fila por grupo con lo requerido, lo que hay y la diferencia.
-function filasCoberturaDia(C, fd, faltas) {
-  const filasDia =
-    C.grupos
-      .map(g => {
-        const x = fd[g];
-        const diasFalta = C.dias.filter(iso => C.porDia[iso][g].dif !== null && C.porDia[iso][g].dif < 0);
-        const peor = diasFalta.sort((a, b) => C.porDia[a][g].dif - C.porDia[b][g].dif)[0];
-        return (
-          `<tr class="${/\|/.test(g) ? "cob-sub" : ""}"><td><b>${esc(nombreGrupo(g))}</b>` +
-          `</td>
-      <td class="num" title="${x.req === null ? "Este día el sorteo no tiene turnos de este grupo" : "Turnos de este grupo en el plan de turnos (sorteo) del día"}">` +
-          `${x.req === null ? "—" : x.req}` +
-          `</td>
-      <td class="num" title="${g === "TODO" ? "Comodines: pueden cubrir cualquier grupo" : "Personas del grupo − descansos − cursos − novedades"}">` +
-          `${x.disp}${g === "TODO" && x.disp ? " <small>comodines</small>" : ""}</td>
-      <td class="num">` +
-          `${x.turno}${x.cursoYTurno ? ` <small title="También tuvieron curso">(${x.cursoYTurno} con curso)</small>` : ""}` +
-          (`</td><td class="num">${x.curso}</td><td class="num">${x.desc}</td><td class="num">${x.nov}</td>` +
-            `<td class="num">`) +
-          `${x.vacio}${x.otro ? ` <small title="Celdas con un texto que no es horario, D, novedad ni curso">+${x.otro} otro</small>` : ""}` +
-          `</td>
-      <td class="cob-dif ${x.dif === null ? "" : x.dif < 0 ? "falta" : "ok"}">${txtDif(x.dif)}</td>
-      <td>` +
-          `${diasFalta.length ? `<a href="#" data-cobir="${peor}" data-g="${g}">${diasFalta.length} día(s) · peor: ${fmtDiaCob(peor)}</a>` : `<span class="sub">ninguno</span>`}` +
-          `</td></tr>`
-        );
-      })
-      .join("") +
-    (() => {
-      const x = fd.TOTAL;
-      return (
-        `<tr class="cob-total"><td><b>Total de la base</b><small>todos los grupos juntos</small></td><td class="num">` +
-        (`${x.req === null ? "—" : x.req}</td><td class="num">` +
-          `${C.grupos.reduce((n, g) => n + (/\|/.test(g) ? 0 : fd[g].disp || 0), 0)}` +
-          `</td>`) +
-        `<td class="num">${x.turno}</td><td class="num">${x.curso}</td>
-      <td class="num">${x.desc}</td><td class="num">${x.nov}</td><td class="num">${x.vacio}</td>` +
-        `<td class="cob-dif ${x.dif === null ? "" : x.dif < 0 ? "falta" : "ok"}">${txtDif(x.dif)}</td>
-      <td class="sub">` +
-        `${x.dif !== null && x.dif >= 0 && faltas.length ? "Hay personas suficientes: el faltante es de grupo, no de gente." : ""}` +
-        `</td></tr>`
-      );
-    })();
-  return filasDia;
+// Los descansos y horas por revisar, uno por renglón: clic lleva a la casilla.
+function htmlCasosDesc(V) {
+  const casos = [...V.casos].sort((a, b) =>
+    APP.cobOrden === "persona" ? a.p.nombre.localeCompare(b.p.nombre) || a.iso.localeCompare(b.iso) : gravedad(b) - gravedad(a)
+  );
+  const incumple = V.ps.reduce(
+    (n, p) => n + V.cols.filter(iso => (V.celdas[`${p.id}|${iso}`].al || []).some(a => /^Restricción/.test(a[1]))).length,
+    0
+  );
+  const filaCaso = c =>
+    `<tr data-cobcaso="${c.p.id}|${c.iso}" class="${gravedad(c) >= 6 ? "grave" : ""}"><td${estiloColorP(c.p)}>` +
+    `${esc(c.p.nombre)}<small>${esc(NOMBRE_GRUPO[grupoCob(c.p)])}</small></td><td>` +
+    `${c.tipo === "descanso" ? `${fmtDiaCob(c.desde)} → D → ${fmtDiaCob(c.iso)}` : `${fmtDiaCob(c.desde)} → ${fmtDiaCob(c.iso)}`}</td>` +
+    `<td>${esc(c.texto)}</td><td class="num">` +
+    (`${c.tipo === "racha" ? `${c.dias} días` : c.tipo === "largos" ? `${c.dias} turnos` : horasCortas(c.horas)}</td>` +
+      `<td class="num">`) +
+    `${c.tipo === "racha" ? `máx. ${c.debe} días` : c.tipo === "semana" ? `máx. ${horasCortas(c.debe)}` : c.tipo === "largos" ? `máx. ${progCfg().largosMax}` : `${c.debe} h`}</td>` +
+    (`<td class="sub">${["racha", "largos", "semana"].includes(c.tipo) ? "" : esc(`${c.antes} → ${c.despues}`)}</td>` + `</tr>`);
+  return (
+    `<div class="panel cob-desc"><h3>Descansos y horas por revisar <span>` +
+    `${casos.length ? `${cuantos(new Set(casos.map(c => c.p.id)).size, "persona", "personas")} · ${cuantos(casos.length, "caso", "casos")}` : "ninguno"}</span></h3>` +
+    (casos.length
+      ? `<div style="padding:6px 12px" class="sub">Ordenar: <a href="#" data-cobord="gravedad" class="${APP.cobOrden === "persona" ? "" : "act"}">más grave primero</a> · ` +
+        `<a href="#" data-cobord="persona" class="${APP.cobOrden === "persona" ? "act" : ""}">por persona</a> · clic en un caso para corregirlo</div>` +
+        (`<div class="desliza"><table class="t-casos"><thead><tr><th>Persona</th><th>Días</th><th>Qué pasó</th>` +
+          `<th>Tuvo</th><th>Regla</th>`) +
+        `<th>Turnos</th></tr></thead><tbody>${casos.map(filaCaso).join("")}</tbody></table></div>`
+      : `<p style="padding:10px 12px">Todas las personas descansaron lo que deben: ${progCfg().descansoMin} h entre turnos, ${progCfg().descansoD} h alrededor del descanso, máximo 7 días seguidos, ${topeTxt()} y máximo ${progCfg().largosMax} turnos seguidos de ${progCfg().largoHoras} h.</p>`) +
+    (incumple
+      ? `<p class="rojo-t" style="padding:0 12px 10px">` +
+        `${cuantos(incumple, "turno puesto a mano no cumple", "turnos puestos a mano no cumplen")} una restricción de la persona: en la programación salen en amarillo.</p>`
+      : "") +
+    `</div>`
+  );
 }
 
-// La tabla del mes: un grupo por fila y un día por columna.
-function tablaCoberturaMes(C, dia) {
-  // mes completo
-  const cabMes = C.dias
-    .map(
-      iso =>
-        `<th class="${iso === dia ? "act" : ""}" data-cobdia="${iso}"><span>${DSEM_L[dowISO(iso)].slice(0, 1)}</span>` +
-        `${+iso.slice(8)}</th>`
-    )
-    .join("");
-  const filasMes = [...C.grupos, "TOTAL"]
-    .map(
-      g =>
-        `<tr class="${g === "TOTAL" ? "cob-total" : /\|/.test(g) ? "cob-sub" : ""}"><td class="cob-g">` +
-        `${esc(nombreGrupo(g))}</td>` +
-        `${C.dias
-          .map(iso => {
-            const x = C.porDia[iso][g];
-            const cls = x.dif === null ? "nd" : x.dif < 0 ? (x.dif <= -3 ? "f3" : x.dif === -2 ? "f2" : "f1") : "ok";
-            return (
-              `<td class="cobm ${cls} ${iso === dia ? "act" : ""}" data-cobir="${iso}" data-g="${g}" title="${esc(`${nombreGrupo(g)} · ${fmtDiaCob(iso)}\nRequeridos: ${x.req ?? "—"} · con turno: ${x.turno} · descansan: ${x.desc} · novedad: ${x.nov} · en curso: ${x.curso} · sin asignar: ${x.vacio}\n${txtDif(x.dif)}\nClic: ir a la programación de ese día`)}">` +
-              `${x.dif === null ? "" : x.dif === 0 ? "✓" : x.dif > 0 ? "+" + x.dif : x.dif}</td>`
-            );
-          })
-          .join("")}` +
-        `</tr>`
-    )
-    .join("");
-  return { cabMes, filasMes };
-}
-
-// Botones de la pestaña Cobertura.
-function bindCobertura(main, C, dia) {
-  $("#cobAnt").onclick = () => {
-    APP.cobDia = C.dias[C.dias.indexOf(dia) - 1];
-    render();
-  };
-  $("#cobSig").onclick = () => {
-    APP.cobDia = C.dias[C.dias.indexOf(dia) + 1];
-    render();
-  };
-  main.querySelectorAll("[data-cobdia]").forEach(
-    th =>
-      (th.onclick = () => {
-        APP.cobDia = th.dataset.cobdia;
-        render();
-      })
-  );
-  main.querySelectorAll("[data-cobir]").forEach(
-    el =>
-      (el.onclick = ev => {
-        ev.preventDefault();
-        irADiaProg(el.dataset.cobir, el.dataset.g);
-      })
-  );
+// Botones de esa lista.
+function bindCasosDesc(main) {
   main.querySelectorAll("[data-cobord]").forEach(
     a =>
       (a.onclick = ev => {
@@ -240,90 +176,7 @@ function bindCobertura(main, C, dia) {
         render();
       })
   );
-  main.querySelectorAll("[data-cobcaso]").forEach(
-    tr =>
-      (tr.onclick = () => {
-        const [pid, iso] = tr.dataset.cobcaso.split("|");
-        irACeldaProg(pid, iso);
-      })
-  );
-}
-
-// Pestaña Cobertura (APP.progVista === "cobertura").
-function renderCobertura(main) {
-  if (!APP.rec.prog) APP.rec.prog = { celdas: {} };
-  const V = validarProg(),
-    C = datosCobertura(V);
-  if (!C.dias.length) {
-    main.innerHTML = `${avisoHist()}${cabProg(V)}<div class="panel" style="padding:16px">Este mes no tiene días.</div>`;
-    bindTabsProg();
-    return;
-  }
-  const dia = C.dias.includes(APP.cobDia) ? APP.cobDia : C.dias[0];
-  const fd = C.porDia[dia];
-  // resumen del día
-  const faltas = C.grupos
-    .filter(g => fd[g].dif !== null && fd[g].dif < 0)
-    .filter((g, i, l) => g !== "CARGA" || !l.some(x => /^CARGA\|/.test(x))) // si falta en una carga, se dice cuál
-    .map(g => `${-fd[g].dif} en ${nombreGrupo(g).toLowerCase()}`);
-  const filasDia = filasCoberturaDia(C, fd, faltas);
-  const { cabMes, filasMes } = tablaCoberturaMes(C, dia);
-  // descansos insuficientes
-  const casos = [...V.casos].sort((a, b) =>
-    APP.cobOrden === "persona" ? a.p.nombre.localeCompare(b.p.nombre) || a.iso.localeCompare(b.iso) : gravedad(b) - gravedad(a)
-  );
-  const personasCaso = new Set(casos.map(c => c.p.id)).size;
-  const filaCaso = c =>
-    `<tr data-cobcaso="${c.p.id}|${c.iso}" class="${gravedad(c) >= 6 ? "grave" : ""}"><td${estiloColorP(c.p)}>` +
-    `${esc(c.p.nombre)}<small>${esc(NOMBRE_GRUPO[grupoCob(c.p)])}</small></td>
-    <td>` +
-    `${c.tipo === "racha" || c.tipo === "largos" ? `${fmtDiaCob(c.desde)} → ${fmtDiaCob(c.iso)}` : c.tipo === "descanso" ? `${fmtDiaCob(c.desde)} → D → ${fmtDiaCob(c.iso)}` : `${fmtDiaCob(c.desde)} → ${fmtDiaCob(c.iso)}`}` +
-    `</td>
-    <td>${esc(c.texto)}</td>
-    <td class="num">` +
-    `${c.tipo === "racha" ? `${c.dias} días` : c.tipo === "largos" ? `${c.dias} turnos` : horasCortas(c.horas)}</td>` +
-    `<td class="num">` +
-    `${c.tipo === "racha" ? `máx. ${c.debe} días` : c.tipo === "semana" ? `máx. ${horasCortas(c.debe)}` : c.tipo === "largos" ? `máx. ${progCfg().largosMax}` : `${c.debe} h`}` +
-    `</td>
-    <td class="sub">${["racha", "largos", "semana"].includes(c.tipo) ? "" : esc(`${c.antes} → ${c.despues}`)}` +
-    `</td></tr>`;
-  main.innerHTML =
-    `${avisoHist()}${cabProg(V)}
-  <div class="cob-cab panel"><div class="cob-nav">` +
-    `<button class="btn claro" id="cobAnt" ${C.dias.indexOf(dia) ? "" : "disabled"}>◀</button>
-      <h3>` +
-    `${esc(DSEM_L[dowISO(dia)][0] + DSEM_L[dowISO(dia)].slice(1).toLowerCase())} ${+dia.slice(8)} de ${esc(nombreMes(APP.rec.mes))}` +
-    `</h3><button class="btn claro" id="cobSig" ${C.dias.indexOf(dia) < C.dias.length - 1 ? "" : "disabled"}>▶</button>` +
-    `</div>
-    <p class="cob-res ${faltas.length ? "malo" : ""}">` +
-    `${faltas.length ? `Te faltan ${faltas.join(" · ")}.` : "Este día no le falta personal a ningún grupo con cantidad requerida."}` +
-    `</p>
-    <div class="desliza"><table class="t-cob"><thead><tr><th>Grupo de personal</th><th>Requeridos</th>` +
-    `<th>Disponibles</th><th>Con turno</th><th>En curso</th><th>Descansan</th><th>Novedad</th><th>Sin asignar</th>` +
-    `<th>Diferencia</th><th>Días del mes con faltantes</th></tr></thead>
-      <tbody>${filasDia}</tbody></table>` +
-    `</div>
-    <p class="nota">Requeridos: los turnos que tiene el plan de turnos (el sorteo) de ese día para el grupo. Disponibles: personas del grupo menos las que descansan, están en curso o tienen novedad; las de "Sin grupo (TODO)" son comodines. "Con turno" cuenta a la persona en el grupo del turno que hace; un horario escrito a mano cuenta en el grupo de la persona y no ocupa ningún turno del sorteo. El total junta todos los grupos: si dice "Completo" pero un grupo dice "Faltan", sobra gente en otro grupo.</p>` +
-    `</div>
-  <div class="panel cob-mes">` +
-    `<h3>Todo el mes <span>rojo = faltan · verde = completo o sobran · clic para ir a ese día de la programación</span>` +
-    `</h3>
-    <div class="desliza"><table class="t-cobm"><thead><tr><th></th>${cabMes}</tr></thead><tbody>${filasMes}` +
-    `</tbody></table></div></div>
-  <div class="panel cob-desc"><h3>Descansos y horas por revisar <span>` +
-    `${casos.length ? `${personasCaso} persona(s) · ${casos.length} caso(s)` : "ninguno"}</span>` +
-    `</h3>
-    ${
-      casos.length
-        ? `<div style="padding:6px 12px" class="sub">Ordenar: <a href="#" data-cobord="gravedad" class="${APP.cobOrden === "persona" ? "" : "act"}">más grave primero</a> · <a href="#" data-cobord="persona" class="${APP.cobOrden === "persona" ? "act" : ""}">por persona</a> · clic en un caso para corregirlo</div>
-      <div class="desliza">` +
-          `<table class="t-casos"><thead><tr><th>Persona</th><th>Días</th><th>Qué pasó</th><th>Tuvo</th><th>Regla</th>` +
-          `<th>Turnos</th></tr></thead><tbody>${casos.map(filaCaso).join("")}</tbody></table></div>`
-        : `<p style="padding:10px 12px">Todas las personas descansaron lo que deben: ${progCfg().descansoMin} h entre turnos, ${progCfg().descansoD} h alrededor del descanso, máximo 7 días seguidos, ${topeTxt()} y máximo ${progCfg().largosMax} turnos seguidos de ${progCfg().largoHoras} h.</p>`
-    }` +
-    `</div>`;
-  bindTabsProg();
-  bindCobertura(main, C, dia);
+  main.querySelectorAll("[data-cobcaso]").forEach(tr => (tr.onclick = () => irACeldaProg(...tr.dataset.cobcaso.split("|"))));
 }
 
 // Qué tan grave es un caso: horas que le faltaron (o días de más en una racha, contados como 3 h cada uno).
@@ -336,12 +189,12 @@ const gravedad = c =>
         ? (c.dias - progCfg().largosMax) * 4
         : c.debe - c.horas;
 
-// Encabezado común de Programación y Cobertura, con las dos pestañas.
+// Encabezado común de Programación y Disponibilidad, con las dos pestañas.
 function cabProg(V) {
   return htmlCabProg(V);
 } // el mismo de la plantilla (capítulo 45)
 
-// Pestañas de la Programación: plantilla, cobertura y restricciones.
+// Pestañas de la Programación.
 function bindTabsProg() {
   bindBarraOper();
   document.querySelectorAll("[data-pvista]").forEach(
@@ -355,25 +208,17 @@ function bindTabsProg() {
   );
 }
 
-// Desde la cobertura: abre la programación con ese día marcado y, si viene un grupo, avisa el resumen.
-function irADiaProg(iso, g) {
+// Abre la programación con ese día marcado y a la vista.
+function irADiaProg(iso) {
   APP.progVista = "plantilla";
   APP.progDiaMarcado = iso;
   APP.progSel = null;
-  APP.cobDia = iso;
   render();
   setTimeout(() => {
     const th = document.querySelector(`#gridP th[data-iso="${iso}"]`);
-    if (th) {
-      const gr = $("#gridP");
-      gr.scrollLeft = Math.max(0, th.offsetLeft - gr.clientWidth / 2);
-    }
-    if (g) {
-      const x = datosCobertura().porDia[iso][g];
-      toast(
-        `${nombreGrupo(g)} · ${fmtDiaCob(iso)}: ${x.turno} con turno${x.req !== null ? ` de ${x.req} requeridos — ${txtDif(x.dif).toLowerCase()}` : ""}, ${x.desc} descansan, ${x.nov} con novedad.`
-      );
-    }
+    if (!th) return;
+    const gr = $("#gridP");
+    gr.scrollLeft = Math.max(0, th.offsetLeft - gr.clientWidth / 2);
   }, 30);
 }
 

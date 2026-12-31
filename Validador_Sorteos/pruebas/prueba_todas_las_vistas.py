@@ -34,7 +34,7 @@ with sync_playwright() as p:
       const intento=(etq)=>{ try{ document.querySelector('[data-dia="'+A.dia+'"]'); __acciones.render(); }catch(e){ out.push(etq+' :: '+e.message+' :: '+String(e.stack).split('\\n').slice(1,4).join(' | ')); } };
       for(const d of dias){ A.dia=d;
         for(const c of [undefined,'oper','comp']){ A.capa=c;
-          if(d==='PROG') for(const pv of [undefined,'cobertura','restricciones']) for(const cp of [undefined,'oper','comp']){ A.progVista=pv; A.capaProg=cp; intento(d+'/'+pv+'/'+cp); }
+          if(d==='PROG') for(const pv of [undefined,'disponibles']) for(const cp of [undefined,'oper','comp']){ A.progVista=pv; A.capaProg=cp; intento(d+'/'+pv+'/'+cp); }
           else if(d==='RES') for(const rv of ['oper','dias','personal','equidad']){ A.resVista=rv; intento(d+'/'+rv); }
           else intento(d+'/'+c);
           await new Promise(r=>setTimeout(r,30));

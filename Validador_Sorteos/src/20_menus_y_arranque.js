@@ -173,6 +173,7 @@ window.__prog = {
   validarProg,
   calcularDescansos,
   proponerDescansos,
+  datosDisponibles,
   cfgDescansos,
   guardarCfgDescansos,
   tiposDe,

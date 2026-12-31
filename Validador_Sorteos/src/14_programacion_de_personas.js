@@ -104,7 +104,7 @@ function bindTope(id, B) {
 }
 
 // Colores para marcar a las personas en la programación (fondo del nombre). El color es de la persona: se ve en
-// todos los meses, en Cobertura, en Restricciones y en el Excel.
+// todos los meses, en Disponibilidad y en el Excel.
 const COLORES_P = [
   ["", "Sin color"],
   ["#F8C9C4", "Rojo"],
@@ -709,13 +709,13 @@ function revisarLargos({ e, p, iso, ci, inf, al, casos, cols }) {
 
 // Lo que avisa pero se permite: un descanso en un día en que su grupo no descansa y las restricciones de la persona.
 function revisarReglasPropias(p, iso, inf, al, cfgD) {
-  // D en un día en que su grupo no descansa (Restricciones → Descansos automáticos)
+  // D en un día en que su grupo no descansa (pestaña Disponibilidad)
   if (inf.tipo === "D" && enMes(iso) && prohibido(p, iso, cfgD))
     al.push([
       "amarillo",
       `${NOMBRE_GRUPO[grupoCob(p)] || "Su grupo"} no descansa los ${DSEM_L[dowISO(iso)].toLowerCase()}: revisa este descanso.`
     ]);
-  // restricciones de la persona (pestaña Restricciones): a mano se permiten, con aviso
+  // restricciones de la persona (se escriben al editarla): a mano se permiten, con aviso
   if (inf.trabaja && enMes(iso))
     for (const r of violaRestr(p, iso, inf.t, { trabaja: true, aeros: inf.fila ? aerolineasFila(iso.slice(8), inf.fila) : null }))
       al.push(["amarillo", `Restricción de ${p.nombre}: ${fraseRestr(r)}.`]);
@@ -1128,7 +1128,13 @@ function htmlGrupoCursos(p) {
       .map(t => t[0] + t.slice(1).toLowerCase())
       .join(", "),
     c = cursosDe(p);
-  return `${esc(g || "Sin grupo")} · ${c.length ? esc(c.join(" ")) : `<i class="sin-c">sin cursos</i>`}`;
+  const r = restriccionesDe(p.id);
+  return (
+    `${esc(g || "Sin grupo")} · ${c.length ? esc(c.join(" ")) : `<i class="sin-c">sin cursos</i>`}` +
+    (r.length
+      ? ` · <span title="${esc(r.map(fraseRestr).join("\n"))}">${cuantos(r.length, "restricción", "restricciones")}` + `</span>`
+      : "")
+  );
 }
 
 // Encabezado de los días, con su filtro.
@@ -1272,9 +1278,7 @@ function renderProg(main) {
     APP.capaProg = "oper";
     return renderProgOperacion(main);
   } // modos 2 y 3: no hay proyección (capítulo 41)
-  if (APP.progVista === "cobertura") return renderCobertura(main);
   if (APP.progVista === "disponibles") return renderDisponibles(main);
-  if (APP.progVista === "restricciones") return renderRestricciones(main);
   if (APP.capaProg === "oper" || APP.capaProg === "comp")
     // Operación y Comparar (capítulos 33 y 34)
     return APP.capaProg === "comp" && typeof renderProgComparar === "function"
@@ -1902,6 +1906,19 @@ async function agregarTag(pid, campo) {
   render();
 }
 
+// Pasa a la persona lo que está escrito en la ventana. Sin nombre no cambia nada y devuelve false.
+function leerPersona(p) {
+  const cu = $("#dlgCuerpo"),
+    datos = Object.fromEntries([...cu.querySelectorAll("input[data-k]")].map(i => [i.dataset.k, SC.norm(i.value)]));
+  if (!datos.nombre) return false;
+  Object.assign(p, datos);
+  const colP = cu.querySelector('[name="colP"]:checked');
+  if (colP && colP.value) p.color = colP.value;
+  else if (colP) delete p.color;
+  leerMarcarGC(p);
+  return true;
+}
+
 // Formulario para crear o editar una persona (datos, grupo, cursos, part time, baja).
 async function editarPersona(pid) {
   const p = pid ? personas().find(x => x.id === pid) : { id: uid(), tipos: ["TODO"], cursos: [] };
@@ -1931,8 +1948,12 @@ async function editarPersona(pid) {
       ).join("")}` +
       `</div>`) +
     htmlMarcarGC(p, "tipos") +
-    htmlMarcarGC(p, "cursos");
-  setTimeout(bindMarcarGC, 0);
+    htmlMarcarGC(p, "cursos") +
+    (pid ? htmlRestrPersona(pid) : "");
+  setTimeout(() => {
+    bindMarcarGC();
+    bindRestrPersona(pid, () => leerPersona(p));
+  }, 0);
   const bot = pid
     ? [{ t: "Cancelar" }, { t: "Dar de baja" }, { t: "Guardar", prim: true }]
     : [{ t: "Cancelar" }, { t: "Agregar", prim: true }];
@@ -1952,21 +1973,10 @@ async function editarPersona(pid) {
     render();
     return;
   }
-  $("#dlgCuerpo")
-    .querySelectorAll("input[data-k]")
-    .forEach(i => {
-      p[i.dataset.k] = SC.norm(i.value);
-    });
-  const colP = $("#dlgCuerpo").querySelector('[name="colP"]:checked');
-  if (colP) {
-    if (colP.value) p.color = colP.value;
-    else delete p.color;
-  }
-  if (!p.nombre) {
+  if (!leerPersona(p)) {
     toast("Falta el nombre.");
     return;
   }
-  leerMarcarGC(p);
   if (!pid) personas().push(p);
   guardarReglas();
   render();

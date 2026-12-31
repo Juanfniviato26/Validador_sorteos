@@ -1,4 +1,4 @@
-# Restricciones por persona: pestaña, formulario, la asignación automática (óptima y rápida) las respeta, y a mano
+# Restricciones por persona: en su ventana, formulario, la asignación automática (óptima y rápida) las respeta, y a mano
 # solo avisan en amarillo.
 import os, time
 from playwright.sync_api import sync_playwright
@@ -17,21 +17,29 @@ with sync_playwright() as p:
     ps = [{'id': f'p{i}', 'nombre': f'PERSONA {i:02d}', 'tipos': ['TODO'], 'cursos': []} for i in range(45)]
     V("(l)=>{__APP.reglas.personas={CLO:l};}", ps)
     # 1. formulario: PERSONA 00 solo entra desde las 12:00, todo el mes
-    pg.click('[data-dia="PROG"]'); pg.wait_for_timeout(500); pg.click('[data-pvista="restricciones"]'); pg.wait_for_timeout(400)
-    assert pg.locator('.t-restr tbody tr').count() == 45
-    pg.click('[data-addr="p0"]'); pg.wait_for_timeout(300)
+    pg.click('[data-dia="PROG"]'); pg.wait_for_timeout(500)
+    def cerrar():
+        if pg.locator('#dlg[open]').count(): pg.click('#dlgPie button >> nth=0'); pg.wait_for_timeout(200)
+    def persona(i): cerrar(); pg.click(f'td[data-editp="p{i}"]', position={'x': 60, 'y': 8}); pg.wait_for_timeout(250)
+    def agregar(i): persona(i); pg.click('[data-addr]'); pg.wait_for_timeout(300)
+    agregar(0)
     pg.select_option('#rTipo', 'entraDesde'); pg.fill('#rA', '12:00'); pg.click('#dlgPie button.prim'); pg.wait_for_timeout(500)
     # PERSONA 01: no entrar de madrugada 01:00–04:30 · PERSONA 02: no salir a las 22:00 o más · PERSONA 03: libre los domingos
-    pg.click('[data-addr="p1"]'); pg.wait_for_timeout(300); pg.select_option('#rTipo', 'noEntraEntre'); pg.wait_for_timeout(100)
+    agregar(1); pg.select_option('#rTipo', 'noEntraEntre'); pg.wait_for_timeout(100)
     pg.fill('#rA', '01:00'); pg.fill('#rB', '04:30'); pg.click('#dlgPie button.prim'); pg.wait_for_timeout(500)
-    pg.click('[data-addr="p2"]'); pg.wait_for_timeout(300); pg.select_option('#rTipo', 'noSaleDesde'); pg.wait_for_timeout(100)
+    agregar(2); pg.select_option('#rTipo', 'noSaleDesde'); pg.wait_for_timeout(100)
     pg.fill('#rA', '22:00'); pg.click('#dlgPie button.prim'); pg.wait_for_timeout(500)
-    pg.click('[data-addr="p3"]'); pg.wait_for_timeout(300); pg.select_option('#rTipo', 'noTrabaja'); pg.wait_for_timeout(100)
+    agregar(3); pg.select_option('#rTipo', 'noTrabaja'); pg.wait_for_timeout(100)
     pg.check('[name="rModo"][value="semana"]'); pg.check('[data-rdia="0"]'); pg.click('#dlgPie button.prim'); pg.wait_for_timeout(500)
-    pg.click('[data-addr="p4"]'); pg.wait_for_timeout(300); pg.select_option('#rTipo', 'otra'); pg.wait_for_timeout(100)
+    agregar(4); pg.select_option('#rTipo', 'otra'); pg.wait_for_timeout(100)
     pg.fill('#rTexto', 'no ponerlo con PERSONA 05'); pg.click('#dlgPie button.prim'); pg.wait_for_timeout(500)
     rs = V("()=>__prog.restriccionesTodas().map(r=>[r.pid,r.tipo,r.a,r.b,r.cuando.modo,r.cuando.dias])")
-    chips = pg.locator('.chip-r').all_inner_texts()
+    assert pg.locator('#restrP .restr-f').count() == 1      # al guardar vuelve a la ventana de la persona
+    cerrar(); chips = [x for x in pg.locator('.gc-p').all_inner_texts() if 'restric' in x]; assert len(chips) == 5
+    # lo que se cambió de la persona antes de agregar la restricción no se pierde, y Cancelar vuelve sin agregar
+    persona(8); pg.fill('#dlgCuerpo [data-k="obs"]', 'NOTA'); pg.click('[data-addr]'); pg.wait_for_timeout(200); pg.click('#dlgPie button >> nth=0'); pg.wait_for_timeout(300); assert V("()=>__prog.personas()[8].obs") == 'NOTA' and pg.input_value('#dlgCuerpo [data-k="obs"]') == 'NOTA' and pg.locator('#restrP .restr-f').count() == 0; cerrar()
+    # editar una que ya existe
+    persona(0); pg.click('[data-editr]'); pg.wait_for_timeout(200); assert pg.input_value('#rA') == '12:00'; pg.click('#dlgPie button.prim'); pg.wait_for_timeout(300); cerrar(); pg.wait_for_timeout(100)
     print('1 restricciones:', rs); print('  en pantalla:', chips)
     assert rs[0][:3] == ['p0', 'entraDesde', 720] and rs[1][1:4] == ['noEntraEntre', 60, 270] and rs[2][1:3] == ['noSaleDesde', 1320] and rs[3][4:] == ['semana', [0]]
     pg.screenshot(path=os.path.join(SAL, 'restricciones.png'))
@@ -50,7 +58,7 @@ with sync_playwright() as p:
     V("()=>__prog.ponerCelda('p2','2026-11-04',{t:'14:00 A 22:00'})")
     al = V("()=>__prog.validarProg().celdas['p2|2026-11-04'].al"); print('4 a mano:', al)
     assert any(a[0] == 'amarillo' and 'Restricción' in a[1] for a in al) and not any(a[0] == 'rojo' and 'Restricción' in a[1] for a in al)
-    pg.click('[data-pvista="restricciones"]'); pg.wait_for_timeout(400)
+    pg.click('[data-pvista="disponibles"]'); pg.wait_for_timeout(400)
     print('  aviso en la pestaña:', pg.locator('.rojo-t').inner_text()); assert pg.locator('.rojo-t').count() == 1
     # 4b. más de 4 turnos seguidos de 12 h: rojo en el 5.º, y caso en Cobertura
     V("()=>{for(let d=10;d<=15;d++)__prog.ponerCelda('p6','2026-11-'+d,{t:'06:00 A 18:00'});}")
@@ -67,15 +75,13 @@ with sync_playwright() as p:
     largos = V("""()=>{const V=__prog.validarProg();let mx=0;for(const p of V.ps){let n=0;for(const iso of V.cols){const t=V.celdas[p.id+'|'+iso].inf.t;n=t&&t.dur>=720?n+1:0;if(p.id!=='p6')mx=Math.max(mx,n);}}return mx}""")
     print('  óptimo: máximo de turnos de 12 h seguidos:', largos, r); assert largos <= 4
     # 5. quitar
-    pg.locator('[data-quitar-r]').last.click(); pg.wait_for_timeout(300); assert V("()=>__prog.restriccionesTodas().length") == 4
+    pg.click('[data-pvista="plantilla"]'); pg.wait_for_timeout(300); persona(4); pg.click('[data-quitar-r]'); pg.wait_for_timeout(300); assert pg.locator('#restrP .restr-f').count() == 0; cerrar(); assert V("()=>__prog.restriccionesTodas().length") == 4
     # 6. colores de las personas
     pg.click('[data-pvista="plantilla"]'); pg.wait_for_timeout(400)
     pg.locator('[data-colorp="p1"]').click(); pg.wait_for_timeout(200)
     pg.locator('.menu-color [data-c="#CDEBC9"]').click(); pg.wait_for_timeout(400)
     st = pg.locator('td.pnom[data-editp="p1"]').get_attribute('style'); print('6 color:', V("()=>__prog.personas()[1].color"), st)
     assert V("()=>__prog.personas()[1].color") == '#CDEBC9' and 'background' in st and pg.locator('#dlg[open]').count() == 0
-    pg.click('[data-pvista="restricciones"]'); pg.wait_for_timeout(300)
-    assert 'background' in (pg.locator('.t-restr tbody tr').nth(1).locator('td').first.get_attribute('style') or '')
     import base64, io
     from openpyxl import load_workbook
     b64 = V("async()=>{const buf=await __prog.libroProg();let s='';const u=new Uint8Array(buf);for(let i=0;i<u.length;i+=8192)s+=String.fromCharCode(...u.subarray(i,i+8192));return btoa(s)}")

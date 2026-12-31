@@ -143,15 +143,7 @@ function htmlRuta() {
   if (/^\d+$/.test(APP.dia || "") && APP.capa && APP.capa !== "proy") sub = NOMBRE_CAPA[APP.capa];
   else if (APP.dia === "PROG")
     sub =
-      modoBase() !== 1
-        ? "Operación"
-        : APP.progVista === "cobertura"
-          ? "Cobertura"
-          : APP.progVista === "disponibles"
-            ? "Disponibles"
-            : APP.progVista === "restricciones"
-              ? "Restricciones"
-              : NOMBRE_CAPA[APP.capaProg || "proy"];
+      modoBase() !== 1 ? "Operación" : APP.progVista === "disponibles" ? "Disponibilidad" : NOMBRE_CAPA[APP.capaProg || "proy"];
   else if (APP.dia === "RES") sub = (VISTAS_RES.find(([k]) => k === (APP.resVista || "oper")) || [])[1] || "";
   else if (APP.dia === "AUD" && AUD.base) sub = AUD.ficha ? `${AUD.base} · ficha` : AUD.base;
   const sep = `<span class="ruta-sep" aria-hidden="true">›</span>`,

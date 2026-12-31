@@ -50,7 +50,7 @@ with sync_playwright() as p:
     s1 = sem(); print('promedio:', s1); assert s1 == []; assert 'sin tope de horas' in pg.inner_text('#detReglas summary')
     t = V("()=>Object.values(__prog.validarProg().celdas).flatMap(x=>x.al).map(a=>a[1]).filter(x=>/promedio|en la semana/.test(x))"); print(t[:1]); assert not t
     pg.screenshot(path=os.path.join(SAL, 'prog_promedio.png'))
-    pg.click('[data-pvista="cobertura"]'); pg.wait_for_timeout(300); assert pg.locator('.t-casos').count() == 0 or 'horas por semana' not in pg.inner_text('.t-casos')
+    pg.click('[data-pvista="disponibles"]'); pg.wait_for_timeout(300); assert pg.locator('.t-casos').count() == 0 or 'horas por semana' not in pg.inner_text('.t-casos')
     V("()=>{__APP.dia='RES';__APP.resVista='personal';__acciones.render()}"); pg.wait_for_timeout(300); m = pg.inner_text('main'); assert 'Promedio por semana' in m and 'Sobre el tope' not in m
     n4 = sum(1 for d in range(1, 31) if datetime.date(2026, 11, d).weekday() != 6) * 8; prom = round(n4 * 7 / 30, 1); print('p4', n4, prom)
     fila = pg.locator('table.t-cmp tbody tr', has_text='PERSONA 04').inner_text(); assert f'{prom:.1f} h' in fila, fila

@@ -92,7 +92,7 @@ with sync_playwright() as p:
     q = V("()=>Object.keys(__APP.rec.prog.celdas).find(p=>(__APP.rec.prog.celdas[p]['2026-11-05']||{}).fila)"); V("()=>{__APP.reglas.aud={};__APP.rec.congelada={fecha:Date.now()};__acciones.render()}"); c0 = V("()=>JSON.stringify(__APP.rec.prog.celdas)"); V(ELEGIR); assert pg.locator('[data-zasig]').first.is_disabled() and pg.locator('#bUbicar').is_disabled(); pg.locator('#gridP td.puede').first.click(); arr('.chip-t', '#gridP td.puede')
     V("z=>{const s=document.querySelector('#gridP'),e=document.querySelector(z);if(e&&e.closest('tbody'))s.scrollTop=e.closest('td').offsetTop-150;else if(e)e.scrollIntoView({block:'nearest'})}", C(q)); pg.click(C(q)); pg.wait_for_timeout(150); assert pg.locator('.menu-p .vt').count() == 1 and not pg.locator('.menu-p [data-m="D"]').is_visible(); pg.keyboard.press('Escape'); assert V("()=>JSON.stringify(__APP.rec.prog.celdas)") == c0; V("()=>{delete __APP.rec.congelada;__acciones.render()}")
     # 10. las otras pestañas y capas siguen
-    for v in ('cobertura', 'restricciones', 'plantilla'): pg.click(f'[data-pvista="{v}"]'); pg.wait_for_timeout(150)
+    for v in ('disponibles', 'plantilla'): pg.click(f'[data-pvista="{v}"]'); pg.wait_for_timeout(150)
     for c in ('oper', 'comp', 'proy'): pg.click(f'[data-capa="{c}"]'); pg.wait_for_timeout(250)
     assert pg.locator('#gridP').count() == 1; print('errores', err); assert not err; b.close()
 print('ok')

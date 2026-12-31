@@ -75,7 +75,7 @@ function personasDelDia(d) {
         curso: dd.curso,
         personas: dd.personas,
         dif: req === null ? null : dd.disp - req,
-        noDesc: (C.prohibidos[x] || []).includes(dw)
+        noDesc: sinDescanso(x, C).includes(dw)
       };
     });
   if (disp.TODO) grupos.push({ g: "TODO", comodin: true, disp: disp.TODO.disp });

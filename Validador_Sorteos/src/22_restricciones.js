@@ -1,12 +1,12 @@
 /* ══════════════════════════════════════════════════════════════════════════
    CAPÍTULO 22 · Restricciones de las personas
    ──────────────────────────────────────────────────────────────────────────
-   Pestaña "Restricciones" de la programación: a cada persona se le agregan condiciones (solo entrar desde las
+   En la ventana de cada persona (clic en su nombre en la Programación) se le agregan condiciones (solo entrar desde las
    12:00, no entrar de madrugada, no salir a las 22:00 o más, un día libre, máximo de horas…), para todo el mes,
    ciertos días de la semana o un rango de fechas. La asignación automática nunca rompe una restricción; si la
    persona la rompe porque se le puso el turno a mano, sale un aviso amarillo (no bloquea).
    Usa:  personas(), celda(), infoCelda(), columnasProg() (capítulo 14).
-   Deja: restriccionesDe(), violaRestr(), renderRestricciones().
+   Deja: restriccionesDe(), violaRestr(), htmlRestrPersona(), bindRestrPersona().
    Datos: APP.reglas.restricciones[unidad] = [{ id, pid, tipo, a, b, n, aero, texto, cuando: { modo, dias, desde, hasta } }]
    ══════════════════════════════════════════════════════════════════════════ */
 
@@ -117,90 +117,54 @@ function violaRestr(p, iso, t, extra = {}) {
   return out;
 }
 
-// ---------- pestaña ----------
-function renderRestricciones(main) {
-  if (!APP.rec.prog) APP.rec.prog = { celdas: {} };
-  const V = validarProg(),
-    lista = restriccionesTodas();
-  const q = SC.up(APP.restBusca || "");
-  const ps = activas().filter(p => !q || SC.up(p.nombre).includes(q));
-  const incumple = V.ps.reduce(
-    (n, p) => n + V.cols.filter(iso => (V.celdas[`${p.id}|${iso}`].al || []).some(a => /^Restricción/.test(a[1]))).length,
-    0
+// ---------- en la ventana de la persona ----------
+// Sus restricciones, con Editar y Quitar, y el botón para agregar otra.
+function htmlRestrPersona(pid) {
+  const ro = soloLectura() ? "disabled" : "",
+    rs = restriccionesDe(pid);
+  return (
+    `<div id="restrP"><p><b>Restricciones</b></p>` +
+    (rs
+      .map(
+        r =>
+          `<div class="restr-f"><span>${esc(fraseRestr(r))}</span>` +
+          `<button type="button" class="btn claro mini" data-editr="${r.id}" ${ro}>Editar</button>` +
+          `<button type="button" class="btn claro mini" data-quitar-r="${r.id}" ${ro}>Quitar</button></div>`
+      )
+      .join("") || `<p class="sub">Sin restricciones.</p>`) +
+    `<button type="button" class="btn claro mini" data-addr="${pid}" ${ro}>Agregar restricción</button>` +
+    `<p class="nota">La asignación automática nunca las rompe. A mano se puede, y sale un aviso amarillo.</p></div>`
   );
-  const filas = ps
-    .map(p => {
-      const rs = lista.filter(r => r.pid === p.id);
-      return (
-        `<tr><td${estiloColorP(p)}><b>${esc(p.nombre)}</b><small>${esc(tiposDe(p).join(", ") || "—")}</small></td>
-      <td>` +
-        `${
-          rs.length
-            ? rs
-                .map(
-                  r =>
-                    `<span class="chip-r ${r.tipo === "otra" ? "nota" : ""}">${esc(fraseRestr(r))}` +
-                    `<b data-editr="${r.id}" title="Editar">✎</b><b data-quitar-r="${r.id}" title="Quitar">×</b></span>`
-                )
-                .join(" ")
-            : `<span class="sub">sin restricciones</span>`
-        }` +
-        `</td>
-      <td>` +
-        `<button class="btn claro mini" data-addr="${p.id}" ${soloLectura() ? "disabled" : ""}>+ Agregar</button></td>` +
-        `</tr>`
-      );
-    })
-    .join("");
-  main.innerHTML =
-    `${avisoHist()}${cabProg(V)}
-    ${htmlConfigDescansos()}
-    <div class="panel"><div class="tr-filtros">` +
-    `<input type="search" id="busqR" class="buscador" placeholder="Buscar persona" value="${esc(APP.restBusca || "")}">
-      <span class="sub">` +
-    `${lista.length} restricción(es) en ${new Set(lista.map(r => r.pid)).size} persona(s)${
-      incumple
-        ? ` · <b class="rojo-t">` +
-          `${incumple} turno(s) puestos a mano no las cumplen</b> (salen en amarillo en la programación)`
-        : ""
-    }` +
-    `</span></div>
-      <p class="nota" style="padding:0 12px">La asignación automática nunca le pone a una persona un turno que rompa su restricción. Si tú se lo pones a mano, se permite y sale un aviso amarillo. "Otra" sirve para anotar cualquier condición; se ve aquí y en la celda, pero la asignación automática no la puede aplicar.</p>
-      <div class="desliza" style="max-height:none">` +
-    `<table class="t-restr"><thead><tr><th>Persona</th><th>Restricciones</th><th></th></tr></thead><tbody>` +
-    `${filas || `<tr><td colspan="3" style="padding:12px">No hay personas en la programación.</td></tr>`}</tbody>` +
-    `</table></div></div>`;
-  bindTabsProg();
-  bindConfigDescansos();
-  const bq = $("#busqR");
-  bq.oninput = () => {
-    APP.restBusca = bq.value;
-    clearTimeout(APP.tBusca);
-    APP.tBusca = setTimeout(() => {
-      render();
-      setTimeout(() => {
-        const x = $("#busqR");
-        if (x) {
-          x.focus();
-          x.setSelectionRange(x.value.length, x.value.length);
-        }
-      }, 30);
-    }, 250);
+}
+
+// Botones de las restricciones. Agregar o editar abre su formulario; antes se guarda lo que se haya cambiado de la persona, y al
+// terminar se vuelve a su ventana.
+function bindRestrPersona(pid, leer) {
+  const caja = $("#restrP");
+  if (!caja) return;
+  const abrir = async r => {
+    if (leer()) guardarReglas();
+    // se espera a que cierre del todo: si no, su aviso de cierre cerraría también el formulario
+    await new Promise(ok => {
+      $("#dlg").addEventListener("close", ok, { once: true });
+      $("#dlg").close();
+    });
+    await editarRestriccion(pid, r);
+    render();
+    editarPersona(pid);
   };
-  main.querySelectorAll("[data-addr]").forEach(b => (b.onclick = () => editarRestriccion(b.dataset.addr, null)));
-  main.querySelectorAll("[data-editr]").forEach(
+  caja.querySelector("[data-addr]").onclick = () => abrir(null);
+  caja
+    .querySelectorAll("[data-editr]")
+    .forEach(b => (b.onclick = () => abrir(restriccionesTodas().find(x => x.id === b.dataset.editr))));
+  caja.querySelectorAll("[data-quitar-r]").forEach(
     b =>
       (b.onclick = () => {
-        const r = lista.find(x => x.id === b.dataset.editr);
-        if (r) editarRestriccion(r.pid, r);
-      })
-  );
-  main.querySelectorAll("[data-quitar-r]").forEach(
-    b =>
-      (b.onclick = () => {
-        APP.reglas.restricciones[unidad()] = lista.filter(r => r.id !== b.dataset.quitarR);
+        APP.reglas.restricciones[unidad()] = restriccionesTodas().filter(r => r.id !== b.dataset.quitarR);
         guardarReglas();
         render();
+        caja.outerHTML = htmlRestrPersona(pid);
+        bindRestrPersona(pid, leer);
       })
   );
 }
