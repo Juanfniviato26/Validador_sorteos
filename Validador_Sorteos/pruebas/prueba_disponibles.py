@@ -15,10 +15,10 @@ with sync_playwright() as p:
       const c=(p,i,t)=>__prog.ponerCelda(p,'2026-11-'+i,{t});for(const i of ['03','04','05','06','07'])c('p1',i,'VACACIONES');c('p2','05','CURSO JA 08:00 A 12:00');c('p3','06','D');c('p12','05','VACACIONES');__prog.ponerCelda('p4','2026-11-05',{fila:'x05o'});
       __APP.dia='PROG';__acciones.render()}""", gente)
     pg.click('[data-pvista="disponibles"]'); pg.wait_for_timeout(300); n = pg.inner_text('.disp-n'); print(n)
-    assert 'Cuentas con 12 personas' in n and '19 en la base, menos 3 percnotas, 2 supervisores y 2 no operativos' in n and '10 de vuelos y 2 de carga' in n
+    assert 'Cuentas con 12 personas' in n and '19 en la base, menos 3 percnotas, 2 supervisores y 2 no operativos' in n and '10 de vuelos y 2 de carga general' in n
     F = {r[0]: r[1:] for r in V("()=>[...document.querySelectorAll('.t-disp tbody tr')].map(r=>[...r.cells].map(c=>c.innerText.trim()))")}; dia = lambda d: [F[k][d - 1] for k in F]; print(list(F)); print(dia(1), dia(3), dia(4), dia(5), dia(6))
     # turnos (sin percnota ni OJT) · personas · no pueden · disponibles · pueden descansar vuelos y carga · descansan · resultado
-    K = ['Turnos en el sorteo', 'Personas', 'No pueden', 'Disponibles', 'Pueden descansar, vuelos', 'Pueden descansar, carga']; g = lambda d: [F[k][d - 1] for k in K]
+    K = ['Turnos en el sorteo', 'Personas', 'No pueden', 'Disponibles', 'Pueden descansar, vuelos', 'Pueden descansar, carga general']; g = lambda d: [F[k][d - 1] for k in K]
     assert g(3) == ['7', '12', '−2', '10', '1', '2'] and g(4) == ['12', '12', '−1', '11', 'Faltan 3', '0'] and g(5) == ['7', '12', '−3', '9', '0', '0'], (g(3), g(4), g(5))
     assert g(6)[:4] == ['7', '12', '−1', '11'] and F['Descansan, vuelos'][5] == '−1' and F['Resultado'][3] == 'Faltan 3'      # sobra gente de carga, pero no hace vuelos
     Q = V("()=>[...document.querySelectorAll('.t-quien tbody tr')].map(r=>[r.cells[0].firstChild.textContent,r.cells[1].innerText,r.cells[2].innerText])"); print(Q)
