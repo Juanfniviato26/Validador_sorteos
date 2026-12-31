@@ -1739,7 +1739,6 @@ function bindAccionesProg() {
   $("#bAddTurno").onclick = () => agregarTurno();
   if ($("#bUbicar")) $("#bUbicar").onclick = () => ventanaRepartir();
   $("#bExpProg").onclick = exportarProg;
-  $("#bDescAuto").onclick = ponerDescansos;
   $("#bDescQuitar").onclick = quitarDescansosAuto;
   $("#bImpProg").onclick = () => $("#fProg").click();
   $("#bBorrarProg").onclick = borrarProgMes;

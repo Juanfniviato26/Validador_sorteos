@@ -3,7 +3,8 @@
    ──────────────────────────────────────────────────────────────────────────
    Pone los D del mes en la Programación.
    Reglas (se cambian en la pestaña Disponibilidad, por base o grupo):
-   - Se descansa después de trabajar entre 4 y 7 días. Se busca que sean 6; 4, 5 o 7 cuando así falta menos gente.
+   - Se descansa después de trabajar entre el mínimo y el máximo de días que se escriban (4 y 7 si no se cambian). Se buscan 6
+     si caben en ese rango; si no, el número del rango más cercano.
    - Vuelos y cada carga (Copa, Latam…) tienen sus días en que nadie descansa. Ahí la app no pone un descanso nunca. Terna y
      TODO siguen los de vuelos; quien hace varias cosas sigue los días de todas.
    - PERCNOTA va aparte: 4 días trabajados y 2 de descanso, sin días prohibidos, una persona a la vez.
@@ -12,7 +13,8 @@
    - Personas con "No trabajar" ciertos días (capítulo 22): esos días son su descanso fijo.
    - El botón "Calcular descansos" reparte los de todas las personas a la vez, con HiGHS: escoge los días en que menos falta
      gente contra el sorteo. Muestra el análisis y solo cambia la programación si se acepta.
-   - Solo se escribe en casillas vacías. Los D que pone la herramienta llevan dAuto; los escritos a mano se respetan.
+   - Al calcular se levantan los turnos y los D que había puesto la app, se reparten los descansos y se vuelven a ubicar los
+     turnos. Lo escrito o movido a mano no se toca. Los D de la app llevan dAuto (o auto, los de versiones anteriores).
    - Si escribes un D a mano a alguien que tiene D automáticos, toda su fila se recalcula con las mismas reglas.
    Usa:  Programación (14), Cobertura (21), Restricciones (22), Disponibilidad (49).
    Deja: ponerDescansos(), cfgDescansos(), recalcularFilasPendientes(), htmlConfigDescansos().
@@ -24,8 +26,10 @@ const DESC_DEF = {
   max: 7
 };
 
-const IDEAL_DESC = 6; // días trabajados que se buscan entre un descanso y otro
 const CICLO_PERC = { trab: 4, desc: 2 };
+
+// Días trabajados que se buscan entre un descanso y otro: 6, o el número del rango más cercano.
+const idealDesc = C => Math.min(C.max, Math.max(C.min, 6));
 
 // Configuración de descansos de la base o grupo abierto (con lo que falte de la predeterminada). Los días que se habían
 // marcado para agente de vuelo pasan a vuelos.
@@ -46,7 +50,7 @@ function cfgDescansos(U = unidad()) {
       }
     ),
     min: g.min ?? DESC_DEF.min,
-    max: g.max ?? DESC_DEF.max
+    max: Math.max(g.max ?? DESC_DEF.max, g.min ?? DESC_DEF.min)
   };
 }
 
@@ -111,11 +115,11 @@ function claseDesc(pid, iso) {
 // ¿Es un descanso que puso la herramienta? (los escritos a mano no se tocan)
 const esDAuto = (pid, iso) => {
   const c = celda(pid, iso);
-  return !!(c && c.dAuto);
+  return !!(c && (c.dAuto || (c.auto && c.t === "D"))); // auto: los que ponía "Ubicar" en versiones anteriores
 };
 
 // ¿Tiene esta persona descansos puestos por la herramienta?
-const tieneDAuto = pid => Object.values((progRec().celdas || {})[pid] || {}).some(c => c && c.dAuto);
+const tieneDAuto = pid => Object.values((progRec().celdas || {})[pid] || {}).some(c => c && (c.dAuto || (c.auto && c.t === "D")));
 
 // De los días posibles, el primero que cumple todo; si ninguno, el primero libre, con su motivo.
 function escogerDiaDescanso(mes, valido, cands) {
@@ -134,7 +138,7 @@ function escogerDiaDescanso(mes, valido, cands) {
 // Recorre el mes de una percnota y le pone sus descansos, con su ciclo.
 function descansosDePercnota({ C, cols, mes, cupo, fijo, avisos, revisar, poner, p }) {
   const ci = CICLO_PERC,
-    maxSeguidos = C.max + 1,
+    maxSeguidos = CICLO_PERC.trab + 4,
     grupo = grupoCob(p);
   if (mes.some(iso => claseDesc(p.id, iso) === "NEUTRO")) revisar.push(p.id);
   // días fijos de descanso (restricción "No trabajar")
@@ -241,7 +245,7 @@ const costoDescanso = (queda, hay) => (queda < 0 ? 20 - 100 * queda : 20 * Math.
 // mucho por
 // fuera de ahí.
 const costoTramo = (k, C) =>
-  k > C.max ? 50000 * (k - C.max) : k < C.min ? 2000 : k > IDEAL_DESC ? 30 * (k - IDEAL_DESC) : 4 * (IDEAL_DESC - k);
+  k > C.max ? 50000 * (k - C.max) : k < C.min ? 2000 : k > idealDesc(C) ? 30 * (k - idealDesc(C)) : 4 * (idealDesc(C) - k);
 
 // Pone los descansos de una sola persona, con los demás como están: de todas las formas de repartirlos en el mes, la que
 // menos cuesta. Es lo que se usa al recalcular su fila.
@@ -437,7 +441,7 @@ function modeloDescansos(lista, mes) {
         st.push(`${suma(l)} + ${s} >= 1`);
       }
     };
-    if (C.max > IDEAL_DESC) exigir(IDEAL_DESC + 1, 30);
+    if (C.max > idealDesc(C)) exigir(idealDesc(C) + 1, 30);
     exigir(C.max + 1, 50000);
     for (let i = 0; i + 1 < fila.length; i++) {
       const l = fila.slice(i, i + C.min + 1).filter(x => x.n);
@@ -479,8 +483,8 @@ function revisarReparto(lista) {
       if (x.c === "D") {
         if (esDAuto(p.id, x.iso)) {
           if (!sabe && k < C.min) out.primero++;
-          else if (k === IDEAL_DESC) out.seis++;
-          else out[k < IDEAL_DESC ? "antes" : "tarde"]++;
+          else if (k === idealDesc(C)) out.seis++;
+          else out[k < idealDesc(C) ? "antes" : "tarde"]++;
           if ((sabe && k < C.min) || k > C.max) {
             const motivo =
               k > C.max
@@ -509,128 +513,120 @@ function revisarReparto(lista) {
   return out;
 }
 
-// Calcula los descansos del mes sin cambiar nada todavía. Devuelve { prog, avisos, revisar, puestos, reparto, D }.
-async function proponerDescansos(segundos = 20) {
+// Quita lo que puso la app en el mes: turnos y descansos. Lo escrito o movido a mano queda.
+function levantarAutomatico(lista, mes) {
+  limpiarDAuto(lista, mes);
+  for (const p of lista)
+    for (const iso of mes) {
+      const c = celda(p.id, iso);
+      if (c && c.auto) ponerCelda(p.id, iso, c.nota ? { nota: c.nota } : null);
+    }
+}
+
+// Calcula los descansos del mes y ubica los turnos con ellos, sin cambiar nada todavía: todo se hace sobre una copia, y mientras
+// se espera a HiGHS la programación de la pantalla es la de siempre. Devuelve { prog, avisos, revisar, puestos, turnos, reparto,
+// D, motivos }.
+async function proponerDescansos(segundos = 20, segTurnos = 60, alAvanzar = () => {}) {
   const R = APP.rec,
     real = progRec(),
+    foto = JSON.stringify(real.celdas),
     copia = clon(real),
     mes = columnasProg().filter(enMes);
-  // hace algo sobre la copia y deja la programación de la pantalla como estaba
-  const enCopia = fn => {
-    R.prog = copia;
+  const usar = x => {
+    R.prog = x;
     cacheVal = {};
-    try {
-      return fn();
-    } finally {
-      R.prog = real;
-      cacheVal = {};
-    }
+  };
+  const esperar = async f => {
+    usar(real);
+    const r = await f();
+    if (APP.rec !== R || R.prog !== real || JSON.stringify(real.celdas) !== foto)
+      throw new Error("la programación cambió mientras se calculaba");
+    usar(copia);
+    return r;
   };
   const quien = activas().filter(p => !tiposDe(p).includes("NO OPERATIVO")),
     aparte = quien.filter(esPercP),
     juntos = quien.filter(p => !esPercP(p));
-  const uno = enCopia(() => {
-    limpiarDAuto(quien, mes);
+  usar(copia);
+  try {
+    levantarAutomatico(activas(), mes);
     // el día fijo de una persona ("No trabajar") es su descanso
     for (const p of juntos)
       for (const iso of mes)
         if (claseDesc(p.id, iso) === "VACIO" && restriccionesDe(p.id, iso).some(r => r.tipo === "noTrabaja"))
           ponerCelda(p.id, iso, { t: "D", dAuto: true, nota: (celda(p.id, iso) || {}).nota });
-    return { r: calcularDescansos(aparte.map(p => p.id)), M: modeloDescansos(juntos, mes) };
-  });
-  const M = uno.M,
-    r = M.X.length ? await resolverHighs(M.lp, segundos, false, 0.005) : { ok: true, sol: {} };
-  if (!r.ok || (M.X.length && !Object.keys(r.sol).length && !/optimal/i.test(String(r.estado))))
-    throw new Error(r.error || "sin solución");
-  if (APP.rec !== R || R.prog !== real) throw new Error("la programación cambió mientras se calculaba");
-  return enCopia(() => {
-    for (const x of M.X)
-      if (r.sol[x.n]) ponerCelda(x.p.id, x.iso, { t: "D", dAuto: true, nota: (celda(x.p.id, x.iso) || {}).nota });
+    const perc = calcularDescansos(aparte.map(p => p.id)),
+      M = modeloDescansos(juntos, mes);
+    if (M.X.length) {
+      const r = await esperar(() => resolverHighs(M.lp, segundos, false, 0.005));
+      if (!r.ok || (!Object.keys(r.sol).length && !/optimal/i.test(String(r.estado)))) throw new Error(r.error || "sin solución");
+      for (const x of M.X)
+        if (r.sol[x.n]) ponerCelda(x.p.id, x.iso, { t: "D", dAuto: true, nota: (celda(x.p.id, x.iso) || {}).nota });
+    }
     const reparto = revisarReparto(juntos),
-      avisos = [...uno.r.avisos, ...reparto.avisos];
+      hay = mes.some(iso => filasSorteo(iso.slice(8)).length),
+      u = hay && segTurnos ? await ubicarOptimo(segTurnos, alAvanzar, esperar) : { puestos: 0 };
+    cacheVal = {};
+    const D = datosDisponibles();
     return {
       prog: copia,
-      avisos,
-      revisar: [...uno.r.revisar, ...juntos.filter(p => mes.some(i => claseDesc(p.id, i) === "NEUTRO")).map(p => p.id)],
+      avisos: [...perc.avisos, ...reparto.avisos],
+      revisar: [...perc.revisar, ...juntos.filter(p => mes.some(i => claseDesc(p.id, i) === "NEUTRO")).map(p => p.id)],
       puestos: quien.reduce((n, p) => n + mes.filter(i => esDAuto(p.id, i)).length, 0),
+      turnos: u.puestos,
       reparto,
-      D: datosDisponibles()
+      D,
+      motivos: motivosSinPersona(D.dias)
     };
-  });
+  } finally {
+    if (R.prog === copia) usar(real);
+  }
 }
 
 // "lunes, miércoles y domingo"
 const nombresDias = l => enLista([1, 2, 3, 4, 5, 6, 0].filter(d => l.includes(d)).map(d => DSEM_L[d].toLowerCase()));
 
-// Por qué falta gente un día y si mover descansos lo arregla.
-function porQueFalta(x) {
-  const partes = [];
-  for (const [g, y] of Object.entries(x.g)) {
-    const nombre = nombreReparto(g);
-    if (!y.falta) continue;
-    const causas = {};
-    for (const [, m] of y.no) causas[m.toLowerCase()] = (causas[m.toLowerCase()] || 0) + 1;
-    const no = y.no.length
-      ? `${cuantos(y.no.length, "no puede", "no pueden")} (${enLista(Object.entries(causas).map(([m, n]) => (n > 1 ? `${n} ${m}` : m)))})`
-      : "";
-    partes.push(
-      `${y.falta === 1 ? "Falta" : "Faltan"} ${y.falta} de ${nombre}: ${enLista([no, y.puestos ? `${cuantos(y.puestos, "descansa", "descansan")}` : "nadie descansa"].filter(Boolean))}.` +
-        (y.puestos ? "" : " Mover descansos no lo arregla: necesitas apoyo o cambiar una novedad de fecha.")
-    );
-  }
-  return partes.join(" ");
-}
-
-// El análisis de la propuesta: qué días falta gente y por qué, cuántos descansos se adelantan o atrasan, y el mes completo.
+// El análisis de la propuesta: cuántos turnos quedan sin persona y por qué, cuántos descansos se adelantan o atrasan, y el mes.
 function htmlAnalisisDescansos(res) {
   const l = res.D.dias,
     C = cfgDescansos(),
-    con = l.filter(x => x.falta).sort((a, b) => b.falta - a.falta),
-    justos = l.filter(x => !x.falta && !x.resta),
+    con = l.filter(x => x.sin.length).sort((a, b) => b.sin.length - a.sin.length),
+    total = con.reduce((n, x) => n + x.sin.length, 0),
+    justos = l.filter(x => !x.sin.length && !x.falta && !x.resta),
     R = res.reparto,
-    fila = (t, n) => `<tr><td>${t}</td><td class="num">${n}</td></tr>`,
-    movidos = l
-      .filter(x => x.no.length && x.puestos)
-      .sort((a, b) => b.no.length - a.no.length)
-      .slice(0, 3)
-      .sort((a, b) => a.iso.localeCompare(b.iso));
+    fila = (t, n) => `<tr><td>${t}</td><td class="num">${n}</td></tr>`;
+  const cuenta = lista => {
+    const n = {};
+    for (const m of lista) n[m.resumen] = (n[m.resumen] || 0) + 1;
+    return Object.entries(n).sort((a, b) => b[1] - a[1]);
+  };
+  const porQue = cuenta(con.flatMap(x => res.motivos[x.iso]));
   return (
-    `<p>${cuantos(res.puestos, "descanso", "descansos")} en el mes, contando percnotas. Todavía no se ha cambiado nada.</p>` +
-    (`<div class="an-dos"><div><p class="an-t ${con.length ? "malo" : ""}">` +
-      `${con.length ? `Falta gente en ${cuantos(con.length, "día", "días")}` : "Alcanza la gente todos los días"}</p>`) +
+    `<p>${cuantos(res.puestos, "descanso", "descansos")} en el mes, contando percnotas, y los turnos ubicados con esos descansos. Todavía no se ha cambiado nada.</p>` +
+    (`<div class="an-dos"><div><p class="an-t ${total ? "malo" : ""}">` +
+      `${total ? `${total === 1 ? "Queda" : "Quedan"} ${cuantos(total, "turno", "turnos")} sin persona en ${cuantos(con.length, "día", "días")}` : "Todos los turnos quedan con persona"}</p>`) +
+    (total ? `<ul class="an-l">${porQue.map(([m, n]) => `<li><b>${n}</b> ${esc(m)}</li>`).join("")}</ul>` : "") +
     con
       .slice(0, 4)
-      .map(x => `<p><b>${esc(diaLargo(x.iso))}.</b> ${esc(porQueFalta(x))}</p>`)
+      .map(
+        x =>
+          `<p><b>${esc(diaLargo(x.iso))}.</b> ${cuantos(x.sin.length, "turno", "turnos")} sin persona. ${esc([...new Set(res.motivos[x.iso].map(m => m.texto))].slice(0, 2).join(" "))}` +
+          `</p>`
+      )
       .join("") +
-    (con.length > 4 ? `<p>Los demás salen en rojo en la tabla.</p>` : "") +
+    (con.length > 4 ? `<p>Los demás días salen en rojo en la tabla.</p>` : "") +
     (justos.length
       ? `<p>${justos.length === 1 ? "Queda justo un día" : `Quedan justos ${justos.length} días`}, sin nadie de reemplazo: ${enLista(justos.map(x => `${+x.iso.slice(8)}`))}.</p>`
       : "") +
     `</div><table class="an-r"><tbody>` +
-    fila(`Descansan tras ${IDEAL_DESC} días de trabajo`, R.seis) +
-    fila("Se adelantan", R.antes) +
-    fila("Se atrasan", R.tarde) +
+    fila(`Descansan tras ${cuantos(idealDesc(C), "día", "días")} de trabajo`, R.seis) +
+    (C.min < idealDesc(C) || R.antes ? fila("Se adelantan", R.antes) : "") +
+    (C.max > idealDesc(C) || R.tarde ? fila("Se atrasan", R.tarde) : "") +
     (R.primero ? fila("Primer descanso, sin semana anterior", R.primero) : "") +
     fila("Personas sin un día posible", R.sinDia) +
     `</tbody></table></div>` +
     `<div class="desliza">${htmlTablaDisp(res.D, true)}</div>` +
-    (movidos.length
-      ? `<p class="an-s">Días con cursos y novedades</p><table class="an-r an-m"><tbody>` +
-        `${movidos
-          .map(
-            x =>
-              `<tr><td><b>${esc(diaLargo(x.iso))}</b></td><td>` +
-              `${cuantos(x.no.length, "persona no puede", "personas no pueden")}. Descansan ${enLista(
-                Object.entries(x.g)
-                  .filter(([, y]) => y.puestos)
-                  .map(([g, y]) => `${y.puestos} de ${nombreReparto(g)}`)
-              )}.</td>` +
-              `</tr>`
-          )
-          .join("")}` +
-        `</tbody></table>`
-      : "") +
-    `<p class="nota">Nadie descansa: ${esc(res.D.grupos.map(g => `${nombreReparto(g)}, ${nombresDias(sinDescanso(g, C)) || "ningún día"}`).join("; "))}. La tabla no cuenta percnotas ni supervisores.</p>`
+    `<p class="nota">Descansan después de ${C.min === C.max ? C.min : `${C.min} a ${C.max}`} días trabajados. Nadie descansa: ${esc(res.D.grupos.map(g => `${nombreReparto(g)}, ${nombresDias(sinDescanso(g, C)) || "ningún día"}`).join("; "))}.</p>`
   );
 }
 
@@ -650,25 +646,32 @@ function htmlAvisosDescansos(res) {
   );
 }
 
-// Calcula los descansos de todo el mes, muestra el análisis y los pone si se acepta. Los escritos a mano se respetan; los
-// que había
-// puesto la herramienta se vuelven a calcular.
+// Botón Calcular descansos: reparte los descansos y los turnos del mes, muestra el análisis y los pone si se acepta. Lo escrito a
+// mano se respeta; lo que había puesto la app se vuelve a calcular.
 async function ponerDescansos() {
   if (soloLectura()) return;
-  toast("Calculando los descansos…");
+  const b = $("#bCalcDesc"),
+    dice = t => {
+      if (b) b.textContent = t;
+    };
+  if (b) b.disabled = true;
+  dice("Repartiendo descansos…");
   let res;
   try {
-    res = await proponerDescansos();
+    res = await proponerDescansos(20, 60, (i, n) => dice(`Ubicando semana ${i} de ${n}…`));
   } catch (e) {
     console.error(e);
     toast(`No se pudieron calcular los descansos (${e.message}). No se cambió nada.`);
     return;
+  } finally {
+    if (b) b.disabled = false;
+    dice("Calcular descansos");
   }
   const antes = progRec(),
     dlg = $("#dlg"),
-    pr = dialogo("Así quedarían los descansos", `${htmlAnalisisDescansos(res)}${htmlAvisosDescansos(res)}`, [
+    pr = dialogo("Así quedaría el mes", `${htmlAnalisisDescansos(res)}${htmlAvisosDescansos(res)}`, [
       { t: "Cancelar" },
-      { t: "Poner estos descansos", prim: true }
+      { t: "Poner descansos y turnos", prim: true }
     ]);
   dlg.classList.add("ancho");
   const r1 = await pr;
@@ -679,7 +682,7 @@ async function ponerDescansos() {
     pr.celdas = res.prog.celdas;
     pr.avisosDesc = res.prog.avisosDesc;
   });
-  toast(`${res.puestos} descansos puestos. Puedes usar Deshacer.`);
+  toast(`${res.puestos} descansos y ${res.turnos} turnos puestos. Puedes usar Deshacer.`);
 }
 
 // Quita los descansos que puso la herramienta (los escritos a mano quedan)
@@ -784,8 +787,8 @@ function htmlConfigDescansos() {
     `${fila("VUELOS", "Vuelos")}${cargas.map(g => fila(g, esc(g === "CARGA" ? (cargas.length > 1 ? "Carga general" : "Carga") : nombreGrupo(g)))).join("")}` +
     `</div>` +
     (`<div><b>Descansan después de trabajar</b><div class="cd-n">` +
-      `<label>de <input type="number" id="dMin" min="1" max="6" value="${C.min}" ${ro}></label>`) +
-    `<label>a <input type="number" id="dMax" min="6" max="12" value="${C.max}" ${ro}> días</label></div></div>` +
+      `<label>de <input type="number" id="dMin" min="1" max="30" value="${C.min}" ${ro}></label>`) +
+    `<label>a <input type="number" id="dMax" min="1" max="30" value="${C.max}" ${ro}> días</label></div></div>` +
     `<button type="button" class="btn prim" id="bCalcDesc" ${ro}>Calcular descansos</button></div>`
   );
 }
@@ -811,7 +814,17 @@ function bindConfigDescansos() {
           else l.push(n);
         }))
   );
-  $("#dMin").onchange = e => guardar(C => (C.min = Math.min(6, Math.max(1, +e.target.value || DESC_DEF.min))));
-  $("#dMax").onchange = e => guardar(C => (C.max = Math.min(12, Math.max(6, +e.target.value || DESC_DEF.max))));
+  // el rango es libre; si el primero queda mayor que el segundo, el otro se mueve con él
+  const dias = (e, falta) => Math.min(30, Math.max(1, Math.round(+e.target.value) || falta));
+  $("#dMin").onchange = e =>
+    guardar(C => {
+      C.min = dias(e, DESC_DEF.min);
+      C.max = Math.max(C.max, C.min);
+    });
+  $("#dMax").onchange = e =>
+    guardar(C => {
+      C.max = dias(e, DESC_DEF.max);
+      C.min = Math.min(C.min, C.max);
+    });
   $("#bCalcDesc").onclick = ponerDescansos;
 }

@@ -309,7 +309,7 @@ function calidadProg() {
 // Ubica con HiGHS, semana por semana (cada bloque toma como fijo lo resuelto antes): así cada modelo es
 // pequeño y HiGHS llega al óptimo de cada semana en pocos segundos. Al final compara con el método rápido
 // y se queda con el mejor resultado. Devuelve { puestos, corridos, sinPersona, estado, segundos, metodo }.
-async function ubicarOptimo(segundos = 60, alAvanzar = () => {}) {
+async function ubicarOptimo(segundos = 60, alAvanzar = () => {}, esperar = f => f()) {
   const t0 = Date.now();
   const cols = columnasProg(),
     ps = activas();
@@ -335,7 +335,7 @@ async function ubicarOptimo(segundos = 60, alAvanzar = () => {}) {
     alAvanzar(i + 1, bloques.length);
     const M = modeloOptimo(k0, k1);
     if (!M.X.length) continue;
-    const r = await resolverHighs(M.lp, porBloque);
+    const r = await esperar(() => resolverHighs(M.lp, porBloque));
     if (!r.ok) throw new Error(r.error);
     estados.push(r.estado);
     for (const x of M.X)
