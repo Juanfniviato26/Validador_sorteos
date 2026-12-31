@@ -30,10 +30,11 @@ with sync_playwright() as p:
     assert ['p6', 'turnos', '2026-11-05', 10, 0] in casos
     assert any(c[0] == 'p7' and c[1] == 'racha' and c[4] == 10 for c in casos)
     assert any(c[0] == 'p8' and c[1] == 'descanso' and c[3] == 32 for c in casos) is False   # 22:00 → 06:00 dos días después = 32 h (no es caso)
-    # 3. pestaña Cobertura
+    # 3. la cobertura por grupo sale al tocar un día en Disponibilidad
     pg.click('[data-dia="PROG"]'); pg.wait_for_timeout(500)
-    pg.click('[data-pvista="cobertura"]'); pg.wait_for_timeout(500)
-    assert pg.locator('.t-cob tbody tr').count() >= 2
+    assert pg.locator('[data-pvista]').all_inner_texts()[0] == 'Programación' and pg.locator('[data-pvista]').count() == 2
+    pg.click('[data-pvista="disponibles"]'); pg.wait_for_timeout(500)
+    pg.click('.t-disp th[data-dispdia="2026-11-03"]'); pg.wait_for_timeout(300); assert pg.locator('.t-dia tbody tr').count() >= 2; pg.click('#dlgPie .prim')
     dc = V("()=>{const C=__prog.datosCobertura();const x=C.porDia['2026-11-03'];return {grupos:C.grupos,vuelo:x['AGENTE DE VUELO'],carga:x.CARGA,todo:x.TODO}}")
     print('3 cobertura día 3:', dc)
     turnosV = V("()=>__acciones.val('03').cont.turnosVuelo")
@@ -47,7 +48,7 @@ with sync_playwright() as p:
     c2 = V("()=>__prog.datosCobertura().porDia['2026-11-03'].CARGA"); print('  carga (una tabla vieja guardada no cuenta):', c2)
     assert 'reqManual' not in c2 and 'reqTabla' not in c2 and c2['req'] != 4
     # clic en un caso → programación con la celda seleccionada
-    n = pg.locator('.t-casos tbody tr').count(); print('  casos en pantalla:', n); assert n == len(casos)
+    n = pg.locator('.cob-desc tbody tr').count(); print('  casos en pantalla:', n); assert n == len(casos)
     pg.locator('.t-casos tbody tr[data-cobcaso="p6|2026-11-05"]').click(); pg.wait_for_timeout(500)
     print('  después del clic:', V("()=>[__APP.progVista,__APP.progSel&&__APP.progSel.pid,__APP.progSel&&__APP.progSel.iso]"))
     assert V("()=>[__APP.progVista,__APP.progSel.pid,__APP.progSel.iso]") == ['plantilla', 'p6', '2026-11-05']

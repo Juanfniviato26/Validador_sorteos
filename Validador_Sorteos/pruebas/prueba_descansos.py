@@ -33,7 +33,7 @@ with sync_playwright() as p:
     pg.click('[data-dia="PROG"]'); pg.wait_for_timeout(500)
     REQ = V("()=>{const c=__prog.datosCobertura().porDia,o={};for(const i of Object.keys(c))o[i]=(c[i].CARGA||{}).req;return o}")
     print('carga requerida por día (del sorteo):', sorted(set(REQ.values()), key=str))
-    pg.click('#bDescAuto'); pg.wait_for_timeout(300); pg.click('#dlgPie button.prim'); pg.wait_for_selector('.t-cuadro-d', timeout=40000)
+    pg.click('#bDescAuto'); pg.wait_for_selector('.an-dos', timeout=40000)
     print('resultado:', ' '.join(pg.locator('#dlgCuerpo').inner_text().split())[:600])
     pg.click('#dlgPie button.prim'); pg.wait_for_timeout(300)
     F = V(FILAS); cols = V("()=>__prog.columnasProg()")
@@ -58,19 +58,19 @@ with sync_playwright() as p:
         v = F[k][7:]; bloques = [len(x) for x in v.replace('D', 'd').split('d') if False]
         import re
         for m in re.finditer(r'd+', v): assert len(m.group(0)) in (2, 1) and (len(m.group(0)) == 2 or m.end() == len(v) or m.start() == 0), (k, v)
-    # 3. agentes: ningún D automático miércoles ni domingo (salvo que salga con aviso)
+    # 3. agentes: ningún D automático miércoles ni domingo
     avisos = V("()=>__APP.rec.prog.avisosDesc")
     for k, v in F.items():
         if not k.startswith('a'): continue
         for iso, ch in zip(cols, v):
-            if iso in DOW and ch == 'd' and DOW[iso] in (3, 0): assert f'{k}|{iso}' in avisos, (k, iso)
+            assert not (iso in DOW and ch == 'd' and DOW[iso] in (3, 0)), (k, iso)
     # 4. carga AEROMEXICO descansa todos los martes; carga nunca miércoles ni jueves; cupo por día respetado
     for iso in mes:
         if DOW[iso] == 2: assert F['am'][cols.index(iso)] in 'dD', iso
     for iso in mes:
         n = sum(1 for k in ['c0', 'c1', 'c2', 'c3', 'am'] if F[k][cols.index(iso)] in 'dD')
         cap = 5 - (REQ.get(iso) or 0) if DOW[iso] not in (3, 4) else 0      # carga nunca descansa miércoles ni jueves
-        assert n <= cap or any(f'{k}|{iso}' in avisos for k in ['c0', 'c1', 'c2', 'c3', 'am']), (iso, n, cap)
+        assert n <= cap or F['am'][cols.index(iso)] in 'dD', (iso, n, cap)
     # 5. sin descanso la semana anterior: c3 descansa el día 1 (domingo: carga sí puede) y a7 (agente) el lunes 2
     print('  c3 día 1:', F['c3'][7], '| a7 días 1-2:', F['a7'][7:9])
     assert F['c3'][7] == 'd' and F['a7'][7:9] == '.d' and 'a7|2026-11-02' in avisos
@@ -84,13 +84,14 @@ with sync_playwright() as p:
     despues = V(FILAS)['a0']; print('7 a0 antes  ', antes[7:], '\n  a0 después', despues[7:])
     assert despues[nuevo] == 'D' and despues[i0] != 'd' and racha_max(despues[7:]) <= 7
     sig = despues[nuevo + 1:].find('d'); assert 4 <= sig <= 7, sig
-    # 8. configuración en Restricciones: cambiar el ciclo de agentes a 5x2 se guarda
-    pg.click('[data-pvista="restricciones"]')
-    pg.wait_for_timeout(400)
-    assert pg.locator('#tDesc tr').count() >= 4
-    pg.locator('#tDesc tr[data-gdesc="AGENTE DE VUELO"] [data-k="desc"]').fill('2'); pg.locator('#tDesc tr[data-gdesc="AGENTE DE VUELO"] [data-k="desc"]').dispatch_event('change'); pg.wait_for_timeout(300)
-    cfg = V("()=>__prog.cfgDescansos()"); print('8 config:', cfg['ciclos'].get('AGENTE DE VUELO'), cfg['prohibidos'].get('AGENTE DE VUELO'), cfg['minAdelantar'], cfg['maxSeguidos'])
-    assert cfg['ciclos']['AGENTE DE VUELO'] == {'trab': 6, 'desc': 2} and cfg['minAdelantar'] == 5
+    # la fila recalculada tampoco usa un día prohibido
+    assert not [c for c, x in zip(cols, despues) if c in DOW and x == 'd' and DOW[c] in (3, 0)]
+    # 8. los días y el rango se cambian en Disponibilidad, vuelos y carga por aparte; lo que se tenía para agente pasa a vuelos
+    V("()=>{(__APP.reglas.descansos||={}).CLO={prohibidos:{'AGENTE DE VUELO':[1],CARGA:[2]},minAdelantar:5,maxSeguidos:8}}")
+    pg.click('[data-pvista="disponibles"]'); pg.wait_for_timeout(300)
+    pg.click('[data-gdesc="VUELOS"] [data-dow="0"]'); pg.wait_for_timeout(200); pg.click('[data-gdesc="CARGA"] [data-dow="2"]'); pg.wait_for_timeout(200); pg.click('[data-gdesc="CARGA"] [data-dow="5"]'); pg.wait_for_timeout(200)
+    pg.fill('#dMin', '3'); pg.dispatch_event('#dMin', 'change'); pg.wait_for_timeout(200)
+    cfg = V("()=>__prog.cfgDescansos()"); print('8 config:', cfg); assert cfg == {'prohibidos': {'VUELOS': [1, 0], 'CARGA': [5]}, 'min': 3, 'max': 7}
     pg.screenshot(path=os.path.join(SAL, 'descansos_config.png'))
     # 9. quitar los automáticos deja los manuales
     pg.click('[data-pvista="plantilla"]')

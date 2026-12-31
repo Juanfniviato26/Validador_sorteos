@@ -101,7 +101,7 @@ function htmlCabProg(V) {
     `<button type="button" id="bAddPersona">Agregar persona…</button>` +
     `<button type="button" id="bPersonal" title="Un solo Excel con el personal de todas las bases (columna BASE)">Personal de todas las bases…</button>` +
     `<hr>
-      <button type="button" id="bDescAuto" title="Pone los D del mes con el ciclo de cada grupo (Restricciones → Descansos automáticos)">Poner descansos…</button>` +
+      <button type="button" id="bDescAuto" title="Calcula los D del mes y muestra cómo quedaría antes de ponerlos. Los días en que nadie descansa se marcan en Disponibilidad">Calcular descansos…</button>` +
     `<button type="button" id="bDescQuitar" title="Quita los D que puso la herramienta; los escritos a mano quedan">Quitar descansos automáticos</button>` +
     `<hr>
       <button type="button" data-borrauto ${ro ? "disabled" : ""} title="Quita solo los turnos y descansos que puso la app. Lo que hiciste a mano se queda">Borrar lo automático…</button>
@@ -113,7 +113,8 @@ function htmlCabProg(V) {
   const t = (k, txt, n = "") => `<button data-pvista="${k}" class="${vista === k ? "act" : ""}">${txt}${n}</button>`;
   const tabs =
     `<div class="tabs-p">` +
-    `${t("plantilla", "Programación")}${t("cobertura", "Cobertura", V.casos.length ? ` <i class="tab-n" title="Descansos y horas por revisar">${V.casos.length}</i>` : "")}${t("disponibles", "Disponibles")}${t("restricciones", "Restricciones", restriccionesTodas().length ? ` <i class="tab-n gris">${restriccionesTodas().length}</i>` : "")}` +
+    `${t("plantilla", "Programación")}` +
+    `${t("disponibles", "Disponibilidad", V.casos.length ? ` <i class="tab-n" title="Descansos y horas por revisar">${V.casos.length}</i>` : "")}` +
     `</div>`;
   return htmlBarraOper("prog", "", vista === "plantilla" ? acc : "", tabs);
 }
